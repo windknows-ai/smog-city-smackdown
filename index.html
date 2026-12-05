@@ -3381,6 +3381,12 @@ function drawZoneKind(z, a){
 }
 function drawQte(p){
   const q = p.qte; if(!q || !q.seq || !q.seq.length) return;
+  // online: only you see your own keys; teammates get a small tag so the screen stays clear
+  if(NET.role && !isMe(p)){
+    const y = Math.max(60, p.y - p.z - 150), a = 0.6 + 0.4*Math.sin(G.frame*0.3);
+    ctx.globalAlpha = a; txt('★ COMBO ULT…', p.x, y, 11, 900, classOf(p).col, 'center'); ctx.globalAlpha = 1;
+    return;
+  }
   const lab = QLAB[p.keys] || QLAB.solo, n = q.seq.length, s = (nP()>1 || NET.role) ? 30 : 38, gap = 6;
   const w = n*s + (n-1)*gap, x0 = clamp(p.x - w/2, 14, W-14-w), y = Math.max(76, p.y - p.z - 176);
   ctx.fillStyle='rgba(0,0,0,0.66)'; ctx.beginPath(); ctx.roundRect(x0-12, y-30, w+24, s+56, 10); ctx.fill();
