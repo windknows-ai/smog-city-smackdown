@@ -122,41 +122,115 @@ let ME = null;   // the player whose turn it is to act (set by updatePlayer)
 const take = k => { const b = ME.buf; if(b[k] > 0){ b[k] = 0; return true; } return false; };
 
 /* ---------------- AUDIO ---------------- */
-let AC = null, noiseBuf = null, master = null;
+let AC = null, noiseBuf = null, master = null, verbIn = null, PV = 1;
 function initAudio(){
   if(AC){ if(AC.state === 'suspended') AC.resume(); return; }
   try{
     AC = new (window.AudioContext || window.webkitAudioContext)();
-    master = AC.createGain(); master.gain.value = 0.32; master.connect(AC.destination);
+    // master → compressor (punch, no clipping when everyone casts at once); a shared reverb for big moments
+    const comp = AC.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
+    comp.connect(AC.destination);
+    master = AC.createGain(); master.gain.value = 0.36; master.connect(comp);
+    const len = Math.floor(AC.sampleRate*1.8), ir = AC.createBuffer(2, len, AC.sampleRate);
+    for(let ch=0; ch<2; ch++){ const d = ir.getChannelData(ch); for(let i=0;i<len;i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/len, 2.6); }
+    const conv = AC.createConvolver(); conv.buffer = ir;
+    const wetOut = AC.createGain(); wetOut.gain.value = 0.32;
+    verbIn = AC.createGain(); verbIn.connect(conv); conv.connect(wetOut); wetOut.connect(master);
     noiseBuf = AC.createBuffer(1, AC.sampleRate*1.0, AC.sampleRate);
     const d = noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
   }catch(err){ AC = null; }
 }
-function tone(type,f0,f1,dur,vol,delay=0){
+function tone(type,f0,f1,dur,vol,delay=0,wet=0,att=0){
   const t = AC.currentTime+delay, o = AC.createOscillator(), g = AC.createGain();
-  o.type = type; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t+dur);
-  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
-  o.connect(g).connect(master); o.start(t); o.stop(t+dur+0.02);
+  o.type = type; o.frequency.setValueAtTime(f0*PV,t); o.frequency.exponentialRampToValueAtTime(Math.max(1,f1*PV),t+dur);
+  if(att){ g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(vol,t+att); } else g.gain.setValueAtTime(vol,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g).connect(master); if(wet && verbIn){ const w = AC.createGain(); w.gain.value = wet; g.connect(w).connect(verbIn); }
+  o.start(t); o.stop(t+dur+0.02);
 }
-function noise(dur,vol,freq,q=1,type='bandpass'){
-  const t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
-  s.buffer = noiseBuf; f.type = type; f.frequency.value = freq; f.Q.value = q;
+function noise(dur,vol,freq,q=1,type='bandpass',delay=0,wet=0,f1=0){
+  const t = AC.currentTime+delay, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; s.loop = true; f.type = type; f.frequency.setValueAtTime(freq,t); f.Q.value = q;
+  if(f1) f.frequency.exponentialRampToValueAtTime(f1,t+dur);
   g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
-  s.connect(f).connect(g).connect(master); s.start(t); s.stop(t+dur);
+  s.connect(f).connect(g).connect(master); if(wet && verbIn){ const w = AC.createGain(); w.gain.value = wet; g.connect(w).connect(verbIn); }
+  s.start(t); s.stop(t+dur+0.02);
+}
+// soft chord / pad: notes swell in and ring out through the reverb
+function pad(notes, dur, vol, type='triangle', delay=0, wet=0.5){ for(const n of notes){ tone(type, n, n*1.003, dur, vol/notes.length, delay, wet, Math.min(0.08, dur*0.3)); tone(type, n*1.006, n*1.006, dur, vol/notes.length*0.5, delay, wet, Math.min(0.08, dur*0.3)); } }
+function arp(notes, step, dur, vol, type='triangle', delay=0, wet=0.35){ notes.forEach((n,i) => tone(type, n, n, dur, vol, delay + i*step, wet)); }
+function crackle(n, span, vol, delay=0){ for(let i=0;i<n;i++) noise(0.04, vol*(0.5+Math.random()*0.5), 3000+Math.random()*4000, 2, 'bandpass', delay + Math.random()*span, 0.2); }
+const VARY = new Set(['hit','heavy','swing','hurt','clang','ko','grab','wall','break','jump']);
+function sfxX(n, pow){
+  switch(n){
+    /* ---- ultimate charge-ups, one theme per character ---- */
+    case 'ult_warrior': // electric hammer spinning up
+      tone('sawtooth',70,1100,0.75,0.12,0,0.25); tone('square',35,140,0.75,0.12); noise(0.75,0.28,500,0.7,'bandpass',0,0.2,3000); crackle(10, 0.7, 0.35); break;
+    case 'ult_healer':  // harp glissando into a warm chord
+      arp([392,440,523,587,659,784,880,1046], 0.045, 0.5, 0.14, 'triangle', 0, 0.55); pad([523,659,784], 0.9, 0.35, 'sine', 0.36, 0.7); break;
+    case 'ult_mage':    // solar charge: rising hum and shimmer
+      tone('sine',180,1400,0.75,0.2,0,0.4,0.1); tone('sawtooth',90,700,0.75,0.05,0,0.3,0.1); arp([1318,1568,1760,2093], 0.12, 0.3, 0.06, 'sine', 0.25, 0.7); break;
+    case 'ult_control': // vortex: a swirling filtered wind and a low pulse
+      noise(0.85,0.45,250,3,'bandpass',0,0.4,2400); noise(0.85,0.2,2400,3,'bandpass',0,0.4,300); for(let i=0;i<4;i++) tone('sine',60,45,0.18,0.35,i*0.2); break;
+    case 'ult_ranger':
+      tone('sawtooth',100,900,0.7,0.2,0,0.3); noise(0.8,0.3,500,0.3,'bandpass',0,0.3); break;
+    case 'ultfire': {   // the blast; bigger tiers stack more layers
+      const T = clamp(Math.round(pow/0.3), 1, 5);
+      noise(0.9,0.95,240,0.6,'lowpass',0,0.6); tone('sine',95,28,0.9,1,0,0.4); tone('square',190,60,0.35,0.12);
+      if(T>=2) pad([262,330,392], 1.2, 0.5, 'sawtooth', 0.02, 0.6);
+      if(T>=3){ noise(0.6,0.7,200,0.6,'lowpass',0.18,0.5); tone('sine',80,30,0.6,0.8,0.18); pad([392,494,587,784], 1.6, 0.4, 'triangle', 0.15, 0.8); }
+      if(T>=4){ crackle(18, 0.9, 0.5, 0.05); noise(1.2,0.5,120,0.5,'lowpass',0.3,0.6); }
+      if(T>=5){ arp([523,659,784,1046,1318,1568,2093], 0.06, 0.6, 0.12, 'triangle', 0.25, 0.8); pad([523,659,784,1046], 2.4, 0.45, 'sine', 0.5, 0.9); tone('sine',50,25,1.6,0.8,0.05,0.3); }
+      break; }
+    /* ---- class skills (cast start) ---- */
+    case 'sk_slam':    noise(0.25,0.35,700,0.8,'bandpass',0,0,180); tone('sawtooth',130,55,0.25,0.08); break;
+    case 'sk_guard':   tone('square',700,700,0.06,0.08); tone('triangle',1400,1340,0.45,0.12,0,0.45); tone('triangle',2100,2010,0.35,0.05,0,0.45); break;
+    case 'sk_charge':  tone('sawtooth',65,280,0.45,0.15); noise(0.45,0.3,400,0.6,'bandpass',0,0,1600); break;
+    case 'sk_crush':   tone('square',95,45,0.4,0.15); noise(0.35,0.45,260,0.6,'lowpass',0.08); tone('triangle',900,500,0.12,0.06,0.05); break;
+    case 'sk_bloom':   arp([659,880,1046], 0.06, 0.25, 0.12, 'triangle', 0, 0.45); break;
+    case 'sk_garden':  noise(0.9,0.22,5200,0.5,'highpass',0,0.35); for(let i=0;i<6;i++) tone('sine',1400-i*60,700,0.06,0.08,0.05+i*0.11,0.3); break;
+    case 'sk_pollen':  tone('sine',1500,2200,0.35,0.08,0,0.55); tone('sine',1800,2700,0.35,0.06,0.08,0.55); tone('sine',2400,3200,0.3,0.04,0.16,0.55); break;
+    case 'sk_regrow':  pad([392,494,587,784], 0.9, 0.32, 'triangle', 0, 0.6); break;
+    case 'sk_sunbeam': tone('sine',280,900,0.5,0.16,0,0.35,0.05); tone('sawtooth',140,450,0.5,0.05,0,0.2,0.05); break;
+    case 'sk_turbine': noise(0.55,0.35,350,1.5,'bandpass',0,0.25,2600); tone('sine',180,520,0.45,0.08); break;
+    case 'sk_orb':     tone('sine',380,820,0.16,0.16); tone('triangle',820,1640,0.22,0.08,0.05,0.45); break;
+    case 'sk_photon':  arp([1568,1760,2093,2349,2637,3136], 0.04, 0.12, 0.06, 'sine', 0, 0.6); break;
+    case 'sk_freeze':  tone('sine',2600,1700,0.55,0.08,0,0.65); noise(0.55,0.22,7000,2,'highpass',0,0.55); break;
+    case 'sk_cyclone': noise(0.75,0.45,300,2,'bandpass',0,0.3,2000); tone('sine',90,140,0.6,0.12); break;
+    case 'sk_cage':    tone('sawtooth',85,150,0.35,0.1); noise(0.3,0.35,380,3,'bandpass',0.03); tone('triangle',200,120,0.2,0.08,0.18); break;
+    case 'sk_sink':    for(let i=0;i<4;i++) tone('sine',240-i*20,70,0.13,0.16,i*0.07,0.2); noise(0.4,0.25,180,0.8,'lowpass'); break;
+    /* ---- the world ---- */
+    case 'roar':       tone('sawtooth',150*pow,55,1.1,0.32,0,0.5); tone('square',72*pow,40,1.2,0.2,0,0.45); noise(1.0,0.6,550,1.4,'bandpass',0.04,0.45,200); noise(0.6,0.7,140,0.6,'lowpass',0,0.3); break;
+    case 'whistle':    tone('sine',1900,520,0.62,0.07,0,0.2); break;
+    case 'bombx':      noise(0.45,0.85,320,0.6,'lowpass',0,0.3); tone('sine',115,35,0.4,0.75); noise(0.25,0.35,3500,1,'highpass'); break;
+    case 'wave':       for(let i=0;i<3;i++){ tone('sine',120,48,0.28,0.75,i*0.15); noise(0.1,0.35,1800,1,'bandpass',i*0.15); }
+                       pad([196,247,294], 0.7, 0.4, 'square', 0.46, 0.4); tone('sine',98,50,0.5,0.6,0.46); break;
+    case 'clear':      arp([523,659,784,1046], 0.09, 0.3, 0.2, 'triangle', 0, 0.45); pad([523,659,784], 0.8, 0.2, 'sine', 0.36, 0.6); break;
+    case 'win':        arp([392,523,659,784], 0.14, 0.32, 0.22, 'square', 0, 0.4); pad([523,659,784,1046], 2.2, 0.5, 'triangle', 0.58, 0.8);
+                       tone('sine',130,65,0.6,0.6,0.58); arp([1568,2093,2637], 0.1, 0.4, 0.06, 'sine', 0.9, 0.8); break;
+    case 'lose':       arp([392,370,349,311], 0.22, 0.5, 0.16, 'sawtooth', 0, 0.4); tone('sine',98,40,1.6,0.5,0.8,0.5); break;
+    case 'qte': {      const N = [523,587,659,784,880,1046,1175], fq = N[clamp(Math.round(pow/0.25),0,6)];
+                       tone('triangle',fq,fq,0.16,0.26,0,0.35); tone('sine',fq*2,fq*2,0.1,0.08,0,0.35); break; }
+    case 'combo':      tone('square',600,1250,0.14,0.07); tone('triangle',1250,1900,0.22,0.12,0.09,0.45); break;
+    case 'revive':     pad([523,659,784], 0.9, 0.32, 'sine', 0, 0.7); tone('triangle',1046,1568,0.45,0.1,0.2,0.6); break;
+  }
 }
 function sfx(n,pow=1){
   if(NET.role==='host' && G && G.state!=='title') fxRec(['s',n,pow]);
   if(!AC) return;
+  PV = VARY.has(n) ? 1 + (Math.random()-0.5)*0.12 : 1;
+  sfxX(n, pow);
   switch(n){
-    case 'hit':    noise(0.09,0.5*pow,1800,0.8); tone('sine',170,45,0.12,0.6*pow); break;
-    case 'heavy':  noise(0.18,0.7,900,0.6); tone('sine',120,30,0.25,0.9); tone('square',90,40,0.15,0.12); break;
+    case 'hit':    noise(0.09,0.5*pow,1800,0.8); noise(0.03,0.35*pow,5000,1,'highpass'); tone('sine',170,45,0.12,0.6*pow); break;
+    case 'heavy':  noise(0.18,0.7,900,0.6); noise(0.05,0.4,4500,1,'highpass'); tone('sine',120,30,0.25,0.9,0,0.15); tone('square',90,40,0.15,0.12); break;
     case 'swing':  noise(0.07,0.12,3800,1.5,'highpass'); break;
     case 'hurt':   tone('sawtooth',300,90,0.2,0.25); noise(0.1,0.3,600); break;
     case 'dodge':  tone('sine',880,1760,0.25,0.25); tone('triangle',1320,2640,0.35,0.15,0.06); break;
     case 'ko':     tone('square',600,80,0.3,0.1); noise(0.25,0.3,400,0.5); break;
     case 'leaf':   tone('triangle',700,1300,0.14,0.12); tone('triangle',1050,1600,0.12,0.08,0.07); break;
-    case 'ult':    tone('sawtooth',100,900,0.7,0.22); noise(0.9,0.35,500,0.3); break;
-    case 'boom':   noise(0.5,0.9,220,0.5,'lowpass'); tone('sine',90,25,0.6,0.9); break;
+    case 'ult':    break;   // each class has its own charge-up (sfxX)
+    case 'boom':   noise(0.5,0.9,220,0.5,'lowpass',0,0.35); tone('sine',90,25,0.6,0.9,0,0.25); break;
     case 'reflect':tone('square',500,1600,0.12,0.14); break;
     case 'pickup': tone('triangle',600,900,0.1,0.2); tone('triangle',900,1350,0.12,0.2,0.08); break;
     case 'jump':   tone('sine',300,620,0.1,0.1); break;
@@ -266,9 +340,18 @@ const MULTI_HINTS = [
 ];
 // Multiplayer: 3 short levels. Each is 2 waves and a boss; d is the difficulty step of a wave.
 const LEVELS = [
-  {name:'Litter Town',    sub:'2 waves + the Landfill Golem',      d:[0,1], boss:2},
-  {name:'Rush Hour',      sub:'2 waves + an angrier Landfill Golem', d:[3,4], boss:5},
-  {name:'Smokestack Row', sub:'2 waves + the Mega Golem',          d:[6,7], boss:9, mega:true},
+  {name:'Litter Town',    sub:'Daytime streets · 6 waves + Landfill Golem', d:[0,0,1,1,2,2], boss:3,
+   pool:['gob','gob','gob','blob','blob','drone'], late:['bot','brute'], props:3, truck:1,
+   waves:['Litter Street','Bin Day','Plastic Park','Takeaway Alley','Overflow Square','Dump Lane'],
+   tip:'Litter Town: trash everywhere. Kick it into monsters!'},
+  {name:'Rush Hour',      sub:'Sunset highway · 6 waves + an angry Golem', d:[2,3,3,4,4,5], boss:6,
+   pool:['drone','drone','bot','bot','gob'], late:['brute','blob'], props:1, truck:0.55,
+   waves:['On-Ramp','Gridlock Bridge','Tailpipe Tunnel','Toll Plaza','Exhaust Junction','Overpass'],
+   tip:'Rush Hour: trucks come twice as often. Stay out of the lane!'},
+  {name:'Smokestack Row', sub:'Night factories · 6 waves + Mega Golem', d:[5,6,6,7,7,8], boss:9, mega:true,
+   pool:['brute','brute','bot','blob','blob'], late:['drone','gob'], props:2, truck:0.9,
+   waves:['Coal Yard','Furnace Gate','Slag Heap','Cooling Towers','Oil Refinery','Chimney Row'],
+   tip:'Smokestack Row: Oil Brutes everywhere. Hit them from behind!'},
 ];
 let LEVEL = 0, LV_DONE = 0;
 try { LV_DONE = clamp(parseInt(localStorage.getItem('ssm-lv-done')||'0',10)||0, 0, LEVELS.length); } catch(err){}
@@ -289,23 +372,17 @@ function drawLevelPick(x, y, canPick){
 }
 const dIdx = () => { const w = G && G.waves && G.waves[G.wave]; return w && w.d!==undefined ? w.d : Math.max(0, G ? G.wave : 0); };
 function genWaves(lv){
-  const LV = LEVELS[clamp(lv|0, 0, LEVELS.length-1)], names = shuffle(WAVE_NAMES), out = [];
-  for(const i of LV.d.concat([LV.boss])){
-    if(i===LV.boss){
-      const esc = [], big = LV.mega || i>=5;
-      for(let k=0;k<(LV.mega?6:big?4:3);k++) esc.push(pick(big ? ['brute','bot','blob','drone'] : ['gob','blob','drone']));
-      out.push({name: LV.mega ? 'The Mega Golem' : 'The Landfill Golem', spawns:['golem'].concat(esc), max: LV.mega ? 4 : 3, boss:true, final:!!LV.mega, props:3, d:i,
-        hint: LV.mega ? 'Final fight. It hits harder and calls for help. Use everything!' : 'Break its armor with hold-K smashes, thrown junk and passing trucks.'});
-      continue;
-    }
-    const pool = ['gob','gob','blob','drone'];
-    if(i>=1) pool.push('bot');
-    if(i>=2) pool.push('brute','drone');
-    if(i>=5) pool.push('brute','bot','blob');
-    const n = 7 + i*2 + Math.floor(Math.random()*4), spawns = [];
+  const LV = LEVELS[clamp(lv|0, 0, LEVELS.length-1)], out = [];
+  LV.d.forEach((i, w) => {
+    const pool = LV.pool.slice(); if(w>=2) pool.push(...LV.late); if(w>=4) pool.push(...LV.pool);
+    const n = 6 + w + Math.floor(i/2) + Math.floor(Math.random()*3), spawns = [];
     for(let k=0;k<n;k++) spawns.push(pick(pool));
-    out.push({name:names[out.length % names.length], spawns, max: 3 + Math.floor(i/2), props:2, hint: pick(MULTI_HINTS), d:i});
-  }
+    out.push({name:LV.waves[w % LV.waves.length], spawns, max: 3 + Math.floor((w+i)/3), props:LV.props, hint: w===0 ? LV.tip : pick(MULTI_HINTS), d:i});
+  });
+  const i = LV.boss, esc = [];
+  for(let k=0;k<(LV.mega?6:i>=5?4:3);k++) esc.push(pick(LV.pool));
+  out.push({name: LV.mega ? 'The Mega Golem' : 'The Landfill Golem', spawns:['golem'].concat(esc), max: LV.mega ? 4 : 3, boss:true, final:!!LV.mega, props:3, d:i,
+    hint: LV.mega ? 'Final fight. It hits harder and calls for help. Use everything!' : 'Break its armor with hold-K smashes, thrown junk and passing trucks.'});
   return out;
 }
 const PERKS = [
@@ -438,6 +515,7 @@ function startWave(i){
   G.queue = w.spawns.slice(); G.waveMax = w.max + (w.boss ? 0 : n-1); G.spawnT = 90;
   if(!w.boss && n>1){ const ex = multi ? Math.round(w.spawns.length*0.3*(n-1)) : n-1; for(let k=0;k<ex;k++) G.queue.push(pick(w.spawns)); }
   if(multi) G.queue = G.queue.slice(0,1).concat(shuffle(G.queue.slice(1)));   // a boss stays first in line
+  if(G.state==='play') sfx('wave');
   setBanner(w.boss ? 'BOSS' : `WAVE ${i+1}`, multi ? `Level ${G.level+1} · ${w.name}` : w.name, w.hint, 190);
   const up = hasPerk('upcycle');
   for(let k=0;k<w.props+(up?2:0) && G.props.length<(up?8:5);k++) spawnProp(pick(['can','can','tire']), rand(120, W-120), rand(GT+30, GB-20));
@@ -611,7 +689,7 @@ function updateTruck(){
   for(const pr of G.props){
     if(!pr.carried && Math.abs(pr.y-T.y)<32 && Math.abs(pr.x-T.x)<95 && !pr.flying){ pr.vx = T.dir*14; pr.vz = 6; pr.flying = true; pr.bowled = new Set(); }
   }
-  if((T.dir>0 && T.x>W+240) || (T.dir<0 && T.x<-240)){ G.truck = null; G.truckT = rand(780, 1150) / Math.min(1.6, tk); }
+  if((T.dir>0 && T.x>W+240) || (T.dir<0 && T.x<-240)){ G.truck = null; G.truckT = rand(780, 1150) / Math.min(1.6, tk) * (G.level>=0 ? LEVELS[G.level].truck : 1); }
 }
 
 /* ---------------- ENEMIES ---------------- */
@@ -632,7 +710,7 @@ function spawn(type, add=false){
     else if(Math.random() < 0.04 + 0.035*wv){ e.elite = true; k *= 1.7; e.dmgK = 1.3; }
   }
   e.hp = e.maxHp = Math.round(e.T.hp*k); if(e.shield) e.shield = Math.round(e.shield*(1+0.25*(n-1))*(e.elite?1.5:1));
-  if(e.T.boss){ G.boss = e; e.x = W+90; e.y = (GT+GB)/2; G.shake = 14; sfx('boom'); e.mega = !!(G.waves && G.waves[G.wave] && G.waves[G.wave].final); e.spCd = 150; }
+  if(e.T.boss){ G.boss = e; e.x = W+90; e.y = (GT+GB)/2; G.shake = 14; sfx('boom'); sfx('roar', 1); e.mega = !!(G.waves && G.waves[G.wave] && G.waves[G.wave].final); e.spCd = 150; }
   return e;
 }
 function releaseToken(e){ if(e.token){ e.token = false; G.tokens = Math.max(0, G.tokens-1); } }
@@ -683,6 +761,7 @@ function hitEnemy(e, a, dir){
   if(!(e.shield>0)) e.face = -dir;
   releaseToken(e);
   G.combo++; G.comboT = 120; G.comboPop = 8; G.maxCombo = Math.max(G.maxCombo, G.combo);
+  if(G.combo===10 || G.combo===25 || G.combo===50 || G.combo===100) sfx('combo');
   if(hasPerk('compost') && G.combo%15===0){ for(const p of alivePlayers()){ p.hp = Math.min(p.maxHp, p.hp+5); popText(p.x, p.y-p.z-120, 'COMPOST +5 HP', '#9bd35a', 18); } }
   if(!a.noMeter && by) gainMeter(by, a.dmg*0.26);
   if(by && by.hp>0 && hasPerk('mycelium', by)) by.hp = Math.min(by.maxHp, by.hp + dmg*0.04*HEAL_K);
@@ -816,7 +895,7 @@ function bossPickMove(e){
 }
 function bossEnrage(e){
   e.enraged = true; e.cd = 20; e.spCd = 40;
-  G.shake = 24; G.flash = 0.5; G.hitstop = Math.max(G.hitstop, 10); sfx('boom'); smogPuff(e.x, e.y-120, 20);
+  G.shake = 24; G.flash = 0.5; G.hitstop = Math.max(G.hitstop, 10); sfx('boom'); sfx('roar', 0.8); smogPuff(e.x, e.y-120, 20);
   popText(e.x, e.y-e.T.h-70, e.mega ? 'MEGA GOLEM ENRAGED!' : 'GOLEM ENRAGED!', '#ff5a3a', 30, 90);
   ring(e.x, e.y, 30, 18, 30, '#ff5a3a', true);
   if(e.mega) bossSummon(e, 2);
@@ -857,7 +936,7 @@ function updateHazards(){
       for(const q of G.players) if(q.hp>0 && ((q.x-h.x)/h.r)**2 + ((q.y-h.y)/(h.r*0.42))**2 < 1) hurtPlayer(q, eDmg(G.boss||{}, 14), Math.sign(q.x-h.x)||1, true);
     }
     if(h.k==='bomb' && h.t===40){
-      G.shake = Math.max(G.shake, 5); sfx('hit'); smogPuff(h.x, h.y-10, 8);
+      G.shake = Math.max(G.shake, 5); sfx('bombx'); smogPuff(h.x, h.y-10, 8);
       for(let i=0;i<12;i++) G.parts.push({type:'spark',x:h.x,y:h.y-8,vx:rand(-6,6),vy:rand(-6,-1),life:rand(12,22),max:22,color:pick(['#b9e05a','#7a8a3a','#e6f07a']),w:4});
       for(const q of G.players) if(q.hp>0 && q.z<30 && ((q.x-h.x)/h.r)**2 + ((q.y-h.y)/(h.r*0.42))**2 < 1) hurtPlayer(q, h.dmg||12, Math.sign(q.x-h.x)||1, true);
     }
@@ -1085,7 +1164,7 @@ function landPlayer(){ const p=ME; p.state='land'; p.t=0; p.airAtks=0; p.jumps=0
 function startUlt(tier){
   const p = ME; tier = clamp(tier||1, 1, 5);
   p.state='ult'; p.t=0; p.ultTier = tier; p.meter = Math.max(0, p.meter - ultCost(tier)); p.ultCool = 360;
-  sfx('ult'); p.ultBeams = null; p.running = false; p.qte = null;
+  sfx('ult_' + (p.cls || 'ranger')); p.ultBeams = null; p.running = false; p.qte = null;
   if(p.held){ p.held.state='hurt'; p.held.t=0; p.held.stun=10; p.held=null; }
   dropCarry(p);
 }
@@ -1103,7 +1182,7 @@ function ultTick(){
   const fire = p.t===42, volley = p.t>42 && (p.t-42)%14===0 && (p.t-42)/14 < T;
   if(fire){
     G.proj = G.proj.filter(pr => pr.owner!=='enemy');
-    G.flash = 1; G.shake = 18 + T*3; G.hitstop = 14; sfx('boom');
+    G.flash = 1; G.shake = 18 + T*3; G.hitstop = 14; sfx('ultfire', T*0.3);
   }
   if(c==='warrior'){
     if(fire){
@@ -1175,7 +1254,7 @@ function qteTick(p){
     const a = QKEYS[k]; if(!(p.buf[a]>0)) continue;
     p.buf[a] = 0;
     if(k===q.seq[q.i]){
-      q.i++; sfx('pickup', 0.8); ring(p.x, p.y-p.z-160, 10, 4, 12, '#8dffb0');
+      q.i++; sfx('qte', Math.min(1.5, q.i*0.25)); ring(p.x, p.y-p.z-160, 10, 4, 12, '#8dffb0');
       if(q.i>=q.seq.length){ qteEnd(p, true, false); return; }
     } else { sfx('warn'); qteEnd(p, false, true); return; }
   }
@@ -1292,7 +1371,7 @@ function trySkills(){
     if(cost && p.meter < cost){ popText(p.x, p.y-p.z-110, `NEED ${cost} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); continue; }
     p.meter -= cost;
     const cd = Math.round(s[2] * (!cost && hasPerk('turbine', p) ? 0.65 : 1)); p.cds[k] = cd; p.cdMax[k] = cd;
-    p.state='cast'; p.cast=id; p.t=0; p.running=false;
+    p.state='cast'; p.cast=id; p.t=0; p.running=false; sfx('sk_' + id);
     return;
   }
 }
@@ -1556,6 +1635,7 @@ function doBeam(i, strong){
 }
 
 function revivePlayer(p, hp){
+  if(G.state==='play') sfx('revive');
   p.hp = Math.min(p.maxHp, hp); p.state = 'idle'; p.t = 0; p.inv = 90; p.sy = 1.2; p.revive = 0; p.bleed = 0; p.out = false; G.revives++;
   leaves(p.x, p.y-40, 20); sfx('perk'); popText(p.x, p.y-p.z-120, `P${p.idx+1} IS BACK!`, p.col.tag, 22, 60);
 }
@@ -1944,6 +2024,7 @@ function simStep(M){
         G.between = 210;
         const heal = Math.round(((G.waves ? 15 : 25) + (hasPerk('rain') ? 20 : 0))*HEAL_K);
         addEnergy(2);
+        sfx('clear');
         setBanner('WAVE CLEAR', `+${heal} HP · Air quality ${Math.round(G.aq)}%`, 'ECO FACT: ' + FACTS[G.wave % FACTS.length], 200);
         for(const p of G.players){ if(p.hp<=0) revivePlayer(p, 30); p.hp = Math.min(p.maxHp, p.hp+heal); }
         sfx('pickup');
@@ -1959,7 +2040,7 @@ function simStep(M){
           const e = throwers.splice(Math.floor(Math.random()*throwers.length), 1)[0], q = pick(alivePlayers()); if(!q) break;
           const tx = clamp(q.x + q.vx*24 + rand(-30,30), 40, W-40), ty = clamp(q.y + q.vy*24 + rand(-14,14), GT+10, GB);
           G.bhz.push({k:'bomb', x:tx, y:ty, t:-k*10, life:54, r:G.waves ? 66 + d*2 : 58, dmg:eDmg(e, 11), sx:e.x, sy:e.y-e.z-e.T.h*0.6});
-          e.face = tx>e.x ? 1 : -1; e.squash = 8;
+          e.face = tx>e.x ? 1 : -1; e.squash = 8; if(k===0) sfx('whistle');
         }
       }
     }
@@ -1968,8 +2049,8 @@ function simStep(M){
       if(G.addT % 520 === 0 && alive < 2+nP()){ spawn(pick(['gob','bot','drone']), true); popText(W/2, 150, 'REINFORCEMENTS!', '#ff7070', 24); }
     }
   }
-  if(G.winT){ G.winT--; if(G.winT<=0) G.state='win'; }
-  if(G.overT){ G.overT--; if(G.overT<=0) G.state='over'; }
+  if(G.winT){ G.winT--; if(G.winT<=0){ G.state='win'; sfx('win'); } }
+  if(G.overT){ G.overT--; if(G.overT<=0){ G.state='over'; sfx('lose'); } }
   updateParts();
 }
 function updateParts(){
@@ -1997,6 +2078,28 @@ const SKY = (() => {
   return {far, near, stacks:[{x:130,h:150},{x:520,h:175},{x:800,h:140}]};
 })();
 const SMOG_TOP=[124,115,96], SMOG_BOT=[176,160,128], CLEAN_TOP=[70,160,240], CLEAN_BOT=[196,234,255];
+// Each level paints the same city its own way: [smoggy, clean] pairs blend with air quality.
+const THEMES = [
+  { // Litter Town: daytime streets
+    skyT:[SMOG_TOP,CLEAN_TOP], skyB:[SMOG_BOT,CLEAN_BOT], sun:[[220,200,140],[255,248,200]], sunX:780, moon:false,
+    hill:[[120,112,95],[110,180,120]], far:[[92,86,76],[120,150,175]], stack:[[70,62,55],[150,150,150]], near:[[66,62,58],[78,96,120]],
+    lit:[[190,160,90],[255,240,170]], dark:[[40,38,36],[50,70,95]], curb:[[120,112,100],[175,175,170]],
+    road:[[[72,68,64],[86,90,96]],[[52,50,48],[64,68,74]]], line:'rgba(240,220,120,0.55)', litter:24, stacks:SKY.stacks, smoke:[60,56,50]},
+  { // Rush Hour: sunset highway with an overpass
+    skyT:[[132,92,80],[92,110,200]], skyB:[[200,140,96],[255,190,140]], sun:[[230,140,90],[255,200,120]], sunX:640, moon:false,
+    hill:[[110,84,72],[150,120,140]], far:[[86,70,70],[120,110,160]], stack:[[70,56,52],[140,130,150]], near:[[58,48,50],[70,70,110]],
+    lit:[[230,150,80],[255,210,140]], dark:[[36,30,32],[48,52,86]], curb:[[110,96,90],[170,160,165]],
+    road:[[[64,62,62],[78,80,90]],[[44,44,46],[58,60,68]]], line:'rgba(255,255,255,0.7)', litter:10, overpass:true,
+    stacks:[{x:300,h:120}], smoke:[70,56,50]},
+  { // Smokestack Row: night factories
+    skyT:[[34,30,40],[24,38,90]], skyB:[[120,64,52],[80,110,170]], sun:[[200,190,170],[235,240,255]], sunX:160, moon:true,
+    hill:[[60,46,42],[50,80,90]], far:[[54,46,46],[60,74,110]], stack:[[44,38,38],[110,116,130]], near:[[40,36,38],[46,56,86]],
+    lit:[[255,150,60],[255,220,150]], dark:[[26,24,26],[30,40,66]], curb:[[86,78,74],[140,144,150]],
+    road:[[[56,52,50],[70,74,82]],[[38,36,36],[50,54,62]]], line:'rgba(255,170,60,0.55)', litter:16,
+    stacks:[{x:90,h:160},{x:240,h:190},{x:400,h:150},{x:560,h:200},{x:720,h:170},{x:880,h:185}], smoke:[44,40,38]},
+];
+const theme = () => THEMES[G && G.level>=0 ? clamp(G.level, 0, THEMES.length-1) : 0];
+const mixT = (p, g) => mixC(p[0], p[1], g);
 
 // Static city layers are painted once per air-quality step into offscreen canvases (same pixels, far less work per frame).
 let BGK = '', BGL = null;
@@ -2005,32 +2108,39 @@ function bgLayer(oy, h, paint){
   const x = c.getContext('2d'); x.setTransform(RS,0,0,RS,0,-oy*RS); paint(x); return {c, oy, h};
 }
 function buildBg(g){
+  const TH = theme();
   const L1 = bgLayer(0, GT, c => {
     const sky = c.createLinearGradient(0,0,0,GT);
-    sky.addColorStop(0, mixC(SMOG_TOP,CLEAN_TOP,g)); sky.addColorStop(1, mixC(SMOG_BOT,CLEAN_BOT,g));
+    sky.addColorStop(0, mixT(TH.skyT,g)); sky.addColorStop(1, mixT(TH.skyB,g));
     c.fillStyle = sky; c.fillRect(0,0,W,GT);
+    if(TH.moon){ for(let i=0;i<60;i++){ const sx = (i*157)%W, sy = (i*61)%200; c.fillStyle = `rgba(255,255,240,${(0.15+0.6*g)*((i%3)+1)/3})`; c.fillRect(sx, sy, 2, 2); } }
     c.save(); c.globalAlpha = 0.35+0.65*g;
-    const sg = c.createRadialGradient(780,90,10,780,90,120); sg.addColorStop(0,'rgba(255,250,210,1)'); sg.addColorStop(0.25,'rgba(255,236,150,0.8)'); sg.addColorStop(1,'rgba(255,236,150,0)');
-    c.fillStyle = sg; c.fillRect(640,-40,280,260);
-    c.fillStyle = mixC([220,200,140],[255,248,200],g); c.beginPath(); c.arc(780,90,34,0,7); c.fill(); c.restore();
-    c.fillStyle = mixC([120,112,95],[110,180,120],g);
+    const sx = TH.sunX, sg = c.createRadialGradient(sx,90,10,sx,90,120);
+    if(TH.moon){ sg.addColorStop(0,'rgba(230,235,255,0.7)'); sg.addColorStop(1,'rgba(230,235,255,0)'); }
+    else { sg.addColorStop(0,'rgba(255,250,210,1)'); sg.addColorStop(0.25,'rgba(255,236,150,0.8)'); sg.addColorStop(1,'rgba(255,236,150,0)'); }
+    c.fillStyle = sg; c.fillRect(sx-140,-40,280,260);
+    c.fillStyle = mixT(TH.sun,g); c.beginPath(); c.arc(sx,90,TH.moon ? 26 : 34,0,7); c.fill();
+    if(TH.moon){ c.fillStyle = mixT(TH.skyT,g); c.beginPath(); c.arc(sx+11,84,22,0,7); c.fill(); }
+    c.restore();
+    c.fillStyle = mixT(TH.hill,g);
     c.beginPath(); c.moveTo(0,250); c.quadraticCurveTo(200,170,420,240); c.quadraticCurveTo(650,180,960,230); c.lineTo(960,GT); c.lineTo(0,GT); c.fill();
   });
   const L2 = bgLayer(0, GT, c => {
-    c.fillStyle = mixC([92,86,76],[120,150,175],g);
+    c.fillStyle = mixT(TH.far,g);
     for(const b of SKY.far) c.fillRect(b.x, GT-40-b.h, b.w, b.h+40);
-    for(const st of SKY.stacks){
-      c.fillStyle = mixC([70,62,55],[150,150,150],g); c.fillRect(st.x-10, GT-30-st.h, 20, st.h);
+    for(const st of TH.stacks){
+      c.fillStyle = mixT(TH.stack,g); c.fillRect(st.x-10, GT-30-st.h, 20, st.h);
       c.fillStyle = '#a33'; c.fillRect(st.x-10, GT-30-st.h+10, 20, 6);
+      if(TH.moon){ c.fillStyle = `rgba(255,90,60,${0.9-0.6*g})`; c.beginPath(); c.arc(st.x, GT-34-st.h, 3, 0, 7); c.fill(); }
     }
   });
   const L3 = bgLayer(0, GT, c => {
     for(const b of SKY.near){
       const top = GT-25-b.h;
-      c.fillStyle = mixC([66,62,58],[78,96,120],g); c.fillRect(b.x, top, b.w, b.h+25);
+      c.fillStyle = mixT(TH.near,g); c.fillRect(b.x, top, b.w, b.h+25);
       for(let wy=top+12; wy<GT-30; wy+=18) for(let wx=b.x+8; wx<b.x+b.w-10; wx+=16){
         const lit = ((wx*7+wy*3+(b.win*100|0))%5)<2;
-        c.fillStyle = lit ? mixC([190,160,90],[255,240,170],g) : mixC([40,38,36],[50,70,95],g);
+        c.fillStyle = lit ? mixT(TH.lit,g) : mixT(TH.dark,g);
         c.fillRect(wx, wy, 8, 10);
       }
       if(g>b.roof*0.8){
@@ -2040,17 +2150,26 @@ function buildBg(g){
         for(let sx=b.x+6; sx<b.x+b.w-16; sx+=18){ c.beginPath(); c.moveTo(sx,top-6); c.lineTo(sx+14,top-6); c.lineTo(sx+10,top-16); c.lineTo(sx-2,top-16); c.fill(); }
       }
     }
-    c.fillStyle = mixC([120,112,100],[175,175,170],g); c.fillRect(0, GT-26, W, 26);
+    if(TH.overpass){   // elevated highway behind the street
+      const y = GT-96;
+      c.fillStyle = mixC([70,62,62],[120,120,140],g);
+      for(let x=40; x<W; x+=170) c.fillRect(x, y+16, 22, GT-y-16);
+      c.fillStyle = mixC([92,82,80],[150,150,165],g); c.fillRect(0, y, W, 18);
+      c.fillStyle = mixC([60,54,54],[100,100,120],g); c.fillRect(0, y+18, W, 4);
+      for(let x=0; x<W; x+=46){ c.fillStyle = (x/46)%3<1 ? 'rgba(255,90,70,0.9)' : 'rgba(255,240,200,0.9)'; c.fillRect(x+10, y-5, 18, 5); }
+    }
+    c.fillStyle = mixT(TH.curb,g); c.fillRect(0, GT-26, W, 26);
   });
   const L4 = bgLayer(GT, H-GT, c => {
     const road = c.createLinearGradient(0,GT,0,H);
-    road.addColorStop(0, mixC([72,68,64],[86,90,96],g)); road.addColorStop(1, mixC([52,50,48],[64,68,74],g));
+    road.addColorStop(0, mixT(TH.road[0],g)); road.addColorStop(1, mixT(TH.road[1],g));
     c.fillStyle = road; c.fillRect(0,GT,W,H-GT);
     c.fillStyle = mixC([150,140,110],[230,230,230],g); c.fillRect(0,GT,W,4);
-    c.fillStyle = 'rgba(240,220,120,0.55)';
+    c.fillStyle = TH.line;
     for(let x=0;x<W;x+=80) c.fillRect(x+10, (GT+GB)/2+12, 44, 4);
+    if(TH.overpass) for(let x=0;x<W;x+=60){ c.fillRect(x+6, GT+40, 30, 3); c.fillRect(x+30, GB-30, 30, 3); }
     c.fillStyle = 'rgba(40,36,30,0.5)';
-    const litter = Math.floor((1-g)*24);
+    const litter = Math.floor((1-g)*TH.litter);
     for(let i=0;i<litter;i++){ const lx=(i*137)%W, ly=GT+20+((i*71)%(GB-GT-10)); c.fillRect(lx,ly,6+(i%3)*3,3); }
   });
   return [L1, L2, L3, L4];
@@ -2058,7 +2177,7 @@ function buildBg(g){
 function drawBgLayer(L){ ctx.drawImage(L.c, 0, L.oy, W, L.h); }
 function drawBackground(){
   const g = clamp((G.aq-AQ_START)/(100-AQ_START), 0, 1), t = G.frame;
-  const key = Math.round(g*200) + '|' + RS;
+  const TH = theme(), key = Math.round(g*200) + '|' + RS + '|' + THEMES.indexOf(TH);
   if(key !== BGK || !BGL){ BGK = key; BGL = buildBg(g); }
   drawBgLayer(BGL[0]);
   if(g>0.25){
@@ -2072,9 +2191,9 @@ function drawBackground(){
   }
   drawBgLayer(BGL[1]);
   const smoke = 1-g;
-  if(smoke>0.05) for(const st of SKY.stacks) for(let k=0;k<7;k++){
+  if(smoke>0.05) for(const st of TH.stacks) for(let k=0;k<7;k++){
     const ph = ((t*0.6 + k*30 + st.x) % 210) / 210;
-    ctx.fillStyle = `rgba(60,56,50,${0.55*smoke*(1-ph)})`;
+    ctx.fillStyle = `rgba(${TH.smoke.join(',')},${0.55*smoke*(1-ph)})`;
     ctx.beginPath(); ctx.arc(st.x + ph*90 + Math.sin(ph*6+k)*8, GT-30-st.h - ph*140, 10+ph*34, 0, 7); ctx.fill();
   }
   drawBgLayer(BGL[2]);
@@ -2839,7 +2958,7 @@ const TIPS = [
 ];
 const COOP_TIPS = [
   'Revive a downed teammate within 20 s by standing next to them',
-  'Warrior · Healer · Mage · Controller — each class once  ·  3 levels, a boss at the end of each',
+  'Warrior · Healer · Mage · Controller — each class once  ·  3 themed levels of 7 waves',
   'Gamepads: press any button to join as P3 / P4',
 ];
 function drawSoloTable(x, y, w, notes){
@@ -2897,7 +3016,7 @@ function drawTitle(){
     const host = sel===2;
     txt(host ? 'HOST A ROOM' : 'JOIN A ROOM', ix, py+28, 12, 900, UI.green);
     const steps = host
-      ? ['Press Enter to get a 4-letter room code.', 'Friends open this same page, pick JOIN ONLINE and type it.', 'Everyone picks a class: Warrior, Healer, Mage, Controller.', '3 short levels, each ending in a boss. Pick one with W / S.']
+      ? ['Press Enter to get a 4-letter room code.', 'Friends open this same page, pick JOIN ONLINE and type it.', 'Everyone picks a class: Warrior, Healer, Mage, Controller.', '3 themed levels: 6 waves and a boss each. Pick with W / S.']
       : ['Ask the host for their 4-letter room code.', 'Press Enter, type the code, press Enter again.', 'Play with the solo keys or a gamepad.', 'The host runs the match; you see it live.'];
     steps.forEach((s,i) => {
       const yy = py + 62 + i*40;
