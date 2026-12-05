@@ -23,10 +23,18 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const W = 960, H = 540, GT = 335, GB = 505;
 let RS = 1;   // backing-store pixels per game pixel: keeps the canvas sharp on big and hi-DPI screens
+let RSCAP = 3; // lowered step by step only if this computer cannot hold ~60 fps at full sharpness
+const FRT = [];
+function watchFps(dt){
+  if(document.hidden || dt > 250) return;
+  FRT.push(dt); if(FRT.length < 120) return;
+  const avg = FRT.reduce((a,b) => a+b, 0) / FRT.length; FRT.length = 0;
+  if(avg > 21 && RS > 1.3){ RSCAP = Math.max(1.25, RS*0.8); fit(); }
+}
 function fit(){
   const s = Math.min(innerWidth / W, innerHeight / H);
   cv.style.width = W*s+'px'; cv.style.height = H*s+'px';
-  const k = Math.max(1, Math.min(3, s*(window.devicePixelRatio||1)));
+  const k = Math.max(1, Math.min(RSCAP, s*(window.devicePixelRatio||1)));
   const w = Math.round(W*k), h = Math.round(H*k);
   if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
   RS = w / W;
@@ -256,15 +264,38 @@ const MULTI_HINTS = [
   'Freeze or root a crowd, then hit it with everything.',
   'Monsters get stronger every wave. Spend upgrades wisely.',
 ];
-// Multiplayer: 10 random waves, a boss at 5 and a tougher boss at 10.
-function genWaves(){
-  const names = shuffle(WAVE_NAMES), out = [];
-  for(let i=0;i<10;i++){
-    if(i===4 || i===9){
-      const esc = [];
-      for(let k=0;k<(i===9?6:3);k++) esc.push(pick(i===9 ? ['brute','bot','blob','drone'] : ['gob','blob','drone']));
-      out.push({name: i===9 ? 'The Mega Golem' : 'The Landfill Golem', spawns:['golem'].concat(esc), max: i===9 ? 4 : 3, boss:true, final:i===9, props:3,
-        hint: i===9 ? 'Final fight. It hits harder and calls for help. Use everything!' : 'Break its armor with hold-K smashes, thrown junk and passing trucks.'});
+// Multiplayer: 3 short levels. Each is 2 waves and a boss; d is the difficulty step of a wave.
+const LEVELS = [
+  {name:'Litter Town',    sub:'2 waves + the Landfill Golem',      d:[0,1], boss:2},
+  {name:'Rush Hour',      sub:'2 waves + an angrier Landfill Golem', d:[3,4], boss:5},
+  {name:'Smokestack Row', sub:'2 waves + the Mega Golem',          d:[6,7], boss:9, mega:true},
+];
+let LEVEL = 0, LV_DONE = 0;
+try { LV_DONE = clamp(parseInt(localStorage.getItem('ssm-lv-done')||'0',10)||0, 0, LEVELS.length); } catch(err){}
+function levelCleared(){
+  if(LEVEL+1 > LV_DONE){ LV_DONE = LEVEL+1; try { localStorage.setItem('ssm-lv-done', String(LV_DONE)); } catch(err){} }
+}
+function levelInput(M){
+  if(NET.role==='guest') return;
+  if(M.mup || M.mdown){ LEVEL = (LEVEL + (M.mdown ? 1 : -1) + LEVELS.length) % LEVELS.length; G.level = LEVEL; sfx('swing'); }
+}
+function drawLevelPick(x, y, canPick){
+  const lv = clamp(G.level|0, 0, LEVELS.length-1), L = LEVELS[lv];
+  panel(x, y, 236, 66);
+  txt(`LEVEL ${lv+1} / ${LEVELS.length}`, x+14, y+20, 12, 900, UI.green);
+  if(lv < LV_DONE) txt('✓ CLEARED', x+222, y+20, 11, 900, '#7be07f', 'right');
+  txt(L.name, x+14, y+40, 16, 900, '#fff');
+  txt(canPick ? 'W / S or ↑ / ↓ change level' : L.sub, x+14, y+57, 11, 600, UI.mute);
+}
+const dIdx = () => { const w = G && G.waves && G.waves[G.wave]; return w && w.d!==undefined ? w.d : Math.max(0, G ? G.wave : 0); };
+function genWaves(lv){
+  const LV = LEVELS[clamp(lv|0, 0, LEVELS.length-1)], names = shuffle(WAVE_NAMES), out = [];
+  for(const i of LV.d.concat([LV.boss])){
+    if(i===LV.boss){
+      const esc = [], big = LV.mega || i>=5;
+      for(let k=0;k<(LV.mega?6:big?4:3);k++) esc.push(pick(big ? ['brute','bot','blob','drone'] : ['gob','blob','drone']));
+      out.push({name: LV.mega ? 'The Mega Golem' : 'The Landfill Golem', spawns:['golem'].concat(esc), max: LV.mega ? 4 : 3, boss:true, final:!!LV.mega, props:3, d:i,
+        hint: LV.mega ? 'Final fight. It hits harder and calls for help. Use everything!' : 'Break its armor with hold-K smashes, thrown junk and passing trucks.'});
       continue;
     }
     const pool = ['gob','gob','blob','drone'];
@@ -273,7 +304,7 @@ function genWaves(){
     if(i>=5) pool.push('brute','bot','blob');
     const n = 7 + i*2 + Math.floor(Math.random()*4), spawns = [];
     for(let k=0;k<n;k++) spawns.push(pick(pool));
-    out.push({name:names[out.length % names.length], spawns, max: 3 + Math.floor(i/2), props:2, hint: pick(MULTI_HINTS)});
+    out.push({name:names[out.length % names.length], spawns, max: 3 + Math.floor(i/2), props:2, hint: pick(MULTI_HINTS), d:i});
   }
   return out;
 }
@@ -371,10 +402,10 @@ function newGame(state='play', keepPlayers){
     aq:AQ_START, score:0, combo:0, comboT:0, comboPop:0, maxCombo:0, hitstop:0, shake:0, flash:0, hurtFlash:0,
     slow:0, kills:0, dodges:0, counters:0, splats:0, throws:0, recycled:0, truckHits:0, teamUps:0, revives:0, tokens:0, time:0, overT:0, winT:0, co2:0, boss:null, addT:0,
     captured:{CO2:0,CH4:0,NO2:0}, escaped:0, uid:0,
-    truck:null, truckT:420, perks:[], perkChoices:[], perkSel:1, menuSel:0, fx:[], fxSeq:0, zones:[], bhz:[], energy:[], killE:0, waves:null, aqPer:AQ_PER, pickT:0};
+    truck:null, truckT:420, level:-1, bombT:360, perks:[], perkChoices:[], perkSel:1, menuSel:0, fx:[], fxSeq:0, zones:[], bhz:[], energy:[], killE:0, waves:null, aqPer:AQ_PER, pickT:0};
   for(const p of G.players) p.uid = ++G.uid;
   if(multi && state!=='title'){
-    G.waves = genWaves();
+    G.waves = genWaves(LEVEL); G.level = LEVEL;
     const n = players.length;
     const tot = G.waves.filter(w => !w.boss).reduce((s,w) => s + w.spawns.length + Math.round(w.spawns.length*0.3*(n-1)), 0);
     G.aqPer = 70 / Math.max(1, tot);
@@ -407,7 +438,7 @@ function startWave(i){
   G.queue = w.spawns.slice(); G.waveMax = w.max + (w.boss ? 0 : n-1); G.spawnT = 90;
   if(!w.boss && n>1){ const ex = multi ? Math.round(w.spawns.length*0.3*(n-1)) : n-1; for(let k=0;k<ex;k++) G.queue.push(pick(w.spawns)); }
   if(multi) G.queue = G.queue.slice(0,1).concat(shuffle(G.queue.slice(1)));   // a boss stays first in line
-  setBanner(w.boss ? 'BOSS' : `WAVE ${i+1}`, w.name, w.hint, 190);
+  setBanner(w.boss ? 'BOSS' : `WAVE ${i+1}`, multi ? `Level ${G.level+1} · ${w.name}` : w.name, w.hint, 190);
   const up = hasPerk('upcycle');
   for(let k=0;k<w.props+(up?2:0) && G.props.length<(up?8:5);k++) spawnProp(pick(['can','can','tire']), rand(120, W-120), rand(GT+30, GB-20));
   for(const p of G.players) p.swUsed = false;
@@ -552,13 +583,14 @@ function updateProps(){
 /* ---------------- TRAFFIC ---------------- */
 function updateTruck(){
   const T = G.truck;
+  const tk = Math.min(3, 1 + G.time/3600*0.35);   // +35% every minute, up to ×3
   if(!T){
     if(G.wave<1 || G.between>0 || !anyAlive() || !(G.queue.length || G.enemies.length)) return;
     if(--G.truckT > 0) return;
     const dir = Math.random()<0.5 ? 1 : -1;
     const lane = Math.random()<0.6 ? clamp(pick(alivePlayers()).y, GT+30, GB-18) : rand(GT+30, GB-18);
     G.truck = {state:'warn', t:0, y:lane, dir, x:dir>0?-230:W+230, hit:new Set(), electric:G.aq>=60 || hasPerk('ev')};
-    sfx('horn'); return;
+    sfx('horn'); if(tk >= 1.3) popText(dir>0 ? 120 : W-120, lane-120, `TRUCK ×${tk.toFixed(1)} DAMAGE`, '#ffb36b', 16, 70); return;
   }
   T.t++;
   if(T.state==='warn'){ if(T.t%24===0) sfx('horn'); if(T.t>=96){ T.state='drive'; T.t=0; sfx('truck'); } return; }
@@ -572,14 +604,14 @@ function updateTruck(){
     if(Math.abs(e.y-T.y)<32 && e.z<60 && Math.abs(e.x-T.x)<95){
       T.hit.add(e); G.truckHits++;
       popText(e.x, e.y-e.z-e.T.h-20, 'TRAFFIC JAM!', '#ffb36b', 22, 45);
-      hitEnemy(e, {dmg:(e.T.boss?30:24)*(hasPerk('ev')?1.5:1), knockdown:true, kb:18, hs:6, shake:10, unblock:true, noMeter:true, by:null}, T.dir);
+      hitEnemy(e, {dmg:(e.T.boss?30:24)*tk*(hasPerk('ev')?1.5:1), knockdown:true, kb:18, hs:6, shake:10, unblock:true, noMeter:true, by:null}, T.dir);
     }
   }
-  for(const p of G.players) if(!T.hit.has(p) && Math.abs(p.y-T.y)<32 && p.z<45 && Math.abs(p.x-T.x)<95){ T.hit.add(p); hurtPlayer(p, 16, T.dir, true); }
+  for(const p of G.players) if(!T.hit.has(p) && Math.abs(p.y-T.y)<32 && p.z<45 && Math.abs(p.x-T.x)<95){ T.hit.add(p); hurtPlayer(p, 16*tk, T.dir, true); }
   for(const pr of G.props){
     if(!pr.carried && Math.abs(pr.y-T.y)<32 && Math.abs(pr.x-T.x)<95 && !pr.flying){ pr.vx = T.dir*14; pr.vz = 6; pr.flying = true; pr.bowled = new Set(); }
   }
-  if((T.dir>0 && T.x>W+240) || (T.dir<0 && T.x<-240)){ G.truck = null; G.truckT = rand(780, 1150); }
+  if((T.dir>0 && T.x>W+240) || (T.dir<0 && T.x<-240)){ G.truck = null; G.truckT = rand(780, 1150) / Math.min(1.6, tk); }
 }
 
 /* ---------------- ENEMIES ---------------- */
@@ -592,10 +624,10 @@ function mkEnemy(type, side){
 }
 function spawn(type, add=false){
   const e = mkEnemy(type); e.isAdd = add; G.enemies.push(e);
-  const n = nP(), wv = Math.max(0, G.wave);
+  const n = nP(), wv = dIdx();
   let k = 1 + 0.5*(n-1);   // co-op: tougher monsters
   if(G.waves){
-    k *= 1 + 0.06*wv;      // and they keep getting tougher every wave
+    k *= 1.1 + 0.07*wv;    // and they keep getting tougher every wave
     if(e.T.boss) k *= G.waves[G.wave] && G.waves[G.wave].final ? 1.5 : 0.75;
     else if(Math.random() < 0.04 + 0.035*wv){ e.elite = true; k *= 1.7; e.dmgK = 1.3; }
   }
@@ -605,8 +637,8 @@ function spawn(type, add=false){
 }
 function releaseToken(e){ if(e.token){ e.token = false; G.tokens = Math.max(0, G.tokens-1); } }
 // how many monsters may attack at once; the squad faces more of them every wave
-function tokCap(b){ return b + (G.waves ? nP()-1 + Math.floor(Math.max(0,G.wave)/3) : 0); }
-function eDmg(e, base){ let k = e.dmgK || 1; if(G.waves) k *= 1 + 0.15*(nP()-1) + 0.07*Math.max(0,G.wave); return base*k; }
+function tokCap(b){ return b + (G.waves ? nP()-1 + Math.floor((dIdx()+2)/3) : 0); }
+function eDmg(e, base){ let k = e.dmgK || 1; if(G.waves) k *= 1.15 + 0.15*(nP()-1) + 0.09*dIdx(); return base*k; }
 function startWindup(e, move){
   e.state = 'windup'; e.t = 0; e.move = move || null;
   if(!e.token){ e.token = true; G.tokens++; }
@@ -698,7 +730,7 @@ function poof(e){
   const n = e.T.boss ? 6 : 1;
   for(let i=0;i<n;i++) G.saplings.push({x:clamp(e.x+(n>1?rand(-220,220):rand(-15,15)),20,W-20), y:GT-8-rand(0,10), s:0, hue:rand(0,1), sway:rand(0,6)});
   G.co2 += e.T.hp*0.04;
-  if(e.T.boss){ if(!G.waves || (G.waves[G.wave] && G.waves[G.wave].final)) G.aq = 100; else G.aq = Math.min(100, G.aq + 12); }
+  if(e.T.boss){ if(!G.waves || G.wave >= G.waves.length-1) G.aq = 100; else G.aq = Math.min(100, G.aq + 12); }
   if(e.T.boss) addEnergy(4);
   else if(!e.isAdd && ++G.killE % 6 === 0) addEnergy(1);
   if(!e.T.boss && !e.isAdd){ const ap = G.aqPer || AQ_PER; G.aq = Math.min(100, G.aq + ap); popText(e.x, e.y-60, `+${ap.toFixed(1)}% AIR`, '#7dff9b', 18); }
@@ -771,7 +803,7 @@ function fireSmog(e){
 }
 // Boss moveset. Landfill Golem (wave 5): sweep, slam, trash rain, toxic spew (+ quake when enraged).
 // Mega Golem (wave 10): all of that from the start, plus bulldoze charges and backup calls when enraged.
-const BMV = ['', 'sweep', 'slam', 'rain', 'spew', 'quake', 'charge', 'summon'], BHK = ['rain','quake'];
+const BMV = ['', 'sweep', 'slam', 'rain', 'spew', 'quake', 'charge', 'summon'], BHK = ['rain','quake','bomb'];
 const BOSS_WIND = {slam:48, sweep:34, rain:40, spew:36, quake:52, charge:58, summon:44};
 function bossPickMove(e){
   let opts = ['slam','rain','spew'];
@@ -824,6 +856,11 @@ function updateHazards(){
       for(let i=0;i<10;i++) G.parts.push({type:'spark',x:h.x,y:h.y-10,vx:rand(-6,6),vy:rand(-7,-2),life:rand(14,24),max:24,color:pick(['#7a6a55','#9aa3ad','#5a4a38']),w:4});
       for(const q of G.players) if(q.hp>0 && ((q.x-h.x)/h.r)**2 + ((q.y-h.y)/(h.r*0.42))**2 < 1) hurtPlayer(q, eDmg(G.boss||{}, 14), Math.sign(q.x-h.x)||1, true);
     }
+    if(h.k==='bomb' && h.t===40){
+      G.shake = Math.max(G.shake, 5); sfx('hit'); smogPuff(h.x, h.y-10, 8);
+      for(let i=0;i<12;i++) G.parts.push({type:'spark',x:h.x,y:h.y-8,vx:rand(-6,6),vy:rand(-6,-1),life:rand(12,22),max:22,color:pick(['#b9e05a','#7a8a3a','#e6f07a']),w:4});
+      for(const q of G.players) if(q.hp>0 && q.z<30 && ((q.x-h.x)/h.r)**2 + ((q.y-h.y)/(h.r*0.42))**2 < 1) hurtPlayer(q, h.dmg||12, Math.sign(q.x-h.x)||1, true);
+    }
     if(h.k==='quake'){
       h.r = h.t*9.5;
       for(const q of G.players){
@@ -862,6 +899,21 @@ function drawHazards(top){
         ctx.restore();
       }
       if(!top && h.t>=44){ const f = (h.t-44)/14; ctx.strokeStyle = `rgba(160,140,110,${1-f})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r*(0.6+f*0.6), h.r*0.42*(0.6+f*0.6), 0, 0, 7); ctx.stroke(); }
+    } else if(h.k==='bomb'){
+      if(!top && h.t<42){
+        const g = Math.min(1, h.t/18), pulse = 0.5 + 0.5*Math.sin(h.t*0.6);
+        ctx.fillStyle = `rgba(190,230,60,${0.1+0.14*g})`; ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r*g, h.r*0.42*g, 0, 0, 7); ctx.fill();
+        ctx.strokeStyle = `rgba(230,${200+55*pulse|0},70,0.95)`; ctx.lineWidth = 2.5; ctx.stroke();
+      }
+      if(top && h.t<40 && h.sx!==undefined){
+        const f = h.t/40, x = lerp(h.sx, h.x, f), y = lerp(h.sy, h.y-16, f) - Math.sin(f*Math.PI)*140;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(h.t*0.3);
+        ctx.fillStyle = '#4a5a2a'; ctx.beginPath(); ctx.ellipse(0, 0, 11, 9, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#c8e05a'; ctx.fillRect(-3, -13, 6, 5);
+        ctx.fillStyle = 'rgba(200,240,90,0.55)'; ctx.beginPath(); ctx.arc(0, 0, 4, 0, 7); ctx.fill();
+        ctx.restore();
+      }
+      if(!top && h.t>=40){ const f = (h.t-40)/14; ctx.strokeStyle = `rgba(170,200,80,${1-f})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r*(0.6+f*0.6), h.r*0.42*(0.6+f*0.6), 0, 0, 7); ctx.stroke(); }
     } else if(h.k==='quake' && !top){
       const r = h.r, a = Math.max(0, 1 - h.t/h.life);
       ctx.strokeStyle = `rgba(120,90,60,${a})`; ctx.lineWidth = 10; ctx.beginPath(); ctx.ellipse(h.x, h.y, r, r*0.42, 0, 0, 7); ctx.stroke();
@@ -1528,7 +1580,7 @@ function updatePlayer(p){
   // classes without heals slowly patch themselves up (faster after 4 s without being hit)
   if(p.hp>0 && p.cls!=='healer' && p.hp<p.maxHp && p.state!=='down'){
     const calm = G.frame-(p.hurtF||-9999) > 240;
-    p.hp = Math.min(p.maxHp, p.hp + (calm ? 2.4 : 0.6)/60);
+    p.hp = Math.min(p.maxHp, p.hp + (calm ? 1.6 : 0.35)/60);
     if(calm && (G.frame+p.idx*11)%36===0) G.parts.push({type:'spark',x:p.x+rand(-16,16),y:p.y-p.z-rand(20,70),vx:0,vy:-1.3,life:22,max:22,color:'#7dff9b',w:3});
   }
   if(p.guard>0) p.guard--;
@@ -1801,14 +1853,14 @@ function simStep(M){
   if(G.state==='lobby'){
     G.frame++;
     if(M.pause){ toTitle(); return; }
-    gatherInputs(); classPickInput();
+    gatherInputs(); classPickInput(); levelInput(M);
     if(M.start){ const keep = G.players; newGame('play', keep); }
     return;
   }
   if(G.state==='classpick'){
     G.frame++;
     if(M.pause){ toTitle(); return; }
-    padDropIn(); gatherInputs(); classPickInput();
+    padDropIn(); gatherInputs(); classPickInput(); levelInput(M);
     const all = G.players.every(p => p.locked);
     if(all) G.pickT++; else G.pickT = 0;
     if(M.start || G.pickT > 40) newGame('play', G.players);
@@ -1816,7 +1868,11 @@ function simStep(M){
   }
   if(G.state==='over' || G.state==='win'){
     G.frame++;
-    if(M.start) newGame('play', MODE!=='solo' ? G.players : null);
+    if(G.state==='win' && G.level>=0 && !G.lvSaved){ G.lvSaved = true; levelCleared(); }
+    if(M.start){
+      if(G.state==='win' && G.level>=0 && LEVEL < LEVELS.length-1) LEVEL++;
+      newGame('play', MODE!=='solo' ? G.players : null);
+    }
     else if(M.pause) toTitle();
     updateParts();
     return;
@@ -1880,7 +1936,7 @@ function simStep(M){
   } else if(anyAlive()){
     if(G.queue.length){
       if(G.spawnT>0) G.spawnT--;
-      else if(alive < G.waveMax){ spawn(G.queue.shift()); G.spawnT = G.waves ? Math.max(24, 52 - G.wave*3) : 55; }
+      else if(alive < G.waveMax){ spawn(G.queue.shift()); G.spawnT = G.waves ? Math.max(22, 48 - dIdx()*3) : 55; }
     } else if(alive===0){
       if(G.wave >= waveList().length-1){ if(!G.winT) G.winT = 150; }
       else {
@@ -1890,6 +1946,20 @@ function simStep(M){
         setBanner('WAVE CLEAR', `+${heal} HP · Air quality ${Math.round(G.aq)}%`, 'ECO FACT: ' + FACTS[G.wave % FACTS.length], 200);
         for(const p of G.players){ if(p.hp<=0) revivePlayer(p, 30); p.hp = Math.min(p.maxHp, p.hp+heal); }
         sfx('pickup');
+      }
+    }
+    if(G.wave>=1 || G.waves){
+      if(--G.bombT <= 0){
+        const n = nP(), d = dIdx();
+        G.bombT = G.waves ? Math.max(110, 300 - d*22 - (n-1)*25) : 420;
+        const throwers = G.enemies.filter(e => !e.dead && !e.T.boss && e.state==='move' && e.x>20 && e.x<W-20);
+        const shots = G.waves ? 1 + (d>=4 ? 1 : 0) + (n>=3 ? 1 : 0) : 1;
+        for(let k=0;k<shots && throwers.length;k++){
+          const e = throwers.splice(Math.floor(Math.random()*throwers.length), 1)[0], q = pick(alivePlayers()); if(!q) break;
+          const tx = clamp(q.x + q.vx*24 + rand(-30,30), 40, W-40), ty = clamp(q.y + q.vy*24 + rand(-14,14), GT+10, GB);
+          G.bhz.push({k:'bomb', x:tx, y:ty, t:-k*10, life:54, r:G.waves ? 66 + d*2 : 58, dmg:eDmg(e, 11), sx:e.x, sy:e.y-e.z-e.T.h*0.6});
+          e.face = tx>e.x ? 1 : -1; e.squash = 8;
+        }
       }
     }
     if(G.boss && !G.boss.dead && G.boss.hp < G.boss.maxHp*0.6){
@@ -2665,11 +2735,11 @@ function drawHUD(){
     ctx.fillText(`Captured  CO₂ ${c.CO2} · CH₄ ${c.CH4} · NO₂ ${c.NO2}    Escaped ${G.escaped}`, 20, 146);
     if(G.perks.length){ ctx.fillStyle='#ffe9a8'; ctx.fillText('Upgrades: ' + G.perks.map(id => PERKS.find(q=>q.id===id).name).join(' · '), 20, 162); }
     ctx.textAlign='right'; ctx.font='900 20px system-ui'; ctx.fillStyle='#fff'; ctx.fillText(G.score.toLocaleString(), W-20, 30);
-    ctx.font='700 12px system-ui'; ctx.fillStyle='#cfe'; ctx.fillText(`WAVE ${Math.max(1,G.wave+1)}/${waveTotal()} · ${waveName(G.wave)}`, W-20, 48);
+    ctx.font='700 12px system-ui'; ctx.fillStyle='#cfe'; ctx.fillText(`${G.level>=0 ? 'LEVEL '+(G.level+1)+' · ' : ''}WAVE ${Math.max(1,G.wave+1)}/${waveTotal()} · ${waveName(G.wave)}`, W-20, 48);
   } else {
     G.players.forEach((p,i) => drawPanel(p, i%2===0 ? 20 : W-230, 12 + Math.floor(i/2)*84));
     ctx.textAlign='center'; ctx.font='900 15px system-ui'; ctx.fillStyle='#fff';
-    ctx.fillText(`${G.score.toLocaleString()}   ·   WAVE ${Math.max(1,G.wave+1)}/${waveTotal()} ${waveName(G.wave)}`, W/2, 76);
+    ctx.fillText(`${G.score.toLocaleString()}   ·   ${G.level>=0 ? 'LEVEL '+(G.level+1)+' · ' : ''}WAVE ${Math.max(1,G.wave+1)}/${waveTotal()} ${waveName(G.wave)}`, W/2, 76);
     ctx.font='600 11px system-ui'; ctx.fillStyle='rgba(255,255,255,0.85)';
     ctx.fillText(`Captured CO₂ ${c.CO2} · CH₄ ${c.CH4} · NO₂ ${c.NO2} · Escaped ${G.escaped}`, W/2, 92);
     if(G.perks.length){ ctx.textAlign='left'; ctx.fillStyle='#ffe9a8'; ctx.fillText('Team upgrades: ' + G.perks.map(id => PERKS.find(q=>q.id===id).name).join(' · '), 12, H-8); }
@@ -2768,7 +2838,7 @@ const TIPS = [
 ];
 const COOP_TIPS = [
   'Revive a downed teammate within 20 s by standing next to them',
-  'Warrior · Healer · Mage · Controller — each class once  ·  10 waves, 2 bosses',
+  'Warrior · Healer · Mage · Controller — each class once  ·  3 levels, a boss at the end of each',
   'Gamepads: press any button to join as P3 / P4',
 ];
 function drawSoloTable(x, y, w, notes){
@@ -2826,7 +2896,7 @@ function drawTitle(){
     const host = sel===2;
     txt(host ? 'HOST A ROOM' : 'JOIN A ROOM', ix, py+28, 12, 900, UI.green);
     const steps = host
-      ? ['Press Enter to get a 4-letter room code.', 'Friends open this same page, pick JOIN ONLINE and type it.', 'Everyone picks a class: Warrior, Healer, Mage, Controller.', '10 random waves and 2 bosses. Monsters scale with the squad.']
+      ? ['Press Enter to get a 4-letter room code.', 'Friends open this same page, pick JOIN ONLINE and type it.', 'Everyone picks a class: Warrior, Healer, Mage, Controller.', '3 short levels, each ending in a boss. Pick one with W / S.']
       : ['Ask the host for their 4-letter room code.', 'Press Enter, type the code, press Enter again.', 'Play with the solo keys or a gamepad.', 'The host runs the match; you see it live.'];
     steps.forEach((s,i) => {
       const yy = py + 62 + i*40;
@@ -3004,6 +3074,7 @@ function drawClassPick(){
   dim(0.72);
   txt('CHOOSE YOUR CLASS', W/2, 58, 34, 900, UI.green, 'center');
   txt('Each class can be picked once. Every class has its own skills and ultimate.', W/2, 84, 14, 600, UI.mute, 'center');
+  if(G.level>=0){ G.level = LEVEL; drawLevelPick(W-250, 10, true); }
   drawClassCards(102, 280);
   G.players.forEach((p,i) => {
     const k = PICK_KEYS[p.keys] || PICK_KEYS.solo, x = i%2===0 ? W/2-20 : W/2+20, y = 410 + Math.floor(i/2)*24;
@@ -3024,6 +3095,7 @@ function drawLobby(){
     txt(ch, x+25, 61, 36, 900, '#fff', 'center');
   });
   txt('CHOOSE YOUR CLASS', W/2, 106, 15, 900, UI.green, 'center');
+  if(G.level>=0) drawLevelPick(W-250, 12, !guest);
   drawClassCards(116, 280);
   const lines = guest
     ? ['A / D (or ← / →) choose a class  ·  J lock in  ·  K change', 'Waiting for the host to start the match…']
@@ -3078,8 +3150,9 @@ function drawResults(){
   const win = G.state==='win', team = nP()>1;
   dim(0.6);
   ctx.fillStyle = win ? 'rgba(40,140,80,0.18)' : 'rgba(140,40,30,0.2)'; ctx.fillRect(0,0,W,H);
-  txt(win ? 'CITY RESTORED!' : 'THE SMOG WINS…', W/2, 70, 46, 900, win ? UI.green : '#ff7a6a', 'center');
-  txt(win ? 'The skies are clear. The Landfill Golem is compost.' : (team ? 'The whole squad is down. Regroup, Rangers.' : 'The city chokes another day. Get back up, Ranger.'), W/2, 98, 15, 600, '#fff', 'center');
+  const lvl = G.level>=0, more = lvl && G.level < LEVELS.length-1;
+  txt(win ? (more ? `LEVEL ${G.level+1} CLEAR!` : 'CITY RESTORED!') : 'THE SMOG WINS…', W/2, 70, 46, 900, win ? UI.green : '#ff7a6a', 'center');
+  txt(win ? (more ? `Next up: Level ${G.level+2} · ${LEVELS[G.level+1].name}` : 'The skies are clear. The Golem is compost.') : (team ? 'The whole squad is down. Regroup, Rangers.' : 'The city chokes another day. Get back up, Ranger.'), W/2, 98, 15, 600, '#fff', 'center');
   const secs = Math.floor(G.time/60), c = G.captured, cap = c.CO2+c.CH4+c.NO2;
   // big headline numbers
   const big = [['SCORE', G.score.toLocaleString(), UI.gold], ['AIR QUALITY', Math.round(G.aq)+'%', UI.green], ['TREES', String(G.saplings.length), '#7be07f'], ['MAX COMBO', `${G.maxCombo} ${rankOf(G.maxCombo)[1]}`, rankOf(G.maxCombo)[2]]];
@@ -3104,7 +3177,7 @@ function drawResults(){
   });
   ctx.fillStyle='rgba(255,255,255,0.1)'; ctx.fillRect(W/2, py+12, 1, rows*rh-8);
   if(NET.role==='guest') txt('Waiting for the host to play again…', W/2, 470, 15, 700, '#ffe9a8', 'center');
-  hints(NET.role==='guest' ? [[['Esc'],'leave room']] : [[['Enter'],'play again'], [['Esc'],'title screen']]);
+  hints(NET.role==='guest' ? [[['Esc'],'leave room']] : [[['Enter'], win && more ? 'next level' : lvl ? 'retry level' : 'play again'], [['Esc'],'title screen']]);
 }
 function drawOverlay(){
   if(G.state==='title') drawTitle();
@@ -3377,7 +3450,9 @@ function relayRoom(){
         myPres = Object.assign({}, myPres, patch);
         for(const k in patch) if(patch[k] === null) delete myPres[k];
         setPeer(me, myPres); refresh();
-        sendPres();
+        const msg = Object.assign({}, myPres);
+        for(const k of ['tr','en','k']) if(!(k in patch)) delete msg[k];
+        sendRaw(JSON.stringify({t:'p', p:msg}));
       },
       onPeers: fn => { listeners.push(fn); setTimeout(() => { refresh(); fn({peers:list, joined:list, left:[], updated:[]}); }, 0); return () => { const i = listeners.indexOf(fn); if(i>=0) listeners.splice(i,1); }; },
       peers: () => list,
@@ -3480,7 +3555,7 @@ function applyNetInput(d, pr, peer){
   d.runHold = clamp(num(pr.rh)|0, -1, 1);
 }
 function buildSnap(){
-  const s = {st:G.state, f:G.frame, w:G.wave, aq:R1(G.aq*10), sc:G.score, cb:G.combo, cT:G.comboT, cP:G.comboPop,
+  const s = {st:G.state, f:G.frame, w:G.wave, lv:G.level, aq:R1(G.aq*10), sc:G.score, cb:G.combo, cT:G.comboT, cP:G.comboPop,
     sh:R1(G.shake), fl:R1(G.flash*100), hf:G.hurtFlash, sl:G.slow,
     bn: G.banner>0 ? [G.banner, G.bannerMax, G.bannerText, G.bannerSub, G.bannerFact] : 0,
     cap:[G.captured.CO2, G.captured.CH4, G.captured.NO2], esc:G.escaped, co:R1(G.co2*10),
@@ -3498,7 +3573,7 @@ function buildSnap(){
     E: G.enemies.map(e => [e.id, ETK.indexOf(e.type), R1(e.x), R1(e.y), R1(e.z), e.face, EST.indexOf(e.state), e.t, e.flash, e.squash, e.walking?1:0, e.dead?1:0,
       R1(e.spin*100), R1(e.hp), e.maxHp, R1(e.shield), e.stagger, Math.max(0, BMV.indexOf(e.move||'')), e.rooted, R1(e.poise), R1(e.vx), e.elite?1:0, e.enraged?1:0, e.mega?1:0]),
     R: G.props.map(pr => [pr.id, PRK.indexOf(pr.kind), R1(pr.x), R1(pr.y), R1(pr.z), R1(pr.rot*100), pr.flying?1:0]),
-    H: G.bhz.map(h => [BHK.indexOf(h.k), R1(h.x), R1(h.y), h.t, h.life, R1(h.r)]),
+    H: G.bhz.map(h => h.sx===undefined ? [BHK.indexOf(h.k), R1(h.x), R1(h.y), h.t, h.life, R1(h.r)] : [BHK.indexOf(h.k), R1(h.x), R1(h.y), h.t, h.life, R1(h.r), R1(h.sx), R1(h.sy)]),
     Z: G.zones.map(z => [R1(z.x), R1(z.y), z.r, z.t, z.life, z.kind]),
     wn: waveName(G.wave), wx: waveName(G.wave+1), wt: waveTotal(),
     J: G.proj.map(pr => [Math.max(0, PJK.indexOf(pr.kind)), pr.owner==='enemy'?0:1, R1(pr.x), R1(pr.y), R1(pr.z), Math.round(pr.vx*10)/10, pr.r||13]),
@@ -3536,14 +3611,17 @@ function netHostTick(){
   if(!NET.room) return;
   NET.snapT++;
   if(NET.snapT % 30 === 0) hostPeers(NET.room.peers(), []);
-  if(NET.snapT % 3) return;
+  const now = performance.now();
+  if(now - (NET.sendT||0) < 31) return;
+  NET.sendT = now; NET.sends = (NET.sends||0) + 1;
+  const full = NET.sends % 90 === 0;   // every ~3 s, for anyone who just joined
   const patch = {s: buildSnap()};
-  if(G.saplings.length !== NET.sentTrees){
+  if(G.saplings.length !== NET.sentTrees || full){
     NET.sentTrees = G.saplings.length;
     patch.tr = G.saplings.slice(-36).map(t => [R1(t.x), R1(t.y), R1(t.hue*99)]);
   }
-  if((G.energy||[]).length !== NET.sentEn){ NET.sentEn = G.energy.length; patch.en = G.energy.map(o => [EK.indexOf(o.k), R1(o.x), R1(o.y)]); }
-  if(NET.snapT % 30 === 0) patch.k = [G.kills, G.dodges, G.counters, G.splats, G.throws, G.recycled, G.truckHits, G.teamUps, G.revives, G.time, G.maxCombo];
+  if((G.energy||[]).length !== NET.sentEn || full){ NET.sentEn = G.energy.length; patch.en = G.energy.map(o => [EK.indexOf(o.k), R1(o.x), R1(o.y)]); }
+  if(full || NET.sends % 15 === 0) patch.k = [G.kills, G.dodges, G.counters, G.splats, G.throws, G.recycled, G.truckHits, G.teamUps, G.revives, G.time, G.maxCombo];
   NET.room.presence(patch).then(() => { if(NET.pErr){ NET.pErr = ''; NET.status = ''; } }).catch(err => {
     const c = str(err && err.code, 30) || 'error';
     if(NET.pErr !== c){ NET.pErr = c; NET.status = 'Friends cannot receive the game (' + c + ').'; }
@@ -3600,7 +3678,7 @@ function applySnap(s){
   const st = str(s.st, 12);
   G.state = ['lobby','play','pause','perk','over','win'].includes(st) ? st : 'play';
   const prevWave = G.wave;
-  G.wave = num(s.w,-1)|0; G.aq = clamp(num(s.aq)/10, 0, 100); G.score = num(s.sc)|0;
+  G.wave = num(s.w,-1)|0; G.level = clamp(num(s.lv,-1)|0, -1, LEVELS.length-1); G.aq = clamp(num(s.aq)/10, 0, 100); G.score = num(s.sc)|0;
   G.combo = num(s.cb)|0; G.comboT = num(s.cT)|0; G.comboPop = Math.max(G.comboPop, num(s.cP)|0);
   G.shake = Math.max(G.shake, clamp(num(s.sh),0,40)); G.flash = Math.max(G.flash, clamp(num(s.fl)/100,0,1));
   G.hurtFlash = Math.max(G.hurtFlash, clamp(num(s.hf),0,12)|0); G.slow = clamp(num(s.sl),0,300)|0;
@@ -3625,7 +3703,7 @@ function applySnap(s){
     p.atk = ATK[str(a[15],3)] || null; if(p.state==='atk' && !p.atk) p.state = 'idle';
     p.cast = CST[num(a[16],-1)|0] || null; if(p.state==='cast' && !p.cast) p.state = 'idle';
     p.kneeT = num(a[17])|0; p.running = !!a[18];
-    p.vx = num(a[19])/10; p.vy = num(a[20])/10; p.vz = num(a[21])/10; p.revive = num(a[22]);
+    p.vx = num(a[19])/10; p.vy = num(a[20])/10; p.vz = num(a[21])/10; p.revive = num(a[22]); p.exF = 0;
     const cd = arr(a[23]); SKK.forEach((k,i) => { p.cds[k] = num(cd[i]); p.cdMax[k] = 99; });
     const kl = str(a[24], 5); p.keys = KEYLAB[kl] ? kl : 'solo';
     p.ultBeams = Array.isArray(a[25]) ? a[25].slice(0,14).map(v => num(v)) : null;
@@ -3645,7 +3723,7 @@ function applySnap(s){
     e.shield = num(a[15]); e.stagger = num(a[16])|0; e.move = BMV[num(a[17])|0] || null; e.rooted = num(a[18])|0;
     e.poise = num(a[19]); e.vx = num(a[20]); e.elite = !!a[21]; e.enraged = !!a[22]; e.mega = !!a[23];
   });
-  G.bhz = arr(s.H).slice(0,16).map(a => { a = arr(a); return {k:BHK[num(a[0])|0] || 'rain', x:num(a[1]), y:num(a[2]), t:num(a[3])|0, life:num(a[4])|0, r:num(a[5])}; });
+  G.bhz = arr(s.H).slice(0,16).map(a => { a = arr(a); return {k:BHK[num(a[0])|0] || 'rain', x:num(a[1]), y:num(a[2]), t:num(a[3])|0, life:num(a[4])|0, r:num(a[5]), sx:a[6]===undefined ? undefined : num(a[6]), sy:num(a[7])}; });
   G.zones = arr(s.Z).slice(0,12).map(a => { a = arr(a); return {x:num(a[0]), y:num(a[1]), r:clamp(num(a[2]),10,200), t:num(a[3])|0, life:num(a[4])|0, kind:num(a[5])|0}; });
   G.netWN = str(s.wn, 40); G.netWX = str(s.wx, 40); G.netWT = clamp(num(s.wt)|0, 0, 30);
   const bid = num(s.b)|0; G.boss = bid ? G.enemies.find(e => e.id===bid) || null : null;
@@ -3729,7 +3807,10 @@ function guestStep(M){
   const sm = (o, k) => { if(o.nx===undefined) return; o.x += (o.nx-o.x)*k; o.y += (o.ny-o.y)*k; if(o.nz!==undefined) o.z += (o.nz-o.z)*k; };
   for(const p of G.players){
     const ox = p.x, oy = p.y;
-    sm(p, 0.4); p.t++; p.anim++;
+    // keep moving the way the host last saw us until the next snapshot lands
+    if(p.nx!==undefined && (p.exF|0) < 3 && p.state!=='ult'){ p.nx = clamp(p.nx + p.vx, 0, W); p.ny = clamp(p.ny + p.vy, GT, GB); p.exF = (p.exF|0) + 1; }
+    if(p.nx!==undefined && Math.hypot(p.nx-p.x, p.ny-p.y) > 160){ p.x = p.nx; p.y = p.ny; }
+    sm(p, 0.5); p.t++; p.anim++;
     const spd = Math.hypot(p.x-ox, p.y-oy);
     if(p.state==='walk' || p.state==='carry') p.cyc += Math.max(spd, Math.hypot(p.vx,p.vy))*0.075;
     if(p.inv>0) p.inv--;
@@ -3757,6 +3838,7 @@ let last = performance.now(), acc = 0;
 const STEP = 1000/60;
 let lastRaf = performance.now();
 function loop(now){
+  watchFps(now - lastRaf);
   lastRaf = performance.now();
   acc += Math.min(100, now-last); last = now;
   while(acc >= STEP){ step(); acc -= STEP; }

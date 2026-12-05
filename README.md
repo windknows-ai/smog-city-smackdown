@@ -8,7 +8,8 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
 - **Solo:** 5 handcrafted waves.
 - **Local co-op (2–4 players):** one keyboard plus gamepads.
 - **Online co-op:** room codes, played through a small WebSocket relay.
-- **Co-op length:** 10 random waves with two bosses. The Landfill Golem comes at wave 5 and the Mega Golem at wave 10. Both get an enraged phase with trash rain, toxic spew, ground quakes, bulldozer charges and backup calls.
+- **Co-op levels:** 3 short levels you pick in the lobby (W / S). Each level is 2 waves and a boss: Litter Town (Landfill Golem), Rush Hour (an angrier Golem) and Smokestack Row (the Mega Golem). Bosses use trash rain, toxic spew, ground quakes, bulldozer charges and backup calls.
+- **Danger on the street:** regular monsters lob smog bombs with a warning circle, and passing trucks hit harder the longer a level runs.
 - **Four classes, each can be picked once.** These are parody characters:
 
   | Class | Character | Weapon | Skills |
