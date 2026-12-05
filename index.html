@@ -23,13 +23,14 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const W = 960, H = 540, GT = 335, GB = 505;
 let RS = 1;   // backing-store pixels per game pixel: keeps the canvas sharp on big and hi-DPI screens
-let RSCAP = 3; // lowered step by step only if this computer cannot hold ~60 fps at full sharpness
+let RSCAP = 3, FXQ = 1;   // FXQ: particle density, lowered only while frames are slow // lowered step by step only if this computer cannot hold ~60 fps at full sharpness
 const FRT = [];
 function watchFps(dt){
   if(document.hidden || dt > 250) return;
-  FRT.push(dt); if(FRT.length < 120) return;
+  FRT.push(dt); if(FRT.length < 60) return;
   const avg = FRT.reduce((a,b) => a+b, 0) / FRT.length; FRT.length = 0;
-  if(avg > 21 && RS > 1.3){ RSCAP = Math.max(1.25, RS*0.8); fit(); }
+  if(avg > 21){ if(RS > 1.3){ RSCAP = Math.max(1.25, RS*0.8); fit(); } else FXQ = 0.5; }
+  else if(avg < 17.5 && FXQ < 1){ FXQ = Math.min(1, FXQ + 0.25); }
 }
 function fit(){
   const s = Math.min(innerWidth / W, innerHeight / H);
@@ -161,6 +162,7 @@ function noise(dur,vol,freq,q=1,type='bandpass',delay=0,wet=0,f1=0){
 function pad(notes, dur, vol, type='triangle', delay=0, wet=0.5){ for(const n of notes){ tone(type, n, n*1.003, dur, vol/notes.length, delay, wet, Math.min(0.08, dur*0.3)); tone(type, n*1.006, n*1.006, dur, vol/notes.length*0.5, delay, wet, Math.min(0.08, dur*0.3)); } }
 function arp(notes, step, dur, vol, type='triangle', delay=0, wet=0.35){ notes.forEach((n,i) => tone(type, n, n, dur, vol, delay + i*step, wet)); }
 function crackle(n, span, vol, delay=0){ for(let i=0;i<n;i++) noise(0.04, vol*(0.5+Math.random()*0.5), 3000+Math.random()*4000, 2, 'bandpass', delay + Math.random()*span, 0.2); }
+const SFX_LAST = {}, BIG_SFX = new Set(['ultfire','roar','win','lose','wave','clear','boom','revive']); let SFX_WIN = 0, SFX_N = 0;
 const VARY = new Set(['hit','heavy','swing','hurt','clang','ko','grab','wall','break','jump']);
 function sfxX(n, pow){
   switch(n){
@@ -219,6 +221,13 @@ function sfxX(n, pow){
 function sfx(n,pow=1){
   if(NET.role==='host' && G && G.state!=='title') fxRec(['s',n,pow]);
   if(!AC) return;
+  const now = AC.currentTime, big = n.startsWith('ult') || BIG_SFX.has(n);
+  if(!big){
+    if(now - (SFX_LAST[n]||-1) < 0.035) return;
+    if(now - SFX_WIN > 0.1){ SFX_WIN = now; SFX_N = 0; }
+    if(++SFX_N > 20) return;
+  }
+  SFX_LAST[n] = now;
   PV = VARY.has(n) ? 1 + (Math.random()-0.5)*0.12 : 1;
   sfxX(n, pow);
   switch(n){
@@ -343,15 +352,15 @@ const LEVELS = [
   {name:'Litter Town',    sub:'Daytime streets · 6 waves + Landfill Golem', d:[0,0,1,1,2,2], boss:3,
    pool:['gob','gob','gob','blob','blob','drone'], late:['bot','brute'], props:3, truck:1,
    waves:['Litter Street','Bin Day','Plastic Park','Takeaway Alley','Overflow Square','Dump Lane'],
-   tip:'Litter Town: trash everywhere. Kick it into monsters!'},
+   tip:'Litter Town: trash everywhere. Kick it into monsters!', minis:['gob','blob','brute']},
   {name:'Rush Hour',      sub:'Sunset highway · 6 waves + an angry Golem', d:[2,3,3,4,4,5], boss:6,
    pool:['drone','drone','bot','bot','gob'], late:['brute','blob'], props:1, truck:0.55,
    waves:['On-Ramp','Gridlock Bridge','Tailpipe Tunnel','Toll Plaza','Exhaust Junction','Overpass'],
-   tip:'Rush Hour: trucks come twice as often. Stay out of the lane!'},
+   tip:'Rush Hour: trucks come twice as often. Stay out of the lane!', minis:['drone','bot','brute']},
   {name:'Smokestack Row', sub:'Night factories · 6 waves + Mega Golem', d:[5,6,6,7,7,8], boss:9, mega:true,
    pool:['brute','brute','bot','blob','blob'], late:['drone','gob'], props:2, truck:0.9,
    waves:['Coal Yard','Furnace Gate','Slag Heap','Cooling Towers','Oil Refinery','Chimney Row'],
-   tip:'Smokestack Row: Oil Brutes everywhere. Hit them from behind!'},
+   tip:'Smokestack Row: Oil Brutes everywhere. Hit them from behind!', minis:['brute','bot','blob']},
 ];
 let LEVEL = 0, LV_DONE = 0;
 try { LV_DONE = clamp(parseInt(localStorage.getItem('ssm-lv-done')||'0',10)||0, 0, LEVELS.length); } catch(err){}
@@ -370,6 +379,7 @@ function drawLevelPick(x, y, canPick){
   txt(L.name, x+14, y+40, 16, 900, '#fff');
   txt(canPick ? 'W / S or ↑ / ↓ change level' : L.sub, x+14, y+57, 11, 600, UI.mute);
 }
+const MINI_NAME = {gob:'Goblin King', blob:'Smog Titan', bot:'Exhaust Overlord', brute:'Oil Baron', drone:'Spray Queen'};
 const dIdx = () => { const w = G && G.waves && G.waves[G.wave]; return w && w.d!==undefined ? w.d : Math.max(0, G ? G.wave : 0); };
 function genWaves(lv){
   const LV = LEVELS[clamp(lv|0, 0, LEVELS.length-1)], out = [];
@@ -377,7 +387,10 @@ function genWaves(lv){
     const pool = LV.pool.slice(); if(w>=2) pool.push(...LV.late); if(w>=4) pool.push(...LV.pool);
     const n = 6 + w + Math.floor(i/2) + Math.floor(Math.random()*3), spawns = [];
     for(let k=0;k<n;k++) spawns.push(pick(pool));
-    out.push({name:LV.waves[w % LV.waves.length], spawns, max: 3 + Math.floor((w+i)/3), props:LV.props, hint: w===0 ? LV.tip : pick(MULTI_HINTS), d:i});
+    const mini = w%2===1 ? LV.minis[(w-1)/2] : null;   // waves 2, 4, 6: a mini-boss leads the pack
+    if(mini) spawns.unshift('mini:' + mini);
+    out.push({name: mini ? MINI_NAME[mini] + ' · ' + LV.waves[w % LV.waves.length] : LV.waves[w % LV.waves.length], spawns, max: 3 + Math.floor((w+i)/3) + (mini ? 1 : 0),
+      props:LV.props, hint: mini ? `MINI-BOSS: the ${MINI_NAME[mini]} leads this wave. It stomps and throws bombs!` : w===0 ? LV.tip : pick(MULTI_HINTS), d:i, mini:!!mini});
   });
   const i = LV.boss, esc = [];
   for(let k=0;k<(LV.mega?6:i>=5?4:3);k++) esc.push(pick(LV.pool));
@@ -516,7 +529,7 @@ function startWave(i){
   if(!w.boss && n>1){ const ex = multi ? Math.round(w.spawns.length*0.3*(n-1)) : n-1; for(let k=0;k<ex;k++) G.queue.push(pick(w.spawns)); }
   if(multi) G.queue = G.queue.slice(0,1).concat(shuffle(G.queue.slice(1)));   // a boss stays first in line
   if(G.state==='play') sfx('wave');
-  setBanner(w.boss ? 'BOSS' : `WAVE ${i+1}`, multi ? `Level ${G.level+1} · ${w.name}` : w.name, w.hint, 190);
+  setBanner(w.boss ? 'BOSS' : w.mini ? `WAVE ${i+1} · MINI-BOSS` : `WAVE ${i+1}`, multi ? `Level ${G.level+1} · ${w.name}` : w.name, w.hint, 190);
   const up = hasPerk('upcycle');
   for(let k=0;k<w.props+(up?2:0) && G.props.length<(up?8:5);k++) spawnProp(pick(['can','can','tire']), rand(120, W-120), rand(GT+30, GB-20));
   for(const p of G.players) p.swUsed = false;
@@ -701,15 +714,20 @@ function mkEnemy(type, side){
     shield:T.shield||0,turnT:0,id:++G.uid,lastBy:null,lastByT:-999};
 }
 function spawn(type, add=false){
+  const mini = typeof type==='string' && type.startsWith('mini:');
+  if(mini) type = type.slice(5);
   const e = mkEnemy(type); e.isAdd = add; G.enemies.push(e);
+  if(mini) e.mini = true;
   const n = nP(), wv = dIdx();
   let k = 1 + 0.5*(n-1);   // co-op: tougher monsters
   if(G.waves){
     k *= 1.1 + 0.07*wv;    // and they keep getting tougher every wave
     if(e.T.boss) k *= G.waves[G.wave] && G.waves[G.wave].final ? 1.5 : 0.75;
+    else if(e.mini){ k *= 7 + wv*0.6; e.dmgK = 1.5; }
     else if(Math.random() < 0.04 + 0.035*wv){ e.elite = true; k *= 1.7; e.dmgK = 1.3; }
   }
   e.hp = e.maxHp = Math.round(e.T.hp*k); if(e.shield) e.shield = Math.round(e.shield*(1+0.25*(n-1))*(e.elite?1.5:1));
+  if(e.mini){ G.boss = e; e.x = Math.random()<0.5 ? -60 : W+60; e.y = (GT+GB)/2; G.shake = 10; sfx('roar', 1.4); popText(W/2, 170, `${MINI_NAME[e.type]||'MINI-BOSS'} APPEARS!`, '#ffb36b', 26, 80); }
   if(e.T.boss){ G.boss = e; e.x = W+90; e.y = (GT+GB)/2; G.shake = 14; sfx('boom'); sfx('roar', 1); e.mega = !!(G.waves && G.waves[G.wave] && G.waves[G.wave].final); e.spCd = 150; }
   return e;
 }
@@ -811,6 +829,7 @@ function poof(e){
   G.co2 += e.T.hp*0.04;
   if(e.T.boss){ if(!G.waves || G.wave >= G.waves.length-1) G.aq = 100; else G.aq = Math.min(100, G.aq + 12); }
   if(e.T.boss) addEnergy(4);
+  if(e.mini){ addEnergy(2); G.aq = Math.min(100, G.aq + 4); popText(e.x, e.y-120, 'MINI-BOSS DOWN!', '#ffd84a', 26, 80); G.shake = Math.max(G.shake, 12); sfx('clear'); }
   else if(!e.isAdd && ++G.killE % 6 === 0) addEnergy(1);
   if(!e.T.boss && !e.isAdd){ const ap = G.aqPer || AQ_PER; G.aq = Math.min(100, G.aq + ap); popText(e.x, e.y-60, `+${ap.toFixed(1)}% AIR`, '#7dff9b', 18); }
   if(!e.T.boss && Math.random() < (G.waves ? 0.1 : 0.16)) G.pickups.push({x:e.x, y:clamp(e.y,GT+15,GB), z:30, vz:4, t:0});
@@ -826,8 +845,8 @@ function enemyHitCheck(e){
   for(const p of G.players){
     if(p.hp<=0) continue;
     if(e.move==='slam'){ if(Math.abs(p.x-e.x) > 105) continue; }
-    else { const reach = T.boss ? 140 : T.reach; const dx = (p.x-e.x)*e.face; if(dx < -12 || dx > reach) continue; }
-    if(Math.abs(p.y-e.y) > (T.boss?36:22)) continue;
+    else { const reach = T.boss ? 140 : T.reach*(e.mini ? 1.5 : 1); const dx = (p.x-e.x)*e.face; if(dx < -12 || dx > reach) continue; }
+    if(Math.abs(p.y-e.y) > (T.boss?36:e.mini?32:22)) continue;
     if(T.fly){ if(Math.abs(p.z+40 - (e.z+17)) > 50) continue; }
     else if(p.z > 55) continue;
     const r = hurtPlayer(p, eDmg(e, T.dmg), e.face, T.boss || e.type==='brute');
@@ -993,8 +1012,8 @@ function drawWarnings(){
       continue;
     }
     if(T.ranged){ warnLine(e.x + d*34, e.y, d > 0 ? W : 0, e.y, f); continue; }
-    const len = T.reach + (T.lunge||0)*5;
-    warnZone(e.x - d*10, e.x + d*len, e.y, T.fly ? 18 : 22, f, false);
+    const len = T.reach*(e.mini ? 1.5 : 1) + (T.lunge||0)*5;
+    warnZone(e.x - d*10, e.x + d*len, e.y, e.mini ? 32 : T.fly ? 18 : 22, f, !!e.mini);
   }
 }
 function drawHazards(top){
@@ -2080,7 +2099,12 @@ function simStep(M){
       if(--G.bombT <= 0){
         const n = nP(), d = dIdx();
         G.bombT = G.waves ? Math.max(110, 300 - d*22 - (n-1)*25) : 420;
-        const throwers = G.enemies.filter(e => !e.dead && !e.T.boss && e.state==='move' && e.x>20 && e.x<W-20);
+        for(const m of G.enemies) if(m.mini && !m.dead && m.x>20 && m.x<W-20 && ['move','recover'].includes(m.state)){
+          G.bhz.push({k:'bomb', x:m.x, y:m.y, t:0, life:54, r:120, dmg:eDmg(m, 13)});   // stomp ring around itself
+          const q = pick(alivePlayers()); if(q) G.bhz.push({k:'bomb', x:clamp(q.x + q.vx*24, 40, W-40), y:clamp(q.y, GT+10, GB), t:-8, life:54, r:72, dmg:eDmg(m, 11), sx:m.x, sy:m.y-m.z-m.T.h});
+          m.squash = 8; popText(m.x, m.y-m.T.h*1.5-30, 'STOMP!', '#ff7a5a', 18, 40);
+        }
+        const throwers = G.enemies.filter(e => !e.dead && !e.T.boss && !e.mini && e.state==='move' && e.x>20 && e.x<W-20);
         const shots = G.waves ? 1 + (d>=4 ? 1 : 0) + (n>=3 ? 1 : 0) : 1;
         for(let k=0;k<shots && throwers.length;k++){
           const e = throwers.splice(Math.floor(Math.random()*throwers.length), 1)[0], q = pick(alivePlayers()); if(!q) break;
@@ -2100,7 +2124,9 @@ function simStep(M){
   updateParts();
 }
 function updateParts(){
-  if(G.parts.length > 500) G.parts.splice(0, G.parts.length - 500);
+  const pcap = Math.round(500*FXQ);
+  if(G.parts.length > pcap) G.parts.splice(0, G.parts.length - pcap);
+  if(G.texts.length > 70) G.texts.splice(0, G.texts.length - 70);
   for(const q of G.parts){
     q.life--;
     if(q.type==='spark'){ q.x+=q.vx; q.y+=q.vy; q.vx*=0.85; q.vy*=0.85; }
@@ -2629,6 +2655,12 @@ function drawBeam(p){
 
 function drawEnemy(e){
   const T = e.T, t = e.anim;
+  if(e.mini && !e.dead){
+    const cy = e.y - e.z - T.h*1.5 - 14;
+    ctx.fillStyle = `rgba(255,170,40,${0.22+0.1*Math.sin(t*0.12)})`; ctx.beginPath(); ctx.ellipse(e.x, e.y, T.w*1.3, 16, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffd84a'; ctx.strokeStyle = '#7a4a10'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(e.x-16, cy); ctx.lineTo(e.x-16, cy-14); ctx.lineTo(e.x-8, cy-6); ctx.lineTo(e.x, cy-18); ctx.lineTo(e.x+8, cy-6); ctx.lineTo(e.x+16, cy-14); ctx.lineTo(e.x+16, cy); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
   if(e.elite && !e.dead){
     ctx.fillStyle = `rgba(255,90,210,${0.24+0.1*Math.sin(t*0.15)})`; ctx.beginPath(); ctx.ellipse(e.x, e.y, T.w*0.9, 12, 0, 0, 7); ctx.fill();
     ctx.font='900 15px system-ui'; ctx.textAlign='center'; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.6)'; ctx.strokeText('★ ELITE', e.x, e.y-e.z-T.h-10); ctx.fillStyle='#ff9df0'; ctx.fillText('★ ELITE', e.x, e.y-e.z-T.h-10);
@@ -2642,6 +2674,7 @@ function drawEnemy(e){
   else if(e.state==='held'){ ctx.translate(0,-6); ctx.rotate(Math.sin(t*0.6)*0.12); }
   else if(T.fly && e.state==='attack'){ ctx.rotate(0.5); }
   ctx.scale(e.face, 1);
+  if(e.mini) ctx.scale(1.5, 1.5);
   const sq = e.squash/8;
   ctx.scale(1+sq*0.18, 1-sq*0.14);
   const wind = e.state==='windup', atk = e.state==='attack';
@@ -2925,9 +2958,9 @@ function drawHUD(){
   const b = G.boss;
   if(b && !b.remove){
     const by = multi ? 112 : 80;
-    ctx.textAlign='center'; ctx.font='900 13px system-ui'; ctx.fillStyle='#ffcf9a'; ctx.fillText(waveName(G.wave).includes('Mega') ? 'MEGA GOLEM' : 'LANDFILL GOLEM', W/2, by);
+    ctx.textAlign='center'; ctx.font='900 13px system-ui'; ctx.fillStyle='#ffcf9a'; ctx.fillText(b.mini ? (MINI_NAME[b.type]||'MINI-BOSS').toUpperCase() + ' · MINI-BOSS' : waveName(G.wave).includes('Mega') ? 'MEGA GOLEM' : 'LANDFILL GOLEM', W/2, by);
     bar(W/2-200, by+6, 400, 12, Math.max(0,b.hp/b.maxHp), '#8b2c1d', '#ff7a3a', '');
-    if(b.stagger<=0 && !b.dead) bar(W/2-200, by+23, 400, 4, b.poise/b.T.poise, '#888', '#ddd', '');
+    if(b.T.poise && b.stagger<=0 && !b.dead) bar(W/2-200, by+23, 400, 4, b.poise/b.T.poise, '#888', '#ddd', '');
   }
   if(G.banner>0){
     const k = G.banner, a = clamp(Math.min(k/20, (G.bannerMax-k+1)/10), 0, 1), tall = !!G.bannerFact;
@@ -3454,15 +3487,17 @@ function drawQte(p){
 // Ultimate visuals: every energy tier adds a new layer, every class has its own accent.
 function hsh(i){ const s = Math.sin(i*127.1 + 311.7)*43758.5453; return s - Math.floor(s); }
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
-function drawUltFx(p){
+function drawUltFx(p, lead=true){
   const k = p.t, T = clamp(p.ultTier||1, 1, 5), C = classOf(p), col = C.col, c = p.cls || 'ranger';
   const pre = Math.min(1, k/42), dur = Math.max(43, ultDur(p)), post = k>42 ? (k-42)/(dur-42) : 0, fade = 1 - Math.max(0, post-0.7)/0.3;
   const ox = p.x, oy = p.y-p.z-140;
   // dim the street; tiers 3+ wash it in the class colour
-  ctx.fillStyle = `rgba(0,8,4,${pre*(0.30+0.06*T)*fade})`; ctx.fillRect(-20,-20,W+40,H+40);
-  if(T>=3){ ctx.fillStyle = hexA(col, pre*(0.06+0.035*T)*fade); ctx.fillRect(-20,-20,W+40,H+40); }
+  if(lead){
+    ctx.fillStyle = `rgba(0,8,4,${pre*(0.30+0.06*T)*fade})`; ctx.fillRect(-20,-20,W+40,H+40);
+    if(T>=3){ ctx.fillStyle = hexA(col, pre*(0.06+0.035*T)*fade); ctx.fillRect(-20,-20,W+40,H+40); }
+  }
   // tier 5: cinematic bars + aurora across the sky
-  if(T>=5){
+  if(T>=5 && lead){
     const bh = 44*Math.min(1, k/18)*fade;
     ctx.fillStyle = '#000'; ctx.fillRect(-20,-20,W+40,bh+20); ctx.fillRect(-20,H-bh,W+40,bh+20);
     const ac = ['#ff5a7a','#ffd84a','#7dff9b','#5ad8ff','#c08bff'];
@@ -3474,7 +3509,7 @@ function drawUltFx(p){
   // tier 3+: streaks of light rising from the street
   if(T>=3){
     ctx.fillStyle = hexA(col, 0.5*pre*fade);
-    for(let i=0; i<4+T*4; i++){ const x = hsh(i + p.idx*31)*W, sp = 4 + hsh(i*3)*6, y = GB - ((k*sp + hsh(i*7)*500) % (GB+80)); ctx.fillRect(x, y, 2+T*0.5, 22+T*7); }
+    for(let i=0, n=lead ? 4+T*4 : 2+T*2; i<n; i++){ const x = hsh(i + p.idx*31)*W, sp = 4 + hsh(i*3)*6, y = GB - ((k*sp + hsh(i*7)*500) % (GB+80)); ctx.fillRect(x, y, 2+T*0.5, 22+T*7); }
   }
   // tier 2+: rotating sigil on the ground, more points per tier
   if(T>=2){
@@ -3554,7 +3589,7 @@ function render(){
   drawTruckWarn();
   const inGame = !['title','lobby','joincode','guestwait','classpick'].includes(G.state);
   const ents = [];
-  for(const e of G.enemies){ shadow(e.x,e.y,e.z,e.T.w); ents.push({y:e.y, d:()=>drawEnemy(e)}); }
+  for(const e of G.enemies){ shadow(e.x,e.y,e.z,e.T.w*(e.mini?1.5:1)); ents.push({y:e.y, d:()=>drawEnemy(e)}); }
   if(inGame) for(const p of G.players){
     shadow(p.x,p.y,p.z,34);
     for(const g of p.ghosts) ents.push({y:g.y-0.1, d:()=>drawPlayer(g, g.life/14)});
@@ -3569,7 +3604,11 @@ function render(){
   drawHazards(true);
   drawParts();
   for(const m of G.mols) drawMol(m);
-  if(inGame) for(const p of G.players) if(p.state==='ult') drawUltFx(p);
+  if(inGame){
+    let lead = null;
+    for(const p of G.players) if(p.state==='ult' && (!lead || (p.ultTier||1) > (lead.ultTier||1))) lead = p;
+    for(const p of G.players) if(p.state==='ult') drawUltFx(p, p===lead);
+  }
   const g = clamp((G.aq-AQ_START)/(100-AQ_START),0,1);
   if(g<1){ ctx.fillStyle = `rgba(110,98,70,${0.28*(1-g)})`; ctx.fillRect(-20,-20,W+40,H+40); }
   if(G.slow>0 && anyAlive()){ ctx.fillStyle=`rgba(80,255,220,${Math.min(0.12,G.slow/75*0.12)})`; ctx.fillRect(-20,-20,W+40,H+40); }
@@ -3744,7 +3783,7 @@ function buildSnap(){
       G.state==='perk' && p.perkChoices ? p.perkChoices.map(q => PERKS.indexOf(q)) : 0, p.perkSel|0,
       p.perkPick ? (p.perkPick==='none' ? -2 : PERKS.findIndex(q => q.id===p.perkPick)) : -1, (p.perks||[]).map(id => PERKS.findIndex(q => q.id===id))]),
     E: G.enemies.map(e => [e.id, ETK.indexOf(e.type), R1(e.x), R1(e.y), R1(e.z), e.face, EST.indexOf(e.state), e.t, e.flash, e.squash, e.walking?1:0, e.dead?1:0,
-      R1(e.spin*100), R1(e.hp), e.maxHp, R1(e.shield), e.stagger, Math.max(0, BMV.indexOf(e.move||'')), e.rooted, R1(e.poise), R1(e.vx), e.elite?1:0, e.enraged?1:0, e.mega?1:0]),
+      R1(e.spin*100), R1(e.hp), e.maxHp, R1(e.shield), e.stagger, Math.max(0, BMV.indexOf(e.move||'')), e.rooted, R1(e.poise), R1(e.vx), e.elite?1:0, e.enraged?1:0, e.mega?1:0, e.mini?1:0]),
     R: G.props.map(pr => [pr.id, PRK.indexOf(pr.kind), R1(pr.x), R1(pr.y), R1(pr.z), R1(pr.rot*100), pr.flying?1:0]),
     H: G.bhz.map(h => h.sx===undefined ? [BHK.indexOf(h.k), R1(h.x), R1(h.y), h.t, h.life, R1(h.r)] : [BHK.indexOf(h.k), R1(h.x), R1(h.y), h.t, h.life, R1(h.r), R1(h.sx), R1(h.sy)]),
     Z: G.zones.map(z => [R1(z.x), R1(z.y), z.r, z.t, z.life, z.kind]),
@@ -3894,7 +3933,7 @@ function applySnap(s){
     e.state = EST[num(a[6])|0] || 'move'; e.t = num(a[7])|0; e.flash = num(a[8])|0; e.squash = num(a[9])|0;
     e.walking = !!a[10]; e.dead = !!a[11]; e.spin = num(a[12])/100; e.hp = num(a[13]); e.maxHp = Math.max(1, num(a[14],1));
     e.shield = num(a[15]); e.stagger = num(a[16])|0; e.move = BMV[num(a[17])|0] || null; e.rooted = num(a[18])|0;
-    e.poise = num(a[19]); e.vx = num(a[20]); e.elite = !!a[21]; e.enraged = !!a[22]; e.mega = !!a[23];
+    e.poise = num(a[19]); e.vx = num(a[20]); e.elite = !!a[21]; e.enraged = !!a[22]; e.mega = !!a[23]; e.mini = !!a[24];
   });
   G.bhz = arr(s.H).slice(0,16).map(a => { a = arr(a); return {k:BHK[num(a[0])|0] || 'rain', x:num(a[1]), y:num(a[2]), t:num(a[3])|0, life:num(a[4])|0, r:num(a[5]), sx:a[6]===undefined ? undefined : num(a[6]), sy:num(a[7])}; });
   G.zones = arr(s.Z).slice(0,12).map(a => { a = arr(a); return {x:num(a[0]), y:num(a[1]), r:clamp(num(a[2]),10,200), t:num(a[3])|0, life:num(a[4])|0, kind:num(a[5])|0}; });

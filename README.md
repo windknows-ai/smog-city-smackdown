@@ -8,7 +8,7 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
 - **Solo:** 5 handcrafted waves.
 - **Local co-op (2–4 players):** one keyboard plus gamepads.
 - **Online co-op:** room codes, played through a small WebSocket relay.
-- **Co-op levels:** 3 themed levels you pick in the lobby (W / S), each 6 waves and a boss:
+- **Co-op levels:** 3 themed levels you pick in the lobby (W / S), each 7 waves. Waves 2, 4 and 6 are led by a mini-boss (Goblin King, Smog Titan, Oil Baron, Spray Queen, Exhaust Overlord) with its pack, and wave 7 is the big boss:
   - **Litter Town** (daytime streets, trash monsters) ends with the Landfill Golem.
   - **Rush Hour** (sunset highway, drones and bots, twice the trucks) ends with an angrier Golem.
   - **Smokestack Row** (night factories, Oil Brutes) ends with the Mega Golem.
