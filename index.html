@@ -3767,7 +3767,7 @@ function applyNetInput(d, pr, peer){
   d.runHold = clamp(num(pr.rh)|0, -1, 1);
 }
 function buildSnap(){
-  const s = {st:G.state, f:G.frame, w:G.wave, lv:G.level, aq:R1(G.aq*10), sc:G.score, cb:G.combo, cT:G.comboT, cP:G.comboPop,
+  const s = {st:G.state, f:G.frame, tf:NET.snapT, w:G.wave, lv:G.level, aq:R1(G.aq*10), sc:G.score, cb:G.combo, cT:G.comboT, cP:G.comboPop,
     sh:R1(G.shake), fl:R1(G.flash*100), hf:G.hurtFlash, sl:G.slow,
     bn: G.banner>0 ? [G.banner, G.bannerMax, G.bannerText, G.bannerSub, G.bannerFact] : 0,
     cap:[G.captured.CO2, G.captured.CH4, G.captured.NO2], esc:G.escaped, co:R1(G.co2*10),
@@ -3948,6 +3948,18 @@ function applySnap(s){
   if(Array.isArray(s.T)){ const a = s.T; G.truck = {state: num(a[0]) ? 'drive' : 'warn', t:num(a[1])|0, x:num(a[2]), y:num(a[3]), dir:num(a[4])<0?-1:1, electric:!!a[5]}; }
   else G.truck = null;
   G.roots = arr(s.O).slice(0,30).map(a => { a = arr(a); return {x:num(a[0]), y:num(a[1]), t:num(a[2])|0, delay:num(a[3])|0, life:num(a[4])|0}; });
+  // Smooth motion under network jitter: snapshots carry the host's step counter (tf). Guests keep a clock in
+  // host steps and draw everything a few steps in the past, between two real samples, whenever packets arrive.
+  const hf = num(s.tf, -1);
+  if(hf >= 0){
+    if(NET.clk === undefined || Math.abs(hf - NET.clk) > 40){ NET.clk = hf; NET.jit = 2; }
+    else { const err = hf - NET.clk; NET.clk += err*0.08; NET.jit = (NET.jit||2)*0.92 + Math.abs(err)*0.08; }
+    const push = o => { if(o.nx===undefined) return; const sb = o.sb || (o.sb = []); if(sb.length && sb[sb.length-1][0] >= hf) return; sb.push([hf, o.nx, o.ny, o.nz||0]); if(sb.length > 6) sb.shift(); };
+    for(const p of G.players) push(p);
+    for(const e of G.enemies) push(e);
+    for(const pr of G.props) push(pr);
+    for(const m of G.mols) push(m);
+  }
   // replay effect events we haven't seen yet
   const evs = arr(s.X);
   let maxSeq = NET.seen;
@@ -4016,12 +4028,30 @@ function guestStep(M){
   if(G.banner>0) G.banner--;
   if(G.slow>0) G.slow--;
   if(G.state==='play') G.time++;
-  const sm = (o, k) => { if(o.nx===undefined) return; o.x += (o.nx-o.x)*k; o.y += (o.ny-o.y)*k; if(o.nz!==undefined) o.z += (o.nz-o.z)*k; };
+  if(NET.clk !== undefined) NET.clk += 1;
+  const rt = NET.clk === undefined ? 0 : NET.clk - clamp(2 + (NET.jit||2)*1.6, 2, 9);
+  const put = (o, q) => { o.x = q[1]; o.y = q[2]; if(o.z !== undefined) o.z = q[3]; };
+  const smp = o => {
+    const b = o.sb; if(!b || !b.length || NET.clk === undefined) return false;
+    let i = b.length - 1;
+    if(rt >= b[i][0]){   // newer than anything received: glide on a little, then hold
+      if(i > 0){ const a = b[i-1], c = b[i], k = Math.min(4, rt - c[0]) / Math.max(1, c[0]-a[0]);
+        if(Math.abs(c[1]-a[1]) < 200){ o.x = c[1] + (c[1]-a[1])*k; o.y = c[2] + (c[2]-a[2])*k; if(o.z !== undefined) o.z = Math.max(0, c[3] + (c[3]-a[3])*k); return true; } }
+      put(o, b[i]); return true;
+    }
+    while(i > 0 && b[i-1][0] > rt) i--;
+    if(i === 0){ put(o, b[0]); return true; }
+    const a = b[i-1], c = b[i], u = (rt - a[0]) / Math.max(1e-3, c[0]-a[0]);
+    if(Math.abs(c[1]-a[1]) > 200){ put(o, c); return true; }   // teleports (respawn, throws off-screen) snap
+    o.x = a[1] + (c[1]-a[1])*u; o.y = a[2] + (c[2]-a[2])*u; if(o.z !== undefined) o.z = Math.max(0, a[3] + (c[3]-a[3])*u);
+    return true;
+  };
+  const sm = (o, k) => {
+    if(smp(o) || o.nx===undefined) return;
+    o.x += (o.nx-o.x)*k; o.y += (o.ny-o.y)*k; if(o.nz!==undefined) o.z += (o.nz-o.z)*k;
+  };
   for(const p of G.players){
     const ox = p.x, oy = p.y;
-    // keep moving the way the host last saw us until the next snapshot lands
-    if(p.nx!==undefined && (p.exF|0) < 3 && p.state!=='ult'){ p.nx = clamp(p.nx + p.vx, 0, W); p.ny = clamp(p.ny + p.vy, GT, GB); p.exF = (p.exF|0) + 1; }
-    if(p.nx!==undefined && Math.hypot(p.nx-p.x, p.ny-p.y) > 160){ p.x = p.nx; p.y = p.ny; }
     sm(p, 0.5); p.t++; p.anim++;
     const spd = Math.hypot(p.x-ox, p.y-oy);
     if(p.state==='walk' || p.state==='carry') p.cyc += Math.max(spd, Math.hypot(p.vx,p.vy))*0.075;
