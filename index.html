@@ -317,7 +317,7 @@ const ET = {
   bot:  {name:'Exhaust Bot',   hp:40, w:50, h:62, spd:1.7, reach:0,  dmg:9,  windup:34, act:6,  ranged:true, rec:60, weight:1.2, score:250, gas:['CO2','CO2','NO2']},
   drone:{name:'Spray Drone',   hp:24, w:38, h:34, spd:2.1, reach:46, dmg:8,  windup:30, act:20, lunge:6.5, rec:40, weight:0.8, score:180, fly:true, gas:['NO2','NO2','CO2']},
   brute:{name:'Oil Brute',     hp:70, w:52, h:66, spd:1.1, reach:72, dmg:14, windup:40, act:14, lunge:8, rec:45, weight:1.8, score:300, shield:40, gas:['CO2','CH4','CO2']},
-  golem:{name:'Landfill Golem',hp:700,w:110,h:150,spd:1.05,reach:130,dmg:16, windup:34, act:12, lunge:2, rec:48, weight:3.2, armor:true, poise:75, score:5000, boss:true, gas:['CH4','CH4','CO2']},
+  golem:{name:'Landfill Golem',hp:700,w:110,h:150,spd:1.05,reach:130,dmg:16, windup:34, act:12, lunge:2, rec:48, weight:3.2, armor:true, poise:188, score:5000, boss:true, gas:['CH4','CH4','CO2']},
 };
 const WAVES = [
   {name:'Litter Street',      spawns:['gob','gob','gob','gob'], max:3, props:3,
@@ -656,7 +656,7 @@ function updateProps(){
     pr.x += pr.vx; pr.vx *= pr.z>0 ? 0.995 : 0.93; pr.rot += pr.vx*0.06;
     if(pr.flying){
       for(const e of G.enemies){
-        if(e.dead || ['down','getup','held'].includes(e.state) || pr.bowled.has(e)) continue;
+        if(e.dead || e.state==='held' || pr.bowled.has(e)) continue;
         if(Math.abs(e.x-pr.x) < e.T.w*0.5+16 && Math.abs(e.y-pr.y) < 30 && Math.abs(e.z+e.T.h*0.5-(pr.z+15)) < e.T.h*0.6+18){
           pr.bowled.add(e);
           hitEnemy(e, {dmg:PROP_DMG[pr.kind]*(hasPerk('upcycle')?2:1), knockdown:true, kb:11, hs:7, shake:7, toss:true, by:pr.by}, Math.sign(pr.vx)||1);
@@ -802,6 +802,7 @@ function hitEnemy(e, a, dir){
   }
   if(e.hp<=0){ kill(e, dir, a); return; }
   if(a.keepHeld) return;
+  if(e.state==='down' || e.state==='getup'){ e.vx += dir*0.4; return; }
   if(a.launch || a.knockdown) e.rooted = 0;
   const w = T.weight, decay = Math.max(0.3, 1 - e.juggle*0.09);
   if(a.spike && e.z>2){ e.state='air'; e.vz=-15; e.vx=dir*1.5; e.flying=false; e.bounced=false; }
@@ -1185,7 +1186,7 @@ function updateEnemy(e){
     }
     if(e.flying && Math.abs(e.vx)>4.5){
       for(const o of G.enemies){
-        if(o===e || o.dead || o.state==='down' || o.state==='getup' || o.state==='held') continue;
+        if(o===e || o.dead || o.state==='held') continue;
         if(e.bowled && e.bowled.has(o)) continue;
         if(Math.abs(o.x-e.x) < (o.T.w+e.T.w)*0.45 && Math.abs(o.y-e.y) < 30 && Math.abs(o.z-e.z) < o.T.h){
           (e.bowled = e.bowled || new Set()).add(o);
@@ -1335,7 +1336,7 @@ function qteEnd(p, perfect, miss){
 function doHitbox(a){
   const p = ME, cz = p.z + 38, R = a.range * (hasPerk('reach', p) ? 1.25 : 1);
   for(const e of G.enemies){
-    if(e.dead || e.state==='getup' || e.state==='down' || e.state==='held') continue;
+    if(e.dead || e.state==='held') continue;
     const last = p.hitMap.get(e);
     if(last !== undefined && !(a.multi && G.frame-last >= 6)) continue;
     const dx = (e.x-p.x)*p.face;
@@ -1372,7 +1373,7 @@ function groundPound(){
   G.shake = Math.max(G.shake,9); sfx('heavy'); dust(p.x,p.y,14);
   ring(p.x, p.y, 10, 7, 16, '#b6ffcf', true);
   for(const e of G.enemies){
-    if(e.dead || e.state==='getup' || e.state==='down' || e.state==='held') continue;
+    if(e.dead || e.state==='held') continue;
     if(Math.abs(e.x-p.x)<95 && Math.abs(e.y-p.y)<38 && e.z<30) hitEnemy(e, {dmg:6, launch:8, hs:5, shake:6, unblock:true}, Math.sign(e.x-p.x)||p.face);
   }
 }
@@ -1472,7 +1473,7 @@ function healP(q, v){
   if(q.hp<=0) return; v *= HEAL_K; const before = q.hp; q.hp = Math.min(q.maxHp, q.hp+v);
 
 }
-const notDown = e => !e.dead && !['down','getup','held'].includes(e.state);
+const notDown = e => !e.dead && e.state!=='held';   // downed monsters can still be hit
 /* ---- WARRIOR: Scrap Knight ---- */
 function doSlam(){
   const p = ME; G.shake = Math.max(G.shake,10); sfx('heavy'); dust(p.x,p.y,16);
@@ -1639,7 +1640,7 @@ function doGale(){
   fxRec(['g',R1(p.x),R1(p.y-p.z),p.face]);
   for(let i=0;i<28;i++) G.parts.push({type:'wind',x:p.x+p.face*rand(10,60),y:p.y-p.z-rand(5,90),vx:p.face*rand(10,17),vy:rand(-0.4,0.4),life:rand(18,30),max:30,len:rand(20,50)});
   for(const e of G.enemies){
-    if(e.dead || ['down','getup','held'].includes(e.state)) continue;
+    if(e.dead || e.state==='held') continue;
     const dx = (e.x-p.x)*p.face;
     if(dx>-20 && dx<270 && Math.abs(e.y-p.y)<75) hitEnemy(e, {dmg:5, knockdown:true, kb:e.T.boss?4:13, hs:3, shake:3, unblock:true}, p.face);
   }
@@ -1691,7 +1692,7 @@ function doBeam(i, strong){
   const p = ME, cz = p.z + 45, last = i===4;
   G.shake = Math.max(G.shake, last?6:2);
   const targets = G.enemies.filter(e => {
-    if(e.dead || ['down','getup','held'].includes(e.state)) return false;
+    if(e.dead || e.state==='held') return false;
     const dx = (e.x-p.x)*p.face;
     return dx>0 && dx<BEAM_LEN+e.T.w*0.5 && Math.abs(e.y-p.y)<30 && Math.abs(e.z+e.T.h*0.5-cz) < 60+e.T.h*0.3;
   }).sort((a,b) => Math.abs(a.x-p.x)-Math.abs(b.x-p.x)).slice(0, strong ? 5 : 3);
@@ -1905,7 +1906,7 @@ function updateProj(pr){
   } else {
     const big = pr.pierce || pr.boom;
     for(const e of G.enemies){
-      if(e.dead || ['down','getup','held'].includes(e.state)) continue;
+      if(e.dead || e.state==='held') continue;
       if(Math.abs(pr.x-e.x)<e.T.w*0.5+(big?pr.r:10) && Math.abs(pr.y-e.y)<(big?34:28) && Math.abs(e.z+e.T.h*0.5-pr.z)<e.T.h*0.6+(big?14:0)){
         if(pr.pierce){
           const l = pr.hitE.get(e); if(l!==undefined && G.frame-l<16) continue;
