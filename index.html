@@ -212,7 +212,7 @@ const CLASSES = {
     sk:[['slam','Compactor Slam',300,0,'Ground slam launches foes nearby'],['guard','Bin Shield',540,0,'Block 70% damage, taunt monsters'],['charge','Scrap Charge',360,0,'Rush forward, ram through foes'],['crush','Recycle Crush',420,50,'Huge smash, breaks boss guard']],
     desc:'Tough frontline who swings an electric car like a hammer.', ud:'Quake + shield for the squad'},
   healer:  {name:'MRBEAST', role:'HEALER', col:'#9be564', hp:100, dmg:0.85, armor:1, ult:'GREEN CANOPY',
-    sk:[['bloom','Seed Bloom',360,0,'Heal nearby allies +18 HP'],['garden','Rain Garden',600,0,'Zone heals allies, slows foes'],['pollen','Pollen Shield',420,0,'Shield the weakest ally (40)'],['regrow','Regrowth',660,50,'Revive downed allies, heal +20']],
+    sk:[['bloom','Seed Bloom',360,0,'Heal nearby allies +11 HP'],['garden','Rain Garden',600,0,'Zone heals allies, slows foes'],['pollen','Pollen Shield',420,0,'Shield the weakest ally (40)'],['regrow','Regrowth',660,50,'Revive downed allies, heal +12']],
     desc:'Plants trees, heals and revives the squad.', ud:'Heal + revive everyone, barrier'},
   mage:    {name:'GRETA THUNBERG', role:'MAGE', col:'#ffd84a', hp:85, dmg:1, armor:1.1, ult:'SOLAR STORM',
     sk:[['sunbeam','Sunbeam',300,0,'Beam of sunlight burns a line'],['turbine','Wind Turbine',360,0,'Piercing turbine, sucks up gas'],['orb','Solar Orb',420,0,'Orb explodes on impact'],['photon','Photon Rain',480,50,'Light pillars strike 6 monsters']],
@@ -309,9 +309,9 @@ function genWaves(lv){
   return out;
 }
 const PERKS = [
-  {id:'compost', name:'Compost Combo',  desc:'Every 15 hits in one combo heals 8 HP.', col:'#9bd35a'},
+  {id:'compost', name:'Compost Combo',  desc:'Every 15 hits in one combo heals 5 HP.', col:'#9bd35a'},
   {id:'turbine', name:'Turbine Lungs',  desc:'Gale, Roots and Vacuum recharge 35% faster.', col:'#7fd0ff'},
-  {id:'photo',   name:'Photosynthesis', desc:'Each gas molecule you capture heals 1.5 HP.', col:'#4cd964'},
+  {id:'photo',   name:'Photosynthesis', desc:'Each gas molecule you capture heals 0.9 HP.', col:'#4cd964'},
   {id:'reach',   name:'Bamboo Reach',   desc:'All staff attacks reach 25% further.', col:'#e0c050'},
   {id:'thorns',  name:'Thorny Roots',   desc:'Rooted monsters take 3 damage every half second.', col:'#5ad66a'},
   {id:'credit',  name:'Carbon Credits', desc:'Captured gas gives double Green Energy.', col:'#8ff5ff'},
@@ -321,13 +321,13 @@ const PERKS = [
   {id:'momentum',name:'Momentum',       desc:'Slides, dash attacks and anything you throw deal +60% damage.', col:'#ffb36b'},
   {id:'solar',   name:'Rooftop Solar',  desc:'Everyone slowly generates Green Energy, even while resting.', col:'#ffd84a'},
   {id:'bike',    name:'Bike Lanes',     desc:'Move and sprint 15% faster.', col:'#7fe0ff'},
-  {id:'rain',    name:'Rain Barrels',   desc:'Clearing a wave heals everyone 20 more HP.', col:'#6fb8ff'},
+  {id:'rain',    name:'Rain Barrels',   desc:'Clearing a wave heals everyone 12 more HP.', col:'#6fb8ff'},
   {id:'ev',      name:'EV Fleet',       desc:'Trucks are always electric and hit monsters 50% harder.', col:'#9dffea'},
   {id:'hedge',   name:'Hedge Armor',    desc:'+25 max HP for every ranger.', col:'#5fbf5f'},
   {id:'grid',    name:'Smart Grid',     desc:'Ultimates and combo ultimates cost 20% less energy.', col:'#c8a0ff'},
   {id:'bees',    name:'Pollinators',    desc:'Every K.O. releases bees that sting a nearby monster.', col:'#ffe066'},
   {id:'upcycle', name:'Upcycling',      desc:'More trash spawns each wave, and thrown trash hits twice as hard.', col:'#d9b38c'},
-  {id:'mycelium',name:'Mycelium Network',desc:'Heal 4% of all the damage you deal.', col:'#c9a27e'},
+  {id:'mycelium',name:'Mycelium Network',desc:'Heal 2.4% of all the damage you deal.', col:'#c9a27e'},
   {id:'sun',     name:'Peak Sun',       desc:'15% of your hits are critical hits for double damage.', col:'#ffb347'},
   {id:'filter',  name:'Air Filters',    desc:'Escaped gas rises slower and no longer hurts air quality.', col:'#b0f0ff'},
   {id:'second',  name:'Second Wind',    desc:'Once per wave, a fatal hit leaves you at 1 HP instead.', col:'#ff9db0'},
@@ -538,7 +538,7 @@ function updateMols(){
     if(p.hp>0 && d < (m.suck?26:34)){
       m.dead = true; G.captured[m.kind]++; const gv = hasPerk('credit', p)?4:2; gainMeter(p, gv); G.score += 60; sfx('absorb');
       for(const q of G.players) if(q!==p && q.hp>0) gainMeter(q, gv*0.6);   // the whole squad shares captured gas
-      if(hasPerk('photo', p)) p.hp = Math.min(p.maxHp, p.hp+1.5);
+      if(hasPerk('photo', p)) p.hp = Math.min(p.maxHp, p.hp+1.5*HEAL_K);
       popText(m.x, m.y-10, '+'+GASES[m.kind].label, '#8ff5ff', 14, 30);
       ring(m.x, m.y, 4, 2.5, 10, '#8ff5ff');
     } else if(m.y < 62){
@@ -683,9 +683,9 @@ function hitEnemy(e, a, dir){
   if(!(e.shield>0)) e.face = -dir;
   releaseToken(e);
   G.combo++; G.comboT = 120; G.comboPop = 8; G.maxCombo = Math.max(G.maxCombo, G.combo);
-  if(hasPerk('compost') && G.combo%15===0){ for(const p of alivePlayers()){ p.hp = Math.min(p.maxHp, p.hp+8); popText(p.x, p.y-p.z-120, 'COMPOST +8 HP', '#9bd35a', 18); } }
+  if(hasPerk('compost') && G.combo%15===0){ for(const p of alivePlayers()){ p.hp = Math.min(p.maxHp, p.hp+5); popText(p.x, p.y-p.z-120, 'COMPOST +5 HP', '#9bd35a', 18); } }
   if(!a.noMeter && by) gainMeter(by, a.dmg*0.26);
-  if(by && by.hp>0 && hasPerk('mycelium', by)) by.hp = Math.min(by.maxHp, by.hp + dmg*0.04);
+  if(by && by.hp>0 && hasPerk('mycelium', by)) by.hp = Math.min(by.maxHp, by.hp + dmg*0.04*HEAL_K);
   G.score += Math.round(dmg*10*(1+G.combo*0.1));
   const big = a.dmg >= 10;
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
@@ -1124,7 +1124,7 @@ function ultTick(){
       ultHitAll(p, {dmg:18+(T-1)*8, knockdown:true, kb:8, stagger:60});
       for(let i=0;i<8;i++) leaves(rand(40,W-40), rand(GT,GB), 10);
     }
-    if(volley){ for(const q of G.players) if(q.hp>0) q.hp = Math.min(q.maxHp, q.hp+6); for(const e of randomFoes(3)){ leaves(e.x, e.y-40, 8); hitEnemy(e, {dmg:8, kb:4, stun:24, hs:2, shake:3, ult:true, noMeter:true, by:p}, e.x>=p.x?1:-1); } }
+    if(volley){ for(const q of G.players) if(q.hp>0) q.hp = Math.min(q.maxHp, q.hp+6*HEAL_K); for(const e of randomFoes(3)){ leaves(e.x, e.y-40, 8); hitEnemy(e, {dmg:8, kb:4, stun:24, hs:2, shake:3, ult:true, noMeter:true, by:p}, e.x>=p.x?1:-1); } }
   } else if(c==='mage'){
     if(fire){
       p.ultBeams = G.enemies.filter(e => !e.dead).map(e => e.x).slice(0,14);
@@ -1323,8 +1323,9 @@ function castTick(p){
   }
   if(p.state==='cast' && p.t>=(CAST_DUR[c]||24)){ p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; }
 }
+const HEAL_K = 0.6;   // every heal in the game is scaled by this (revives are not)
 function healP(q, v){
-  if(q.hp<=0) return; const before = q.hp; q.hp = Math.min(q.maxHp, q.hp+v);
+  if(q.hp<=0) return; v *= HEAL_K; const before = q.hp; q.hp = Math.min(q.maxHp, q.hp+v);
 
 }
 const notDown = e => !e.dead && !['down','getup','held'].includes(e.state);
@@ -1381,7 +1382,7 @@ function updateZones(){
     const inZ = (x,y) => ((x-z.x)/z.r)**2 + ((y-z.y)/(z.r*0.42))**2 < 1;
     const by = z.by && z.by.hp>0 ? z.by : null;
     if(!z.kind){
-      if(z.t%30===0) for(const q of G.players) if(q.hp>0 && inZ(q.x,q.y)){ q.hp = Math.min(q.maxHp, q.hp+3); G.parts.push({type:'leaf',x:q.x+rand(-14,14),y:q.y-60,vx:rand(-1,1),vy:-2,life:26,max:26,rot:0,vr:0.2,color:'#7dff9b'}); }
+      if(z.t%30===0) for(const q of G.players) if(q.hp>0 && inZ(q.x,q.y)){ q.hp = Math.min(q.maxHp, q.hp+3*HEAL_K); G.parts.push({type:'leaf',x:q.x+rand(-14,14),y:q.y-60,vx:rand(-1,1),vy:-2,life:26,max:26,rot:0,vr:0.2,color:'#7dff9b'}); }
       for(const e of G.enemies) if(!e.dead && inZ(e.x,e.y)) e.slowZ = 3;
     } else if(z.kind===1){            // Carbon Sink: pulls monsters in, chews them, swallows gas
       for(const e of G.enemies){
@@ -1580,7 +1581,7 @@ function updatePlayer(p){
   // classes without heals slowly patch themselves up (faster after 4 s without being hit)
   if(p.hp>0 && p.cls!=='healer' && p.hp<p.maxHp && p.state!=='down'){
     const calm = G.frame-(p.hurtF||-9999) > 240;
-    p.hp = Math.min(p.maxHp, p.hp + (calm ? 1.6 : 0.35)/60);
+    p.hp = Math.min(p.maxHp, p.hp + (calm ? 1.6 : 0.35)*HEAL_K/60);
     if(calm && (G.frame+p.idx*11)%36===0) G.parts.push({type:'spark',x:p.x+rand(-16,16),y:p.y-p.z-rand(20,70),vx:0,vy:-1.3,life:22,max:22,color:'#7dff9b',w:3});
   }
   if(p.guard>0) p.guard--;
@@ -1722,7 +1723,7 @@ function updatePlayer(p){
   for(const g of p.ghosts) g.life--; p.ghosts = p.ghosts.filter(g => g.life>0);
   for(const k of G.pickups){
     if(!k.got && k.z<10 && Math.abs(k.x-p.x)<28 && Math.abs(k.y-p.y)<22 && p.z<30){
-      const hv = G.waves ? 14 : 22;
+      const hv = Math.round((G.waves ? 14 : 22)*HEAL_K);
       k.got = true; p.hp = Math.min(p.maxHp, p.hp+hv); sfx('pickup'); popText(p.x, p.y-p.z-100, `+${hv} HP`, '#7dff9b', 20);
     }
   }
@@ -1941,7 +1942,7 @@ function simStep(M){
       if(G.wave >= waveList().length-1){ if(!G.winT) G.winT = 150; }
       else {
         G.between = 210;
-        const heal = (G.waves ? 15 : 25) + (hasPerk('rain') ? 20 : 0);
+        const heal = Math.round(((G.waves ? 15 : 25) + (hasPerk('rain') ? 20 : 0))*HEAL_K);
         addEnergy(2);
         setBanner('WAVE CLEAR', `+${heal} HP · Air quality ${Math.round(G.aq)}%`, 'ECO FACT: ' + FACTS[G.wave % FACTS.length], 200);
         for(const p of G.players){ if(p.hp<=0) revivePlayer(p, 30); p.hp = Math.min(p.maxHp, p.hp+heal); }
