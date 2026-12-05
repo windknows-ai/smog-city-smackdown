@@ -951,6 +951,52 @@ function updateHazards(){
   }
   G.bhz = G.bhz.filter(h => h.t < h.life);
 }
+// Attack telegraphs: a red zone on the ground fills up as a monster winds up; it flashes just before the hit.
+function warnZone(x0, x1, y, hw, f, boss){
+  const a = Math.min(x0, x1), w = Math.abs(x1 - x0), dir = x1 >= x0 ? 1 : -1, late = f > 0.75, blink = late && (G.frame>>1)%2===0;
+  ctx.fillStyle = `rgba(255,40,30,${0.08 + 0.14*f})`; ctx.fillRect(a, y-hw, w, hw*2);
+  const fw = w*Math.min(1, f);   // fill grows from the monster outwards
+  ctx.fillStyle = blink ? 'rgba(255,230,220,0.35)' : `rgba(255,40,30,${0.18 + 0.22*f})`;
+  ctx.fillRect(dir > 0 ? x0 : x0 - fw, y-hw, fw, hw*2);
+  ctx.strokeStyle = blink ? 'rgba(255,255,255,0.95)' : `rgba(255,70,50,${0.55 + 0.4*f})`; ctx.lineWidth = boss ? 3 : 2;
+  ctx.strokeRect(a, y-hw, w, hw*2);
+  if(boss || w > 90){   // chevrons point the way the hit travels
+    ctx.fillStyle = `rgba(255,220,200,${0.35 + 0.5*f})`;
+    for(let cx = x0 + dir*24; dir > 0 ? cx < x1-10 : cx > x1+10; cx += dir*46){
+      ctx.beginPath(); ctx.moveTo(cx, y-hw*0.45); ctx.lineTo(cx + dir*12, y); ctx.lineTo(cx, y+hw*0.45); ctx.fill();
+    }
+  }
+}
+function warnRing(x, y, r, f){
+  const blink = f > 0.75 && (G.frame>>1)%2===0;
+  ctx.fillStyle = `rgba(255,40,30,${0.1 + 0.18*f})`; ctx.beginPath(); ctx.ellipse(x, y, r, r*0.42, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = `rgba(255,60,40,${0.2 + 0.2*f})`; ctx.beginPath(); ctx.ellipse(x, y, r*f, r*0.42*f, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = blink ? 'rgba(255,255,255,0.95)' : `rgba(255,70,50,${0.6 + 0.35*f})`; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(x, y, r, r*0.42, 0, 0, 7); ctx.stroke();
+}
+function warnLine(x0, y0, x1, y1, f){
+  ctx.save(); ctx.setLineDash([12, 8]); ctx.lineDashOffset = -G.frame*1.5;
+  ctx.strokeStyle = `rgba(255,80,50,${0.35 + 0.5*f})`; ctx.lineWidth = 2 + 2*f;
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.restore();
+}
+function drawWarnings(){
+  for(const e of G.enemies){
+    if(e.dead || e.state!=='windup') continue;
+    const T = e.T, f = clamp(e.t / Math.max(1, windupLen(e)), 0, 1), d = e.face || 1;
+    if(T.boss){
+      const m = e.move;
+      if(m==='sweep') warnZone(e.x - d*20, e.x + d*150, e.y, 36, f, true);
+      else if(m==='slam'){ warnRing(e.x, e.y, 105, f); warnLine(0, e.y, W, e.y, f); }
+      else if(m==='quake') warnRing(e.x, e.y, 120 + 200*f, f);
+      else if(m==='spew') for(const q of G.players) if(q.hp>0){ const dd = Math.sign(q.x-e.x)||d; warnLine(e.x + dd*60, q.y, dd > 0 ? W : 0, q.y, f); }
+      else if(m==='rain') for(const q of G.players) if(q.hp>0) warnRing(q.x, q.y, 34 + 26*f, f*0.6);
+      continue;
+    }
+    if(T.ranged){ warnLine(e.x + d*34, e.y, d > 0 ? W : 0, e.y, f); continue; }
+    const len = T.reach + (T.lunge||0)*5;
+    warnZone(e.x - d*10, e.x + d*len, e.y, T.fly ? 18 : 22, f, false);
+  }
+}
 function drawHazards(top){
   if(!G.bhz) return;
   const B = G.boss;
@@ -3503,6 +3549,7 @@ function render(){
   drawBackground();
   drawRoots();
   drawZones();
+  drawWarnings();
   drawHazards(false);
   drawTruckWarn();
   const inGame = !['title','lobby','joincode','guestwait','classpick'].includes(G.state);
