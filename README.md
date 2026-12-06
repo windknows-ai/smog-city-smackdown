@@ -7,13 +7,13 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
 ## Features
 - **Menu:** Solo, Host Online, Join Online, Heroes and Settings. One player per computer.
 - **Solo:** pick a fighter, a level and a difficulty on the fighter select screen.
-- **Online rooms:** 4-letter room codes. The host sets the room rules, and everyone picks on their own screen. Your own fighter gets a ring and an arrow.
+- **Online rooms:** 4-letter room codes. The room opens on its rules: the host picks the mode (co-op, PvP free-for-all, PvP 2v2) and the settings first, then everyone picks fighters on their own screen. Your own fighter gets a ring and an arrow.
   - **Co-op:** choose the level (Litter Town, Rush Hour, Smokestack Row; 7 waves and bosses each) and the difficulty (Easy to Nightmare).
   - **PvP (free-for-all or 2v2):** lineup battles. BO1, BO3 or BO5 means 1, 3 or 5 fighters each. A K.O.'d fighter is replaced by the next one in the lineup. The winner stays in with the HP they have left, and whoever runs out of fighters loses. Custom round time, fighter HP, damage, start energy, hazards and trash can. There is one trash can in the arena, and a new one appears 8 s after it breaks.
 - **Taunt:**
   - Co-op: monsters focus you for 5 s (75% of nearby monsters switch to you) and attack you 30% more often.
   - PvP: a 1.2 s bait. If nobody hits you, you get +12 energy. If you get hit, the taunt ends and the hit does ×1.5 damage.
-- **23 fighters.** Each has a detailed story, a passive, four skills and an ultimate. Their key art was drawn with Codex; the in-game models are drawn on canvas.
+- **22 fighters.** Each has a detailed story, a passive, four skills and an ultimate. Their key art was drawn with Codex; the in-game models are drawn on canvas.
 
   | Fighter | Title | Role | Passive | Skills |
   |---|---|---|---|---|
@@ -23,7 +23,6 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
   | Greta Thunberg | The Climate Voice | Mage | Unshakable | Solar Truth, Wind Power, Raise the Alarm, Photon Rain |
   | Mark Carney | The Central Banker | Controller | Steady Hand | Market Cyclone, Policy Cage, Carbon Price, Rate Freeze |
   | Lei Jun | The Value Founder | Engineer | Value for Money | Fast Charge, Smart Drone, Ecosystem Tower, Launch Event |
-  | Lionel Messi | The Little Magician | Assassin | Low Center of Gravity | Dribble Past, Curling Free Kick, Solo Run, Golden Assist |
   | Cristiano Ronaldo | The Machine | Warrior | Peak Athlete | Header Slam, Power Sprint, Knuckleball, Bicycle Kick |
   | Jack Ma | The Merchant Teacher | Controller | Day After Tomorrow | Customer Magnet, Marketplace, Trust Shield, Flash Sale |
   | Ma Huateng | Pony, the Connector | Engineer | Network Effect | Messenger Drone, Group Chat, Server Tower, Red Packet Burst |
