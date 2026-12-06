@@ -64,7 +64,7 @@ const LAYOUTS = {
 // HUD key labels: gale, root, vac, beam, grab, taunt, ult
 const KEYLAB = {solo:['Q','E','R','F','U','T','I'], p1:['1','2','3','4','R','T','5'], p2:['7','8','9','0','U','O','I'], pad:['LB','LT','RT','BK','RB','L3','R3'], net:['Q','E','R','F','U','T','I']};
 const MENUMAP = {Enter:'start',NumpadEnter:'start',KeyP:'pause',Escape:'esc',
-  Digit1:'pick1',Digit2:'pick2',Digit3:'pick3',Digit4:'pick4',Numpad1:'pick1',Numpad2:'pick2',Numpad3:'pick3',Numpad4:'pick4',
+  Digit1:'pick1',Digit2:'pick2',Digit3:'pick3',Digit4:'pick4',Digit5:'pick5',Numpad1:'pick1',Numpad2:'pick2',Numpad3:'pick3',Numpad4:'pick4',Numpad5:'pick5',KeyM:'mode',
   ArrowUp:'mup',KeyW:'mup',ArrowDown:'mdown',KeyS:'mdown',ArrowLeft:'mleft',KeyA:'mleft',ArrowRight:'mright',KeyD:'mright',Backspace:'back'};
 const mkDev = () => ({held:{}, pressed:{}, lastTap:{}, runReq:0, runHold:0, any:false});
 const DEV = {solo:mkDev(), p1:mkDev(), p2:mkDev(), menu:mkDev()};
@@ -449,6 +449,158 @@ const PCOL = [ // tunic, belt, scarf A, scarf B, label
   {body:'#9b59d0', belt:'#5c2f85', s1:'#ff7ab6', s2:'#ffb0d4', tag:'#e0b0ff'},
 ];
 const MAXP = 4;
+/* ---- PvP: in a battle every other fighter is a "monster" for your attacks ---- */
+const PT = {w:40, h:88, weight:1.15};            // a fighter's body, as attacks see it
+const PVP_DMG = 0.6;                             // attacks hurt fighters less than monsters
+const PVP_HP = {ranger:130, warrior:125, healer:130, mage:120, control:135};
+const PVP_TIPS = ['Several fighters may pick the same class. Getting hit charges your ultimate.', 'One combo takes at most a quarter of your HP, then you are knocked clear.', 'Gamepads: press any button to join as P3 / P4'];
+const pside = p => G.pvp && G.pvp.teams ? p.idx%2 : p.idx;   // 2v2: P1+P3 vs P2+P4
+const sameSide = (a, b) => a===b || (!!G.pvp && G.pvp.teams && !!a && !!b && a.idx%2===b.idx%2);
+function sideName(sd){ return G.pvp && G.pvp.teams ? (sd ? 'TEAM BLUE' : 'TEAM GREEN') : `P${sd+1}`; }
+function pvpHittable(q){
+  if(q.hp<=0 || q.inv>0 || q.brk || ['ult','qte','held'].includes(q.state)) return false;
+  if(q.state==='dash' && q.t<=13) return false;                 // dashing = i-frames
+  if(q.state==='down' && q.z<=2) return false;                  // no hitting fighters lying on the ground
+  if(q.state==='cast' && q.cast==='charge' && q.t>=4 && q.t<=24) return false;
+  return true;
+}
+// who my attacks can hit: monsters in co-op, the other side's fighters in PvP
+function foes(by){ return G.pvp ? G.players.filter(q => !(by && sameSide(q, by)) && pvpHittable(q)) : G.enemies; }
+// who my heals and shields reach: the whole squad in co-op, only my side in PvP
+function allies(p){ return G.pvp ? G.players.filter(q => sameSide(q, p)) : G.players; }
+function pst(p){ return G.pvp.stats[p.idx] || (G.pvp.stats[p.idx] = {dmg:0, ko:0, combo:0}); }
+function hitPvP(q, a, dir){
+  const by = a.by !== undefined ? a.by : ME;
+  if(by===q || (by && sameSide(by, q)) || q.hp<=0) return;
+  if(!a.keepHeld && !a.toss && !pvpHittable(q)) return;
+  const air = q.z > 2 || q.state==='down';
+  const decay = Math.max(0.35, 1 - (q.juggle||0)*0.15);      // long juggles do less and less
+  let dmg = a.dmg * PVP_DMG * ((by && (by.cls==='warrior' ? 1 : by.dmgK)) || 1) * (air ? decay : 1);   // PvP HP already evens out the classes: no armor multiplier
+  const blocked = q.guard>0 && dir === -q.face && !a.ult && !a.toss;   // Bin Shield blocks hits from the front
+  if(blocked) dmg *= 0.3;
+  if(q.barrier>0){ const ab = Math.min(q.barrier, dmg); q.barrier -= ab; dmg -= ab; }
+  q.hp -= dmg; q.hurtF = G.frame;
+  if(by){
+    const st = pst(by); st.dmg += dmg;
+    if(G.frame - (by.pcT||-999) > 55) by.pc = 0;
+    by.pc = (by.pc||0) + 1; by.pcT = G.frame; st.combo = Math.max(st.combo, by.pc);
+    if(by.pc>=3 && (by.pc<=5 || by.pc%5===0)) popText(q.x, q.y-q.z-142, `${by.pc} HITS`, by.col.tag, 16 + Math.min(10, by.pc), 30);
+    if(!a.noMeter) gainMeter(by, a.dmg*0.26);
+  }
+  gainMeter(q, dmg*0.45, true);                              // getting hit charges your ultimate too
+  G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
+  const big = a.dmg >= 10;
+  sfx(blocked ? 'clang' : big ? 'heavy' : 'hit');
+  sparks(q.x, q.y-q.z-44, dir, big ? 14 : 7, big);
+  if(blocked){ popText(q.x, q.y-q.z-104, 'BLOCK', '#ffb36b', 15, 24); q.vx = dir*2; if(q.hp<=0) pvpKO(q, by, dir); return; }
+  if(q.held && q.held.isP){ const h = q.held; h.state='hurt'; h.t=0; h.stun=24; }
+  if(q.held){ q.held = null; }
+  dropCarry(q);
+  if(q.hp<=0){ pvpKO(q, by, dir); return; }
+  if(by) q.lastHitBy = by;
+  if(G.frame - (q.cbT||-999) > 55) q.cbD = 0;
+  q.cbD = (q.cbD||0) + dmg; q.cbT = G.frame;
+  if(a.keepHeld) return;
+  if(q.state==='cast' || q.state==='charge' || q.state==='atk') releaseCast(q);
+  q.running = false; q.face = -dir; q.t = 0; q.sy = 0.85;
+  if(a.spike && q.z>2){ q.state='down'; q.vz=-14; q.vx=dir*1.5; q.juggle=(q.juggle||0)+1; }
+  else if(a.launch){ q.state='down'; q.vz=a.launch*0.85*decay; q.vx=dir*0.8; q.juggle=(q.juggle||0)+1; q.rooted=0; }
+  else if(a.knockdown){ q.state='down'; q.vz=Math.max(4.5*decay, q.vz); q.vx=dir*(a.kb||8)*0.6; q.juggle=(q.juggle||0)+1; q.rooted=0; }
+  else if(air){ q.state='down'; q.vz=Math.max(q.vz, (a.lift||3.5)*decay); q.vx=dir*0.6; q.juggle=(q.juggle||0)+1; }
+  else { q.state='hurt'; q.stun = a.stun || 34; q.vx = dir*(a.kb||2)*0.8; }
+  if(q.juggle>=5 && q.z>2) q.vz = Math.min(q.vz, -6);        // too long a juggle: they drop to the ground
+  if(q.cbD >= q.maxHp*0.25){                                  // combo protection: blown clear, untouchable until they stand up
+    q.cbD = 0; q.brk = true; q.state='down'; q.t=0; q.vz=7; q.vx=dir*9; q.juggle=0;
+    if(by) by.pc = 0;
+    popText(q.x, q.y-q.z-130, 'BREAK!', '#8ff5ff', 24, 40); ring(q.x, q.y-q.z-40, 16, 8, 18, '#8ff5ff');
+  }
+}
+// Substitution: dash while being hit swaps you behind your attacker in a puff of smog (5 s cooldown)
+function doSub(p){
+  const old = {x:p.x, y:p.y-p.z};
+  let t = p.lastHitBy && p.lastHitBy.hp>0 ? p.lastHitBy : null;
+  if(!t){ let bd = 1e9; for(const q of G.players) if(q!==p && q.hp>0 && !sameSide(q,p)){ const d = Math.abs(q.x-p.x); if(d<bd){ bd = d; t = q; } } }
+  for(const q of G.players) if(q.held===p){ q.held = null; q.state='idle'; q.t=0; }
+  if(t){ p.x = clamp(t.x - t.face*62, 30, W-30); p.y = t.y; p.face = t.x>=p.x ? 1 : -1; t.pc = 0; }
+  p.z = 0; p.vx = 0; p.vy = 0; p.vz = 0; p.state='land'; p.t=0; p.inv = 24; p.stun = 0; p.juggle = 0; p.rooted = 0; p.cbD = 0; p.brk = false;
+  p.subCd = 300;
+  smogPuff(old.x, old.y, 12); dust(old.x, old.y+30, 6);
+  for(let i=0;i<8;i++) G.parts.push({type:'spark', x:old.x+rand(-10,10), y:old.y+rand(-30,10), vx:rand(-3,3), vy:rand(-4,0), life:20, max:20, color:'#a0784a', w:5});
+  leaves(p.x, p.y-40, 10); sfx('dodge');
+  popText(p.x, p.y-120, 'SUBSTITUTION!', '#8ff5ff', 20, 40);
+}
+function pvpKO(q, by, dir){
+  q.hp = 0; q.state='down'; q.t=0; q.vz=8; q.vx=(dir||1)*7; q.qte=null; q.guard=0; q.barrier=0; releaseCast(q);
+  if(q.held){ if(q.held.isP){ q.held.state='idle'; q.held.t=0; } q.held = null; }
+  dropCarry(q);
+  if(by && by!==q) pst(by).ko++;
+  G.hitstop = Math.max(G.hitstop, 24); G.shake = Math.max(G.shake, 16); G.slow = 60; G.flash = Math.max(G.flash, 0.4);
+  sfx('ko'); popText(q.x, q.y-q.z-120, 'K.O.!', '#ff5a5a', 42, 70);
+}
+function pvpRound(){
+  const V = G.pvp;
+  V.st='intro'; V.t=0; V.time = 90*60; V.win=-1; V.bombT = 420;
+  G.proj=[]; G.zones=[]; G.roots=[]; G.bhz=[]; G.truck=null; G.truckT=720; G.props=[]; G.slow=0;
+  for(let k=0;k<3;k++) spawnProp(['can','tire','barrel'][k], rand(140, W-140), rand(GT+30, GB-20));
+  const L = G.players.slice().sort((a,b) => pside(a)-pside(b) || a.idx-b.idx), n = L.length;
+  L.forEach((p,i) => {
+    const sp = Math.min(300, 660/Math.max(1, n-1));
+    p.x = n>1 ? W/2 + (i-(n-1)/2)*sp : W/2; p.y = (GT+GB)/2 + (i%2 ? 30 : -22); p.z = 0;
+    p.face = p.x < W/2 ? 1 : -1;
+    p.maxHp = PVP_HP[p.cls] || 130; p.hp = p.maxHp;
+    Object.assign(p, {vx:0, vy:0, vz:0, state:'idle', t:0, inv:0, rooted:0, stun:0, juggle:0, slowZ:0, guard:0, barrier:0, barrierT:0,
+      cast:null, qte:null, held:null, carry:null, ultBeams:null, running:false, atk:null, pc:0, ultCool:0});
+    for(const k in p.cds) p.cds[k] = 0;
+    for(const k in p.buf) p.buf[k] = 0;
+    p.meter = Math.min(p.meter, 150); p._hpPrev = undefined; p.subCd = 0; p.cbD = 0; p.brk = false; p.lastHitBy = null;
+  });
+}
+function pvpTick(){
+  const V = G.pvp; V.t++;
+  if(V.st==='intro'){
+    if(V.t===1){ setBanner(`ROUND ${V.round}`, pvpScoreLine(), V.round===1 ? `First to ${V.need} · Dash while hit = SUBSTITUTION · dash dodges ultimates` : '', 100); sfx('wave'); }
+    if(V.t>=100){ V.st='fight'; V.t=0; popText(W/2, 230, 'FIGHT!', '#ffd84a', 60, 50); sfx('roar'); }
+    return;
+  }
+  if(V.st==='fight'){
+    const sides = new Set(G.players.map(pside));
+    V.wait = sides.size < 2;
+    if(V.wait){ if(V.t%200===1) popText(W/2, 200, 'WAITING FOR AN OPPONENT…', '#ffe9a8', 20, 150); return; }
+    if(V.time>0) V.time--;
+    if(V.time===600) popText(W/2, 200, '10 SECONDS!', '#ffb36b', 26, 60);
+    if(V.chaos && --V.bombT<=0){            // smog bombs fall on the fighters now and then
+      V.bombT = Math.round(rand(260, 420));
+      const q = pick(alivePlayers());
+      if(q){ G.bhz.push({k:'bomb', x:clamp(q.x + q.vx*24, 40, W-40), y:clamp(q.y + q.vy*20, GT+10, GB), t:-6, life:54, r:72, dmg:14, sx:rand(0, W), sy:-30}); sfx('whistle'); }
+    }
+    const alive = new Set(alivePlayers().map(pside));
+    if(alive.size<=1 || V.time<=0){
+      let w = -1;
+      if(alive.size===1) w = [...alive][0];
+      else if(alive.size>1){                // time up: the side with the most HP left (in %) wins the round
+        const sc = {};
+        for(const p of G.players){ const sd = pside(p); sc[sd] = sc[sd] || [0, 0]; sc[sd][0] += Math.max(0, p.hp)/p.maxHp; sc[sd][1]++; }
+        let best = -1;
+        for(const sd in sc){ const v = sc[sd][0]/sc[sd][1]; if(v > best + 1e-6){ best = v; w = +sd; } else if(Math.abs(v-best) <= 1e-6) w = -1; }
+      }
+      V.win = w; V.st='ko'; V.t=0;
+      if(w>=0) V.score[w]++;
+      setBanner(alive.size===0 ? 'DOUBLE K.O.!' : V.time<=0 ? 'TIME!' : 'K.O.!', w>=0 ? `${sideName(w)} takes round ${V.round}` : 'Draw: nobody scores', '', 150);
+      sfx(V.time<=0 ? 'whistle' : 'clear');
+    }
+    return;
+  }
+  if(V.st==='ko' && V.t>=165){
+    const champ = V.score.findIndex(x => x>=V.need);
+    if(champ>=0){ V.champ = champ; G.state='win'; sfx('win'); }
+    else { V.round++; pvpRound(); }
+  }
+}
+function pvpScoreLine(){
+  const V = G.pvp, sides = V.teams ? [0,1] : G.players.map(p => p.idx);
+  return sides.map(sd => `${sideName(sd)} ${V.score[sd]|0}`).join('  ·  ');
+}
+function pvpSel(){ return NET.role==='guest' ? (NET.pm|0) : PVP ? (PVP.teams ? 2 : 1) : 0; }
 function mkPlayer(idx, devs, keys, peer, cls){
   const p = {idx, devs, keys, peer:peer||null, col:PCOL[idx%4], uid:0, cls:cls||'ranger', locked:false,
     dmgK:1, armorK:1, guard:0, barrier:0, barrierT:0, qte:null, ultTier:1, ultCool:0, bleed:0, out:false, swUsed:false,
@@ -457,7 +609,7 @@ function mkPlayer(idx, devs, keys, peer, cls){
     scarf:[],held:null,carry:null,grabHits:0,kneeT:0,cast:null,
     meter:0, cds:{gale:0,root:0,vac:0,beam:0}, cdMax:{gale:1,root:1,vac:1,beam:1},
     buf:{light:0,heavy:0,jump:0,dash:0,ult:0,gale:0,root:0,vac:0,beam:0,grab:0,taunt:0,up:0,down:0,left:0,right:0},
-    inp:{held:{}}, runPend:0, ko:false, revive:0, ultBeams:null};
+    inp:{held:{}}, runPend:0, ko:false, revive:0, ultBeams:null, T:PT, isP:true, rooted:0, stun:0, juggle:0, slowZ:0, pc:0};
   applyClass(p);
   return p;
 }
@@ -465,7 +617,7 @@ function classOf(p){ return CLASSES[p.cls] || CLASSES.ranger; }
 function applyClass(p){ const C = classOf(p); p.maxHp = C.hp; p.hp = C.hp; p.dmgK = C.dmg; p.armorK = C.armor; }
 function nextFreeClass(p, dir){
   let i = CLASS_ORDER.indexOf(p.cls);
-  for(let n=0;n<4;n++){ i = (i+dir+4)%4; const c = CLASS_ORDER[i]; if(!G.players.some(q => q!==p && q.cls===c)) return c; }
+  for(let n=0;n<4;n++){ i = (i+dir+4)%4; const c = CLASS_ORDER[i]; if(PVP || !G.players.some(q => q!==p && q.cls===c)) return c; }
   return p.cls;
 }
 // Class select (local co-op screen and the online lobby): ←/→ choose, light/jump lock in, heavy/dash change.
@@ -481,8 +633,9 @@ function classPickInput(){
 }
 // mode: 'solo' | 'coop' | 'host'  (guests never simulate)
 let MODE = 'solo';
+let PVP = null;   // PvP battle settings ({teams}) or null for co-op
 function basePlayers(){
-  if(MODE==='coop') return [mkPlayer(0,['p1'],'p1',null,'warrior'), mkPlayer(1,['p2'],'p2',null,'healer')];
+  if(MODE==='coop' || MODE==='pvp') return [mkPlayer(0,['p1'],'p1',null,'warrior'), mkPlayer(1,['p2'],'p2',null, MODE==='pvp' ? 'mage' : 'healer')];
   if(MODE==='host') return [mkPlayer(0,['solo','pad0','pad1','pad2','pad3'],'solo',null,'warrior')];
   return [mkPlayer(0,['solo','pad0','pad1','pad2','pad3'],'solo')];
 }
@@ -496,13 +649,18 @@ function newGame(state='play', keepPlayers){
     captured:{CO2:0,CH4:0,NO2:0}, escaped:0, uid:0,
     truck:null, truckT:420, level:-1, bombT:360, perks:[], perkChoices:[], perkSel:1, menuSel:0, fx:[], fxSeq:0, zones:[], bhz:[], energy:[], killE:0, waves:null, aqPer:AQ_PER, pickT:0};
   for(const p of G.players) p.uid = ++G.uid;
-  if(multi && state!=='title'){
+  if(multi && state!=='title' && !PVP){
     G.waves = genWaves(LEVEL); G.level = LEVEL;
     const n = players.length;
     const tot = G.waves.filter(w => !w.boss).reduce((s,w) => s + w.spawns.length + Math.round(w.spawns.length*0.3*(n-1)), 0);
     G.aqPer = 70 / Math.max(1, tot);
   }
-  if(state==='play') startWave(0);
+  if(state==='play' && PVP && (MODE==='pvp' || MODE==='host')){
+    G.pvp = {teams:!!PVP.teams, need:3, round:1, score:[0,0,0,0], st:'intro', t:0, time:5400, win:-1, champ:-1, chaos:true, bombT:420,
+      th:Math.floor(Math.random()*THEMES.length), stats:{}, wait:false};
+    G.aq = 75;
+    pvpRound();
+  } else if(state==='play') startWave(0);
 }
 const alivePlayers = () => G.players.filter(p => p.hp>0);
 const anyAlive = () => G.players.some(p => p.hp>0);
@@ -657,7 +815,7 @@ function updateProps(){
     if(pr.z>0 || pr.vz>0){ pr.vz -= 0.5; pr.z += pr.vz; if(pr.z<=0){ pr.z = 0; pr.vz = pr.vz < -4 ? -pr.vz*0.4 : 0; } }
     pr.x += pr.vx; pr.vx *= pr.z>0 ? 0.995 : 0.93; pr.rot += pr.vx*0.06;
     if(pr.flying){
-      for(const e of G.enemies){
+      for(const e of foes(pr.by)){
         if(e.dead || e.state==='held' || pr.bowled.has(e)) continue;
         if(Math.abs(e.x-pr.x) < e.T.w*0.5+16 && Math.abs(e.y-pr.y) < 30 && Math.abs(e.z+e.T.h*0.5-(pr.z+15)) < e.T.h*0.6+18){
           pr.bowled.add(e);
@@ -678,7 +836,7 @@ function updateTruck(){
   const T = G.truck;
   const tk = Math.min(3, 1 + G.time/3600*0.35);   // +35% every minute, up to ×3
   if(!T){
-    if(G.wave<1 || G.between>0 || !anyAlive() || !(G.queue.length || G.enemies.length)) return;
+    if(G.pvp ? (!G.pvp.chaos || G.pvp.st!=='fight' || G.pvp.wait) : (G.wave<1 || G.between>0 || !anyAlive() || !(G.queue.length || G.enemies.length))) return;
     if(--G.truckT > 0) return;
     const dir = Math.random()<0.5 ? 1 : -1;
     const lane = Math.random()<0.6 ? clamp(pick(alivePlayers()).y, GT+30, GB-18) : rand(GT+30, GB-18);
@@ -745,6 +903,7 @@ function startWindup(e, move){
 function windupLen(e){ if(e.T.boss) return Math.round((BOSS_WIND[e.move] || 34) * (e.enraged ? 0.85 : 1)); return e.T.windup; }
 
 function hitEnemy(e, a, dir){
+  if(e.isP) return hitPvP(e, a, dir);
   const T = e.T, by = a.by !== undefined ? a.by : ME;   // which ranger gets the credit
   // Oil Brute shield: blocks weak frontal hits
   if(e.shield>0 && !a.unblock && !a.ult && ['move','recover','hurt'].includes(e.state) && dir === -e.face){
@@ -884,6 +1043,7 @@ function hurtPlayer(p, dmg, dir, knock){
   if(knock || dmg>=14){ p.state='down'; p.vz=5; } else p.state='hurt';
   G.shake = Math.max(G.shake, 9); G.hitstop = Math.max(G.hitstop, 6); G.hurtFlash = 12; sfx('hurt');
   sparks(p.x, p.y-p.z-40, -dir, 10, true);
+  if(p.hp<=0 && G.pvp){ pvpKO(p, null, dir); return 'hit'; }
   if(p.hp<=0){
     p.hp=0; p.state='down'; p.revive = 0; p.bleed = 0; p.out = false; p.qte = null; p.guard = 0; p.barrier = 0; releaseCast(p);
     if(!anyAlive()){ G.overT = 110; G.slow = 90; }
@@ -1233,18 +1393,19 @@ function startUlt(tier){
   const p = ME; tier = clamp(tier||1, 1, 5);
   p.state='ult'; p.t=0; p.ultTier = tier; p.meter = Math.max(0, p.meter - ultCost(tier)); p.ultCool = 360;
   sfx('ult_' + (p.cls || 'ranger')); p.ultBeams = null; p.running = false; p.qte = null;
+  if(G.pvp){ popText(W/2, 160, `P${p.idx+1} ULTIMATE: DASH TO DODGE!`, p.col.tag, 24, 50); sfx('warn'); }
   if(p.held){ p.held.state='hurt'; p.held.t=0; p.held.stun=10; p.held=null; }
   dropCarry(p);
 }
 function ultDur(p){ return 78 + ((p.ultTier||1)-1)*14; }
 function ultHitAll(p, a, filter){
-  for(const e of G.enemies){
+  for(const e of foes(p)){
     if(e.dead || (filter && !filter(e))) continue;
     if((e.T.boss || e.mini) && a.stagger){ e.stagger = a.stagger; e.state='hurt'; e.t=0; e.stun=a.stagger; e.poise=poiseMax(e); }
     hitEnemy(e, Object.assign({hs:0, shake:0, ult:true, noMeter:true, by:p}, a), e.x>=p.x?1:-1);
   }
 }
-function randomFoes(n){ const L = G.enemies.filter(e => !e.dead); const out = []; for(let i=0;i<n && L.length;i++) out.push(pick(L)); return out; }
+function randomFoes(n){ const L = foes(ME).filter(e => !e.dead); const out = []; for(let i=0;i<n && L.length;i++) out.push(pick(L)); return out; }
 function ultTick(){
   const p = ME, T = p.ultTier || 1, c = p.cls || 'ranger';
   const fire = p.t===42, volley = p.t>42 && (p.t-42)%14===0 && (p.t-42)/14 < T;
@@ -1257,13 +1418,13 @@ function ultTick(){
       ultHitAll(p, {dmg:34+(T-1)*12, knockdown:true, kb:15, stagger:120}, e => e.z<70);
       for(let i=0;i<6;i++) dust(rand(60,W-60), rand(GT+30,GB-10), 10);
       ring(p.x, p.y, 20, 16, 30, '#ffb36b', true);
-      for(const q of G.players) if(q.hp>0) q.guard = Math.max(q.guard, 90 + 45*T);
+      for(const q of allies(p)) if(q.hp>0) q.guard = Math.max(q.guard, 90 + 45*T);
       popText(W/2, 290, 'SQUAD SHIELDED', '#ffb36b', 20, 60);
     }
     if(volley){ G.shake = Math.max(G.shake, 10); sfx('heavy'); ring(p.x, p.y, 16, 14, 24, '#ffd0a0', true); ultHitAll(p, {dmg:10, launch:7}, e => e.z<40); }
   } else if(c==='healer'){
     if(fire){
-      for(const q of G.players){
+      for(const q of allies(p)){
         if(q.hp<=0) revivePlayer(q, 30+10*T);
         else healP(q, 20+12*T);
         q.barrier = Math.max(q.barrier, 10*T); q.barrierT = 600;
@@ -1271,21 +1432,21 @@ function ultTick(){
       ultHitAll(p, {dmg:18+(T-1)*8, knockdown:true, kb:8, stagger:60});
       for(let i=0;i<8;i++) leaves(rand(40,W-40), rand(GT,GB), 10);
     }
-    if(volley){ for(const q of G.players) if(q.hp>0) q.hp = Math.min(q.maxHp, q.hp+6*HEAL_K); for(const e of randomFoes(3)){ leaves(e.x, e.y-40, 8); hitEnemy(e, {dmg:8, kb:4, stun:24, hs:2, shake:3, ult:true, noMeter:true, by:p}, e.x>=p.x?1:-1); } }
+    if(volley){ for(const q of allies(p)) if(q.hp>0) q.hp = Math.min(q.maxHp, q.hp+6*HEAL_K*(G.pvp?0.5:1)); for(const e of randomFoes(3)){ leaves(e.x, e.y-40, 8); hitEnemy(e, {dmg:8, kb:4, stun:24, hs:2, shake:3, ult:true, noMeter:true, by:p}, e.x>=p.x?1:-1); } }
   } else if(c==='mage'){
     if(fire){
-      p.ultBeams = G.enemies.filter(e => !e.dead).map(e => e.x).slice(0,14);
+      p.ultBeams = foes(p).filter(e => !e.dead).map(e => e.x).slice(0,14);
       ultHitAll(p, {dmg:30+(T-1)*12, launch:12, stagger:120});
     }
     if(volley){ sfx('beam'); for(const e of randomFoes(2)){ pillar(e.x, '#fff3b0'); hitEnemy(e, {dmg:14, launch:6, hs:2, shake:4, ult:true, noMeter:true, by:p}, e.x>=p.x?1:-1); } }
   } else if(c==='control'){
     if(fire){
-      for(const e of G.enemies){
+      for(const e of foes(p)){
         if(e.dead || e.T.boss || e.state==='held') continue;
         e.x = lerp(e.x, p.x + (e.x>=p.x?40:-40), 0.65); e.y = lerp(e.y, p.y, 0.5); e.vx = 0;
       }
       ultHitAll(p, {dmg:20+(T-1)*8, stun:60+40*T, stagger:60+30*T});
-      for(const e of G.enemies) if(!e.dead && e.state!=='air'){ e.rooted = Math.max(e.rooted, 60+40*T); releaseToken(e); }
+      for(const e of foes(p)) if(!e.dead && e.state!=='air'){ e.rooted = Math.max(e.rooted, 60+40*T); releaseToken(e); }
       for(const m of G.mols) m.suck = p;
       G.aq = Math.min(100, G.aq + 1.5*T);
       fxRec(['v',R1(p.x),R1(p.y-p.z-42)]);
@@ -1294,7 +1455,7 @@ function ultTick(){
     if(volley){ sfx('vac'); ring(p.x, p.y-p.z-42, 30, 9, 20, '#8ff5ff'); ultHitAll(p, {dmg:6, stun:40}, e => Math.abs(e.x-p.x)<260); }
   } else {
     if(fire){
-      p.ultBeams = G.enemies.filter(e => !e.dead).map(e => e.x).slice(0,14);
+      p.ultBeams = foes(p).filter(e => !e.dead).map(e => e.x).slice(0,14);
       ultHitAll(p, {dmg:38+(T-1)*12, launch:13, stagger:140});
       for(const m of G.mols) m.suck = p;
       if(!G.waves) for(const q of G.players) if(q!==p && q.hp<=0){ revivePlayer(q, 35); popText(q.x, q.y-130, 'SOLAR REVIVE!', '#fffbe0', 22, 60); }
@@ -1337,7 +1498,7 @@ function qteEnd(p, perfect, miss){
 
 function doHitbox(a){
   const p = ME, cz = p.z + 38, R = a.range * (hasPerk('reach', p) ? 1.25 : 1);
-  for(const e of G.enemies){
+  for(const e of foes(p)){
     if(e.dead || e.state==='held') continue;
     const last = p.hitMap.get(e);
     if(last !== undefined && !(a.multi && G.frame-last >= 6)) continue;
@@ -1374,7 +1535,7 @@ function groundPound(){
   const p = ME;
   G.shake = Math.max(G.shake,9); sfx('heavy'); dust(p.x,p.y,14);
   ring(p.x, p.y, 10, 7, 16, '#b6ffcf', true);
-  for(const e of G.enemies){
+  for(const e of foes(p)){
     if(e.dead || e.state==='held') continue;
     if(Math.abs(e.x-p.x)<95 && Math.abs(e.y-p.y)<38 && e.z<30) hitEnemy(e, {dmg:6, launch:8, hs:5, shake:6, unblock:true}, Math.sign(e.x-p.x)||p.face);
   }
@@ -1383,7 +1544,7 @@ function groundPound(){
 /* ---- grab, carry & throw ---- */
 function tryGrab(){
   const p = ME; let best = null, bd = 72;
-  for(const e of G.enemies){
+  for(const e of foes(p)){
     if(e.dead || e.T.boss || e.z>20 || ['air','down','getup','held'].includes(e.state)) continue;
     const dx = (e.x-p.x)*p.face;
     if(dx < -10 || dx > 72 || Math.abs(e.y-p.y) > 24) continue;
@@ -1472,7 +1633,7 @@ function castTick(p){
 }
 const HEAL_K = 0.6;   // every heal in the game is scaled by this (revives are not)
 function healP(q, v){
-  if(q.hp<=0) return; v *= HEAL_K; const before = q.hp; q.hp = Math.min(q.maxHp, q.hp+v);
+  if(q.hp<=0) return; v *= HEAL_K * (G.pvp ? 0.5 : 1); const before = q.hp; q.hp = Math.min(q.maxHp, q.hp+v);
 
 }
 const notDown = e => !e.dead && e.state!=='held';   // downed monsters can still be hit
@@ -1481,10 +1642,10 @@ function doSlam(){
   const p = ME; G.shake = Math.max(G.shake,10); sfx('heavy'); dust(p.x,p.y,16);
   ring(p.x, p.y, 14, 9, 18, '#ffb36b', true);
   popText(p.x, p.y-p.z-110, 'COMPACTOR SLAM!', '#ffb36b', 20, 40);
-  for(const e of G.enemies) if(notDown(e) && Math.abs(e.x-p.x)<140 && Math.abs(e.y-p.y)<55 && e.z<40) hitEnemy(e, {dmg:12, launch:9, hs:6, shake:8, unblock:true}, Math.sign(e.x-p.x)||p.face);
+  for(const e of foes(p)) if(notDown(e) && Math.abs(e.x-p.x)<140 && Math.abs(e.y-p.y)<55 && e.z<40) hitEnemy(e, {dmg:12, launch:9, hs:6, shake:8, unblock:true}, Math.sign(e.x-p.x)||p.face);
 }
 function doGuard(){
-  const p = ME; p.guard = 200; sfx('clang'); ring(p.x, p.y-p.z-42, 20, 4, 20, '#ffb36b');
+  const p = ME; p.guard = G.pvp ? 110 : 200; sfx('clang'); ring(p.x, p.y-p.z-42, 20, 4, 20, '#ffb36b');
   popText(p.x, p.y-p.z-110, 'BIN SHIELD — COME AT ME!', '#ffb36b', 18, 45);
   for(const e of G.enemies) if(!e.dead && Math.abs(e.x-p.x)<380){ e.tgt = p; e.tauntT = 200; }
 }
@@ -1494,7 +1655,7 @@ function chargeTick(p){
   if(t>=4 && t<=22){
     p.vx = p.face*12.5; p.vy *= 0.5;
     if(t%2===0) p.ghosts.push({x:p.x,y:p.y,z:p.z,face:p.face,life:14,lean:0.35,cyc:p.cyc});
-    for(const e of G.enemies){
+    for(const e of foes(p)){
       if(!notDown(e) || p.hitMap.has(e)) continue;
       if(Math.abs(e.x-p.x) < 46+e.T.w*0.4 && Math.abs(e.y-p.y)<30 && e.z<60){ p.hitMap.set(e, G.frame); hitEnemy(e, {dmg:11, knockdown:true, kb:14, hs:5, shake:6, unblock:true}, p.face); }
     }
@@ -1504,7 +1665,7 @@ function chargeTick(p){
 function doCrush(){
   const p = ME, x = p.x+p.face*70; G.shake = Math.max(G.shake, 14); sfx('boom'); dust(x, p.y, 18);
   ring(x, p.y, 12, 8, 20, '#ffb36b', true); sparks(x, p.y-30, p.face, 16, true);
-  for(const e of G.enemies){
+  for(const e of foes(p)){
     if(!notDown(e)) continue;
     const dx = (e.x-p.x)*p.face;
     if(dx>-10 && dx<150+e.T.w*0.4 && Math.abs(e.y-p.y)<44) hitEnemy(e, {dmg:28, knockdown:true, kb:16, breaker:true, unblock:true, hs:12, shake:12}, p.face);
@@ -1514,13 +1675,13 @@ function doCrush(){
 /* ---- HEALER: Urban Gardener ---- */
 function doBloom(){
   const p = ME; sfx('leaf'); leaves(p.x, p.y-50, 26); ring(p.x, p.y, 12, 8, 22, '#9be564', true);
-  for(const q of G.players) if(q.hp>0 && Math.hypot(q.x-p.x, (q.y-p.y)*1.5) < 230) healP(q, 18);
-  for(const e of G.enemies) if(notDown(e) && e.state!=='air' && Math.abs(e.x-p.x)<90 && Math.abs(e.y-p.y)<40) hitEnemy(e, {dmg:5, kb:10, knockdown:true, hs:3, shake:3, unblock:true}, Math.sign(e.x-p.x)||p.face);
+  for(const q of allies(p)) if(q.hp>0 && Math.hypot(q.x-p.x, (q.y-p.y)*1.5) < 230) healP(q, 18);
+  for(const e of foes(p)) if(notDown(e) && e.state!=='air' && Math.abs(e.x-p.x)<90 && Math.abs(e.y-p.y)<40) hitEnemy(e, {dmg:5, kb:10, knockdown:true, hs:3, shake:3, unblock:true}, Math.sign(e.x-p.x)||p.face);
   popText(p.x, p.y-p.z-120, 'SEED BLOOM!', '#9be564', 20, 40);
 }
 function doGarden(){
   const p = ME; sfx('root'); leaves(p.x+p.face*70, p.y-10, 16);
-  G.zones.push({x:clamp(p.x+p.face*70, 60, W-60), y:p.y, r:120, t:0, life:360, kind:0});
+  G.zones.push({x:clamp(p.x+p.face*70, 60, W-60), y:p.y, r:120, t:0, life:360, kind:0, by:p});
   popText(p.x, p.y-p.z-120, 'RAIN GARDEN!', '#6fd0ff', 20, 40);
 }
 function updateZones(){
@@ -1529,10 +1690,10 @@ function updateZones(){
     const inZ = (x,y) => ((x-z.x)/z.r)**2 + ((y-z.y)/(z.r*0.42))**2 < 1;
     const by = z.by && z.by.hp>0 ? z.by : null;
     if(!z.kind){
-      if(z.t%30===0) for(const q of G.players) if(q.hp>0 && inZ(q.x,q.y)){ q.hp = Math.min(q.maxHp, q.hp+3*HEAL_K); G.parts.push({type:'leaf',x:q.x+rand(-14,14),y:q.y-60,vx:rand(-1,1),vy:-2,life:26,max:26,rot:0,vr:0.2,color:'#7dff9b'}); }
-      for(const e of G.enemies) if(!e.dead && inZ(e.x,e.y)) e.slowZ = 3;
+      if(z.t%30===0) for(const q of allies(z.by)) if(q.hp>0 && inZ(q.x,q.y)){ q.hp = Math.min(q.maxHp, q.hp+3*HEAL_K); G.parts.push({type:'leaf',x:q.x+rand(-14,14),y:q.y-60,vx:rand(-1,1),vy:-2,life:26,max:26,rot:0,vr:0.2,color:'#7dff9b'}); }
+      for(const e of foes(z.by)) if(!e.dead && inZ(e.x,e.y)) e.slowZ = 3;
     } else if(z.kind===1){            // Carbon Sink: pulls monsters in, chews them, swallows gas
-      for(const e of G.enemies){
+      for(const e of foes(z.by)){
         if(!notDown(e) || e.state==='air') continue;
         const dx = z.x-e.x, dy = z.y-e.y, d = Math.hypot(dx, dy*2);
         if(d < z.r*1.7){
@@ -1543,14 +1704,15 @@ function updateZones(){
       }
       if(by) for(const m of G.mols) if(Math.hypot(m.x-z.x, m.y-(z.y-40)) < 230) m.suck = by;
     } else if(z.kind===2){            // Vine Cage: everything inside is rooted and drawn together
-      for(const e of G.enemies){
+      for(const e of foes(z.by)){
         if(e.dead || e.state==='air' || e.state==='held' || !inZ(e.x,e.y)) continue;
+        if(e.isP){ e.slowZ = 3; e.x = lerp(e.x, z.x, 0.02); e.y = lerp(e.y, z.y, 0.02); continue; }   // fighters: slowed and pulled, not locked
         e.rooted = Math.max(e.rooted||0, e.T.boss ? 2 : 6);
         if(!e.T.boss){ e.x = lerp(e.x, z.x, 0.035); e.y = lerp(e.y, z.y, 0.035); if(e.state==='windup'){ e.state='move'; e.t=0; releaseToken(e); } }
       }
     } else if(z.kind===3){            // Cyclone: travels forward, carrying monsters with it
       z.x += z.vx||0; if(z.x<30 || z.x>W-30) z.vx = -(z.vx||0);
-      for(const e of G.enemies){
+      for(const e of foes(z.by)){
         if(e.dead || e.T.boss || ['held','down','getup','air'].includes(e.state)) continue;
         if(Math.abs(e.x-z.x) < z.r*0.65 && Math.abs(e.y-z.y) < 46){
           e.x = lerp(e.x, z.x, 0.25); e.y = lerp(e.y, z.y, 0.08);
@@ -1560,7 +1722,7 @@ function updateZones(){
       }
       for(const pr of G.proj) if(pr.owner==='enemy' && Math.abs(pr.x-z.x) < z.r*0.7 && Math.abs(pr.y-z.y) < 50){ pr.life = 0; smogPuff(pr.x, pr.y-pr.z, 4); }
       if(by) for(const m of G.mols) if(Math.abs(m.x-z.x) < 90) m.suck = by;
-      if(z.t===z.life-1) for(const e of G.enemies) if(!e.dead && !e.T.boss && Math.abs(e.x-z.x) < z.r*0.7 && Math.abs(e.y-z.y) < 50) hitEnemy(e, {dmg:8, knockdown:true, kb:10, hs:4, shake:5, by:by||undefined}, Math.sign(z.vx)||1);
+      if(z.t===z.life-1) for(const e of foes(z.by)) if(!e.dead && !e.T.boss && Math.abs(e.x-z.x) < z.r*0.7 && Math.abs(e.y-z.y) < 50) hitEnemy(e, {dmg:8, knockdown:true, kb:10, hs:4, shake:5, by:by||undefined}, Math.sign(z.vx)||1);
     }
   }
   G.zones = G.zones.filter(z => z.t < z.life);
@@ -1586,14 +1748,14 @@ function doSink(){
 }
 function doPollen(){
   const p = ME; let best = p, bf = p.hp/p.maxHp;
-  for(const q of G.players) if(q.hp>0 && q!==p){ const f = q.hp/q.maxHp; if(f<bf){ bf = f; best = q; } }
+  for(const q of allies(p)) if(q.hp>0 && q!==p){ const f = q.hp/q.maxHp; if(f<bf){ bf = f; best = q; } }
   best.barrier = Math.min(70, best.barrier + 40); best.barrierT = 600;
   ring(best.x, best.y-best.z-42, 20, 3, 20, '#e0ff6a'); leaves(best.x, best.y-60, 10); sfx('perk');
   popText(best.x, best.y-best.z-120, best===p ? 'POLLEN SHIELD!' : `POLLEN SHIELD → P${best.idx+1}`, '#e0ff6a', 18, 40);
 }
 function doRegrow(){
   const p = ME; let n = 0; sfx('perk'); leaves(p.x, p.y-40, 30); ring(p.x, p.y, 16, 10, 26, '#9be564', true);
-  for(const q of G.players){
+  for(const q of allies(p)){
     if(q===p) continue;
     if(q.hp<=0 && Math.abs(q.x-p.x)<340){ revivePlayer(q, 45); n++; }
     else if(q.hp>0) healP(q, 20);
@@ -1616,11 +1778,11 @@ function orbBoom(pr){
   if(pr.boomed) return; pr.boomed = true; pr.life = 0;
   G.shake = Math.max(G.shake, 10); sfx('boom'); ring(pr.x, pr.y-pr.z, 14, 8, 20, '#ffd84a');
   sparks(pr.x, pr.y-pr.z, 1, 12, true); sparks(pr.x, pr.y-pr.z, -1, 12, true);
-  for(const e of G.enemies) if(notDown(e) && Math.hypot(e.x-pr.x, (e.y-pr.y)*1.6) < 110) hitEnemy(e, {dmg:pr.dmg, knockdown:true, kb:11, hs:6, shake:8, unblock:true, by:pr.by}, Math.sign(e.x-pr.x)||1);
+  for(const e of foes(pr.by)) if(notDown(e) && Math.hypot(e.x-pr.x, (e.y-pr.y)*1.6) < 110) hitEnemy(e, {dmg:pr.dmg, knockdown:true, kb:11, hs:6, shake:8, unblock:true, by:pr.by}, Math.sign(e.x-pr.x)||1);
 }
 function doPhoton(){
   const p = ME; sfx('beam');
-  const ts = G.enemies.filter(e => !e.dead && Math.abs(e.x-p.x) < 560).sort((a,b) => Math.abs(a.x-p.x)-Math.abs(b.x-p.x)).slice(0,6);
+  const ts = foes(p).filter(e => !e.dead && Math.abs(e.x-p.x) < 560).sort((a,b) => Math.abs(a.x-p.x)-Math.abs(b.x-p.x)).slice(0,6);
   if(!ts.length) for(let i=0;i<3;i++) pillar(p.x + p.face*(80+i*90), '#fff3b0');
   for(const e of ts){ pillar(e.x, '#fff3b0'); hitEnemy(e, {dmg:14, launch:8, hs:3, shake:5, unblock:true}, e.x>=p.x?1:-1); }
   popText(p.x, p.y-p.z-120, 'PHOTON RAIN!', '#fff3b0', 20, 40);
@@ -1628,7 +1790,7 @@ function doPhoton(){
 /* ---- CONTROLLER: Wind Warden ---- */
 function doFreeze(){
   const p = ME; sfx('vac'); ring(p.x, p.y-p.z-40, 20, 12, 24, '#bff6ff'); ring(p.x, p.y, 14, 10, 24, '#bff6ff', true);
-  for(const e of G.enemies){
+  for(const e of foes(p)){
     if(e.dead || e.state==='air' || e.state==='held') continue;
     if(Math.abs(e.x-p.x)<280 && Math.abs(e.y-p.y)<95){
       const dur = e.T.boss ? 50 : 160; e.state='hurt'; e.t=0; e.stun=dur; e.rooted = Math.max(e.rooted, dur); e.vx = 0; e.flash = 6; releaseToken(e);
@@ -1641,7 +1803,7 @@ function doGale(){
   const p = ME; sfx('gale'); G.shake = Math.max(G.shake,6);
   fxRec(['g',R1(p.x),R1(p.y-p.z),p.face]);
   for(let i=0;i<28;i++) G.parts.push({type:'wind',x:p.x+p.face*rand(10,60),y:p.y-p.z-rand(5,90),vx:p.face*rand(10,17),vy:rand(-0.4,0.4),life:rand(18,30),max:30,len:rand(20,50)});
-  for(const e of G.enemies){
+  for(const e of foes(p)){
     if(e.dead || e.state==='held') continue;
     const dx = (e.x-p.x)*p.face;
     if(dx>-20 && dx<270 && Math.abs(e.y-p.y)<75) hitEnemy(e, {dmg:5, knockdown:true, kb:e.T.boss?4:13, hs:3, shake:3, unblock:true}, p.face);
@@ -1658,7 +1820,7 @@ function doGale(){
 }
 function doRoots(){
   const p = ME; sfx('root'); G.shake = Math.max(G.shake,4);
-  for(let i=0;i<6;i++) G.roots.push({x:p.x+p.face*(48+i*44), y:p.y, delay:i*3, t:0, life:150});
+  for(let i=0;i<6;i++) G.roots.push({x:p.x+p.face*(48+i*44), y:p.y, delay:i*3, t:0, life:150, by:p});
   popText(p.x, p.y-p.z-110, 'ROOT SNARE!', '#9dffb8', 20, 40);
 }
 function updateRoots(){
@@ -1667,7 +1829,7 @@ function updateRoots(){
     const age = r.t - r.delay;
     if(age < 0 || age > r.life) continue;
     if(age===0) dust(r.x, r.y, 3);
-    for(const e of G.enemies){
+    for(const e of foes(r.by)){
       if(e.dead || e.rooted>0 || e.z>20 || ['air','held','down','getup'].includes(e.state)) continue;
       if(Math.abs(e.x-r.x)<32 && Math.abs(e.y-r.y)<32){
         e.rooted = e.T.boss ? 70 : 170;
@@ -1683,7 +1845,7 @@ function doVacuum(){
   for(const m of G.mols) m.suck = p;
   for(let i=0;i<30;i++){ const a = rand(0,6.28), d = rand(120,260); G.parts.push({type:'swirl',x:p.x+Math.cos(a)*d,y:p.y-p.z-42+Math.sin(a)*d*0.6,life:rand(18,30),max:30,tx:p.x,ty:p.y-p.z-42}); }
   fxRec(['v',R1(p.x),R1(p.y-p.z-42)]);
-  for(const e of G.enemies){
+  for(const e of foes(p)){
     if(e.dead || e.T.boss || ['air','held','down','getup'].includes(e.state)) continue;
     const dx = p.x-e.x;
     if(Math.abs(dx)<230 && Math.abs(e.y-p.y)<90){ e.state='hurt'; e.t=0; e.stun=26; e.vx = Math.sign(dx)*Math.min(9, Math.abs(dx)*0.06); e.y = lerp(e.y,p.y,0.4); releaseToken(e); }
@@ -1693,7 +1855,7 @@ function doVacuum(){
 function doBeam(i, strong){
   const p = ME, cz = p.z + 45, last = i===4;
   G.shake = Math.max(G.shake, last?6:2);
-  const targets = G.enemies.filter(e => {
+  const targets = foes(p).filter(e => {
     if(e.dead || e.state==='held') return false;
     const dx = (e.x-p.x)*p.face;
     return dx>0 && dx<BEAM_LEN+e.T.w*0.5 && Math.abs(e.y-p.y)<30 && Math.abs(e.z+e.T.h*0.5-cz) < 60+e.T.h*0.3;
@@ -1703,6 +1865,7 @@ function doBeam(i, strong){
 }
 
 function revivePlayer(p, hp){
+  if(G.pvp) return;   // no revives in a battle
   if(G.state==='play') sfx('revive');
   p.hp = Math.min(p.maxHp, hp); p.state = 'idle'; p.t = 0; p.inv = 90; p.sy = 1.2; p.revive = 0; p.bleed = 0; p.out = false; G.revives++;
   leaves(p.x, p.y-40, 20); sfx('perk'); popText(p.x, p.y-p.z-120, `P${p.idx+1} IS BACK!`, p.col.tag, 22, 60);
@@ -1720,14 +1883,20 @@ function updateRevive(p){
 function updatePlayer(p){
   ME = p;
   p.t++; p.anim++; if(p.inv>0) p.inv--; if(p.kneeT>0) p.kneeT--;
-  if(p.hp<=0 && nP()>1) updateRevive(p);
+  if(p.hp<=0 && nP()>1 && !G.pvp) updateRevive(p);
+  if(G.pvp){
+    if(p.rooted>0) p.rooted = Math.max(0, p.rooted-2); if(p.slowZ>0) p.slowZ--;
+    if(p.subCd>0) p.subCd--;
+    if(p.brk && p.state!=='down') p.brk = false;
+    if(p.hp>0 && p.buf.dash>0 && !(p.subCd>0) && (p.state==='hurt' || p.state==='held' || (p.state==='down' && p.z>0 && !p.brk))){ take('dash'); doSub(p); }
+  }   // crowd control lasts half as long on fighters
   const mx = (p.inp.held.right?1:0)-(p.inp.held.left?1:0), my = (p.inp.held.down?1:0)-(p.inp.held.up?1:0);
   if(p.inp.runHold && p.inp.runHold===mx && !p.running && ['idle','walk'].includes(p.state)) p.runPend = mx;
   if(p.runPend){ if(p.runPend===mx && p.state!=='carry'){ p.running = true; p.runDir = mx; dust(p.x-mx*12, p.y, 3); } p.runPend = 0; }
   if(p.running && mx !== p.runDir) p.running = false;
   if(p.ultCool>0) p.ultCool--;
   // classes without heals slowly patch themselves up (faster after 4 s without being hit)
-  if(p.hp>0 && p.cls!=='healer' && p.hp<p.maxHp && p.state!=='down'){
+  if(!G.pvp && p.hp>0 && p.cls!=='healer' && p.hp<p.maxHp && p.state!=='down'){
     const calm = G.frame-(p.hurtF||-9999) > 240;
     p.hp = Math.min(p.maxHp, p.hp + (calm ? 1.6 : 0.35)*HEAL_K/60);
     if(calm && (G.frame+p.idx*11)%36===0) G.parts.push({type:'spark',x:p.x+rand(-16,16),y:p.y-p.z-rand(20,70),vx:0,vy:-1.3,life:22,max:22,color:'#7dff9b',w:3});
@@ -1739,7 +1908,7 @@ function updatePlayer(p){
   else if(p.hp>0 && p.buf.ult>0 && ['idle','walk','atk','jump','dash','charge','land','cast','carry'].includes(p.state)){
     take('ult');
     if(p.meter < ultCost(1, p)){ popText(p.x, p.y-p.z-110, `NEED ${ultCost(1, p)} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); }
-    else { const T = Math.min(5, Math.floor(p.meter/ultCost(1, p) + 1e-6)); if(T>=2) startQte(p, T); else startUlt(1); }
+    else { const T = Math.min(5, Math.floor(p.meter/ultCost(1, p) + 1e-6)); if(T>=2 && !G.pvp) startQte(p, T); else startUlt(1); }
   }
   if(p.hp>0) trySkills();
   switch(p.state){
@@ -1796,7 +1965,10 @@ function updatePlayer(p){
         if(a.air && p.buf.dash>0 && !p.airDashed){ take('dash'); p.airDashed = true; startDash(mx); break; }
         if(!a.air && p.buf.grab>0){ take('grab'); tryGrab(); break; }
       }
-      if(p.t>=a.dur){ p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; }
+      if(p.t>=a.dur){
+        if(G.pvp && !p.hitConfirm && p.z<=0){ p.state='land'; p.t=-12; }   // whiff recovery
+        else { p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; }
+      }
       break;
     }
     case 'jump':
@@ -1823,7 +1995,7 @@ function updatePlayer(p){
     }
     case 'grab': {
       const e = p.held; p.vx *= 0.6; p.vy *= 0.6;
-      if(!e || e.dead || e.remove){ p.held = null; p.state='idle'; p.t=0; break; }
+      if(!e || e.dead || e.remove || (e.isP && (e.state!=='held' || e.hp<=0))){ p.held = null; p.state='idle'; p.t=0; break; }
       e.x = p.x + p.face*34; e.y = p.y; e.z = 0; e.face = -p.face;
       if(take('light') && p.grabHits<3){
         p.grabHits++; p.kneeT = 10; p.sy = 0.9;
@@ -1839,14 +2011,19 @@ function updatePlayer(p){
     case 'qte': p.vx *= 0.7; p.vy *= 0.7; break;
     case 'hurt':
       p.vx *= 0.85; p.vy *= 0.85;
-      if(p.t>=20){ p.state='idle'; p.t=0; }
+      if(p.t >= (G.pvp ? Math.max(12, (p.stun||34)*0.5) : 20) && !(G.pvp && p.z>0)){ p.state='idle'; p.t=0; p.stun=0; p.juggle=0; }
       break;
+    case 'held': p.vx = 0; p.vy = 0; if(p.carry) dropCarry(p); if(p.t>150){ p.state='idle'; p.t=0; } break;
     case 'down':
       p.vx *= 0.9;
-      if(p.t>=48 && p.hp>0){ p.state='idle'; p.t=0; p.inv=60; p.sy=1.15; }
+      if(p.t>=48 && p.hp>0 && p.z<=0){ p.state='idle'; p.t=0; p.inv = G.pvp ? 40 : 60; p.sy=1.15; p.juggle=0; }
       break;
     case 'ult':
       p.vx = 0; p.vy = 0; p.vz = 0; ultTick(); break;
+  }
+  if(G.pvp && p.hp>0){
+    if(p.rooted>0 && ['idle','walk','charge','carry'].includes(p.state)){ p.vx = 0; p.vy = 0; }
+    else if(p.slowZ>0 && p.state!=='down'){ p.vx *= 0.6; p.vy *= 0.6; }
   }
   if(G.slow>0 && p.t%3===0 && p.state!=='idle') p.ghosts.push({x:p.x,y:p.y,z:p.z,face:p.face,life:12,lean:p.lean,cyc:p.cyc});
   p.x += p.vx; p.y += p.vy;
@@ -1907,7 +2084,7 @@ function updateProj(pr){
     }
   } else {
     const big = pr.pierce || pr.boom;
-    for(const e of G.enemies){
+    for(const e of foes(pr.by)){
       if(e.dead || e.state==='held') continue;
       if(Math.abs(pr.x-e.x)<e.T.w*0.5+(big?pr.r:10) && Math.abs(pr.y-e.y)<(big?34:28) && Math.abs(e.z+e.T.h*0.5-pr.z)<e.T.h*0.6+(big?14:0)){
         if(pr.pierce){
@@ -1928,6 +2105,7 @@ function updateProj(pr){
 const MENU = [
   ['SOLO', 'One ranger · keyboard or gamepad'],
   ['LOCAL CO-OP', '2–4 rangers · pick a class each'],
+  ['PVP BATTLE', '2–4 fighters · first to 3 rounds'],
   ['HOST ONLINE', 'Get a room code for friends'],
   ['JOIN ONLINE', "Type a friend's room code"],
 ];
@@ -1937,14 +2115,14 @@ function gatherInputs(){
     for(const dn of p.devs){
       const d = DEV[dn]; if(!d) continue;
       for(const a of ACTS) if(d.held[a]) inp.held[a] = true;
-      for(const a in d.pressed) if(a in p.buf) p.buf[a] = 9;
+      for(const a in d.pressed) if(a in p.buf) p.buf[a] = G.pvp ? 5 : 9;
       if(d.runReq) p.runPend = d.runReq;
       if(d.runHold) inp.runHold = d.runHold;
     }
   }
 }
 function padDropIn(){
-  if(MODE!=='coop') return;
+  if(MODE!=='coop' && MODE!=='pvp') return;
   for(let i=0;i<4;i++){
     const dn = 'pad'+i, d = DEV[dn];
     if(!d || !d.any || G.players.some(p => p.devs.includes(dn))) continue;
@@ -1952,22 +2130,24 @@ function padDropIn(){
   }
 }
 function menuStep(M){
-  if(M.mup) G.menuSel = (G.menuSel+3)%4;
-  if(M.mdown) G.menuSel = (G.menuSel+1)%4;
+  const NM = MENU.length;
+  if(M.mup) G.menuSel = (G.menuSel+NM-1)%NM;
+  if(M.mdown) G.menuSel = (G.menuSel+1)%NM;
   let c = -1;
-  for(let i=1;i<=4;i++) if(M['pick'+i]) c = i-1;
+  for(let i=1;i<=NM;i++) if(M['pick'+i]) c = i-1;
   if(M.start) c = G.menuSel;
   if(c<0) return;
   G.menuSel = c; sfx('pickup');
-  if(c===0){ MODE = 'solo'; newGame('play'); }
-  else if(c===1){ MODE = 'coop'; newGame('classpick'); }
+  if(c===0){ MODE = 'solo'; PVP = null; newGame('play'); }
+  else if(c===1){ MODE = 'coop'; PVP = null; newGame('classpick'); }
+  else if(c===2){ MODE = 'pvp'; PVP = {teams:false}; newGame('classpick'); }
   else if(!ROOM){ NET.status = ROOM_TRIED ? (window.claude ? 'Online play is not available in this view. Open the share link while signed in to Claude.' : 'Online play could not reach the internet. Check your connection and reload.') : 'Connecting to the room server… try again in a few seconds.'; }
-  else if(c===2) netHost();
+  else if(c===3) netHost();
   else { G.state = 'joincode'; typing = ''; NET.status = ''; }
 }
 let INFO = false;   // the in-match skill / upgrade panel (online: does not pause anyone)
 function toTitle(){
-  INFO = false; netLeave(); MODE = 'solo'; newGame('title');
+  INFO = false; netLeave(); MODE = 'solo'; PVP = null; newGame('title');
 }
 function step(){
   pollPads();
@@ -2002,14 +2182,16 @@ function simStep(M){
   if(G.state==='lobby'){
     G.frame++;
     if(M.pause){ toTitle(); return; }
-    gatherInputs(); classPickInput(); levelInput(M);
+    if(M.mode){ PVP = !PVP ? {teams:false} : !PVP.teams ? {teams:true} : null; sfx('swing'); }   // co-op → PvP → PvP 2v2
+    gatherInputs(); classPickInput(); if(!PVP) levelInput(M);
     if(M.start){ const keep = G.players; newGame('play', keep); }
     return;
   }
   if(G.state==='classpick'){
     G.frame++;
     if(M.pause){ toTitle(); return; }
-    padDropIn(); gatherInputs(); classPickInput(); levelInput(M);
+    if(M.mode && PVP){ PVP.teams = !PVP.teams; sfx('swing'); }
+    padDropIn(); gatherInputs(); classPickInput(); if(!PVP) levelInput(M);
     const all = G.players.every(p => p.locked);
     if(all) G.pickT++; else G.pickT = 0;
     if(M.start || G.pickT > 40) newGame('play', G.players);
@@ -2039,6 +2221,7 @@ function simStep(M){
   if(G.state==='pause'){ if(M.back) toTitle(); return; }
   padDropIn();
   gatherInputs();
+  if(G.pvp && G.pvp.st!=='fight') for(const p of G.players){ p.inp.held = {}; p.inp.runHold = 0; p.runPend = 0; for(const k in p.buf) p.buf[k] = 0; }
 
   G.shake *= 0.86; if(G.shake<0.3) G.shake = 0;
   if(G.flash>0) G.flash = Math.max(0, G.flash-0.06);
@@ -2079,7 +2262,8 @@ function simStep(M){
 
   if(G.banner>0) G.banner--;
   const alive = G.enemies.length;
-  if(G.between>0){
+  if(G.pvp) pvpTick();
+  else if(G.between>0){
     G.between--;
     if(G.between===0) openPerks();
   } else if(anyAlive()){
@@ -2173,7 +2357,7 @@ const THEMES = [
     road:[[[56,52,50],[70,74,82]],[[38,36,36],[50,54,62]]], line:'rgba(255,170,60,0.55)', litter:16,
     stacks:[{x:90,h:160},{x:240,h:190},{x:400,h:150},{x:560,h:200},{x:720,h:170},{x:880,h:185}], smoke:[44,40,38]},
 ];
-const theme = () => THEMES[G && G.level>=0 ? clamp(G.level, 0, THEMES.length-1) : 0];
+const theme = () => THEMES[G && G.pvp ? clamp(G.pvp.th|0, 0, THEMES.length-1) : G && G.level>=0 ? clamp(G.level, 0, THEMES.length-1) : 0];
 const mixT = (p, g) => mixC(p[0], p[1], g);
 
 // Static city layers are painted once per air-quality step into offscreen canvases (same pixels, far less work per frame).
@@ -2909,13 +3093,32 @@ function drawPanel(p, x, y){
   const pw = ctx.measureText(`P${p.idx+1}${me?' · YOU':''}`).width;
   ctx.font='900 10px system-ui'; ctx.fillStyle=C.col; ctx.fillText(C.role, x+pw+8, y+10);
   ctx.font='600 10px system-ui'; ctx.fillStyle='rgba(255,255,255,0.6)'; ctx.textAlign='right'; ctx.fillText(`E ${Math.floor(p.meter)}`, x+210, y+10);
-  if(p.hp<=0) bar(x, y+16, 210, 12, p.out ? 0 : p.revive/REV_NEED, '#7dff9b', '#e0ff6a', p.out ? 'OUT — back after this wave' : `DOWN — revive within ${bleedLeft(p)}s`);
+  if(p.hp<=0 && G.pvp) bar(x, y+16, 210, 12, 0, '#ff4a3a', '#ffb03a', 'K.O.');
+  else if(p.hp<=0) bar(x, y+16, 210, 12, p.out ? 0 : p.revive/REV_NEED, '#7dff9b', '#e0ff6a', p.out ? 'OUT — back after this wave' : `DOWN — revive within ${bleedLeft(p)}s`);
   else bar(x, y+16, 210, 12, p.hp/p.maxHp, '#ff4a3a', '#ffb03a', `HP ${Math.ceil(p.hp)}${p.barrier>0?' +'+Math.ceil(p.barrier):''}`);
   meterBar(p, x, y+33, 210, 6);
   drawSkillRow(p, x, y+45, 26, 4, false);
 }
 function bleedLeft(p){ return NET.role==='guest' ? Math.max(0, p.bleedS|0) : Math.max(0, Math.ceil((BLEED-p.bleed)/60)); }
+function drawPvpHud(){
+  const V = G.pvp;
+  G.players.forEach((p,i) => drawPanel(p, i%2===0 ? 20 : W-230, 12 + Math.floor(i/2)*84));
+  const secs = Math.max(0, Math.ceil(V.time/60)), hot = secs<=10 && !V.wait && V.st==='fight';
+  panel(W/2-70, 8, 140, 72);
+  txt(V.wait ? '--' : String(secs), W/2, 50, 36, 900, hot ? ((G.frame>>3)%2 ? '#ff6a4a' : '#fff') : '#fff', 'center');
+  txt(`ROUND ${V.round} · FIRST TO ${V.need}`, W/2, 70, 10, 800, UI.mute, 'center');
+  const sides = V.teams ? [0,1] : G.players.map(p => p.idx);
+  sides.forEach((sd,k) => {
+    const x = W/2 - (sides.length-1)*46 + k*92, y = 98;
+    txt(V.teams ? (sd ? 'BLUE' : 'GREEN') : `P${sd+1}`, x, y, 11, 900, PCOL[sd].tag, 'center');
+    for(let j=0;j<V.need;j++){ ctx.fillStyle = j < (V.score[sd]|0) ? PCOL[sd].tag : 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(x - (V.need-1)*7 + j*14, y+11, 5, 0, 7); ctx.fill(); }
+  });
+  ctx.font='600 11px system-ui'; ctx.textAlign='right'; ctx.fillStyle='rgba(255,255,255,0.55)';
+  if(NET.role) ctx.fillText(`Room ${NET.code} · Esc ${NET.role==='host' ? 'menu' : 'leaves'}`, W-12, H-8);
+  drawBanner();
+}
 function drawHUD(){
+  if(G.pvp){ drawPvpHud(); return; }
   const multi = G.players.length>1 || !!NET.role;
   const aq = G.aq/100;
   ctx.textAlign='center'; ctx.font='800 12px system-ui'; ctx.fillStyle='#fff';
@@ -2965,6 +3168,9 @@ function drawHUD(){
     bar(W/2-200, by+6, 400, 12, Math.max(0,b.hp/b.maxHp), '#8b2c1d', '#ff7a3a', '');
     if(poiseMax(b) && b.stagger<=0 && !b.dead) bar(W/2-200, by+23, 400, 4, clamp(b.poise/poiseMax(b), 0, 1), '#888', '#ddd', '');
   }
+  drawBanner();
+}
+function drawBanner(){
   if(G.banner>0){
     const k = G.banner, a = clamp(Math.min(k/20, (G.bannerMax-k+1)/10), 0, 1), tall = !!G.bannerFact;
     ctx.globalAlpha = a;
@@ -3076,13 +3282,13 @@ function drawTitle(){
   // menu (left)
   const mx = 40, my = 162;
   MENU.forEach((m,i) => {
-    const sel = i===G.menuSel, y = my + i*66, off = i>=2 && !ROOM;
-    panel(mx, y, 330, 58, sel ? UI.green : null);
-    if(sel){ ctx.fillStyle='rgba(141,255,176,0.10)'; ctx.beginPath(); ctx.roundRect(mx, y, 330, 58, 14); ctx.fill(); }
-    ctx.fillStyle = sel ? UI.green : 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.arc(mx+30, y+29, 15, 0, 7); ctx.fill();
-    txt(String(i+1), mx+30, y+35, 16, 900, sel ? '#0b1a12' : UI.text, 'center');
-    txt(m[0], mx+56, y+26, 18, 900, off ? 'rgba(255,255,255,0.4)' : sel ? '#fff' : UI.text);
-    txt(m[1], mx+56, y+45, 12, 600, off ? 'rgba(200,220,210,0.35)' : UI.mute);
+    const sel = i===G.menuSel, y = my + i*53, off = i>=3 && !ROOM;
+    panel(mx, y, 330, 47, sel ? UI.green : null);
+    if(sel){ ctx.fillStyle='rgba(141,255,176,0.10)'; ctx.beginPath(); ctx.roundRect(mx, y, 330, 47, 14); ctx.fill(); }
+    ctx.fillStyle = sel ? UI.green : 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.arc(mx+30, y+23.5, 14, 0, 7); ctx.fill();
+    txt(String(i+1), mx+30, y+29, 15, 900, sel ? '#0b1a12' : UI.text, 'center');
+    txt(m[0], mx+56, y+21, 17, 900, off ? 'rgba(255,255,255,0.4)' : sel ? '#fff' : UI.text);
+    txt(m[1], mx+56, y+38, 12, 600, off ? 'rgba(200,220,210,0.35)' : UI.mute);
   });
   // details (right)
   const px = 392, py = 162, pw = 528, ph = 256, sel = G.menuSel;
@@ -3095,9 +3301,11 @@ function drawTitle(){
     txt('TWO PLAYERS · ONE KEYBOARD', ix, py+28, 12, 900, UI.green);
     drawCoopTable(ix, py+40, pw-48);
   } else {
-    const host = sel===2;
-    txt(host ? 'HOST A ROOM' : 'JOIN A ROOM', ix, py+28, 12, 900, UI.green);
-    const steps = host
+    const host = sel===3, pvp = sel===2;
+    txt(pvp ? 'PVP BATTLE' : host ? 'HOST A ROOM' : 'JOIN A ROOM', ix, py+28, 12, 900, UI.green);
+    const steps = pvp
+      ? ['Two fighters on one keyboard; gamepads join as P3 / P4.', 'Free-for-all, or press M on class select for 2v2 teams.', 'First to 3 rounds. 90 s a round; on time-out most HP wins.', 'Dash while hit = SUBSTITUTION (5 s). Mashing gets punished.']
+      : host
       ? ['Press Enter to get a 4-letter room code.', 'Friends open this same page, pick JOIN ONLINE and type it.', 'Everyone picks a class: Warrior, Healer, Mage, Controller.', '3 themed levels: 6 waves and a boss each. Pick with W / S.']
       : ['Ask the host for their 4-letter room code.', 'Press Enter, type the code, press Enter again.', 'Play with the solo keys or a gamepad.', 'The host runs the match; you see it live.'];
     steps.forEach((s,i) => {
@@ -3107,18 +3315,20 @@ function drawTitle(){
       txt(s, ix+34, yy, 14, 600, UI.text);
     });
     const ok = !!ROOM;
-    txt(ok ? '● Online play is ready' : ROOM_TRIED ? '● Online play only works on the published page' : '● Checking online play…', ix, py+ph-20, 13, 800, ok ? UI.green : UI.warn);
+    if(pvp) txt('Online PvP: HOST ONLINE, then press M in the room.', ix, py+ph-20, 13, 800, UI.gold);
+    else txt(ok ? '● Online play is ready' : ROOM_TRIED ? '● Online play only works on the published page' : '● Checking online play…', ix, py+ph-20, 13, 800, ok ? UI.green : UI.warn);
   }
   // tips row under both columns
   if(NET.status) txt(NET.status, W/2, 452, 14, 800, UI.warn, 'center');
   else if(sel===0) tipLines(TIPS, W/2, 440, 'center');
   else if(sel===1) tipLines(COOP_TIPS, W/2, 440, 'center');
-  hints([[['↑','↓'],'choose'], [['Enter'],'start'], [['1','2','3','4'],'quick pick']]);
+  else if(sel===2) tipLines(PVP_TIPS, W/2, 440, 'center');
+  hints([[['↑','↓'],'choose'], [['Enter'],'start'], [['1','2','3','4','5'],'quick pick']]);
 }
 function drawPause(){
   dim(0.72);
   txt('PAUSED', W/2, 44, 32, 900, '#fff', 'center');
-  drawSkillInfo(MODE==='coop' ? G.players : [G.players[0]], 62);
+  drawSkillInfo(MODE==='coop' || MODE==='pvp' ? G.players : [G.players[0]], 62);
   hints([[['Esc','P'],'resume'], [['Backspace'],'quit to title']], 516);
 }
 function drawInfoOverlay(){
@@ -3162,7 +3372,7 @@ function drawSkillInfo(list, y0){
     wrapTextL('UPGRADES  ' + (mine.length ? mine.map(q => q.name).join(' · ') : 'none yet'), x+14, y+22, cw-28, 14, 2);
   });
 }
-function perkLocals(){ return MODE==='coop' ? G.players : G.players.filter(p => MODE==='solo' ? p===G.players[0] : isMe(p)); }
+function perkLocals(){ return MODE==='coop' || MODE==='pvp' ? G.players : G.players.filter(p => MODE==='solo' ? p===G.players[0] : isMe(p)); }
 function drawPerks(){
   const locals = perkLocals();
   if(locals.length > 1){ drawPerksMulti(locals); return; }
@@ -3246,7 +3456,7 @@ function drawPlayerList(y){
 function drawClassCards(y, h){
   const w = 214, gap = 12, x0 = W/2 - (4*w + 3*gap)/2;
   CLASS_ORDER.forEach((id, i) => {
-    const C = CLASSES[id], x = x0 + i*(w+gap), owner = G.players.find(p => p.cls===id);
+    const C = CLASSES[id], x = x0 + i*(w+gap), owner = G.players.find(p => p.cls===id), owners = G.players.filter(p => p.cls===id);
     panel(x, y, w, h, owner ? (owner.locked ? C.col : owner.col.tag) : null);
     if(owner && owner.locked){ ctx.fillStyle='rgba(255,255,255,0.05)'; ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill(); }
     ctx.globalAlpha = owner ? 1 : 0.55;
@@ -3254,7 +3464,7 @@ function drawClassCards(y, h){
     ctx.save(); ctx.globalAlpha = 1; drawPortrait(id, x+w-26, y+60, 0.52); ctx.restore();
     txt(C.role, x+26, y+28, 11, 900, C.col);
     txt(C.name, x+26, y+47, 16, 900, '#fff');
-    txt(`HP ${C.hp} · DMG ${C.dmg>=1?'+':''}${Math.round((C.dmg-1)*100)}% · ${id==='healer' ? 'HEALS TEAM' : 'HP REGEN'}`, x+14, y+70, 11, 700, UI.mute);
+    txt(pvpSel() ? `PVP HP ${PVP_HP[id]} · ${id==='healer' ? 'HEALS SELF / TEAM' : id==='warrior' ? 'SHIELD BLOCKS FRONT' : 'NO REGEN'}` : `HP ${C.hp} · DMG ${C.dmg>=1?'+':''}${Math.round((C.dmg-1)*100)}% · ${id==='healer' ? 'HEALS TEAM' : 'HP REGEN'}`, x+14, y+70, 11, 700, UI.mute);
     C.sk.forEach((s,k) => {
       txt(`${k+1}  ${s[1]}`, x+14, y+90+k*30, 12, 800, UI.text);
       if(s[3]) txt(s[3]+'E', x+w-14, y+90+k*30, 11, 900, UI.green, 'right');
@@ -3267,7 +3477,8 @@ function drawClassCards(y, h){
     if(owner){
       ctx.fillStyle = owner.locked ? owner.col.body : 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.roundRect(x+12, cy, w-24, 26, 8); ctx.fill();
       if(!owner.locked){ ctx.strokeStyle = owner.col.tag; ctx.lineWidth = 1.5; ctx.setLineDash([5,4]); ctx.stroke(); ctx.setLineDash([]); }
-      txt(`P${owner.idx+1}${isMe(owner)?' (YOU)':''} · ${owner.locked ? 'LOCKED IN' : 'choosing…'}`, x+w/2, cy+18, 12, 900, owner.locked ? '#fff' : owner.col.tag, 'center');
+      if(owners.length>1) txt(owners.map(o => `P${o.idx+1}${o.locked ? ' ✓' : '…'}`).join('   '), x+w/2, cy+18, 12, 900, '#fff', 'center');
+      else txt(`P${owner.idx+1}${isMe(owner)?' (YOU)':''} · ${owner.locked ? 'LOCKED IN' : 'choosing…'}`, x+w/2, cy+18, 12, 900, owner.locked ? '#fff' : owner.col.tag, 'center');
     } else txt('available', x+w/2, cy+18, 12, 600, 'rgba(255,255,255,0.4)', 'center');
   });
 }
@@ -3275,15 +3486,16 @@ const PICK_KEYS = {p1:['A','D','F','G'], p2:['←','→','J','K'], pad:['◀','�
 function drawClassPick(){
   dim(0.72);
   txt('CHOOSE YOUR CLASS', W/2, 58, 34, 900, UI.green, 'center');
-  txt('Each class can be picked once. Every class has its own skills and ultimate.', W/2, 84, 14, 600, UI.mute, 'center');
-  if(G.level>=0){ G.level = LEVEL; drawLevelPick(W-250, 10, true); }
+  if(PVP) txt(`PVP · ${PVP.teams ? '2v2 TEAMS (P1+P3 vs P2+P4)' : 'FREE-FOR-ALL'} · first to 3 rounds · M switches mode`, W/2, 84, 14, 800, UI.gold, 'center');
+  else txt('Each class can be picked once. Every class has its own skills and ultimate.', W/2, 84, 14, 600, UI.mute, 'center');
+  if(G.level>=0 && !PVP){ G.level = LEVEL; drawLevelPick(W-250, 10, true); }
   drawClassCards(102, 280);
   G.players.forEach((p,i) => {
     const k = PICK_KEYS[p.keys] || PICK_KEYS.solo, x = i%2===0 ? W/2-20 : W/2+20, y = 410 + Math.floor(i/2)*24;
     txt(`P${p.idx+1}:  ${k[0]} ${k[1]} choose  ·  ${k[2]} lock in  ·  ${k[3]} change`, x, y, 13, 700, p.col.tag, i%2===0 ? 'right' : 'left');
   });
-  if(MODE==='coop') txt('More gamepads: press any button to join as P3 / P4', W/2, 466, 12, 600, 'rgba(232,245,236,0.55)', 'center');
-  hints([[['Enter'],'start now'], [['Esc'],'back']]);
+  if(MODE==='coop' || MODE==='pvp') txt('More gamepads: press any button to join as P3 / P4', W/2, 466, 12, 600, 'rgba(232,245,236,0.55)', 'center');
+  hints(PVP ? [[['Enter'],'fight'], [['M'],'FFA / 2v2'], [['Esc'],'back']] : [[['Enter'],'start now'], [['Esc'],'back']]);
 }
 function drawLobby(){
   dim(0.7);
@@ -3297,12 +3509,14 @@ function drawLobby(){
     txt(ch, x+25, 61, 36, 900, '#fff', 'center');
   });
   txt('CHOOSE YOUR CLASS', W/2, 106, 15, 900, UI.green, 'center');
-  if(G.level>=0) drawLevelPick(W-250, 12, !guest);
+  const pm = pvpSel();
+  if(G.level>=0 && !pm) drawLevelPick(W-250, 12, !guest);
   drawClassCards(116, 280);
+  txt(`MODE: ${['CO-OP vs MONSTERS', 'PVP FREE-FOR-ALL', 'PVP 2v2 TEAMS (P1+P3 vs P2+P4)'][pm] || ''}${guest ? '' : '   ·   M to change'}`, W/2, 408, 13, 900, pm ? UI.gold : UI.green, 'center');
   const lines = guest
     ? ['A / D (or ← / →) choose a class  ·  J lock in  ·  K change', 'Waiting for the host to start the match…']
     : ['A / D (or ← / →) choose  ·  J lock in  ·  friends pick on their own screens', 'Friends: JOIN ONLINE + this code. People can also drop in mid-match.'];
-  lines.forEach((l,i) => txt(l, W/2, 420+i*20, 13, 600, '#d8efe0', 'center'));
+  lines.forEach((l,i) => txt(l, W/2, 430+i*19, 13, 600, '#d8efe0', 'center'));
   if(NET.status) txt(NET.status, W/2, 470, 13, 800, UI.warn, 'center');
   hints(guest ? [[['Esc'],'leave']] : [[['Enter'],`start with ${G.players.length} ranger${G.players.length>1?'s':''}`], [['Esc'],'cancel']]);
 }
@@ -3348,7 +3562,31 @@ function drawGuestWait(){
   if(secs >= 3) txt(`${secs}s`, W/2+240, 290, 11, 700, 'rgba(255,255,255,0.35)', 'right');
   hints([[['Esc'],'back']]);
 }
+function drawPvpResults(){
+  const V = G.pvp, c = V.champ, guest = NET.role==='guest';
+  dim(0.62);
+  ctx.fillStyle = 'rgba(255,200,80,0.08)'; ctx.fillRect(0,0,W,H);
+  txt(c>=0 ? `${sideName(c)} WINS!` : 'MATCH OVER', W/2, 84, 52, 900, c>=0 ? PCOL[c].tag : '#fff', 'center');
+  txt('Final score   ' + pvpScoreLine(), W/2, 116, 16, 700, '#fff', 'center');
+  const list = G.players, pw = 720, px = W/2-pw/2, py = 146, rh = 46;
+  panel(px, py, pw, 54 + list.length*rh);
+  const cols = [['FIGHTER', 24, 'left'], ['CLASS', 150, 'left'], ['ROUNDS', 410, 'center'], ['DAMAGE', 500, 'center'], ['K.O.s', 580, 'center'], ['BEST COMBO', 660, 'center']];
+  cols.forEach(cl => txt(cl[0], px+cl[1], py+30, 11, 900, UI.mute, cl[2]));
+  list.forEach((p,i) => {
+    const y = py + 72 + i*rh, st = V.stats[p.idx] || {dmg:0, ko:0, combo:0}, sd = V.teams ? p.idx%2 : p.idx, won = sd===c;
+    if(won){ ctx.fillStyle='rgba(255,216,74,0.10)'; ctx.fillRect(px+8, y-26, pw-16, rh-6); }
+    txt(`P${p.idx+1}${won ? ' ★' : ''}`, px+24, y, 18, 900, p.col.tag);
+    txt(classOf(p).name, px+150, y, 14, 800, classOf(p).col);
+    txt(String(V.score[sd]|0), px+410, y, 17, 900, '#fff', 'center');
+    txt(String(Math.round(st.dmg)), px+500, y, 17, 900, '#fff', 'center');
+    txt(String(st.ko|0), px+580, y, 17, 900, '#fff', 'center');
+    txt(String(st.combo|0), px+660, y, 17, 900, '#fff', 'center');
+  });
+  if(guest) txt('Waiting for the host to start a rematch…', W/2, 470, 15, 700, '#ffe9a8', 'center');
+  hints(guest ? [[['Esc'],'leave room']] : [[['Enter'],'rematch'], [['Esc'],'title screen']]);
+}
 function drawResults(){
+  if(G.pvp){ drawPvpResults(); return; }
   const win = G.state==='win', team = nP()>1;
   dim(0.6);
   ctx.fillStyle = win ? 'rgba(40,140,80,0.18)' : 'rgba(140,40,30,0.2)'; ctx.fillRect(0,0,W,H);
@@ -3399,7 +3637,17 @@ function drawPlayerTag(p){
   const label = `P${p.idx+1} ${classOf(p).role}${isMe(p)?' (YOU)':''}`;
   ctx.strokeText(label, p.x, y); ctx.fillStyle = p.col.tag; ctx.fillText(label, p.x, y);
   ctx.fillStyle = p.col.tag; ctx.beginPath(); ctx.moveTo(p.x-5, y+3); ctx.lineTo(p.x+5, y+3); ctx.lineTo(p.x, y+8); ctx.fill();
-  if(p.hp<=0){
+  if(G.pvp && p.hp>0){   // overhead HP + ultimate bars
+    const w = 60, f = clamp(p.hp/p.maxHp, 0, 1), by = y-26;
+    ctx.fillStyle='rgba(0,0,0,0.65)'; ctx.fillRect(p.x-w/2-1, by-1, w+2, 10);
+    ctx.fillStyle = f>0.5 ? '#7dff9b' : f>0.25 ? '#ffd84a' : '#ff5a4a'; ctx.fillRect(p.x-w/2, by, w*f, 5);
+    ctx.fillStyle = p.meter>=100 ? ((G.frame>>3)%2 ? '#fff' : '#e0ff6a') : '#c8e05a'; ctx.fillRect(p.x-w/2, by+6, w*clamp(p.meter/100, 0, 1), 2);
+    const sc = G.pvp.sub ? (G.pvp.sub[p.idx]|0) : (p.subCd|0);   // substitution: a dot that fills back up
+    ctx.fillStyle='rgba(0,0,0,0.65)'; ctx.beginPath(); ctx.arc(p.x+w/2+9, by+4, 5.5, 0, 7); ctx.fill();
+    ctx.fillStyle = sc>0 ? 'rgba(143,245,255,0.35)' : '#8ff5ff'; ctx.beginPath(); ctx.moveTo(p.x+w/2+9, by+4); ctx.arc(p.x+w/2+9, by+4, 4.5, -Math.PI/2, -Math.PI/2 + Math.PI*2*(1 - sc/300)); ctx.fill();
+    if(G.pvp.teams){ ctx.font='900 10px system-ui'; ctx.fillStyle = PCOL[p.idx%2].tag; ctx.fillText(p.idx%2 ? 'BLUE' : 'GREEN', p.x, by-4); }
+  }
+  if(p.hp<=0 && !G.pvp){
     const k = p.out ? 0 : clamp(p.revive/REV_NEED, 0, 1);
     ctx.strokeStyle='rgba(0,0,0,0.5)'; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(p.x, p.y-30, 26, 0, 7); ctx.stroke();
     ctx.strokeStyle='#7dff9b'; ctx.beginPath(); ctx.arc(p.x, p.y-30, 26, -Math.PI/2, -Math.PI/2 + k*Math.PI*2); ctx.stroke();
@@ -4010,7 +4258,7 @@ function peerRoom(){
     open(hubId);
   }) };
 }
-const PST = ['idle','walk','carry','charge','atk','jump','land','dash','grab','grabwhiff','throw','cast','hurt','down','ult','qte'];
+const PST = ['idle','walk','carry','charge','atk','jump','land','dash','grab','grabwhiff','throw','cast','hurt','down','ult','qte','held'];
 const PJK = ['smog','wave','turbine','orb'];
 const EST = ['move','windup','attack','recover','hurt','down','getup','held','air'];
 const ETK = Object.keys(ET), PRK = ['can','tire','barrel'], GSK = ['CO2','CH4','NO2'], CST = ['gale','root','vac','beam','taunt','slam','guard','charge','crush','bloom','garden','pollen','regrow','sunbeam','turbine','orb','photon','freeze','cyclone','cage','sink'], SKK = ['gale','root','vac','beam'];
@@ -4033,7 +4281,7 @@ function genCode(){ const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; fo
 async function netHost(){
   netLeave();
   const code = genCode();
-  MODE = 'host'; newGame('lobby'); NET.role = 'host'; NET.code = code; NET.status = 'Opening room…';
+  MODE = 'host'; PVP = null; newGame('lobby'); NET.role = 'host'; NET.code = code; NET.status = 'Opening room…';
   try {
     const r = await ROOM.join('ssm-' + code.toLowerCase());
     if(NET.role!=='host' || NET.code!==code){ r.leave().catch(()=>{}); return; }
@@ -4064,7 +4312,7 @@ function removeNetPlayer(peer){
   G.players = G.players.filter(q => q!==p);
   delete DEV['net:'+peer]; delete NET.inSeq[peer];
   if(G.state==='play') popText(W/2, 180, `P${p.idx+1} LEFT THE STREET`, p.col.tag, 20, 70);
-  if(!anyAlive() && G.state==='play' && !G.overT){ G.overT = 110; }
+  if(!anyAlive() && G.state==='play' && !G.overT && !G.pvp){ G.overT = 110; }
 }
 function applyNetInput(d, pr, peer){
   const h = num(pr.h)|0, c = arr(pr.c), last = NET.inSeq[peer] || (NET.inSeq[peer] = {c:[], rr:[0,0], init:false});
@@ -4086,6 +4334,9 @@ function buildSnap(){
     pk:G.perks.map(id => PERKS.findIndex(q => q.id===id)),
     pc: G.state==='perk' ? G.perkChoices.map(q => PERKS.indexOf(q)) : 0, ps:G.perkSel,
     b: G.boss && !G.boss.remove ? G.boss.id : 0,
+    pm: pvpSel(),
+    pv: G.pvp ? [G.pvp.round, G.pvp.score, Math.ceil(G.pvp.time/60), ['intro','fight','ko'].indexOf(G.pvp.st), G.pvp.teams?1:0, G.pvp.win, G.pvp.champ, G.pvp.th, G.pvp.need,
+      [0,1,2,3].map(i => { const q = G.pvp.stats[i]; return q ? [R1(q.dmg), q.ko, q.combo] : 0; }), G.pvp.wait?1:0, [0,1,2,3].map(i => { const q = G.players.find(o => o.idx===i); return q ? q.subCd|0 : 0; })] : 0,
     P: G.players.map(p => [p.idx, p.uid, p.peer||'', R1(p.x), R1(p.y), R1(p.z), p.face, PST.indexOf(p.state), p.t, R1(p.hp), R1(p.meter), p.inv,
       R1(p.sy*100), R1(p.lean*100), R1(p.spinA*100), p.state==='atk' && p.atk ? p.atk.id : 0, p.cast ? CST.indexOf(p.cast) : -1, p.kneeT, p.running?1:0,
       R1(p.vx*10), R1(p.vy*10), R1(p.vz*10), p.revive, SKK.map(k => R1(p.cds[k]/(p.cdMax[k]||1)*99)), p.keys,
@@ -4220,6 +4471,14 @@ function applySnap(s){
   G.escaped = num(s.esc)|0; G.co2 = num(s.co)/10;
   G.perks = arr(s.pk).map(i => PERKS[num(i)|0]).filter(Boolean).map(q => q.id);
   G.perkChoices = arr(s.pc).map(i => PERKS[num(i)|0]).filter(Boolean); G.perkSel = clamp(num(s.ps)|0, 0, 2);
+  NET.pm = clamp(num(s.pm)|0, 0, 2);
+  if(Array.isArray(s.pv)){
+    const v = s.pv;
+    G.pvp = {round:num(v[0],1)|0, score:[0,1,2,3].map(i => num(arr(v[1])[i])|0), time:(num(v[2])|0)*60, st:['intro','fight','ko'][num(v[3])|0] || 'fight',
+      teams:!!v[4], win:num(v[5],-1)|0, champ:num(v[6],-1)|0, th:clamp(num(v[7])|0, 0, THEMES.length-1), need:clamp(num(v[8],3)|0, 1, 9), stats:{}, wait:!!v[10]};
+    G.pvp.sub = [0,1,2,3].map(i => clamp(num(arr(v[11])[i])|0, 0, 300));
+    arr(v[9]).slice(0,4).forEach((x,i) => { if(Array.isArray(x)) G.pvp.stats[i] = {dmg:num(x[0]), ko:num(x[1])|0, combo:num(x[2])|0}; });
+  } else G.pvp = null;
   // players
   const oldP = new Map(G.players.map(p => [p.uid, p]));
   G.players = arr(s.P).slice(0, MAXP).map(a => {
