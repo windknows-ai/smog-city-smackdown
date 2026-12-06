@@ -3644,19 +3644,84 @@ const RELAY_URL = 'wss://smog-city-relay.smogcity.workers.dev';
 function relayRoom(){
   NET.snapBudget = 6400;   // the relay accepts 8 KiB messages (trees + energy ride along)
   const myId = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join('');
+  const ICE = [{urls:'stun:stun.cloudflare.com:3478'}, {urls:'stun:stun.l.google.com:19302'}];
   return { join: name => new Promise((resolve, reject) => {
-    const peers = new Map(), listeners = [];
+    const peers = new Map(), listeners = [], rtc = new Map();
     let ws = null, myPres = {}, list = Object.freeze([]), closed = false, done = false, retry = 0, seen = null;
     const me = myId;
     const refresh = () => { list = Object.freeze([...peers.values()]); };
     const fire = (left = []) => { refresh(); for(const fn of listeners.slice()) try { fn({peers:list, joined:[], left, updated:[]}); } catch(err){ console.error(err); } };
     const setPeer = (id, p) => { peers.set(id, Object.freeze({peer:id, sameTab:id===me, isMe:id===me, kind:'viewer', guest:false, by:null, presence:Object.freeze(p), updatedAt:Date.now()})); };
-    const dropPeer = id => { const p = peers.get(id); if(!p || id===me) return null; peers.delete(id); return p; };
+    const dropPeer = id => { const p = peers.get(id); if(!p || id===me) return null; peers.delete(id); rtcClose(id); return p; };
     const okPres = p => p && typeof p === 'object' && !Array.isArray(p);
     const sendRaw = s => { if(ws && ws.readyState === 1) try { ws.send(s); } catch(err){} };
     const sendPres = () => sendRaw(JSON.stringify({t:'p', p:myPres}));
+    const gotPres = (id, p) => { if(!okPres(p)) return; if(seen) seen.add(id); setPeer(id, p); fire(); };
+
+    /* ---- direct links: game traffic goes player-to-player; the relay only passes the introductions ---- */
+    const sig = (to, d) => sendRaw(JSON.stringify({t:'s', to, d}));
+    const dcOpen = id => { const r = rtc.get(id); return !!(r && r.dc && r.dc.readyState === 'open'); };
+    function rtcClose(id){ const r = rtc.get(id); if(!r) return; rtc.delete(id); clearTimeout(r.timer); try { r.dc && r.dc.close(); } catch(err){} try { r.pc.close(); } catch(err){} }
+    function wireDc(id, r, dc){
+      r.dc = dc;
+      dc.onopen = () => { if(rtc.get(id) === r){ clearTimeout(r.timer); try { dc.send(JSON.stringify({t:'p', p:myPres})); } catch(err){} } };
+      dc.onmessage = ev => {
+        if(rtc.get(id) !== r || typeof ev.data !== 'string' || ev.data.length > 65536) return;
+        let m; try { m = JSON.parse(ev.data); } catch(err){ return; }
+        if(m && m.t === 'p' && peers.has(id)) gotPres(id, m.p);
+      };
+      dc.onclose = () => {
+        if(rtc.get(id) !== r) return;
+        rtcClose(id);
+        if(!closed && peers.has(id)){ sendPres(); if((r.tries||0) < 2) setTimeout(() => { if(!closed && peers.has(id) && !rtc.has(id)) rtcStart(id, (r.tries||0)+1); }, 1500); }
+      };
+    }
+    function rtcNew(id, tries){
+      if(!window.RTCPeerConnection) return null;
+      let pc; try { pc = new RTCPeerConnection({iceServers:ICE}); } catch(err){ return null; }
+      const r = {pc, dc:null, q:[], tries:tries||0, failed:false};
+      rtc.set(id, r);
+      pc.onicecandidate = ev => { if(ev.candidate && rtc.get(id) === r) sig(id, {c:ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate}); };
+      pc.ondatachannel = ev => { if(rtc.get(id) === r) wireDc(id, r, ev.channel); };
+      // no direct path (strict firewall / NAT): keep using the relay for this player
+      r.timer = setTimeout(() => { if(rtc.get(id) === r && !dcOpen(id)){ r.failed = true; try { pc.close(); } catch(err){} } }, 9000);
+      return r;
+    }
+    async function rtcStart(id, tries){
+      if(closed || rtc.has(id) || !(me < id)) return;   // the lower id makes the offer
+      const r = rtcNew(id, tries); if(!r) return;
+      wireDc(id, r, r.pc.createDataChannel('g', {ordered:true}));
+      try { await r.pc.setLocalDescription(await r.pc.createOffer()); if(rtc.get(id) === r) sig(id, {sdp:{type:r.pc.localDescription.type, sdp:r.pc.localDescription.sdp}}); }
+      catch(err){ r.failed = true; }
+    }
+    async function onSig(id, d){
+      if(!peers.has(id) || !d || typeof d !== 'object') return;
+      try {
+        if(d.sdp && typeof d.sdp.sdp === 'string' && d.sdp.sdp.length < 8000){
+          if(d.sdp.type === 'offer'){
+            if(!(id < me)) return;
+            rtcClose(id);
+            const r = rtcNew(id); if(!r) return;
+            await r.pc.setRemoteDescription({type:'offer', sdp:d.sdp.sdp});
+            for(const c of r.q.splice(0)) r.pc.addIceCandidate(c).catch(()=>{});
+            await r.pc.setLocalDescription(await r.pc.createAnswer());
+            if(rtc.get(id) === r) sig(id, {sdp:{type:r.pc.localDescription.type, sdp:r.pc.localDescription.sdp}});
+          } else if(d.sdp.type === 'answer'){
+            const r = rtc.get(id); if(!r || r.pc.signalingState !== 'have-local-offer') return;
+            await r.pc.setRemoteDescription({type:'answer', sdp:d.sdp.sdp});
+            for(const c of r.q.splice(0)) r.pc.addIceCandidate(c).catch(()=>{});
+          }
+        } else if(d.c && typeof d.c === 'object' && typeof d.c.candidate === 'string' && d.c.candidate.length < 1000){
+          const r = rtc.get(id); if(!r) return;
+          const c = {candidate:d.c.candidate, sdpMid:typeof d.c.sdpMid==='string' ? d.c.sdpMid : null, sdpMLineIndex:Number.isInteger(d.c.sdpMLineIndex) ? d.c.sdpMLineIndex : null};
+          if(r.pc.remoteDescription) r.pc.addIceCandidate(c).catch(()=>{}); else if(r.q.length < 40) r.q.push(c);
+        }
+      } catch(err){ const r = rtc.get(id); if(r) r.failed = true; }
+    }
+    const newPeer = id => { sendPres(); rtcStart(id); };   // someone new: give them our state now, then try a direct link
+
     const timer = setTimeout(() => { if(!done){ done = true; closed = true; try { ws && ws.close(); } catch(err){} reject({code:'upstream_error', message:'relay timeout'}); } }, 12000);
-    const ping = setInterval(() => sendRaw('{"t":"k"}'), 25000);
+    const ping = setInterval(() => sendRaw('{"t":"k"}'), 25000);   // answered by the relay without waking the room
     setPeer(me, myPres); refresh();
     const api = {
       name,
@@ -3667,12 +3732,21 @@ function relayRoom(){
         setPeer(me, myPres); refresh();
         const msg = Object.assign({}, myPres);
         for(const k of ['tr','en','k']) if(!(k in patch)) delete msg[k];
-        sendRaw(JSON.stringify({t:'p', p:msg}));
+        const s = JSON.stringify({t:'p', p:msg});
+        // direct links get it straight away; the relay only carries it for players without one
+        let viaRelay = false;
+        for(const id of peers.keys()){
+          if(id === me) continue;
+          if(dcOpen(id)){ const dc = rtc.get(id).dc; if(dc.bufferedAmount < 1<<20) try { dc.send(s); } catch(err){ viaRelay = true; } }
+          else viaRelay = true;
+        }
+        if(viaRelay) sendRaw(s);
       },
       onPeers: fn => { listeners.push(fn); setTimeout(() => { refresh(); fn({peers:list, joined:list, left:[], updated:[]}); }, 0); return () => { const i = listeners.indexOf(fn); if(i>=0) listeners.splice(i,1); }; },
       peers: () => list,
       connected: () => !closed && !!ws && ws.readyState === 1,
-      leave: async () => { closed = true; listeners.length = 0; clearInterval(ping); clearTimeout(timer); try { ws && ws.close(); } catch(err){} },
+      direct: () => [...rtc.keys()].filter(dcOpen).length,
+      leave: async () => { closed = true; listeners.length = 0; clearInterval(ping); clearTimeout(timer); for(const id of [...rtc.keys()]) rtcClose(id); try { ws && ws.close(); } catch(err){} },
     };
     const open = () => {
       if(closed) return;
@@ -3691,8 +3765,16 @@ function relayRoom(){
           }
           return;
         }
+        if(m.t === 'rs'){ sendPres(); return; }
         if(typeof m.peer !== 'string' || m.peer === me || m.peer.length > 40) return;
-        if(m.t === 'p' && okPres(m.p)){ if(seen) seen.add(m.peer); setPeer(m.peer, m.p); fire(); }
+        if(m.t === 'p' && okPres(m.p)){
+          const fresh = !peers.has(m.peer);
+          if(seen) seen.add(m.peer);
+          // a direct link is newer than anything the relay replays
+          if(!dcOpen(m.peer) || fresh){ setPeer(m.peer, m.p); fire(); }
+          if(fresh) newPeer(m.peer);
+        }
+        if(m.t === 's') onSig(m.peer, m.d);
         if(m.t === 'l'){ const p = dropPeer(m.peer); if(p) fire([p]); }
       };
       sock.onclose = () => { if(sock !== ws || closed) return; setTimeout(open, Math.min(4000, 400 * (++retry))); };
