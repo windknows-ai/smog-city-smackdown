@@ -379,6 +379,8 @@ function drawLevelPick(x, y, canPick){
   txt(L.name, x+14, y+40, 16, 900, '#fff');
   txt(canPick ? 'W / S or ↑ / ↓ change level' : L.sub, x+14, y+57, 11, 600, UI.mute);
 }
+const MINI_POISE = 110;
+const poiseMax = e => e.mini ? MINI_POISE : (e.T.poise || 0);
 const MINI_NAME = {gob:'Goblin King', blob:'Smog Titan', bot:'Exhaust Overlord', brute:'Oil Baron', drone:'Spray Queen'};
 const dIdx = () => { const w = G && G.waves && G.waves[G.wave]; return w && w.d!==undefined ? w.d : Math.max(0, G ? G.wave : 0); };
 function genWaves(lv){
@@ -717,11 +719,11 @@ function spawn(type, add=false){
   const mini = typeof type==='string' && type.startsWith('mini:');
   if(mini) type = type.slice(5);
   const e = mkEnemy(type); e.isAdd = add; G.enemies.push(e);
-  if(mini) e.mini = true;
+  if(mini){ e.mini = true; e.poise = MINI_POISE; }
   const n = nP(), wv = dIdx();
   let k = 1 + 0.5*(n-1);   // co-op: tougher monsters
   if(G.waves){
-    k *= 1.1 + 0.07*wv;    // and they keep getting tougher every wave
+    k *= 1.2 + 0.08*wv;    // and they keep getting tougher every wave
     if(e.T.boss) k *= G.waves[G.wave] && G.waves[G.wave].final ? 1.5 : 0.75;
     else if(e.mini){ k *= 7 + wv*0.6; e.dmgK = 1.5; }
     else if(Math.random() < 0.04 + 0.035*wv){ e.elite = true; k *= 1.7; e.dmgK = 1.3; }
@@ -733,8 +735,8 @@ function spawn(type, add=false){
 }
 function releaseToken(e){ if(e.token){ e.token = false; G.tokens = Math.max(0, G.tokens-1); } }
 // how many monsters may attack at once; the squad faces more of them every wave
-function tokCap(b){ return b + (G.waves ? nP()-1 + Math.floor((dIdx()+2)/3) : 0); }
-function eDmg(e, base){ let k = e.dmgK || 1; if(G.waves) k *= 1.15 + 0.15*(nP()-1) + 0.09*dIdx(); return base*k; }
+function tokCap(b){ return b + (G.waves ? nP() + Math.floor((dIdx()+2)/3) : 0); }
+function eDmg(e, base){ let k = e.dmgK || 1; if(G.waves) k *= 1.25 + 0.15*(nP()-1) + 0.1*dIdx(); return base*k; }
 function startWindup(e, move){
   e.state = 'windup'; e.t = 0; e.move = move || null;
   if(!e.token){ e.token = true; G.tokens++; }
@@ -790,11 +792,11 @@ function hitEnemy(e, a, dir){
   sparks(e.x, e.y-e.z-T.h*0.5, dir, big?16:8, big);
   popText(e.x+rand(-10,10), e.y-e.z-T.h-6, Math.round(dmg)+'', big?'#ffd84a':(by && nP()>1 ? by.col.tag : '#ffffff'), big?24:17, 35, -1.6);
   emitGas(e, big ? 2 : (Math.random()<0.45 ? 1 : 0));
-  if(T.armor && e.stagger<=0 && !a.ult){
+  if((T.armor || e.mini) && e.stagger<=0 && !a.ult){
     e.poise -= a.dmg * (a.breaker?3:1);
     e.vx += dir*0.6;
     if(e.poise<=0){
-      e.stagger = 150; e.poise = T.poise; e.state='hurt'; e.t=0; e.stun=150; releaseToken(e);
+      e.stagger = e.mini ? 120 : 150; e.poise = poiseMax(e); e.state='hurt'; e.t=0; e.stun=e.stagger; releaseToken(e);
       popText(e.x, e.y-e.z-T.h-30, 'ARMOR BREAK!', '#ff8a3d', 30, 80); G.hitstop = 16; G.shake = 14; sfx('boom');
     }
     if(e.hp<=0) kill(e, dir, a);
@@ -1238,7 +1240,7 @@ function ultDur(p){ return 78 + ((p.ultTier||1)-1)*14; }
 function ultHitAll(p, a, filter){
   for(const e of G.enemies){
     if(e.dead || (filter && !filter(e))) continue;
-    if(e.T.boss && a.stagger){ e.stagger = a.stagger; e.state='hurt'; e.t=0; e.stun=a.stagger; e.poise=e.T.poise; }
+    if((e.T.boss || e.mini) && a.stagger){ e.stagger = a.stagger; e.state='hurt'; e.t=0; e.stun=a.stagger; e.poise=poiseMax(e); }
     hitEnemy(e, Object.assign({hs:0, shake:0, ult:true, noMeter:true, by:p}, a), e.x>=p.x?1:-1);
   }
 }
@@ -2099,7 +2101,7 @@ function simStep(M){
     if(G.wave>=1 || G.waves){
       if(--G.bombT <= 0){
         const n = nP(), d = dIdx();
-        G.bombT = G.waves ? Math.max(110, 300 - d*22 - (n-1)*25) : 420;
+        G.bombT = G.waves ? Math.max(95, 270 - d*24 - (n-1)*25) : 420;
         for(const m of G.enemies) if(m.mini && !m.dead && m.x>20 && m.x<W-20 && ['move','recover'].includes(m.state)){
           G.bhz.push({k:'bomb', x:m.x, y:m.y, t:0, life:54, r:120, dmg:eDmg(m, 13)});   // stomp ring around itself
           const q = pick(alivePlayers()); if(q) G.bhz.push({k:'bomb', x:clamp(q.x + q.vx*24, 40, W-40), y:clamp(q.y, GT+10, GB), t:-8, life:54, r:72, dmg:eDmg(m, 11), sx:m.x, sy:m.y-m.z-m.T.h});
@@ -2961,7 +2963,7 @@ function drawHUD(){
     const by = multi ? 112 : 80;
     ctx.textAlign='center'; ctx.font='900 13px system-ui'; ctx.fillStyle='#ffcf9a'; ctx.fillText(b.mini ? (MINI_NAME[b.type]||'MINI-BOSS').toUpperCase() + ' · MINI-BOSS' : waveName(G.wave).includes('Mega') ? 'MEGA GOLEM' : 'LANDFILL GOLEM', W/2, by);
     bar(W/2-200, by+6, 400, 12, Math.max(0,b.hp/b.maxHp), '#8b2c1d', '#ff7a3a', '');
-    if(b.T.poise && b.stagger<=0 && !b.dead) bar(W/2-200, by+23, 400, 4, b.poise/b.T.poise, '#888', '#ddd', '');
+    if(poiseMax(b) && b.stagger<=0 && !b.dead) bar(W/2-200, by+23, 400, 4, clamp(b.poise/poiseMax(b), 0, 1), '#888', '#ddd', '');
   }
   if(G.banner>0){
     const k = G.banner, a = clamp(Math.min(k/20, (G.bannerMax-k+1)/10), 0, 1), tall = !!G.bannerFact;
