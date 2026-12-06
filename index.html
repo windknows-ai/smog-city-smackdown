@@ -3662,14 +3662,16 @@ function relayRoom(){
     const sig = (to, d) => sendRaw(JSON.stringify({t:'s', to, d}));
     const dcOpen = id => { const r = rtc.get(id); return !!(r && r.dc && r.dc.readyState === 'open'); };
     function rtcClose(id){ const r = rtc.get(id); if(!r) return; rtc.delete(id); clearTimeout(r.timer); try { r.dc && r.dc.close(); } catch(err){} try { r.pc.close(); } catch(err){} }
+    const onDcMsg = (id, r) => ev => {
+      if(rtc.get(id) !== r || typeof ev.data !== 'string' || ev.data.length > 65536) return;
+      let m; try { m = JSON.parse(ev.data); } catch(err){ return; }
+      if(m && m.t === 'p' && peers.has(id)) gotPres(id, m.p);
+    };
     function wireDc(id, r, dc){
+      if(dc.label === 'u'){ r.du = dc; dc.onmessage = onDcMsg(id, r); return; }   // fast lane: snapshots only
       r.dc = dc;
       dc.onopen = () => { if(rtc.get(id) === r){ clearTimeout(r.timer); try { dc.send(JSON.stringify({t:'p', p:myPres})); } catch(err){} } };
-      dc.onmessage = ev => {
-        if(rtc.get(id) !== r || typeof ev.data !== 'string' || ev.data.length > 65536) return;
-        let m; try { m = JSON.parse(ev.data); } catch(err){ return; }
-        if(m && m.t === 'p' && peers.has(id)) gotPres(id, m.p);
-      };
+      dc.onmessage = onDcMsg(id, r);
       dc.onclose = () => {
         if(rtc.get(id) !== r) return;
         rtcClose(id);
@@ -3693,6 +3695,7 @@ function relayRoom(){
       if(closed || rtc.has(id) || !peers.has(id)) return;
       const r = rtcNew(id, tries); if(!r) return;
       wireDc(id, r, r.pc.createDataChannel('g', {ordered:true}));
+      wireDc(id, r, r.pc.createDataChannel('u', {ordered:false, maxRetransmits:0}));
       try { await r.pc.setLocalDescription(await r.pc.createOffer()); if(rtc.get(id) === r) sig(id, {sdp:{type:r.pc.localDescription.type, sdp:r.pc.localDescription.sdp}}); }
       catch(err){ r.failed = true; }
     }
@@ -3736,11 +3739,16 @@ function relayRoom(){
         const msg = Object.assign({}, myPres);
         for(const k of ['tr','en','k']) if(!(k in patch)) delete msg[k];
         const s = JSON.stringify({t:'p', p:msg});
+        // a plain snapshot may be lost or arrive late (the next one replaces it); anything else must arrive
+        const fast = 's' in msg && !('tr' in msg) && !('en' in msg) && !('k' in msg);
         // direct links get it straight away; the relay only carries it for players without one
         let viaRelay = false;
         for(const id of peers.keys()){
           if(id === me) continue;
-          if(dcOpen(id)){ const dc = rtc.get(id).dc; if(dc.bufferedAmount < 1<<20) try { dc.send(s); } catch(err){ viaRelay = true; } }
+          if(dcOpen(id)){
+            const r = rtc.get(id), dc = fast && r.du && r.du.readyState === 'open' ? r.du : r.dc;
+            if(dc.bufferedAmount < 1<<20) try { dc.send(s); } catch(err){ viaRelay = true; }
+          }
           else viaRelay = true;
         }
         if(viaRelay) sendRaw(s);
@@ -3856,7 +3864,11 @@ function peerRoom(){
     // the public server only forwards messages shaped like its own ICE candidates, so every signal rides in one
     const sigSend = (type, dst, payload) => { if(ws && ws.readyState === 1) try { ws.send(JSON.stringify({type:'CANDIDATE', dst, payload:{candidate:{candidate:JSON.stringify({k:type, d:payload}), sdpMid:'0', sdpMLineIndex:0}, type:'data', connectionId:'dc_ssm'}})); } catch(err){} };
     const dcOk = l => l && l.dc && l.dc.readyState === 'open';
-    const dcSend = (l, obj) => { if(dcOk(l) && l.dc.bufferedAmount < 1<<20) try { l.dc.send(typeof obj === 'string' ? obj : JSON.stringify(obj)); } catch(err){} };
+    const dcSend = (l, obj, fast) => {
+      if(!dcOk(l)) return;
+      const dc = fast && l.du && l.du.readyState === 'open' ? l.du : l.dc;
+      if(dc.bufferedAmount < 1<<20) try { dc.send(typeof obj === 'string' ? obj : JSON.stringify(obj)); } catch(err){}
+    };
     function drop(id){
       const l = links.get(id); if(l){ links.delete(id); try { l.pc.close(); } catch(err){} }
       if(isHub){
@@ -3883,6 +3895,7 @@ function peerRoom(){
       }
     }
     function wire(id, l, dc){
+      if(dc.label === 'u'){ l.du = dc; dc.onmessage = ev => onData(id, l, ev); return; }   // fast lane: snapshots only
       l.dc = dc;
       dc.onopen = () => {
         if(links.get(id) !== l) return;
@@ -3936,6 +3949,7 @@ function peerRoom(){
       if(closed) return;
       const l = newLink(hubId);
       wire(hubId, l, l.pc.createDataChannel('g', {ordered:true}));
+      wire(hubId, l, l.pc.createDataChannel('u', {ordered:false, maxRetransmits:0}));
       try { await l.pc.setLocalDescription(await l.pc.createOffer()); sigSend('OFFER', hubId, {sdp:{type:'offer', sdp:l.pc.localDescription.sdp}}); }
       catch(err){ fail('offer failed'); }
     }
@@ -3948,7 +3962,8 @@ function peerRoom(){
         setPeer(me, myPres); refresh();
         const msg = Object.assign({}, myPres);
         for(const k of ['tr','en','k']) if(!(k in patch)) delete msg[k];
-        if(isHub){ const s = JSON.stringify({t:'p', peer:me, p:msg}); for(const [, l] of links) dcSend(l, s); }
+        const fast = 's' in msg && !('tr' in msg) && !('en' in msg) && !('k' in msg);
+        if(isHub){ const s = JSON.stringify({t:'p', peer:me, p:msg}); for(const [, l] of links) dcSend(l, s, fast); }
         else dcSend(links.get(hubId), {t:'p', p:msg});
       },
       onPeers: fn => { listeners.push(fn); setTimeout(() => { refresh(); fn({peers:list, joined:list, left:[], updated:[]}); }, 0); return () => { const i = listeners.indexOf(fn); if(i>=0) listeners.splice(i,1); }; },
@@ -4004,7 +4019,7 @@ const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/
 const arr = v => Array.isArray(v) ? v : [];
 function netReset(){
   Object.assign(NET, {role:null, room:null, code:'', status:'', hostPeer:null, lastS:null, myPeer:null, inSeq:{}, myCounts:{}, rr:[0,0], lastIn:'',
-    trees:null, treeSrc:null, stats:null, snapT:0, fxMark:[0,0,0], sentTrees:-1, seen:-1, lastSnap:0, unsubs:[], pErr:"", waitT0:0, joinedT:0});
+    trees:null, treeSrc:null, stats:null, snapT:0, lastTf:undefined, clk:undefined, pd:4, fxMark:[0,0,0], sentTrees:-1, seen:-1, lastSnap:0, unsubs:[], pErr:"", waitT0:0, joinedT:0});
   for(const n in DEV) if(n.startsWith('net:')) delete DEV[n];
 }
 netReset();
@@ -4120,9 +4135,8 @@ function netHostTick(){
   if(!NET.room) return;
   NET.snapT++;
   if(NET.snapT % 30 === 0) hostPeers(NET.room.peers(), []);
-  const now = performance.now();
-  if(now - (NET.sendT||0) < 31) return;
-  NET.sendT = now; NET.sends = (NET.sends||0) + 1;
+  if(NET.snapT % 2) return;   // 30 snapshots a second, locked to game time (smooth on 120/144 Hz screens too)
+  NET.sendT = performance.now(); NET.sends = (NET.sends||0) + 1;
   const full = NET.sends % 90 === 0;   // every ~3 s, for anyone who just joined
   const patch = {s: buildSnap()};
   if(G.saplings.length !== NET.sentTrees || full){
@@ -4187,6 +4201,12 @@ function syncList(list, rows, make, update){
 }
 function applySnap(s){
   if(!s || typeof s !== 'object') return;
+  // snapshots can arrive out of order on the fast channel: never step back in time
+  const tf0 = num(s.tf, -1);
+  if(tf0 >= 0){
+    if(NET.lastTf !== undefined && tf0 <= NET.lastTf && NET.lastTf - tf0 < 600) return;
+    NET.lastTf = tf0;
+  }
   const st = str(s.st, 12);
   G.state = ['lobby','play','pause','perk','over','win'].includes(st) ? st : 'play';
   const prevWave = G.wave;
@@ -4329,7 +4349,12 @@ function guestStep(M){
   if(G.slow>0) G.slow--;
   if(G.state==='play') G.time++;
   if(NET.clk !== undefined) NET.clk += 1;
-  const rt = NET.clk === undefined ? 0 : NET.clk - clamp(2 + (NET.jit||2)*1.6, 2, 9);
+  // playout delay (in game steps): grows at once when we run out of snapshots, shrinks slowly while they keep coming
+  if(NET.clk !== undefined && NET.lastTf !== undefined){
+    if(NET.clk - (NET.pd||4) > NET.lastTf) NET.pd = Math.min(15, (NET.pd||4) + 0.3);
+    else NET.pd = Math.max(3, (NET.pd||4) - 0.004);
+  }
+  const rt = NET.clk === undefined ? 0 : NET.clk - (NET.pd||4);
   const put = (o, q) => { o.x = q[1]; o.y = q[2]; if(o.z !== undefined) o.z = q[3]; };
   const smp = o => {
     const b = o.sb; if(!b || !b.length || NET.clk === undefined) return false;
@@ -4388,16 +4413,49 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+/* The first time the browser draws a new kind of effect (a gradient shape, a glow, a full-screen wash),
+   the graphics driver compiles a shader for it and that frame stalls (~200 ms measured on the first ult).
+   Draw every ult tier of every class, every zone, hazard and projectile once while the title screen shows;
+   the normal frame then paints over it, and the match itself never pays that cost. */
+function warmGpu(){
+  if(G.state !== 'title' || NET.role) return;
+  const keepG = G, keepMode = MODE;
+  try {
+    MODE = 'coop'; newGame('play');
+    const ps = CLS_K.map((c, i) => { const p = mkPlayer(i % 4, [], 'solo', null, c); p.x = 140 + i*170; p.y = 430; p.state = 'ult'; p.ultBeams = [220, 480, 740]; return p; });
+    G.players = ps.slice(0, 4);
+    G.zones = [0, 1, 2, 3].map(k => ({x:200 + k*160, y:440, r:90, t:20, life:120, kind:k}));
+    G.bhz = BHK.map((k, i) => ({k, x:260 + i*180, y:450, t:20, life:54, r:90, sx:120, sy:200}));
+    G.proj = PJK.map((k, i) => ({kind:k, owner:i % 2 ? 'enemy' : 'player', x:220 + i*140, y:420, z:30, vx:4, r:13, life:10}));
+    G.roots = [{x:500, y:440, t:10, delay:0, life:60}];
+    for(const tier of [1, 3, 5]) for(const t of [12, 70]){
+      for(const p of ps){ p.ultTier = tier; p.t = t; }
+      G.frame = t; G.slow = 30; G.flash = 0.3;
+      render();
+      ctx.save(); ctx.setTransform(RS, 0, 0, RS, 0, 0);
+      for(const p of ps) drawUltFx(p, true);
+      ctx.restore();
+    }
+  } catch(err){ console.warn('GPU warm-up skipped', err); }
+  G = keepG; MODE = keepMode;
+  render();
+}
+setTimeout(warmGpu, 300);
 // Online: browsers stop animation frames when the page is hidden or scrolled away.
 // Keep the room alive anyway, so the host keeps sending the game and guests keep sending input.
-setInterval(() => {
+function bgTick(){
   const now = performance.now();
   if(!NET.role || now - lastRaf < 250) return;
   acc += Math.min(1000, now-last); last = now;
   let n = 0;
   while(acc >= STEP && n < 70){ step(); acc -= STEP; n++; }
   if(acc > STEP) acc = 0;
-}, 100);
+}
+(() => {
+  let wk = null;
+  try { wk = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},16)'], {type:'text/javascript'}))); wk.onmessage = bgTick; wk.onerror = () => { wk = null; }; } catch(err){ wk = null; }
+  setInterval(() => { if(!wk) bgTick(); }, 100);   // without a worker: the old 100 ms ticks
+})();
 window.__G = () => G;
 window.__NET = NET;
 </script>
