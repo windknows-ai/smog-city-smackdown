@@ -14,15 +14,18 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
   - **Smokestack Row** (night factories, Oil Brutes) ends with the Mega Golem.
   - Bosses use trash rain, toxic spew, ground quakes, bulldozer charges and backup calls.
 - **Danger on the street:** regular monsters lob smog bombs with a warning circle, and passing trucks hit harder the longer a level runs.
-- **Four classes, each can be picked once.** These are parody characters:
+- **Six original classes, each can be picked once:**
 
   | Class | Character | Weapon | Skills |
   |---|---|---|---|
-  | Warrior | Elon Musk | Electric-car hammer | Compactor Slam, Bin Shield, Scrap Charge, Recycle Crush |
-  | Healer | MrBeast | Tree-planting shovel | Seed Bloom, Rain Garden, Pollen Shield, Regrowth |
-  | Mage | Greta Thunberg | School-strike sign | Sunbeam, Wind Turbine, Solar Orb, Photon Rain |
-  | Controller | Mark Carney | Maple-leaf staff | Cyclone, Vine Cage, Carbon Sink, Cool Mist |
+  | Warrior | Brick Halloran | Scrap-compactor hammer | Compactor Slam, Bin Shield, Scrap Charge, Recycle Crush |
+  | Healer | Ivy Mosswell | Tree-planting shovel | Seed Bloom, Rain Garden, Pollen Shield, Regrowth |
+  | Mage | Sola Reyes | Sun-disk staff | Sunbeam, Wind Turbine, Solar Orb, Photon Rain |
+  | Controller | Gale Nakamura | Weather vane | Cyclone, Vine Cage, Carbon Sink, Cool Mist |
+  | Assassin | Rin Kestrel | Solar blade | Shadow Step, Solar Kunai, Smoke Bomb, Leaf Clone |
+  | Engineer | Juno Volt | Charged wrench | Solar Turret, Chain Spark, Guard Drone, EMP Blast |
 
+- **Four difficulties:** Easy, Normal, Hard and Nightmare. Pick one with ←/→ on the title screen.
 - **Green energy meter (500):**
   - 100 energy fires an ultimate.
   - 200–500 energy starts a QTE combo ultimate from ×2 to ×5. Each tier has its own visual effects.
