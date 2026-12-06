@@ -3634,7 +3634,7 @@ let ROOM = null, ROOM_TRIED = false;
 (async () => {
   try { if(window.claude && typeof window.claude.use === 'function') ROOM = await window.claude.use('room'); }
   catch(err){ ROOM = null; }
-  if(!ROOM && window.WebSocket) ROOM = relayRoom();
+  if(!ROOM && window.WebSocket) ROOM = fallbackRoom(relayRoom(), peerRoom());
   ROOM_TRIED = true;
 })();
 /* Outside Claude (e.g. hosted on its own site): rooms through a small WebSocket relay on
@@ -3777,10 +3777,164 @@ function relayRoom(){
         if(m.t === 's') onSig(m.peer, m.d);
         if(m.t === 'l'){ const p = dropPeer(m.peer); if(p) fire([p]); }
       };
-      sock.onclose = () => { if(sock !== ws || closed) return; setTimeout(open, Math.min(4000, 400 * (++retry))); };
+      sock.onclose = () => {
+        if(sock !== ws || closed) return;
+        if(!done && ++retry >= 2){ done = true; closed = true; clearTimeout(timer); clearInterval(ping); reject({code:'upstream_error', message:'relay refused'}); return; }
+        setTimeout(open, Math.min(4000, 400 * (done ? ++retry : retry)));
+      };
       sock.onerror = () => { try { sock.close(); } catch(err){} };
     };
     open();
+  }) };
+}
+function fallbackRoom(a, b){
+  return { join: name => a.join(name).catch(err => { console.warn('Relay unavailable, using backup signaling', err); return b.join(name); }) };
+}
+/* Backup rooms: a public PeerJS signaling server introduces players, then everything runs over direct
+   WebRTC links. The first player in a room (the host) is the hub: everyone links to the hub and the hub
+   forwards presence between them, so the room behaves exactly like the relay's. */
+const PEER_SIG = 'wss://0.peerjs.com/peerjs?key=peerjs';
+function peerRoom(){
+  const ICE = [{urls:'stun:stun.cloudflare.com:3478'}, {urls:'stun:stun.l.google.com:19302'}];
+  const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join('');
+  return { join: name => new Promise((resolve, reject) => {
+    const hubId = 'ssm2-' + name.replace(/[^a-z0-9-]/g, '');
+    const peers = new Map(), listeners = [], links = new Map();
+    let ws = null, me = null, isHub = false, myPres = {}, list = Object.freeze([]), closed = false, done = false, hb = null;
+    const refresh = () => { list = Object.freeze([...peers.values()]); };
+    const fire = (left = []) => { refresh(); for(const fn of listeners.slice()) try { fn({peers:list, joined:[], left, updated:[]}); } catch(err){ console.error(err); } };
+    const setPeer = (id, p) => { peers.set(id, Object.freeze({peer:id, sameTab:id===me, isMe:id===me, kind:'viewer', guest:false, by:null, presence:Object.freeze(p), updatedAt:Date.now()})); };
+    const okPres = p => p && typeof p === 'object' && !Array.isArray(p);
+    const okId = id => typeof id === 'string' && id.length <= 40 && id !== me;
+    const fail = msg => { if(!done){ done = true; closed = true; clearInterval(hb); try { ws && ws.close(); } catch(err){} reject({code:'upstream_error', message:msg}); } };
+    const timer = setTimeout(() => fail('signaling timeout'), 15000);
+    // the public server only forwards messages shaped like its own ICE candidates, so every signal rides in one
+    const sigSend = (type, dst, payload) => { if(ws && ws.readyState === 1) try { ws.send(JSON.stringify({type:'CANDIDATE', dst, payload:{candidate:{candidate:JSON.stringify({k:type, d:payload}), sdpMid:'0', sdpMLineIndex:0}, type:'data', connectionId:'dc_ssm'}})); } catch(err){} };
+    const dcOk = l => l && l.dc && l.dc.readyState === 'open';
+    const dcSend = (l, obj) => { if(dcOk(l) && l.dc.bufferedAmount < 1<<20) try { l.dc.send(typeof obj === 'string' ? obj : JSON.stringify(obj)); } catch(err){} };
+    function drop(id){
+      const l = links.get(id); if(l){ links.delete(id); try { l.pc.close(); } catch(err){} }
+      if(isHub){
+        const p = peers.get(id); if(!p) return;
+        peers.delete(id); for(const [, o] of links) dcSend(o, {t:'l', peer:id}); fire([p]);
+      } else if(id === hubId){   // the host is gone: so is everyone we knew through it
+        const left = [...peers.values()].filter(p => p.peer !== me);
+        for(const p of left) peers.delete(p.peer); fire(left);
+      }
+    }
+    function onData(id, l, ev){
+      if(links.get(id) !== l || typeof ev.data !== 'string' || ev.data.length > 65536) return;
+      let m; try { m = JSON.parse(ev.data); } catch(err){ return; }
+      if(!m || typeof m !== 'object') return;
+      if(isHub){
+        if(m.t !== 'p' || !okPres(m.p)) return;
+        setPeer(id, m.p); fire();
+        const s = JSON.stringify({t:'p', peer:id, p:m.p});
+        for(const [oid, o] of links) if(oid !== id) dcSend(o, s);
+      } else {
+        if(!okId(m.peer)) return;
+        if(m.t === 'p' && okPres(m.p)){ setPeer(m.peer, m.p); fire(); }
+        if(m.t === 'l'){ const p = peers.get(m.peer); if(p){ peers.delete(m.peer); fire([p]); } }
+      }
+    }
+    function wire(id, l, dc){
+      l.dc = dc;
+      dc.onopen = () => {
+        if(links.get(id) !== l) return;
+        clearTimeout(l.timer);
+        if(isHub){
+          // a new player: tell them who is here, tell everyone about them
+          dcSend(l, {t:'p', peer:me, p:myPres});
+          for(const [pid, p] of peers) if(pid !== me && pid !== id) dcSend(l, {t:'p', peer:pid, p:p.presence});
+          if(!peers.has(id)){ setPeer(id, {}); for(const [oid, o] of links) if(oid !== id) dcSend(o, {t:'p', peer:id, p:{}}); fire(); }
+        } else {
+          dcSend(l, {t:'p', p:myPres});
+          if(!done){ done = true; clearTimeout(timer); resolve(api); }
+        }
+      };
+      dc.onmessage = ev => onData(id, l, ev);
+      dc.onclose = () => { if(links.get(id) === l) drop(id); };
+    }
+    function newLink(id){
+      const old = links.get(id); if(old){ links.delete(id); try { old.pc.close(); } catch(err){} }
+      const pc = new RTCPeerConnection({iceServers:ICE});
+      const l = {pc, dc:null, q:[]};
+      links.set(id, l);
+      pc.onicecandidate = ev => { if(ev.candidate && links.get(id) === l) sigSend('CANDIDATE', id, {c:ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate}); };
+      pc.ondatachannel = ev => { if(links.get(id) === l) wire(id, l, ev.channel); };
+      l.timer = setTimeout(() => { if(links.get(id) === l && !dcOk(l)){ drop(id); if(!isHub) fail('no direct connection to the host'); } }, 12000);
+      return l;
+    }
+    async function onSig(type, src, d){
+      if(!okId(src) || !d || typeof d !== 'object') return;
+      try {
+        if(type === 'OFFER' && isHub && d.sdp && typeof d.sdp.sdp === 'string' && d.sdp.sdp.length < 8000 && links.size < 7){
+          const l = newLink(src);
+          await l.pc.setRemoteDescription({type:'offer', sdp:d.sdp.sdp});
+          for(const c of l.q.splice(0)) l.pc.addIceCandidate(c).catch(()=>{});
+          await l.pc.setLocalDescription(await l.pc.createAnswer());
+          if(links.get(src) === l) sigSend('ANSWER', src, {sdp:{type:'answer', sdp:l.pc.localDescription.sdp}});
+        } else if(type === 'ANSWER' && !isHub && src === hubId && d.sdp && typeof d.sdp.sdp === 'string' && d.sdp.sdp.length < 8000){
+          const l = links.get(src); if(!l || l.pc.signalingState !== 'have-local-offer') return;
+          await l.pc.setRemoteDescription({type:'answer', sdp:d.sdp.sdp});
+          for(const c of l.q.splice(0)) l.pc.addIceCandidate(c).catch(()=>{});
+        } else if(type === 'CANDIDATE' && d.c && typeof d.c.candidate === 'string' && d.c.candidate.length < 1000){
+          const l = links.get(src); if(!l) return;
+          const c = {candidate:d.c.candidate, sdpMid:typeof d.c.sdpMid==='string' ? d.c.sdpMid : null, sdpMLineIndex:Number.isInteger(d.c.sdpMLineIndex) ? d.c.sdpMLineIndex : null};
+          if(l.pc.remoteDescription) l.pc.addIceCandidate(c).catch(()=>{}); else if(l.q.length < 40) l.q.push(c);
+        }
+      } catch(err){}
+    }
+    async function joinHub(){
+      const l = newLink(hubId);
+      wire(hubId, l, l.pc.createDataChannel('g', {ordered:true}));
+      try { await l.pc.setLocalDescription(await l.pc.createOffer()); sigSend('OFFER', hubId, {sdp:{type:'offer', sdp:l.pc.localDescription.sdp}}); }
+      catch(err){ fail('offer failed'); }
+    }
+    const api = {
+      name,
+      presence: async patch => {
+        if(closed) throw {code:'invalid_argument', message:'left'};
+        myPres = Object.assign({}, myPres, patch);
+        for(const k in patch) if(patch[k] === null) delete myPres[k];
+        setPeer(me, myPres); refresh();
+        const msg = Object.assign({}, myPres);
+        for(const k of ['tr','en','k']) if(!(k in patch)) delete msg[k];
+        if(isHub){ const s = JSON.stringify({t:'p', peer:me, p:msg}); for(const [, l] of links) dcSend(l, s); }
+        else dcSend(links.get(hubId), {t:'p', p:msg});
+      },
+      onPeers: fn => { listeners.push(fn); setTimeout(() => { refresh(); fn({peers:list, joined:list, left:[], updated:[]}); }, 0); return () => { const i = listeners.indexOf(fn); if(i>=0) listeners.splice(i,1); }; },
+      peers: () => list,
+      connected: () => !closed,
+      direct: () => [...links.values()].filter(dcOk).length,
+      leave: async () => { closed = true; listeners.length = 0; clearInterval(hb); clearTimeout(timer); for(const [, l] of links) try { l.pc.close(); } catch(err){} links.clear(); try { ws && ws.close(); } catch(err){} },
+    };
+    function open(id){
+      if(closed) return;
+      const sock = ws = new WebSocket(PEER_SIG + '&id=' + encodeURIComponent(id) + '&token=' + rid() + '&version=1.5.4');
+      sock.onmessage = ev => {
+        if(sock !== ws || typeof ev.data !== 'string') return;
+        let m; try { m = JSON.parse(ev.data); } catch(err){ return; }
+        if(!m || typeof m.type !== 'string') return;
+        if(m.type === 'OPEN'){
+          me = id; isHub = id === hubId; setPeer(me, myPres); refresh();
+          clearInterval(hb); hb = setInterval(() => { if(ws && ws.readyState === 1) try { ws.send('{"type":"HEARTBEAT"}'); } catch(err){} }, 5000);
+          if(isHub){ done = true; clearTimeout(timer); resolve(api); } else joinHub();
+        } else if(m.type === 'ID-TAKEN'){
+          if(id === hubId){ ws = null; try { sock.close(); } catch(err){} open('ssm2m-' + rid()); }   // room exists: join it
+          else { ws = null; try { sock.close(); } catch(err){} open('ssm2m-' + rid()); }
+        } else if(m.type === 'ERROR' || m.type === 'INVALID-KEY'){ fail(String(m.payload && m.payload.msg || m.type).slice(0, 60)); }
+        else if(m.type === 'EXPIRE' || m.type === 'LEAVE'){ if(typeof m.src === 'string' && links.has(m.src) && !dcOk(links.get(m.src))) drop(m.src); }
+        else if(m.type === 'CANDIDATE' && m.payload && m.payload.connectionId === 'dc_ssm' && m.payload.candidate && typeof m.payload.candidate.candidate === 'string' && m.payload.candidate.candidate.length < 12000){
+          let w = null; try { w = JSON.parse(m.payload.candidate.candidate); } catch(err){}
+          if(w && ['OFFER','ANSWER','CANDIDATE'].includes(w.k)) onSig(w.k, m.src, w.d);
+        }
+      };
+      sock.onclose = () => { if(sock === ws && !done) fail('signaling closed'); };
+      sock.onerror = () => { try { sock.close(); } catch(err){} };
+    }
+    if(!window.RTCPeerConnection){ fail('WebRTC unavailable'); return; }
+    open(hubId);
   }) };
 }
 const PST = ['idle','walk','carry','charge','atk','jump','land','dash','grab','grabwhiff','throw','cast','hurt','down','ult','qte'];
