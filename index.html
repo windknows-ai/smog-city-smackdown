@@ -25,12 +25,18 @@ const W = 960, H = 540, GT = 335, GB = 505;
 let RS = 1;   // backing-store pixels per game pixel: keeps the canvas sharp on big and hi-DPI screens
 let RSCAP = 3, FXQ = 1;   // FXQ: particle density, lowered only while frames are slow // lowered step by step only if this computer cannot hold ~60 fps at full sharpness
 const FRT = [];
+let SLOWN = 0, RSDROPS = 0;
 function watchFps(dt){
   if(document.hidden || dt > 250) return;
-  FRT.push(dt); if(FRT.length < 60) return;
-  const avg = FRT.reduce((a,b) => a+b, 0) / FRT.length; FRT.length = 0;
-  if(avg > 21){ if(RS > 1.3){ RSCAP = Math.max(1.25, RS*0.8); fit(); } else FXQ = 0.5; }
-  else if(avg < 17.5 && FXQ < 1){ FXQ = Math.min(1, FXQ + 0.25); }
+  FRT.push(dt); if(FRT.length < 90) return;
+  FRT.sort((a,b) => a-b);
+  const med = FRT[FRT.length>>1]; FRT.length = 0;          // the median ignores one-off hitches (GC, tab switches)
+  if(med > 22){
+    if(++SLOWN < 3) return;                                  // slow for ~4 s straight before touching anything
+    SLOWN = 0;
+    if(RS > 1.3 && RSDROPS < 2){ RSDROPS++; RSCAP = Math.max(1.25, RS*Math.sqrt(16.7/med)); fit(); render(); }   // one sized step, redrawn at once
+    else FXQ = 0.5;
+  } else { SLOWN = 0; if(med < 17.5 && FXQ < 1) FXQ = Math.min(1, FXQ + 0.25); }
 }
 function fit(){
   const s = Math.min(innerWidth / W, innerHeight / H);
@@ -79,6 +85,7 @@ function devRelease(d, k){ d.held[k] = false; }
 let typing = null;   // join-code entry buffer while the "Join" screen is open
 addEventListener('keydown', e => {
   initAudio();
+  if(G && G.state==='splash'){ SPLASH_GO = true; e.preventDefault(); return; }
   if(typing !== null && G && G.state==='joincode'){
     if(/^Key[A-Z]$|^Digit[0-9]$/.test(e.code) && typing.length < 5){ typing += e.code.slice(-1); e.preventDefault(); return; }
   }
@@ -2453,6 +2460,12 @@ function hpPops(){
 }
 function simStep(M){
   if(M.esc) M.pause = true;
+  if(G.state==='splash'){
+    G.frame++;
+    for(const n in DEV) if(DEV[n].any) SPLASH_GO = true;
+    if(SPLASH_GO){ SPLASH_GO = false; G.state = 'title'; G.frame = 0; G.wipe = 26; if(AC){ tone('sine',140,60,0.9,0.35,0,0.5); noise(0.5,0.3,2400,0.8,'bandpass',0,0.3,300); tone('triangle',660,880,0.5,0.08,0.08,0.6); } }
+    return;
+  }
   if(G.state==='title'){ G.frame++; menuStep(M); updateParts(); return; }
   if(G.state==='heroes'){ G.frame++; heroesStep(M); return; }
   if(G.state==='settings'){ G.frame++; settingsStep(M); return; }
@@ -3670,15 +3683,13 @@ function txt(s, x, y, size=13, weight=600, color=UI.text, align='left'){
   ctx.font = `${weight} ${size}px system-ui`; ctx.textAlign = align; ctx.fillStyle = color; ctx.fillText(s, x, y);
 }
 function panel(x, y, w, h, accent){
-  ctx.save();
-  ctx.shadowColor = accent ? hexA(accent.length===7 ? accent : '#8dffb0', 0.45) : 'rgba(0,0,0,0.5)'; ctx.shadowBlur = accent ? 22 : 16; ctx.shadowOffsetY = accent ? 0 : 6;
+  ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.roundRect(x+2, y+6, w, h, 15); ctx.fill();      // soft drop shadow, no blur
+  if(accent){ ctx.strokeStyle = hexA(accent.length===7 ? accent : '#8dffb0', 0.22); ctx.lineWidth = 7; ctx.beginPath(); ctx.roundRect(x-1, y-1, w+2, h+2, 16); ctx.stroke(); }
   const g = ctx.createLinearGradient(0, y, 0, y+h); g.addColorStop(0, 'rgba(22,38,32,0.92)'); g.addColorStop(1, 'rgba(7,14,12,0.92)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill();
-  ctx.restore();
   const hl = ctx.createLinearGradient(0, y, 0, y+Math.min(h, 60)); hl.addColorStop(0, 'rgba(255,255,255,0.07)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = hl; ctx.beginPath(); ctx.roundRect(x+1, y+1, w-2, Math.min(h, 60), [13,13,0,0]); ctx.fill();
   ctx.strokeStyle = accent || 'rgba(160,255,200,0.16)'; ctx.lineWidth = accent ? 2 : 1; ctx.beginPath(); ctx.roundRect(x+0.5, y+0.5, w-1, h-1, 14); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x+14, y+1.5); ctx.lineTo(x+w-14, y+1.5); ctx.stroke();
 }
 function dim(a=0.62){
   const g = ctx.createLinearGradient(0,0,0,H); g.addColorStop(0, `rgba(6,14,10,${a})`); g.addColorStop(1, `rgba(6,14,10,${Math.min(0.95,a+0.2)})`);
@@ -3714,19 +3725,27 @@ function hints(items, y=508){
     x += 26;
   });
 }
+const LOGOC = {};
 function drawLogo(y, size=48){
-  ctx.save();
-  ctx.textAlign='center'; ctx.font=`900 italic ${size}px system-ui`; ctx.lineJoin='round';
-  const line = (t, yy, c1, c2, glow) => {
-    ctx.shadowColor = glow; ctx.shadowBlur = 24; ctx.lineWidth = size/5; ctx.strokeStyle = '#06140c'; ctx.strokeText(t, W/2, yy+3);
-    ctx.shadowBlur = 0; ctx.strokeText(t, W/2, yy);
-    const g = ctx.createLinearGradient(0, yy-size*0.8, 0, yy); g.addColorStop(0, c1); g.addColorStop(1, c2);
-    ctx.fillStyle = g; ctx.fillText(t, W/2, yy);
-    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.strokeText(t, W/2, yy-1);
-  };
-  line('SMOG CITY', y, '#e6fff0', '#4cd98a', 'rgba(76,217,138,0.6)');
-  line('SMACKDOWN', y+size*0.95, '#fff4c0', '#ff9d2e', 'rgba(255,157,46,0.6)');
-  ctx.restore();
+  // drawn once per size and sharpness into its own canvas; the glow costs nothing per frame
+  const k = size + '|' + RS;
+  let c = LOGOC[k];
+  if(!c){
+    c = LOGOC[k] = document.createElement('canvas');
+    const cw = Math.ceil(W*RS), ch = Math.ceil(size*2.4*RS); c.width = cw; c.height = ch;
+    const g2 = c.getContext('2d'); g2.setTransform(RS,0,0,RS,0,0);
+    g2.textAlign='center'; g2.font=`900 italic ${size}px system-ui`; g2.lineJoin='round';
+    const line = (t, yy, c1, c2, glow) => {
+      g2.save(); g2.shadowColor = glow; g2.shadowBlur = 24; g2.lineWidth = size/5; g2.strokeStyle = '#120806'; g2.strokeText(t, W/2, yy+3); g2.restore();
+      g2.lineWidth = size/5; g2.strokeStyle = '#120806'; g2.strokeText(t, W/2, yy);
+      const gr = g2.createLinearGradient(0, yy-size*0.8, 0, yy); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+      g2.fillStyle = gr; g2.fillText(t, W/2, yy);
+      g2.lineWidth = 1.5; g2.strokeStyle = 'rgba(255,255,255,0.45)'; g2.strokeText(t, W/2, yy-1);
+    };
+    line('SMOG CITY', size*0.95, '#e6fff0', '#4cd98a', 'rgba(76,217,138,0.6)');
+    line('SMACKDOWN', size*1.9, '#fff4c0', '#ff8a2e', 'rgba(255,120,46,0.7)');
+  }
+  ctx.drawImage(c, 0, y - size*0.95, W, c.height/RS);
 }
 const SOLO_ROWS = [
   ['Move', ['W','A','S','D'], 'or arrow keys'],
@@ -3781,8 +3800,19 @@ function drawCoopTable(x, y, w){
 function tipLines(lines, x, y, align='left'){ lines.forEach((l,i) => txt(l, x, y+i*18, 12, 600, 'rgba(232,245,236,0.62)', align)); }
 
 /* ---------------- SCREENS ---------------- */
+function bladeBar(x, y, w, h, sel, off){
+  const sk = 12;
+  ctx.beginPath(); ctx.moveTo(x+sk, y); ctx.lineTo(x+w, y); ctx.lineTo(x+w-sk, y+h); ctx.lineTo(x, y+h); ctx.closePath();
+  if(sel){ const g = ctx.createLinearGradient(x, 0, x+w, 0); g.addColorStop(0, '#ff6a2a'); g.addColorStop(0.7, 'rgba(255,140,60,0.75)'); g.addColorStop(1, 'rgba(255,170,80,0.15)'); ctx.fillStyle = g; }
+  else ctx.fillStyle = off ? 'rgba(20,8,12,0.55)' : 'rgba(20,8,12,0.78)';
+  ctx.fill();
+  ctx.strokeStyle = sel ? '#ffe0b0' : 'rgba(255,200,160,0.18)'; ctx.lineWidth = sel ? 1.5 : 1; ctx.stroke();
+  if(sel){ ctx.fillStyle = '#fff4d8'; ctx.beginPath(); ctx.moveTo(x-6, y+h/2); ctx.lineTo(x-18, y+h/2-7); ctx.lineTo(x-14, y+h/2); ctx.lineTo(x-18, y+h/2+7); ctx.closePath(); ctx.fill(); }
+}
 function drawTitle(){
-  dim(0.55);
+  drawInkScene(G.frame + 200);
+  ctx.fillStyle = 'rgba(10,4,8,0.38)'; ctx.fillRect(0,0,W,H);
+  drawSeal(W/2, 92, 110, G.frame, '#ffd9a0', 0.12);
   drawLogo(66, 46);
   txt('Monsters leak CO₂, CH₄ and NO₂ when you hit them — catch the gas before it escapes the sky.', W/2, 136, 14, 600, '#d8efe0', 'center');
   // menu (left)
@@ -3790,14 +3820,15 @@ function drawTitle(){
   MENU.forEach((m,i) => {
     const sel = i===G.menuSel, y = my + i*40, off = (i===3 || i===4) && !ROOM;
     if(hot(mx, y, 330, 36, () => menuPress('pick'+(i+1))) && MOUSE.moved) G.menuSel = i;
-    panel(mx, y, 330, 36, sel ? UI.green : null);
-    if(sel){ const g = ctx.createLinearGradient(mx,0,mx+330,0); g.addColorStop(0,'rgba(141,255,176,0.22)'); g.addColorStop(1,'rgba(141,255,176,0.02)');
-      ctx.fillStyle=g; ctx.beginPath(); ctx.roundRect(mx, y, 330, 36, 14); ctx.fill();
-      ctx.fillStyle = UI.green; ctx.beginPath(); ctx.roundRect(mx+322, y+9, 4, 18, 2); ctx.fill(); }
-    ctx.fillStyle = sel ? UI.green : 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.arc(mx+24, y+18, 11, 0, 7); ctx.fill();
-    txt(String(i+1), mx+24, y+23, 13, 900, sel ? '#0b1a12' : UI.text, 'center');
-    txt(m[0], mx+46, y+16, 15, 900, off ? 'rgba(255,255,255,0.4)' : sel ? '#fff' : UI.text);
-    txt(m[1], mx+46, y+30, 11, 600, off ? 'rgba(200,220,210,0.35)' : UI.mute);
+    const slide = sel ? Math.min(10, (G.frame - (G.selT||0))*2) : 0;
+    if(sel && G.selI !== i){ G.selI = i; G.selT = G.frame; }
+    ctx.save(); ctx.translate(slide, 0);
+    bladeBar(mx, y, 330, 36, sel, off);
+    ctx.fillStyle = sel ? '#2a0a06' : 'rgba(255,200,160,0.14)'; ctx.beginPath(); ctx.arc(mx+26, y+18, 11, 0, 7); ctx.fill();
+    txt(String(i+1), mx+26, y+23, 13, 900, sel ? '#ffd9a0' : UI.text, 'center');
+    txt(m[0], mx+46, y+16, 15, 900, off ? 'rgba(255,255,255,0.4)' : sel ? '#1a0604' : UI.text);
+    txt(m[1], mx+46, y+30, 11, 600, off ? 'rgba(200,220,210,0.35)' : sel ? '#3a0e06' : 'rgba(255,220,200,0.6)');
+    ctx.restore();
   });
   // details (right)
   const px = 392, py = 156, pw = 528, ph = 276, sel = G.menuSel;
@@ -3853,6 +3884,11 @@ function drawTitle(){
       hot(dx-20, dy-16, 24, 22, () => menuPress('mright'), {title:D.id, col:D.col, sub:'Difficulty', body:D.d}); }
     txt('DIFFICULTY', dx - 14 - (ctx.measureText(`◀  ${D.id}  ▶`).width), dy, 10, 900, UI.mute, 'right'); }
   hints([[['↑','↓'],'choose'], [['←','→'],'difficulty'], [['Enter'],'start'], [['1','–','7'],'pick']], 522);
+  if(G.wipe > 0){   // ink wipe from the opening screen
+    G.wipe--; const p = G.wipe/26, x = -200 + (1-p)*(W+400);
+    ctx.fillStyle = '#0a0406'; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(W+200, 0); ctx.lineTo(W+200, H); ctx.lineTo(x-200, H); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ff7a3a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x-200, H); ctx.stroke();
+  }
 }
 function drawPause(){
   dim(0.72);
@@ -4186,7 +4222,8 @@ function drawResults(){
   hints(NET.role==='guest' ? [[['Esc'],'leave room']] : [[['Enter'], win && more ? 'next level' : lvl ? 'retry level' : 'play again'], [['Esc'],'title screen']]);
 }
 function drawOverlay(){
-  if(G.state==='title') drawTitle();
+  if(G.state==='splash') drawSplash();
+  else if(G.state==='title') drawTitle();
   else if(G.state==='heroes') drawHeroes();
   else if(G.state==='settings') drawSettings();
   else if(G.state==='lobby') drawLobby();
@@ -4431,7 +4468,7 @@ function render(){
   drawWarnings();
   drawHazards(false);
   drawTruckWarn();
-  const inGame = !['title','lobby','joincode','guestwait','classpick','heroes','settings'].includes(G.state);
+  const inGame = !['title','lobby','joincode','guestwait','classpick','heroes','settings','splash'].includes(G.state);
   const ents = [];
   for(const e of G.enemies){ shadow(e.x,e.y,e.z,e.T.w*(e.mini?1.5:1)); ents.push({y:e.y, d:()=>drawEnemy(e)}); }
   if(inGame) for(const p of G.players){
@@ -4471,6 +4508,88 @@ function render(){
   if(hk && hk!==HOVK && AC) tone('sine', 1500, 1900, 0.04, 0.025);
   HOVK = hk; UIR_PREV = UIR; MOUSE.moved = false;
 }
+/* Opening scene: a huge sunset over smoky rooftops, ink-brush clouds, wind and leaves. The still layers are
+   painted once into their own canvas; only clouds, leaves and the seal move each frame. */
+let INKC = null, INKRS = 0;
+function inkLayer(){
+  if(INKC && INKRS===RS) return INKC;
+  INKRS = RS; INKC = document.createElement('canvas'); INKC.width = Math.ceil(W*RS); INKC.height = Math.ceil(H*RS);
+  const g = INKC.getContext('2d'); g.setTransform(RS,0,0,RS,0,0);
+  const sky = g.createLinearGradient(0,0,0,H); sky.addColorStop(0,'#160c26'); sky.addColorStop(0.45,'#5a1e2a'); sky.addColorStop(0.72,'#c0482a'); sky.addColorStop(1,'#2a1210');
+  g.fillStyle = sky; g.fillRect(0,0,W,H);
+  const sx = W*0.68, sy = 268;
+  const halo = g.createRadialGradient(sx, sy, 60, sx, sy, 330); halo.addColorStop(0,'rgba(255,170,70,0.55)'); halo.addColorStop(1,'rgba(255,120,60,0)');
+  g.fillStyle = halo; g.fillRect(0,0,W,H);
+  const sun = g.createRadialGradient(sx-30, sy-40, 20, sx, sy, 170); sun.addColorStop(0,'#fff2c0'); sun.addColorStop(0.45,'#ffb04a'); sun.addColorStop(1,'#ff5a2a');
+  g.fillStyle = sun; g.beginPath(); g.arc(sx, sy, 170, 0, 7); g.fill();
+  // distant hills and the far skyline
+  g.fillStyle = 'rgba(70,20,30,0.75)'; g.beginPath(); g.moveTo(0, 360);
+  for(let x=0;x<=W;x+=40) g.lineTo(x, 330 + Math.sin(x*0.011)*26 + Math.sin(x*0.031)*10); g.lineTo(W,H); g.lineTo(0,H); g.fill();
+  g.fillStyle = '#3a1420';
+  for(let i=0;i<26;i++){ const x = i*38 + (i*53)%17, w = 26 + (i*29)%22, h = 40 + (i*71)%70; g.fillRect(x, 380-h, w, h+200); if(i%4===1){ g.fillRect(x+w*0.4, 380-h-36, 7, 36); } }
+  // near rooftops: tiled eaves with a curl at each end
+  g.fillStyle = '#16080c';
+  const roof = (x0, x1, y, rise) => { g.beginPath(); g.moveTo(x0-20, y+4); g.quadraticCurveTo(x0, y-2, x0+30, y-rise); g.lineTo(x1-30, y-rise); g.quadraticCurveTo(x1, y-2, x1+20, y+4); g.lineTo(x1+20, H); g.lineTo(x0-20, H); g.fill(); };
+  roof(-40, 300, 440, 26); roof(330, 620, 462, 22); roof(650, 1000, 446, 28);
+  g.fillRect(250, 300, 14, 150); g.fillRect(860, 290, 16, 160);         // chimneys
+  return INKC;
+}
+function drawInkScene(t){
+  ctx.drawImage(inkLayer(), 0, 0, W, H);
+  // brush clouds sliding across the sun
+  for(let i=0;i<5;i++){
+    const y = 150 + i*42, x = ((t*(0.25+i*0.08) + i*260) % (W+600)) - 400, L = 300 + i*40;
+    ctx.fillStyle = `rgba(30,10,20,${0.35 + i*0.06})`;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x+L*0.5, y-14-i*2, x+L, y-2); ctx.quadraticCurveTo(x+L*0.6, y+9, x+L*0.15, y+6); ctx.quadraticCurveTo(x-20, y+4, x, y); ctx.fill();
+  }
+  // chimney smoke
+  for(const [cx, cy] of [[257,300],[868,290]]) for(let k=0;k<6;k++){ const p = ((t*0.6 + k*40) % 240)/240; ctx.fillStyle = `rgba(60,30,40,${0.4*(1-p)})`; ctx.beginPath(); ctx.arc(cx + p*60 + Math.sin(p*6+k)*8, cy - p*170, 8 + p*26, 0, 7); ctx.fill(); }
+  // wind leaves
+  for(let i=0;i<22;i++){
+    const sp = 1.2 + hsh(i)*1.6, x = ((t*sp*1.6 + hsh(i*3)*W*2) % (W+80)) - 40, y = (hsh(i*7)*H*0.9 + t*0.4*sp + Math.sin(t*0.03+i)*30) % H, a = t*0.08*sp + i;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = i%3 ? '#5fcf6a' : '#ffb04a'; ctx.globalAlpha = 0.8;
+    ctx.beginPath(); ctx.ellipse(0, 0, 6, 2.6, 0, 0, 7); ctx.fill(); ctx.restore();
+  }
+}
+// a turning seal: rings, a spiral and twelve marks (original emblem)
+function drawSeal(x, y, r, t, col, a){
+  ctx.save(); ctx.translate(x, y); ctx.rotate(t*0.006); ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineCap = 'round';
+  ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke();
+  ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, r*0.84, 0, 7); ctx.stroke();
+  for(let k=0;k<12;k++){ const an = k*Math.PI/6; ctx.lineWidth = k%3 ? 2 : 4; ctx.beginPath(); ctx.moveTo(Math.cos(an)*r*0.86, Math.sin(an)*r*0.86); ctx.lineTo(Math.cos(an)*r*(k%3 ? 0.76 : 0.66), Math.sin(an)*r*(k%3 ? 0.76 : 0.66)); ctx.stroke(); }
+  ctx.lineWidth = 3; ctx.beginPath(); for(let i=0;i<=80;i++){ const an = i*0.16, rr = r*0.58*(i/80); ctx.lineTo(Math.cos(an)*rr, Math.sin(an)*rr); } ctx.stroke();
+  ctx.restore();
+}
+let SPLASH_GO = false;
+function drawSplash(){
+  const t = G.frame;
+  drawInkScene(t);
+  // logo lands at t=26: seal flares, speed lines, white flash
+  const k = clamp((t-8)/18, 0, 1), e = 1 - Math.pow(1-k, 3), land = t - 26;
+  drawSeal(W/2, 168, 150 + (land>0 && land<20 ? (20-land)*3 : 0), t, '#ffd9a0', 0.18 + (land>0 && land<30 ? (30-land)/30*0.5 : 0));
+  if(land > 0 && land < 40){
+    ctx.strokeStyle = `rgba(255,240,210,${(40-land)/40*0.6})`; ctx.lineWidth = 2;
+    for(let i=0;i<40;i++){ const an = hsh(i*5)*7, r0 = 180 + hsh(i)*60 + land*8; ctx.beginPath(); ctx.moveTo(W/2 + Math.cos(an)*r0, 168 + Math.sin(an)*r0*0.6); ctx.lineTo(W/2 + Math.cos(an)*(r0+90), 168 + Math.sin(an)*(r0+90)*0.6); ctx.stroke(); }
+  }
+  // every hero on the rooftops, rim-lit by the sunset
+  HERO_ORDER.forEach((id, i) => {
+    const n = HERO_ORDER.length, x = 110 + i*(W-220)/(n-1), rise = clamp((t - 40 - i*5)/14, 0, 1), y = 532 + (1-rise)*120 - (i%2)*8;
+    if(rise <= 0) return;
+    ctx.save(); ctx.globalAlpha = rise; drawPortrait(id, x, y, 1.08); ctx.restore();
+  });
+  const dk = ctx.createLinearGradient(0, 430, 0, H); dk.addColorStop(0, 'rgba(20,6,10,0)'); dk.addColorStop(1, 'rgba(20,6,10,0.55)');
+  ctx.fillStyle = dk; ctx.fillRect(0, 430, W, H-430);
+  if(k > 0){ ctx.save(); ctx.globalAlpha = k; ctx.translate(W/2, 150); ctx.scale(2.4 - 1.4*e, 2.4 - 1.4*e); ctx.translate(-W/2, -150); drawLogo(122, 62); ctx.restore(); }
+  if(land >= 0 && land < 10){ ctx.fillStyle = `rgba(255,250,235,${(10-land)/10*0.7})`; ctx.fillRect(0,0,W,H); }
+  if(t > 60){
+    const a = 0.55 + 0.45*Math.sin(t*0.08);
+    // brush stroke under the prompt
+    ctx.fillStyle = 'rgba(10,4,8,0.72)'; ctx.beginPath(); ctx.moveTo(W/2-210, 300); ctx.quadraticCurveTo(W/2, 288, W/2+215, 296); ctx.lineTo(W/2+200, 330); ctx.quadraticCurveTo(W/2, 338, W/2-220, 328); ctx.closePath(); ctx.fill();
+    txt('PRESS ANY KEY', W/2, 322, 22, 900, `rgba(255,236,200,${a})`, 'center');
+    txt('Hack the Ridge 2026  ·  click, key or gamepad to begin', W/2, 352, 12, 700, 'rgba(255,220,190,0.75)', 'center');
+  }
+  hot(0, 0, W, H, () => { SPLASH_GO = true; });
+}
 function drawTip(){
   if(!TIP || MOUSE.x<0) return;
   const T = TIP, w = 250;
@@ -4481,8 +4600,8 @@ function drawTip(){
   const h = 30 + (T.sub ? 17 : 0) + lines.length*16 + 8;
   let x = MOUSE.x + 16, y = MOUSE.y + 18;
   if(x + w > W-6) x = MOUSE.x - w - 12; if(y + h > H-6) y = MOUSE.y - h - 10;
-  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
-  ctx.fillStyle = 'rgba(8,14,13,0.96)'; ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill(); ctx.restore();
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.roundRect(x+3, y+6, w, h, 10); ctx.fill();
+  ctx.fillStyle = 'rgba(8,14,13,0.96)'; ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill();
   ctx.strokeStyle = hexA(T.col || '#8dffb0', 0.8); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(x+0.5, y+0.5, w-1, h-1, 10); ctx.stroke();
   ctx.fillStyle = T.col || '#8dffb0'; ctx.beginPath(); ctx.roundRect(x, y+8, 3, h-16, 2); ctx.fill();
   txt(T.title, x+14, y+22, 14, 900, '#fff');
@@ -5296,7 +5415,7 @@ function guestStep(M){
 }
 
 /* ---------------- LOOP ---------------- */
-newGame('title');
+newGame('splash');
 let last = performance.now(), acc = 0;
 const STEP = 1000/60;
 let lastRaf = performance.now();
@@ -5314,7 +5433,7 @@ requestAnimationFrame(loop);
    Draw every ult tier of every class, every zone, hazard and projectile once while the title screen shows;
    the normal frame then paints over it, and the match itself never pays that cost. */
 function warmGpu(){
-  if(G.state !== 'title' || NET.role) return;
+  if((G.state !== 'title' && G.state !== 'splash') || NET.role) return;
   const keepG = G, keepMode = MODE;
   try {
     MODE = 'coop'; newGame('play');
