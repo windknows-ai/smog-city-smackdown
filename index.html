@@ -5,7 +5,7 @@
 <title>Smog City Smackdown</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-html,body{margin:0;height:100%;background:#0b120e;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+html,body{margin:0;height:100%;background:#0b120e;overflow:hidden;font-family:Bahnschrift,"Segoe UI",Roboto,Arial,sans-serif}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
 canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 </style>
@@ -22,6 +22,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
    ========================================================= */
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const W = 960, H = 540, GT = 335, GB = 505;
+const UIF = 'Bahnschrift, "Segoe UI Variable Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';   // clean, slightly condensed game-UI face
 let RS = 1;   // backing-store pixels per game pixel: keeps the canvas sharp on big and hi-DPI screens
 let RSCAP = 3, FXQ = 1;   // FXQ: particle density, lowered only while frames are slow // lowered step by step only if this computer cannot hold ~60 fps at full sharpness
 const FRT = [];
@@ -71,7 +72,7 @@ const LAYOUTS = {
 const KEYLAB = {solo:['Q','E','R','F','U','T','I'], p1:['1','2','3','4','R','T','5'], p2:['7','8','9','0','U','O','I'], pad:['LB','LT','RT','BK','RB','L3','R3'], net:['Q','E','R','F','U','T','I']};
 const MENUMAP = {Enter:'start',NumpadEnter:'start',KeyP:'pause',Escape:'esc',
   Digit1:'pick1',Digit2:'pick2',Digit3:'pick3',Digit4:'pick4',Digit5:'pick5',Digit6:'pick6',Digit7:'pick7',Numpad1:'pick1',Numpad2:'pick2',Numpad3:'pick3',Numpad4:'pick4',Numpad5:'pick5',KeyM:'mode',
-  ArrowUp:'mup',KeyW:'mup',ArrowDown:'mdown',KeyS:'mdown',ArrowLeft:'mleft',KeyA:'mleft',ArrowRight:'mright',KeyD:'mright',Backspace:'back'};
+  KeyQ:'q1',KeyE:'q2',KeyZ:'z1',KeyX:'z2',ArrowUp:'mup',KeyW:'mup',ArrowDown:'mdown',KeyS:'mdown',ArrowLeft:'mleft',KeyA:'mleft',ArrowRight:'mright',KeyD:'mright',Backspace:'back'};
 const mkDev = () => ({held:{}, pressed:{}, lastTap:{}, runReq:0, runHold:0, any:false});
 const DEV = {solo:mkDev(), p1:mkDev(), p2:mkDev(), menu:mkDev()};
 function devPress(d, k){
@@ -322,8 +323,10 @@ const BEAM_LEN = 360;
 const CAST_DUR = {gale:22, root:24, vac:30, beam:48, taunt:56, slam:28, guard:18, charge:28, crush:36, bloom:24, garden:24, pollen:20, regrow:30, sunbeam:48, turbine:22, orb:24, photon:36, freeze:28, cyclone:22, cage:22, sink:26};
 const MAXM = 500;          // green energy: 100 = ultimate, 200–500 = QTE combo ultimates
 const SLOTS = ['gale','root','vac','beam'];   // the four skill keys
-// Classes. Skills: [id, name, cooldown, energy cost]
-const CLASSES = {
+// The playable roster: every fighter combines skills from the 7 archetype kits below, with a passive and their own ultimate.
+const ROSTER = [{"id":"ranger","name":"ECO RANGER","title":"Guardian of the Parks","field":"City park ranger · Smog City","arch":"ranger","role":"ALL-ROUNDER","col":"#8dffb0","hp":100,"dmg":1,"armor":1,"sk":[["gale","Gale","A gust that shoves everything away"],["root","Roots","Roots burst forward and pin foes"],["vac","Vacuum","Pulls monsters and gas to you"],["beam","Lance","A lance of sunlight through the line"]],"ult":"SOLAR FLARE","ud":"Sun beams strike every foe on screen","passive":["Park Patrol","Regenerates health after 4 s without being hit.",[]],"bio":"The ranger has patrolled Riverside Park since the smog first rolled in. Wind, roots and sunlight answer the call, and that is usually enough. No special training, no famous name, just a staff and the stubborn belief that the city can breathe again. Every other fighter in the game came to Smog City for their own reasons; the ranger never left.","tips":["Gale and Vacuum control space: push crowds away, then pull stragglers in.","Lance costs energy but pierces the whole line."],"look":{"body":"#3a9a5a","trim":"#24603a","legs":"#2a3a2a","hair":"#7a4a2a","hairStyle":"ranger","chest":"hoodie","weapon":"leaf","shaft":"#c8a060","skin":"#f0c8a0","boot":"#3a2616","eye":"#2a5a3a","band":"#ff8a3a"}},{"id":"musk","name":"ELON MUSK","title":"The Rocket Builder","field":"Entrepreneur · Engineer · b. 1971","arch":"engineer","role":"ENGINEER","col":"#9fd8ff","hp":105,"dmg":1.05,"armor":0.95,"sk":[["turret","Orbital Drone","Parks a drone that fires at the nearest foe"],["charge","Electric Rush","Floors it forward and rams through the line"],["orb","Rocket Launch","A rocket that explodes on impact"],["emp","Neural Pulse","A pulse that stuns every foe nearby"]],"ult":"ORBITAL STRIKE","ud":"Lightning from orbit hits every foe and shields allies","passive":["First Principles","Ultimates cost 20% less energy and every dash attack hits 60% harder.",["grid","momentum"]],"bio":"Built online payments, electric cars and reusable rockets, and has opinions about all of them. In Smog City he treats every monster like an engineering problem: break it down to first principles, then launch something at it. He fights from range, sets up a drone and closes gaps with an electric rush. Do not stand between him and a launch window.","tips":["Drop the drone first, then fight near it.","Neural Pulse wipes enemy projectiles too."],"look":{"body":"#1c1f26","trim":"#101216","legs":"#2a3442","hair":"#3a2a20","hairStyle":"short","chest":"tee","weapon":"rocket","shaft":"#4a4a4a","skin":"#f0c39a","boot":"#1c1c1c","eye":"#3a5a7a","stubble":true}},{"id":"mrbeast","name":"MRBEAST","title":"The Big Giver","field":"Creator · Philanthropist · b. 1998","arch":"healer","role":"HEALER","col":"#5fb6f0","hp":105,"dmg":0.9,"armor":1,"sk":[["bloom","Team Trees","Plants a burst of trees: heals nearby allies"],["garden","Giveaway Zone","A zone that heals allies and slows foes"],["pollen","Sponsor Shield","Shields the weakest ally"],["regrow","Last to Leave","Revives and heals the whole squad"]],"ult":"MEGA GIVEAWAY","ud":"Heals and revives everyone, then shields them","passive":["Viral","Earns energy twice as fast from captured gas and everyone gains energy over time.",["credit","solar"]],"bio":"Turned a video channel into the biggest giveaway machine on the internet, then started planting trees by the million. In a fight he plays the generous support: as long as he is standing, nobody on his team stays down for long. He is not a heavy hitter, but he makes the whole squad hit harder by keeping them alive and charged.","tips":["Stay behind the frontline: Giveaway Zone also slows chasers.","Save Last to Leave for when two allies are down."],"look":{"body":"#4aa8ec","trim":"#2a7ac0","legs":"#2b2b33","hair":"#3b2716","hairStyle":"short","chest":"hoodie","weapon":"shovel","shaft":"#8b5a2b","skin":"#e8b892","boot":"#f2f2f2","eye":"#4a2f1a","beard":"short"}},{"id":"greta","name":"GRETA THUNBERG","title":"The Climate Voice","field":"Climate activist · Sweden · b. 2003","arch":"mage","role":"MAGE","col":"#ffd84a","hp":85,"dmg":1.12,"armor":1.1,"sk":[["sunbeam","Solar Truth","A beam of sunlight that burns a whole line"],["turbine","Wind Power","A piercing turbine that also sucks up gas"],["orb","Raise the Alarm","An orb that bursts on impact"],["photon","Photon Rain","Light pillars fall on six foes"]],"ult":"SOLAR STORM","ud":"A pillar of sunlight on every foe","passive":["Unshakable","Once per wave, a fatal hit leaves her at 1 HP instead.",["second"]],"bio":"Started a one-person school strike outside the Swedish parliament at fifteen and turned it into a global movement. She does not throw punches, she brings the sun: long beams, turbines and orbs that keep monsters at a distance. Fragile up close, but very hard to put down for good, and every gas cloud she clears counts.","tips":["Keep distance and line up Solar Truth through crowds.","Wind Power is your best tool for catching escaping gas."],"look":{"body":"#f2c230","trim":"#c99a12","legs":"#2f4f7f","hair":"#7a4a2a","hairStyle":"braids","chest":"raincoat","weapon":"sign","shaft":"#c8a165","skin":"#f6d2b4","boot":"#a8462e","eye":"#3a6a8a"}},{"id":"carney","name":"MARK CARNEY","title":"The Central Banker","field":"Economist · Canada · b. 1965","arch":"control","role":"CONTROLLER","col":"#8ff5ff","hp":100,"dmg":0.95,"armor":1,"sk":[["cyclone","Market Cyclone","A tornado that drags foes along"],["cage","Policy Cage","Vines trap foes and pull them together"],["sink","Carbon Price","A sinkhole that pulls foes in and eats gas"],["freeze","Rate Freeze","Freezes every foe nearby"]],"ult":"CARBON VORTEX","ud":"Pulls, stuns and roots every foe, and cleans the air","passive":["Steady Hand","Captured gas gives double energy and his skills recharge 35% faster.",["credit","turbine"]],"bio":"Ran two central banks through two crises before moving into politics, and has spent years arguing that carbon needs a price. On the street he never chases: he sets the conditions and lets the crowd come to him. Cyclones drag, cages hold, sinkholes swallow, and when everything is lined up, the freeze locks the whole market in place.","tips":["Cyclone then Policy Cage stacks foes for your team.","Rate Freeze is the best panic button in the game."],"look":{"body":"#24324a","trim":"#1a2436","legs":"#24324a","hair":"#bdbdbd","hairStyle":"side","chest":"suit","tie":"#c8202a","weapon":"maple","shaft":"#5a4636","skin":"#efc6a6","boot":"#2a1a10","eye":"#4a5a6a","glasses":true}},{"id":"leijun","name":"LEI JUN","title":"The Value Founder","field":"Entrepreneur · China · b. 1969","arch":"engineer","role":"ENGINEER","col":"#ff8a3a","hp":105,"dmg":1,"armor":0.95,"sk":[["shock","Fast Charge","Lightning that jumps between three foes"],["drone","Smart Drone","A drone shields you and nearby allies"],["turret","Ecosystem Tower","Builds a tower that shoots foes"],["emp","Launch Event","A shock wave that stuns everything near"]],"ult":"FULL ECOSYSTEM","ud":"Lightning on every foe while allies get shields","passive":["Value for Money","Skills recharge 35% faster and energy is gained 20% faster.",["turbine","solar"]],"bio":"Wrote software for years before founding a phone company that sold flagship hardware at near-cost prices, then built cars. He fights the way he launches products: fast, often, and always at a good price. His skills come back faster than anyone else's, so he can keep a tower, a shield and a chain of lightning running at the same time.","tips":["Your cooldowns are short: cast often.","Smart Drone before a push keeps the whole team alive."],"look":{"body":"#f5f5f5","trim":"#d0d0d0","legs":"#2a3442","hair":"#1b1b1b","hairStyle":"short","chest":"tee","weapon":"phone","shaft":"#5a5a5a","skin":"#efc8a0","boot":"#222","eye":"#2a1a0a"}},{"id":"messi","name":"LIONEL MESSI","title":"The Little Magician","field":"Footballer · Argentina · b. 1987","arch":"ninja","role":"ASSASSIN","col":"#7ec8ff","hp":92,"dmg":1.08,"armor":1.05,"sk":[["blink","Dribble Past","Slips behind a foe and strikes"],["orb","Curling Free Kick","A ball that bends in and explodes"],["charge","Solo Run","Runs straight through the defence"],["clone","Golden Assist","A shadow double charges through foes"]],"ult":"WORLD CUP RUN","ud":"Dribbles through every foe in a blur","passive":["Low Center of Gravity","Moves 15% faster and every perfect dodge fires a free gust.",["bike","tailwind"]],"bio":"Eight Golden Balls, a World Cup, and a left foot that makes defenders look like statues. In Smog City he never stands still: he dribbles behind targets, curls shots around them and runs through the line before anyone can turn. Light on health but almost impossible to catch, he wins by being somewhere else when the hit lands.","tips":["Dodge into a perfect dodge to fire the free gust.","Dribble Past puts you behind blocking foes."],"look":{"body":"#7ec8ff","trim":"#ffffff","legs":"#1a1a2a","hair":"#4a2a18","hairStyle":"short","chest":"jersey","num":"10","stripe":"#ffffff","weapon":"cup","shaft":"#c8a030","skin":"#efc8a0","boot":"#ffd84a","eye":"#3a2a1a","beard":"full"}},{"id":"ronaldo","name":"CRISTIANO RONALDO","title":"The Machine","field":"Footballer · Portugal · b. 1985","arch":"warrior","role":"WARRIOR","col":"#ff5a5a","hp":140,"dmg":1.12,"armor":0.85,"sk":[["slam","Header Slam","Leaps and slams down, launching foes"],["charge","Power Sprint","Sprints through the line"],["orb","Knuckleball","A shot that explodes on impact"],["crush","Bicycle Kick","A spinning kick that crushes the ground"]],"ult":"SIUUU QUAKE","ud":"A landing quake hits every foe and shields the squad","passive":["Peak Athlete","+25 max HP and 15% of hits are critical for double damage.",["hedge","sun"]],"bio":"Five Ballons d'Or, the most international goals in history, and a training routine that is its own legend. He plays the frontline like a striker: jump, header, sprint, finish. Tough enough to take hits for the team and sharp enough to punish any opening, he is the warrior for players who still want to score the goals.","tips":["Header Slam launches foes for your team to juggle.","Your crits come from any hit: fight close."],"look":{"body":"#d8202a","trim":"#0a7a3a","legs":"#0a5a2a","hair":"#1b1b1b","hairStyle":"short","chest":"jersey","num":"7","stripe":"#0a7a3a","weapon":"ball","shaft":"#3a3a3a","skin":"#d8a47a","boot":"#ffffff","eye":"#2a1a0a"}},{"id":"jackma","name":"JACK MA","title":"The Merchant Teacher","field":"Entrepreneur · Teacher · China · b. 1964","arch":"control","role":"CONTROLLER","col":"#ffb36b","hp":100,"dmg":0.95,"armor":1,"sk":[["vac","Customer Magnet","Pulls monsters and gas toward you"],["garden","Marketplace","A zone that heals allies and slows foes"],["pollen","Trust Shield","Shields the weakest ally"],["freeze","Flash Sale","Freezes every foe nearby"]],"ult":"DOUBLE ELEVEN","ud":"Pulls every foe together, stuns and roots them","passive":["Day After Tomorrow","Once per wave, survives a fatal hit at 1 HP. Captured gas gives double energy.",["second","credit"]],"bio":"An English teacher who was rejected from dozens of jobs, then built one of the largest online marketplaces in the world. His motto is that today is hard and tomorrow is worse, but the day after tomorrow is sunshine. He controls the street like a marketplace: pull everyone in, keep the team protected, then close the deal with a flash sale.","tips":["Customer Magnet before Flash Sale freezes a whole crowd.","You are hard to finish off: stay in the middle of the fight."],"look":{"body":"#2a2a30","trim":"#18181c","legs":"#2a2a30","hair":"#1b1b1b","hairStyle":"short","chest":"suit","tie":"#3a3a40","weapon":"abacus","shaft":"#6a4a2a","skin":"#efc8a0","boot":"#1a1a1a","eye":"#2a1a0a"}},{"id":"ponyma","name":"MA HUATENG","title":"Pony, the Connector","field":"Entrepreneur · China · b. 1971","arch":"engineer","role":"ENGINEER","col":"#3ad07a","hp":100,"dmg":1,"armor":1,"sk":[["drone","Messenger Drone","A drone shields you and nearby allies"],["shock","Group Chat","Lightning hops between three foes"],["turret","Server Tower","Builds a tower that shoots foes"],["emp","Red Packet Burst","A burst that stuns every foe nearby"]],"ult":"SUPER APP SURGE","ud":"Lightning on every foe while allies get shields","passive":["Network Effect","All staff attacks reach 25% further and capture gas from 3x further.",["reach","magnet"]],"bio":"Co-founded a company that started with a messaging app and grew into a whole digital life: chat, payments, games. Quiet in public and famously careful, he fights by connecting everything: lightning that jumps from foe to foe, shields that cover the whole group, and a tower that keeps the line busy. His reach is longer than it looks.","tips":["Group Chat is strongest when foes are bunched up.","Your long reach lets you poke safely."],"look":{"body":"#2a3a4a","trim":"#1a2a36","legs":"#2a3442","hair":"#1b1b1b","hairStyle":"side","chest":"suit","tie":"#3ad07a","weapon":"penguin","shaft":"#4a4a4a","skin":"#efc8a0","boot":"#1a1a1a","eye":"#2a1a0a","glasses":true}},{"id":"trump","name":"DONALD TRUMP","title":"The Dealmaker","field":"Businessman · President · b. 1946","arch":"warrior","role":"WARRIOR","col":"#ff9a3a","hp":150,"dmg":1.1,"armor":0.82,"sk":[["guard","Big Wall","Raises a wall: blocks 70% damage and taunts"],["slam","Tremendous Slam","A huge slam that launches foes"],["vac","Rally","Pulls the whole crowd to you"],["crush","You're Fired","A crushing blow that flattens a line"]],"ult":"TOWER DROP","ud":"A tower lands: quake on every foe, shield for the squad","passive":["Teflon","Takes 25% less damage from everything.",["bark"]],"bio":"Real-estate developer, television host and twice President of the United States. He fights the way he negotiates: draw the whole crowd to himself, put up a wall, then hit them with something big. The toughest frontline in the roster, he is built to soak attention and damage so his team can work behind him.","tips":["Rally into Tremendous Slam catches entire waves.","Big Wall makes monsters ignore your team."],"look":{"body":"#1f2a44","trim":"#141c30","legs":"#1f2a44","hair":"#f0d070","hairStyle":"swoop","chest":"suit","tie":"#d8202a","weapon":"gavel","shaft":"#c8a030","skin":"#f2b58a","boot":"#1a1a1a","eye":"#3a5a7a"}},{"id":"biden","name":"JOE BIDEN","title":"Amtrak Joe","field":"Statesman · President · b. 1942","arch":"healer","role":"HEALER","col":"#6fa8ff","hp":105,"dmg":0.9,"armor":0.95,"sk":[["bloom","Build Back","Heals every ally nearby"],["garden","Bridge Builder","A zone that heals allies and slows foes"],["charge","Amtrak Express","Rides straight through the line"],["regrow","Comeback","Revives and heals the whole squad"]],"ult":"BIPARTISAN BARRIER","ud":"Heals and revives everyone, then shields them","passive":["Comeback Kid","Once per wave, survives a fatal hit at 1 HP. Every wave cleared heals the squad 12 more.",["second","rain"]],"bio":"Spent half a century in Washington, commuted by train for decades, and became President at seventy-eight. His style is persistence: patch the team up, build something that lasts, and come back from setbacks. A support who can still charge through a line when it is needed, and who is very hard to count out.","tips":["Bridge Builder blocks chasers while it heals.","Amtrak Express gets you out of trouble as well as in."],"look":{"body":"#26324a","trim":"#1a2436","legs":"#26324a","hair":"#f0f0f0","hairStyle":"side","chest":"suit","tie":"#3a6ad0","weapon":"icecream","shaft":"#c8a165","skin":"#f2c8a8","boot":"#1a1a1a","eye":"#3a6a9a","aviators":true}},{"id":"newton","name":"ISAAC NEWTON","title":"Master of Gravity","field":"Physicist · England · 1643–1727","arch":"control","role":"CONTROLLER","col":"#c8a0ff","hp":100,"dmg":1,"armor":1,"sk":[["sink","Gravity Well","A well that pulls foes in and eats gas"],["vac","Universal Attraction","Every foe in range falls toward you"],["orb","Falling Apple","An apple drops and bursts on impact"],["photon","Prism Rain","Light split by a prism strikes six foes"]],"ult":"APPLE METEOR","ud":"Gravity pulls every foe together, stuns and roots them","passive":["Third Law","Dash attacks and throws hit 60% harder; thrown objects hit twice as hard.",["momentum","upcycle"]],"bio":"Worked out the laws of motion, universal gravitation and calculus, split white light with a prism, and later ran the Royal Mint. He controls the fight with gravity itself: wells that swallow crowds, attraction that drags everyone in, and every action has an equal and opposite reaction, especially throws.","tips":["Gravity Well plus Universal Attraction stacks the whole wave.","Throw monsters: your throws hit twice as hard."],"look":{"body":"#5a3a5a","trim":"#3a2440","legs":"#2a2030","hair":"#f0ece0","hairStyle":"wig","chest":"coat","weapon":"apple","shaft":"#6a4a2a","skin":"#f2d0b4","boot":"#2a1a10","eye":"#4a3a2a"}},{"id":"einstein","name":"ALBERT EINSTEIN","title":"The Relativist","field":"Physicist · Germany / USA · 1879–1955","arch":"mage","role":"MAGE","col":"#ffe08a","hp":88,"dmg":1.12,"armor":1.05,"sk":[["sunbeam","Mass-Energy Beam","A beam that burns through a whole line"],["blink","Spacetime Jump","Bends space to appear behind a foe"],["orb","Photon Orb","A ball of light that bursts on impact"],["freeze","Time Dilation","Time slows for every foe nearby"]],"ult":"RELATIVITY STORM","ud":"A pillar of light on every foe","passive":["Thought Experiment","15% of hits are critical for double damage.",["sun"]],"bio":"Explained the photoelectric effect, Brownian motion and special relativity in one year, then rewrote gravity as the curvature of spacetime. He fights like a physicist: bend space to get behind a target, convert mass into a beam of energy, then stretch time so nobody can react. Fragile, but his hits land hard and often critically.","tips":["Spacetime Jump is both your escape and your opener.","Time Dilation sets up a long beam on frozen foes."],"look":{"body":"#8a7a6a","trim":"#5a4a3a","legs":"#3a3a40","hair":"#f4f4f4","hairStyle":"wild","chest":"sweater","weapon":"atom","shaft":"#5a4636","skin":"#f2cfb0","boot":"#3a2616","eye":"#4a3a2a","mustache":"#e8e8e8"}},{"id":"darwin","name":"CHARLES DARWIN","title":"The Naturalist","field":"Naturalist · England · 1809–1882","arch":"healer","role":"HEALER","col":"#9be564","hp":105,"dmg":0.92,"armor":0.95,"sk":[["root","Tangled Bank","Roots burst forward and pin foes"],["bloom","Adaptation","Heals every ally nearby"],["cage","Finch Cage","Vines trap foes and pull them together"],["regrow","Natural Selection","Revives and heals the whole squad"]],"ult":"EVOLUTION","ud":"Heals and revives everyone, then shields them","passive":["Survival of the Fittest","Every 15 hits in a combo heals 5 HP and he heals 2.4% of damage dealt.",["compost","mycelium"]],"bio":"Sailed around the world on HMS Beagle, studied finches, barnacles and earthworms for decades, and published On the Origin of Species in 1859. He supports the team by adapting to the fight: roots and vines to hold the line, healing to keep everyone going, and a long combo heals him too. The healer who can also hold his own.","tips":["Tangled Bank into Finch Cage locks foes in place.","Stay in combos: you heal while you hit."],"look":{"body":"#4a4030","trim":"#2a241a","legs":"#3a3428","hair":"#e8e8e8","hairStyle":"bald","chest":"coat","weapon":"magnifier","shaft":"#6a4a2a","skin":"#f2d0b4","boot":"#2a1a10","eye":"#4a3a2a","beard":"long"}},{"id":"davinci","name":"LEONARDO DA VINCI","title":"The Universal Genius","field":"Painter · Inventor · Italy · 1452–1519","arch":"engineer","role":"ENGINEER","col":"#e0b060","hp":100,"dmg":1,"armor":1,"sk":[["turret","Giant Crossbow","Builds a crossbow that fires at foes"],["drone","Flying Machine","A flying machine shields nearby allies"],["turbine","Aerial Screw","A spinning screw that pierces foes"],["emp","Codex Blast","A blast that stuns every foe nearby"]],"ult":"VITRUVIAN SURGE","ud":"Lightning on every foe while allies get shields","passive":["Polymath","Skills recharge 35% faster and all staff attacks reach 25% further.",["turbine","reach"]],"bio":"Painted the Mona Lisa and The Last Supper, filled thousands of notebook pages with flying machines, anatomy and engineering, and wrote it all in mirror script. He fights with his inventions: a giant crossbow, a flying machine and an aerial screw, five centuries early. Nothing he builds stays on cooldown for long.","tips":["Build the crossbow at a choke point.","Aerial Screw pierces and drags gas with it."],"look":{"body":"#7a3a2a","trim":"#4a2418","legs":"#3a2a20","hair":"#d8d0c0","hairStyle":"cap","capCol":"#4a2418","chest":"robe","weapon":"gear","shaft":"#6a4a2a","skin":"#efc8a8","boot":"#3a2616","eye":"#4a3a2a","beard":"long"}},{"id":"picasso","name":"PABLO PICASSO","title":"The Cubist","field":"Painter · Spain · 1881–1973","arch":"mage","role":"MAGE","col":"#4a8aff","hp":90,"dmg":1.1,"armor":1.05,"sk":[["kunai","Brush Strokes","Flicks three blades of paint"],["orb","Paint Bomb","A bomb of paint that bursts on impact"],["smoke","Blue Period","A blue cloud that slows and chokes foes"],["photon","Cubist Rain","Shards of colour strike six foes"]],"ult":"MASTERPIECE","ud":"A pillar of colour on every foe","passive":["Muse","Heals 2.4% of all damage dealt; 15% of hits are critical.",["mycelium","sun"]],"bio":"Co-founded Cubism, went through blue, rose and many more periods, and made tens of thousands of works in a career of almost eighty years. He paints the battlefield: fans of brush strokes, bombs of colour and a blue cloud that slows everyone inside. A mage who heals off his own damage and keeps painting.","tips":["Blue Period then Paint Bomb hits everything slowed inside.","Brush Strokes are quick: use them between other skills."],"look":{"body":"#f2f2f2","trim":"#1a2a6a","legs":"#3a3a40","hair":"#dcdcdc","hairStyle":"bald","chest":"stripes","weapon":"brush","shaft":"#c8a165","skin":"#d8a47a","boot":"#2a1a10","eye":"#1a1a1a"}},{"id":"curie","name":"MARIE CURIE","title":"The Radiant","field":"Physicist · Chemist · Poland / France · 1867–1934","arch":"mage","role":"MAGE","col":"#7affc0","hp":88,"dmg":1.1,"armor":1.05,"sk":[["sunbeam","Radium Beam","A glowing beam that burns a whole line"],["orb","Polonium Orb","An orb that bursts on impact"],["shock","Glow Spark","Lightning that jumps between three foes"],["photon","X-Ray Rain","Pillars of light strike six foes"]],"ult":"NOBEL FLARE","ud":"A pillar of light on every foe","passive":["Two Nobel Prizes","Ultimates cost 20% less energy and every K.O. releases bees that sting a nearby foe.",["grid","bees"]],"bio":"The first person to win two Nobel Prizes, in two different sciences, for her work on radioactivity and for discovering polonium and radium. She fights with what she discovered: glowing beams, unstable orbs and chains of energy. Her ultimate comes around faster than anyone else's, so the big moments come often.","tips":["Chain Glow Spark into a beam on stunned foes.","Your ult is cheap: spend energy freely."],"look":{"body":"#2a2a30","trim":"#18181c","legs":"#2a2a30","hair":"#6a4a3a","hairStyle":"bun","chest":"labcoat","weapon":"flask","shaft":"#8a8a90","skin":"#f2d4bc","boot":"#1a1a1a","eye":"#4a5a6a"}},{"id":"tesla","name":"NIKOLA TESLA","title":"Master of Lightning","field":"Inventor · Serbia / USA · 1856–1943","arch":"engineer","role":"ENGINEER","col":"#9ff0ff","hp":100,"dmg":1.02,"armor":1,"sk":[["shock","Tesla Coil","Lightning that jumps between three foes"],["turret","Coil Tower","Builds a tower that zaps foes"],["drone","Wireless Power","Shields you and nearby allies"],["emp","Alternating Current","A wave that stuns everything near"]],"ult":"WARDENCLYFFE SURGE","ud":"Lightning on every foe while allies get shields","passive":["Alternating Current","Skills recharge 35% faster; ultimates cost 20% less.",["turbine","grid"]],"bio":"Gave the world alternating current, the induction motor and the Tesla coil, and dreamed of sending power through the air from his tower at Wardenclyffe. Lightning is his whole kit: coils that chain between foes, a tower that zaps anything close, and a wave that stuns everything at once. The purest electric fighter in the roster.","tips":["Tesla Coil chains: get foes close together.","Alternating Current also deletes enemy projectiles."],"look":{"body":"#1a1c24","trim":"#101218","legs":"#1a1c24","hair":"#1b1b1b","hairStyle":"side","chest":"suit","tie":"#9ff0ff","weapon":"coil","shaft":"#6a7480","skin":"#efd0b4","boot":"#1a1a1a","eye":"#3a4a6a","mustache":"#1b1b1b"}},{"id":"mozart","name":"WOLFGANG A. MOZART","title":"The Prodigy","field":"Composer · Austria · 1756–1791","arch":"control","role":"CONTROLLER","col":"#ff8ab0","hp":95,"dmg":1,"armor":1,"sk":[["gale","Allegro","A burst of music that shoves foes away"],["cage","Requiem Chains","Vines trap foes and pull them together"],["bloom","Serenade","Heals every ally nearby"],["freeze","Magic Flute","Every foe nearby freezes in place"]],"ult":"JUPITER SYMPHONY","ud":"Every foe is pulled together, stunned and rooted","passive":["Encore","Every 15 hits in a combo heals 5 HP; perfect dodges fire a free gust.",["compost","tailwind"]],"bio":"Composed his first pieces at five, toured the courts of Europe as a child and wrote more than six hundred works, including The Magic Flute and the Jupiter Symphony, before dying at thirty-five. He conducts a fight: shove them back, chain them up, heal the orchestra, then a single note freezes everyone in place.","tips":["Allegro keeps divers off your healer.","Magic Flute freezes everything nearby: use it when surrounded."],"look":{"body":"#c84a6a","trim":"#e8c070","legs":"#f0e8d8","hair":"#f4f0e8","hairStyle":"wig","chest":"coat","weapon":"note","shaft":"#2a2a2a","skin":"#f6d8c4","boot":"#2a1a10","eye":"#3a5a7a"}},{"id":"shakespeare","name":"WILLIAM SHAKESPEARE","title":"The Bard","field":"Playwright · Poet · England · 1564–1616","arch":"control","role":"CONTROLLER","col":"#c8b070","hp":100,"dmg":0.98,"armor":1,"sk":[["smoke","The Tempest","A storm cloud that slows and chokes foes"],["cage","Midsummer Vines","Vines trap foes and pull them together"],["blink","Exit, Pursued","Vanishes and reappears behind a foe"],["freeze","To Be or Not","Every foe nearby stops to think"]],"ult":"ALL THE WORLD'S A STAGE","ud":"Every foe is pulled onto the stage, stunned and rooted","passive":["Wordsmith","All staff attacks reach 25% further and he heals 2.4% of damage dealt.",["reach","mycelium"]],"bio":"Wrote thirty-nine plays and over one hundred and fifty sonnets, and invented or popularised hundreds of English words still used today. He stages every fight: a tempest to slow the crowd, vines to hold them, an exit behind the lead actor, and a soliloquy that leaves every foe frozen, wondering whether to be or not to be.","tips":["The Tempest plus Midsummer Vines holds a crowd for your team.","Exit, Pursued is a strong escape."],"look":{"body":"#3a2a20","trim":"#f0ece0","legs":"#2a1e16","hair":"#5a3a20","hairStyle":"bard","chest":"ruff","weapon":"quill","shaft":"#6a4a2a","skin":"#f2d0b4","boot":"#2a1a10","eye":"#4a3a2a","beard":"goatee"}},{"id":"brucelee","name":"BRUCE LEE","title":"The Little Dragon","field":"Martial artist · Actor · b. 1940 – 1973","arch":"ninja","role":"ASSASSIN","col":"#ffd84a","hp":95,"dmg":1.12,"armor":1,"sk":[["blink","One-Inch Step","Closes in behind a foe and strikes"],["charge","Flying Kick","A flying kick that rams through the line"],["slam","Dragon Stomp","A stomp that launches foes nearby"],["clone","Be Water","A flowing double charges through foes"]],"ult":"DRAGON FURY","ud":"Strikes every foe in a blur","passive":["Jeet Kune Do","15% of hits are critical; moves 15% faster.",["sun","bike"]],"bio":"Founded Jeet Kune Do, the style of no style, and brought martial arts to cinema around the world before his death at thirty-two. Fast, direct and relentless, he fights up close with nothing wasted: a step that is already behind you, a flying kick through the line, a stomp that sends you up. Be water, my friend.","tips":["One-Inch Step then a light combo is your bread and butter.","Dragon Stomp launches: follow with a juggle."],"look":{"body":"#ffd02a","trim":"#1a1a1a","legs":"#ffd02a","hair":"#1b1b1b","hairStyle":"bowl","chest":"jumpsuit","weapon":"nunchaku","shaft":"#3a2a1a","skin":"#efc8a0","boot":"#1a1a1a","eye":"#2a1a0a"}},{"id":"confucius","name":"CONFUCIUS","title":"The Teacher","field":"Philosopher · China · 551–479 BC","arch":"healer","role":"HEALER","col":"#e0c080","hp":105,"dmg":0.88,"armor":0.95,"sk":[["bloom","Benevolence","Heals every ally nearby"],["pollen","Rites Shield","Shields the weakest ally"],["garden","Academy Grove","A grove that heals allies and slows foes"],["regrow","Golden Rule","Revives and heals the whole squad"]],"ult":"GREAT HARMONY","ud":"Heals and revives everyone, then shields them","passive":["Learning Never Ends","+25 max HP and every wave cleared heals the squad 12 more.",["hedge","rain"]],"bio":"Taught that people should treat others as they would want to be treated, and his sayings, collected by his students in the Analects, shaped East Asian culture for over two thousand years. The purest healer in the roster: he never chases kills, he keeps the whole group standing, shielded and in harmony.","tips":["Rites Shield goes to whoever is lowest: watch your frontline.","Golden Rule brings back the whole squad."],"look":{"body":"#d8c8a0","trim":"#8a6a3a","legs":"#c8b890","hair":"#e8e8e8","hairStyle":"topknot","chest":"robe","weapon":"scroll","shaft":"#6a4a2a","skin":"#f0d0b0","boot":"#3a2616","eye":"#3a2a1a","beard":"long"}}];
+// Archetype kits. Skills: [id, name, cooldown, energy cost, description]
+const BASECLS = {
   ranger:  {name:'ECO RANGER', role:'ALL-ROUNDER', col:'#8dffb0', hp:100, dmg:1, armor:1, ult:'SOLAR FLARE',
     sk:[['gale','Gale',330,0,'Wind blast shoves monsters away'],['root','Roots',480,0,'Roots burst forward, trap foes'],['vac','Vacuum',390,0,'Pulls monsters and gas to you'],['beam','Lance',420,50,'Sun lance pierces a whole line']],
     desc:'Wind, roots and sunlight.', ud:'Sun beams hit every monster'},
@@ -340,24 +343,24 @@ const CLASSES = {
     sk:[['cyclone','Cyclone',300,0,'Tornado drags monsters along'],['cage','Vine Cage',420,0,'Vines trap & pull foes together'],['sink','Carbon Sink',360,0,'Sinkhole pulls foes, eats gas'],['freeze','Cool Mist',540,50,'Freezes every monster nearby']],
     desc:'Old weather keeper: drags, traps and sinks crowds.', ud:'Pull, stun & root all + clean air'},
 };
-CLASSES.ninja = {name:'RIN KESTREL', role:'ASSASSIN', col:'#c08bff', hp:90, dmg:1.1, armor:1.05, ult:'THOUSAND LEAF STRIKE',
+BASECLS.ninja = {name:'RIN KESTREL', role:'ASSASSIN', col:'#c08bff', hp:90, dmg:1.1, armor:1.05, ult:'THOUSAND LEAF STRIKE',
   sk:[['blink','Shadow Step',300,0,'Teleport behind a foe and strike'],['kunai','Solar Kunai',240,0,'Throw three light blades'],['smoke','Smoke Bomb',480,0,'Smoke cloud slows and chokes foes'],['clone','Leaf Clone',420,50,'A shadow clone charges through foes']],
   desc:'A rooftop runner who strikes out of the smog.', ud:'Slashes every foe in a blur'};
-CLASSES.engineer = {name:'JUNO VOLT', role:'ENGINEER', col:'#ff8a5c', hp:105, dmg:0.95, armor:0.95, ult:'GRID SURGE',
+BASECLS.engineer = {name:'JUNO VOLT', role:'ENGINEER', col:'#ff8a5c', hp:105, dmg:0.95, armor:0.95, ult:'GRID SURGE',
   sk:[['turret','Solar Turret',600,0,'Build a turret that shoots foes'],['shock','Chain Spark',300,0,'Lightning jumps between 3 foes'],['drone','Guard Drone',480,0,'Shield yourself and nearby allies'],['emp','EMP Blast',480,50,'Shock wave stuns everything near']],
   desc:'Builds solar tech out of city scrap.', ud:'Lightning on every foe, shields allies'};
 Object.assign(CAST_DUR, {blink:20, kunai:18, smoke:22, clone:22, turret:26, shock:22, drone:20, emp:30});
-const CLASS_ORDER = ['warrior','healer','mage','control','ninja','engineer'];
-const HERO_ORDER = ['ranger'].concat(CLASS_ORDER);
-const LORE = {
-  ranger:   {bio:'A city park ranger who learned to bend wind, roots and sunlight. Fights alone when nobody else will, and is the one you play in solo.', stars:2, from:'Riverside Park'},
-  warrior:  {bio:'Runs the biggest scrapyard in Smog City and believes every problem can be solved by compacting it. Usually right. Stands in front so everyone else can breathe.', stars:1, from:'East Scrapyard'},
-  healer:   {bio:'A community gardener who turns empty lots into forests overnight. Keeps the squad standing: nobody stays down on her watch.', stars:2, from:'Old Market Gardens'},
-  mage:     {bio:'A solar engineer turned street fighter. Nobody hits harder from range, but one good punch puts her on the floor, so keep your distance.', stars:2, from:'Sunset Rooftops'},
-  control:  {bio:'Forty years reading the sky from the weather station. Knows where the wind will go before the wind does, and drags whole crowds where he wants them.', stars:3, from:'Hilltop Observatory'},
-  ninja:    {bio:'A free-runner from the rooftops. Steps through the smog behind her target, strikes, and is gone before it clears. Fragile, fast, and hard to pin down.', stars:3, from:'The Chimney Line'},
-  engineer: {bio:'Builds turrets out of old fridges and drones out of toasters. Everything she makes sparks. Sets up a position and makes everyone near it stronger.', stars:3, from:'Volt Street Workshop'},
-};
+const SKB = {}; for(const k in BASECLS) for(const sk of BASECLS[k].sk) SKB[sk[0]] = [sk[2], sk[3]];
+const ARCH_STARS = {ranger:1, warrior:1, healer:2, mage:2, control:3, ninja:3, engineer:3};
+const CLASSES = {};
+for(const c of ROSTER) CLASSES[c.id] = Object.assign({}, c, {
+  sk: c.sk.map(([id, nm, ds]) => [id, nm, SKB[id][0], SKB[id][1], ds]), desc: c.title, perks: c.passive[2], stars: ARCH_STARS[c.arch] || 2,
+  look: c.id==='ranger' ? null : Object.assign({sleeve: c.look.body}, c.look)});
+const archOf = p => (CLASSES[p && p.cls] || CLASSES.ranger).arch;
+const innate = p => (p && CLASSES[p.cls] && CLASSES[p.cls].perks) || [];
+const CLASS_ORDER = ROSTER.map(c => c.id);
+const HERO_ORDER = CLASS_ORDER;
+const LORE = {}; for(const k in CLASSES) LORE[k] = {bio:CLASSES[k].bio, stars:CLASSES[k].stars, from:CLASSES[k].field};
 function heroesStep(M){
   const n = HERO_ORDER.length;
   if(M.pause || M.back){ G.state = 'title'; sfx('swing'); return; }
@@ -368,9 +371,8 @@ function heroesStep(M){
 function settingRows(){
   return [
     ['Volume', () => SET.vol ? '■'.repeat(SET.vol) + '□'.repeat(10-SET.vol) : 'MUTED', d => { SET.vol = clamp(SET.vol + d, 0, 10); }],
-    ['Difficulty', () => DIFFS[DIFF].id, d => { DIFF = (DIFF + d + DIFFS.length) % DIFFS.length; G.diff = DIFF; try { localStorage.setItem('ssm_diff', String(DIFF)); } catch(err){} }],
     ['Screen shake', () => SET.shake ? 'ON' : 'OFF', () => { SET.shake = !SET.shake; }],
-    ['HP pop-ups over players', () => SET.nums ? 'ON' : 'OFF', () => { SET.nums = !SET.nums; }],
+    ['HP pop-ups over fighters', () => SET.nums ? 'ON' : 'OFF', () => { SET.nums = !SET.nums; }],
     ['Full screen', () => document.fullscreenElement ? 'ON' : 'OFF', () => { try { if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch(err){} }],
   ];
 }
@@ -415,7 +417,7 @@ function drawHeroes(){
   const ix = 345, iy = 130;
   panel(ix, iy, 585, 372);
   txt(C.name, ix+22, iy+40, 28, 900, '#fff');
-  ctx.font = '900 11px system-ui'; const rw = ctx.measureText(C.role).width + 18;
+  ctx.font = '900 11px '+UIF+''; const rw = ctx.measureText(C.role).width + 18;
   ctx.fillStyle = hexA(C.col, 0.2); ctx.beginPath(); ctx.roundRect(ix+22, iy+50, rw, 20, 10); ctx.fill();
   txt(C.role, ix+22+rw/2, iy+64, 11, 900, C.col, 'center');
   txt('COMPLEXITY', ix+38+rw, iy+64, 10, 800, UI.mute);
@@ -440,8 +442,259 @@ function drawHeroes(){
     ctx.strokeStyle = 'rgba(255,216,74,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(ix+22.5, uy+0.5, 540, 43, 10); ctx.stroke();
     txt('ULTIMATE', ix+36, uy+18, 10, 900, UI.gold);
     txt(C.ult, ix+36, uy+35, 15, 900, '#fff4c0');
-    ctx.font = '900 15px system-ui'; const ux = ix + 52 + Math.max(150, ctx.measureText(C.ult).width); wrapTxt((C.ud || '') + ' · 100 energy, combo ×2–×5 at 200+', ux, uy+20, ix+550-ux, 14, 12, 600, UI.text, 2); }
+    ctx.font = '900 15px '+UIF+''; const ux = ix + 52 + Math.max(150, ctx.measureText(C.ult).width); wrapTxt((C.ud || '') + ' · 100 energy, combo ×2–×5 at 200+', ux, uy+20, ix+550-ux, 14, 12, 600, UI.text, 2); }
   hints([[['←','→'],'browse'], [['Esc'],'back']], 528);
+}
+function artFaded(id){
+  if(ARTF[id]) return ARTF[id];
+  const im = ART[id]; if(!im) return null;
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');
+  x.drawImage(im, 0, 0); x.globalCompositeOperation = 'destination-in';
+  const gh = x.createLinearGradient(0, 0, c.width, 0); gh.addColorStop(0, 'rgba(0,0,0,0)'); gh.addColorStop(0.14, '#000'); gh.addColorStop(0.86, '#000'); gh.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = gh; x.fillRect(0, 0, c.width, c.height);
+  const gv = x.createLinearGradient(0, 0, 0, c.height); gv.addColorStop(0, 'rgba(0,0,0,0)'); gv.addColorStop(0.07, '#000'); gv.addColorStop(0.88, '#000'); gv.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = gv; x.fillRect(0, 0, c.width, c.height);
+  return ARTF[id] = c;
+}
+function drawArt(id, cx, by, h, a){   // full-body art, centred on cx, standing on by
+  const im = artFaded(id);
+  ctx.save(); ctx.globalAlpha = a;
+  if(im){ const w = h * im.width / im.height; ctx.drawImage(im, cx - w/2, by - h, w, h); }
+  else drawPortrait(id, cx - 8, by - 12, h/150);
+  ctx.restore();
+}
+function drawHead(id, x, y, s){       // square head-and-shoulders crop for roster tiles
+  const im = ART[id];
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, s, s); ctx.clip();
+  ctx.fillStyle = '#1a1d22'; ctx.fillRect(x, y, s, s);
+  if(im){ const k = im.width/480; ctx.drawImage(im, 140*k, 36*k, 200*k, 200*k, x, y, s, s); }
+  else { const sc = s/40; drawPortrait(id, x + s/2 - 2*sc, y + s*0.5 + 80*sc, sc); }
+  ctx.restore();
+}
+function btn(x, y, w, h, label, primary, on, tip){
+  const o = hot(x, y, w, h, on, tip);
+  ctx.fillStyle = primary ? (o ? '#ffe680' : UI.gold) : (o ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)');
+  ctx.beginPath(); ctx.moveTo(x+10, y); ctx.lineTo(x+w, y); ctx.lineTo(x+w-10, y+h); ctx.lineTo(x, y+h); ctx.closePath(); ctx.fill();
+  if(!primary){ ctx.strokeStyle = o ? UI.green : 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1; ctx.stroke(); }
+  fitTxt(label, x + w/2, y + h/2 + 5, w - 24, 14, 900, primary ? '#1a1206' : '#fff', 'center');
+  return o;
+}
+// the fighter select screen: mode 'heroes' (browse), 'solo' (pick + level + difficulty), 'lobby' (pick a lineup)
+function drawSelect(mode){
+  const id = CLASS_ORDER[SEL.i] || 'ranger', C = CLASSES[id];
+  if(SEL.last !== SEL.i){ SEL.last = SEL.i; SEL.t = G.frame; }
+  const k = clamp((G.frame - SEL.t)/14, 0, 1), e = 1 - (1-k)*(1-k)*(1-k);
+  ctx.fillStyle = '#101317'; ctx.fillRect(0, 0, W, H);
+  { const g = ctx.createRadialGradient(190, 300, 20, 190, 300, 380); g.addColorStop(0, hexA(C.col, 0.32)); g.addColorStop(1, hexA(C.col, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  ctx.fillStyle = hexA(C.col, 0.08); ctx.beginPath(); ctx.moveTo(250, 0); ctx.lineTo(320, 0); ctx.lineTo(160, H); ctx.lineTo(90, H); ctx.fill();
+  ctx.fillStyle = hexA(C.col, 0.55); ctx.beginPath(); ctx.moveTo(352, 0); ctx.lineTo(356, 0); ctx.lineTo(196, H); ctx.lineTo(192, H); ctx.fill();
+  for(let i=0;i<18;i++){ const a = G.frame*0.004 + i*0.7, r = 80 + (i*53)%200; ctx.fillStyle = hexA(C.col, 0.12 + 0.12*Math.sin(G.frame*0.03 + i)); ctx.fillRect(190 + Math.cos(a)*r, 290 + Math.sin(a*1.4)*r*0.9, 2, 2); }
+  ctx.save(); ctx.globalAlpha = 0.06; ctx.font = `900 112px ${UIF}`; ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText(shortName(id), 12 - (1-e)*50, 138); ctx.restore();
+  drawArt(id, 196 - (1-e)*36, 536, 510, e);
+  { const g = ctx.createLinearGradient(330, 0, 372, 0); g.addColorStop(0, 'rgba(16,19,23,0)'); g.addColorStop(1, 'rgba(16,19,23,0.92)'); ctx.fillStyle = g; ctx.fillRect(330, 0, 42, H); }
+  // header
+  const hdr = mode==='heroes' ? 'HEROES' : mode==='solo' ? 'SOLO · CHOOSE YOUR FIGHTER' : lineN() > 1 ? `PICK YOUR LINEUP · ${lineN()} FIGHTERS` : 'CHOOSE YOUR FIGHTER';
+  txt(hdr, 378, 34, 13, 900, UI.mute);
+  ctx.fillStyle = hexA(C.col, 0.8); ctx.fillRect(378, 42, 40, 2);
+  if(mode!=='lobby') backBtn(); else if(NET.code) txt('ROOM ' + NET.code, 944, 34, 13, 900, UI.green, 'right');
+  // ---- info (middle) ----
+  const ix = 378, iw = 324;
+  ctx.font = `900 10px ${UIF}`; const rw = ctx.measureText(C.role).width + 16;
+  ctx.fillStyle = hexA(C.col, 0.18); ctx.beginPath(); ctx.roundRect(ix, 56, rw, 18, 3); ctx.fill();
+  txt(C.role, ix + rw/2, 69, 10, 900, C.col, 'center');
+  txt('DIFFICULTY', ix + rw + 12, 69, 9, 800, UI.mute);
+  for(let j=0;j<3;j++){ ctx.fillStyle = j < C.stars ? C.col : 'rgba(255,255,255,0.15)'; ctx.fillRect(ix + rw + 74 + j*11, 61, 8, 8); }
+  txt(RULES.mode && mode==='lobby' ? `PVP HP ${Math.round(PVP_HP[id]*RULES.hp/100)}` : `HP ${C.hp}`, ix + iw, 69, 11, 800, UI.mute, 'right');
+  fitTxt(C.name, ix, 104, iw, 30, 900, '#fff');
+  txt(C.title, ix, 124, 14, 700, C.col);
+  txt(C.field, ix, 142, 11, 600, UI.mute);
+  ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(ix, 152, iw, 1);
+  wrapTxt(C.bio, ix, 170, iw, 14.5, 11.5, 500, 'rgba(232,240,236,0.88)', 7);
+  statBar('HEALTH', C.hp/165, ix, 270, 98, '#ff7a5a');
+  statBar('POWER', C.dmg/1.2, ix + 113, 270, 98, '#ffd84a');
+  statBar('TOUGHNESS', (1/C.armor)/1.25, ix + 226, 270, 98, '#8ff5ff');
+  { const y = 296; ctx.fillStyle = 'rgba(255,216,74,0.08)'; ctx.fillRect(ix, y, iw, 48); ctx.fillStyle = UI.gold; ctx.fillRect(ix, y, 2, 48);
+    txt('PASSIVE', ix + 10, y + 15, 9, 900, UI.gold); txt(C.passive[0], ix + 60, y + 15, 12, 900, '#fff4c0');
+    wrapTxt(C.passive[1], ix + 10, y + 31, iw - 18, 13, 11, 600, UI.text, 2); }
+  C.sk.forEach((sk, j) => {
+    const x = ix + (j%2)*166, y = 352 + Math.floor(j/2)*56, w = 158;
+    const o = hot(x, y, w, 50, null, {title:sk[1], col:C.col, sub:`Skill ${j+1} · ${sk[3] ? sk[3]+' energy · ' : ''}cooldown ${fmtCd(sk[2])}`, body:sk[4] || ''});
+    ctx.fillStyle = o ? hexA(C.col, 0.16) : 'rgba(255,255,255,0.05)'; ctx.fillRect(x, y, w, 50);
+    ctx.fillStyle = hexA(C.col, 0.9); ctx.fillRect(x, y, 2, 50);
+    txt(String(j+1), x + 10, y + 16, 11, 900, C.col);
+    fitTxt(sk[1], x + 22, y + 16, w - (sk[3] ? 58 : 30), 12, 900, '#fff');
+    txt(sk[3] ? sk[3]+'E' : fmtCd(sk[2]), x + w - 6, y + 16, 10, 800, sk[3] ? UI.green : UI.mute, 'right');
+    wrapTxt(sk[4] || '', x + 10, y + 31, w - 14, 12, 10.5, 600, 'rgba(232,245,236,0.72)', 2);
+  });
+  { const y = 466; const g = ctx.createLinearGradient(ix, 0, ix + iw, 0); g.addColorStop(0, 'rgba(255,216,74,0.22)'); g.addColorStop(1, 'rgba(255,157,46,0.03)');
+    ctx.fillStyle = g; ctx.fillRect(ix, y, iw, 40);
+    txt('ULT', ix + 10, y + 16, 9, 900, UI.gold); fitTxt(C.ult, ix + 36, y + 16, iw - 46, 13, 900, '#fff4c0');
+    fitTxt(C.ud || '', ix + 10, y + 32, iw - 18, 11, 600, UI.text); }
+  // ---- roster grid (right) ----
+  const gx = 720, gy = 54, ts = 52, gp = 5, mine = mode==='lobby' ? myLine() : [];
+  CLASS_ORDER.forEach((cid, j) => {
+    const x = gx + (j%4)*(ts+gp), y = gy + Math.floor(j/4)*(ts+gp), D = CLASSES[cid], sel = j===SEL.i;
+    const o = hot(x, y, ts, ts, () => { if(SEL.i===j && mode==='lobby') addPick(cid); else { SEL.i = j; sfx('swing'); } }, {title:D.name, col:D.col, sub:D.title + ' · ' + D.role, body: mode==='lobby' ? 'Click again to add to your lineup.' : D.field});
+    drawHead(cid, x, y, ts);
+    const g = ctx.createLinearGradient(0, y + ts - 16, 0, y + ts); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.85)'); ctx.fillStyle = g; ctx.fillRect(x, y + ts - 16, ts, 16);
+    fitTxt(shortName(cid), x + ts/2, y + ts - 4, ts - 4, 8.5, 800, sel ? '#fff' : 'rgba(255,255,255,0.75)', 'center');
+    if(!sel && !o){ ctx.fillStyle = 'rgba(10,12,16,0.28)'; ctx.fillRect(x, y, ts, ts); }
+    ctx.strokeStyle = sel ? D.col : o ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.12)'; ctx.lineWidth = sel ? 2.5 : 1; ctx.strokeRect(x + 0.5, y + 0.5, ts - 1, ts - 1);
+    const at = mine.indexOf(cid);
+    if(at >= 0){ ctx.fillStyle = UI.gold; ctx.beginPath(); ctx.arc(x + ts - 8, y + 8, 7, 0, 7); ctx.fill(); txt(String(at+1), x + ts - 8, y + 12, 10, 900, '#1a1206', 'center'); }
+  });
+  // ---- mode controls (bottom right) ----
+  const bx = 720, bw = 223;
+  if(mode==='solo'){
+    const lv = LEVELS[clamp(LEVEL, 0, LEVELS.length-1)], D = DIFFS[DIFF];
+    const row = (y, lab, val, col, dec, inc, key) => {
+      txt(lab, bx, y, 9, 900, UI.mute); txt(key, bx + bw, y, 9, 800, 'rgba(255,255,255,0.35)', 'right');
+      if(hot(bx, y + 4, 26, 26, dec)){ ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(bx, y + 4, 26, 26); }
+      if(hot(bx + bw - 26, y + 4, 26, 26, inc)){ ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(bx + bw - 26, y + 4, 26, 26); }
+      txt('◀', bx + 13, y + 22, 12, 900, UI.text, 'center'); txt('▶', bx + bw - 13, y + 22, 12, 900, UI.text, 'center');
+      fitTxt(val, bx + bw/2, y + 22, bw - 64, 13, 900, col, 'center');
+    };
+    row(414, 'LEVEL', `${LEVEL+1}. ${lv.name}`, '#fff', () => menuPress('q1'), () => menuPress('q2'), 'Q / E');
+    row(452, 'DIFFICULTY', D.id, D.col, () => menuPress('z1'), () => menuPress('z2'), 'Z / X');
+    btn(bx, 494, bw, 34, 'START  ▶', true, () => menuPress('start'));
+    if(inR(bx, 448, bw, 34)) TIP = {title:D.id, col:D.col, sub:'Difficulty', body:D.d};
+  } else if(mode==='heroes'){
+    txt('HOW TO PLAY', bx, 414, 9, 900, UI.mute);
+    (C.tips || []).slice(0, 2).forEach((t, j) => wrapTxt('• ' + t, bx, 432 + j*40, bw, 13, 11, 600, UI.text, 3));
+  } else {
+    const N = lineN(), sz = Math.min(40, Math.floor((bw - (N-1)*6) / N));
+    txt(N > 1 ? `YOUR LINEUP  ${mine.length}/${N}` : 'YOUR FIGHTER', bx, 414, 9, 900, UI.mute);
+    for(let j=0;j<N;j++){
+      const x = bx + j*(sz+6), y = 422, cid = mine[j];
+      if(cid){ drawHead(cid, x, y, sz); hot(x, y, sz, sz, () => { MYLINE = mine.filter((_, q) => q!==j); sendLine(); }, {title:CLASSES[cid].name, col:CLASSES[cid].col, sub:`Fighter ${j+1}`, body:'Click to take out of the lineup.'}); }
+      else { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(x, y, sz, sz); txt(String(j+1), x + sz/2, y + sz/2 + 5, 13, 900, 'rgba(255,255,255,0.25)', 'center'); }
+      ctx.strokeStyle = cid ? CLASSES[cid].col : 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, sz - 1, sz - 1);
+    }
+    const full = mine.length >= N;
+    btn(bx, 494, bw, 34, full ? 'READY  ·  BACK TO ROOM' : `ADD ${shortName(id)}`, true, () => { if(full) LOBBY.sub = 'room'; else addPick(id); });
+  }
+  if(mode==='lobby') hints([[['←','→','↑','↓'],'browse'], [['Enter'],'add'], [['Backspace'],'remove'], [['Esc'],'room']], 532);
+  else if(mode==='solo') hints([[['←','→','↑','↓'],'browse'], [['Enter'],'start'], [['Esc'],'back']], 532);
+  else hints([[['←','→','↑','↓'],'browse'], [['Esc'],'back']], 532);
+}
+/* ---------- online room ---------- */
+function myLine(){ return MYLINE.slice(0, lineN()); }
+function sendLine(){ if(NET.role==='guest') sendGuestInput(true); }
+function addPick(id){
+  const N = lineN(); let ln = myLine();
+  if(ln.length >= N) ln = N > 1 ? ln : [];
+  if(ln.includes(id)){ sfx('warn'); popText(W/2, 300, 'ALREADY IN YOUR LINEUP', '#ffb36b', 16, 40); return; }
+  if(ln.length >= N){ LOBBY.sub = 'room'; return; }
+  ln.push(id); MYLINE = ln; sfx('pickup'); sendLine();
+  if(ln.length >= N){ LOBBY.sub = 'room'; sfx('perk'); }
+}
+function ruleRows(){
+  const R = [['Mode', () => ['CO-OP vs MONSTERS', 'PVP · FREE-FOR-ALL', 'PVP · 2v2 TEAMS'][RULES.mode], d => { RULES.mode = (RULES.mode + d + 3) % 3; syncPVP(); if(!RULES.mode){ G.level = LEVEL; } }, 'Co-op: clear a level together against the smog monsters. PvP: fight each other.']];
+  if(!RULES.mode) R.push(
+    ['Level', () => { const lv = clamp(G.level|0, 0, LEVELS.length-1); return `${lv+1}. ${LEVELS[lv].name}`; }, d => { LEVEL = (LEVEL + d + LEVELS.length) % LEVELS.length; G.level = LEVEL; }, 'Three themed levels: six waves and a boss each.'],
+    ['Difficulty', () => DIFFS[clamp(G.diff|0, 0, DIFFS.length-1)].id, d => { DIFF = (DIFF + d + DIFFS.length) % DIFFS.length; G.diff = DIFF; try { localStorage.setItem('ssm_diff', String(DIFF)); } catch(err){} }, 'Monster health, damage and aggression.']);
+  else R.push(
+    ['Format', () => RULES.fmt > 1 ? `BO${RULES.fmt} · ${RULES.fmt} FIGHTERS EACH` : 'ONE FIGHTER EACH', d => cycRS('fmt', d), 'Lineup battle: a K.O.\'d fighter is replaced by your next one. The winner stays in with the HP they have left. Run out of fighters and you lose.'],
+    ['Round time', () => RULES.time ? RULES.time + ' s' : 'NO LIMIT', d => cycRS('time', d), 'On time-out the fighter with less HP (in %) is knocked out.'],
+    ['Fighter HP', () => RULES.hp + '%', d => cycRS('hp', d), 'Scales every fighter\'s PvP health.'],
+    ['Damage', () => RULES.dmg + '%', d => cycRS('dmg', d), 'Scales all damage between fighters.'],
+    ['Start energy', () => String(RULES.en), d => cycRS('en', d), 'Energy every player starts the match with (100 = an ultimate).'],
+    ['Smog bombs & trucks', () => RULES.haz ? 'ON' : 'OFF', () => { RULES.haz ^= 1; }, 'Hazards that fall on the arena now and then.'],
+    ['Trash can', () => RULES.can ? 'ON' : 'OFF', () => { RULES.can ^= 1; }, 'One trash can in the arena to throw. A new one appears 8 s after it breaks.']);
+  return R;
+}
+function syncLobbyLines(){
+  const N = lineN();
+  for(const p of G.players){
+    const ln = (isMe(p) ? MYLINE : (p.pkRaw || [])).slice(0, N);
+    p.line = ln; if(ln[0] && p.cls!==ln[0]){ p.cls = ln[0]; applyClass(p); } p.locked = ln.length >= N;
+  }
+}
+function startRoom(){
+  syncLobbyLines();
+  const N = lineN();
+  for(const p of G.players){
+    const ln = p.line.slice(); while(ln.length < N) ln.push(pick(CLASS_ORDER.filter(c => !ln.includes(c))));
+    p.line = ln; p.cls = ln[0]; applyClass(p); p.locked = true;
+  }
+  if(!RULES.mode) G.level = LEVEL;
+  sfx('perk'); newGame('play', G.players);
+}
+function lobbyStep(M){
+  const host = NET.role!=='guest';
+  if(host) syncLobbyLines();
+  if(LOBBY.sub==='pick'){
+    pickNav(M);
+    if(M.pause || M.esc){ LOBBY.sub = 'room'; sfx('swing'); }
+    else if(M.back){ MYLINE = myLine().slice(0, -1); sendLine(); sfx('warn'); }
+    else if(M.start){ if(myLine().length >= lineN()) LOBBY.sub = 'room'; else addPick(CLASS_ORDER[SEL.i]); }
+    updateParts(); return;
+  }
+  if(M.pause || M.esc){ toTitle(); return; }
+  if(M.mode){ LOBBY.sub = 'pick'; sfx('swing'); return; }
+  if(host){
+    const rows = ruleRows();
+    LOBBY.row = clamp(LOBBY.row, 0, rows.length-1);
+    if(M.mup) LOBBY.row = (LOBBY.row + rows.length - 1) % rows.length;
+    if(M.mdown) LOBBY.row = (LOBBY.row + 1) % rows.length;
+    if(M.mleft || M.mright){ rows[LOBBY.row][2](M.mleft ? -1 : 1); sfx('pickup'); }
+    if(M.start) startRoom();
+  } else if(M.start){ LOBBY.sub = 'pick'; }
+  updateParts();
+}
+function drawLobbyRoom(){
+  const guest = NET.role==='guest', N = lineN();
+  ctx.fillStyle = '#101317'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(141,255,176,0.05)'; ctx.beginPath(); ctx.moveTo(560, 0); ctx.lineTo(680, 0); ctx.lineTo(480, H); ctx.lineTo(360, H); ctx.fill();
+  txt('ROOM', 24, 40, 13, 900, UI.mute);
+  (NET.code || '····').split('').forEach((ch, i) => { const x = 80 + i*42; ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x, 14, 36, 40); txt(ch, x + 18, 45, 26, 900, '#fff', 'center'); });
+  txt(guest ? 'The host sets the rules and starts the match.' : 'Friends: JOIN ONLINE and type this code.', 260, 40, 13, 600, UI.text);
+  // rules
+  const rows = ruleRows(), px = 24, py = 74, pw = 410;
+  panel(px, py, pw, 40 + rows.length*40);
+  txt('ROOM RULES', px + 18, py + 26, 11, 900, UI.green);
+  if(guest) txt('host only', px + pw - 18, py + 26, 10, 700, UI.mute, 'right');
+  rows.forEach((r, i) => {
+    const y = py + 40 + i*40, sel = !guest && i===LOBBY.row;
+    if(!guest && hot(px + 10, y, pw - 20, 36, null, {title:r[0], col:UI.green, body:r[3]}) && MOUSE.moved) LOBBY.row = i;
+    else if(guest) hot(px + 10, y, pw - 20, 36, null, {title:r[0], col:UI.green, body:r[3]});
+    if(sel){ ctx.fillStyle = 'rgba(141,255,176,0.10)'; ctx.fillRect(px + 10, y, pw - 20, 36); ctx.fillStyle = UI.green; ctx.fillRect(px + 10, y, 2, 36); }
+    txt(r[0], px + 22, y + 23, 13, 700, sel ? '#fff' : UI.mute);
+    const v = r[1]();
+    fitTxt(v, px + pw - (guest ? 24 : 64), y + 23, 200, 13, 900, v==='OFF' ? UI.warn : '#fff', 'right');
+    if(!guest){
+      if(hot(px + pw - 58, y + 6, 22, 24, () => { LOBBY.row = i; r[2](-1); sfx('pickup'); })){ ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(px + pw - 58, y + 6, 22, 24); }
+      if(hot(px + pw - 34, y + 6, 22, 24, () => { LOBBY.row = i; r[2](1); sfx('pickup'); })){ ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(px + pw - 34, y + 6, 22, 24); }
+      txt('◀', px + pw - 47, y + 23, 11, 900, UI.mute, 'center'); txt('▶', px + pw - 23, y + 23, 11, 900, UI.mute, 'center');
+    }
+  });
+  // players
+  const qx = 450, qy = 74, qw = 486;
+  panel(qx, qy, qw, 40 + Math.max(1, G.players.length)*84);
+  txt(N > 1 ? `FIGHTERS · LINEUPS OF ${N}` : 'FIGHTERS', qx + 18, qy + 26, 11, 900, UI.green);
+  txt(`${G.players.length}/${MAXP} players`, qx + qw - 18, qy + 26, 10, 700, UI.mute, 'right');
+  G.players.forEach((p, i) => {
+    const y = qy + 40 + i*84, me = isMe(p), ln = me ? myLine() : (p.line || []), team = RULES.mode===2 ? PCOL[p.idx%2].tag : p.col.tag;
+    if(me){ ctx.fillStyle = hexA(p.col.tag, 0.10); ctx.fillRect(qx + 10, y, qw - 20, 76); ctx.fillStyle = p.col.tag; ctx.fillRect(qx + 10, y, 3, 76); }
+    txt(`P${p.idx+1}`, qx + 26, y + 26, 20, 900, team);
+    if(me) txt('YOU', qx + 26, y + 44, 10, 900, '#fff');
+    if(RULES.mode===2) txt(p.idx%2 ? 'BLUE' : 'GREEN', qx + 26, y + 60, 9, 900, team);
+    const sz = 50;
+    for(let j=0;j<N;j++){
+      const x = qx + 84 + j*(sz+8), cid = ln[j];
+      if(cid) drawHead(cid, x, y + 8, sz); else { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(x, y + 8, sz, sz); }
+      ctx.strokeStyle = cid ? hexA(CLASSES[cid].col, 0.8) : 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 8.5, sz - 1, sz - 1);
+      if(cid) fitTxt(shortName(cid), x + sz/2, y + 72, sz + 6, 9, 800, UI.text, 'center');
+    }
+    const ready = ln.length >= N;
+    txt(ready ? 'READY' : 'PICKING…', qx + qw - 20, y + 40, 12, 900, ready ? UI.green : UI.warn, 'right');
+  });
+  // buttons
+  btn(450, 452, 230, 38, N > 1 ? 'CHOOSE LINEUP  (M)' : 'CHOOSE FIGHTER  (M)', false, () => menuPress('mode'));
+  if(guest) txt('Waiting for the host to start…', 820, 476, 13, 700, '#ffe9a8', 'center');
+  else btn(702, 452, 234, 38, 'START MATCH  ▶', true, () => menuPress('start'));
+  if(NET.status) txt(NET.status, 228, 520, 12, 800, UI.warn, 'center');
+  else hints(guest ? [[['M'],'fighters'], [['Esc'],'leave']] : [[['↑','↓'],'rule'], [['←','→'],'change'], [['Esc'],'close room']], 520);
 }
 function drawSettings(){
   dim(0.78);
@@ -600,7 +853,8 @@ const AQ_START = 15, AQ_PER = 65 / MINIONS;
 /* ---------------- STATE ---------------- */
 let G;
 // hasPerk(id, p): p's own upgrades. Without p: anyone in the squad has it (team-wide perks).
-const hasPerk = (id, p) => !!G && (p ? !!(p.perks && p.perks.includes(id)) : G.perks.includes(id));
+// innate perks (a fighter's passive) count as owned; team-wide checks see everyone's passives
+const hasPerk = (id, p) => !!G && (p ? !!((p.perks && p.perks.includes(id)) || innate(p).includes(id)) : (G.perks.includes(id) || G.players.some(q => innate(q).includes(id))));
 const isMulti = () => MODE!=='solo' || (!!G && G.players.length>1);
 function gainMeter(p, v, raw){ if(!p || p.hp<=0) return; p.meter = Math.min(MAXM, p.meter + v*(raw || !(p.ultCool>0) ? 1 : 0.25)); }
 function ultCost(t, p){ p = p || ME; return Math.round(t*100*(p && hasPerk('grid', p) ? 0.8 : 1)); }
@@ -620,8 +874,9 @@ const MAXP = 4;
 /* ---- PvP: in a battle every other fighter is a "monster" for your attacks ---- */
 const PT = {w:40, h:88, weight:1.15};            // a fighter's body, as attacks see it
 const PVP_DMG = 0.6;                             // attacks hurt fighters less than monsters
-const PVP_HP = {ranger:130, warrior:125, healer:130, mage:120, control:135, ninja:115, engineer:125};
-const PVP_TIPS = ['Several fighters may pick the same class. Getting hit charges your ultimate.', 'One combo takes at most a quarter of your HP, then you are knocked clear.', 'Gamepads: press any button to join as P3 / P4'];
+const PVP_ARCH = {ranger:130, warrior:125, healer:130, mage:120, control:135, ninja:115, engineer:125};
+const PVP_HP = {}; for(const c of ROSTER) PVP_HP[c.id] = Math.round(PVP_ARCH[c.arch] + (c.hp - ({ranger:100, warrior:150, healer:100, mage:85, control:100, ninja:90, engineer:105}[c.arch]))*0.3);
+const PVP_TIPS = ['Lineups: a K.O.\'d fighter is replaced by the next one; the winner keeps their HP.', 'One combo takes at most a quarter of your HP, then you are knocked clear.', 'Taunt in PvP: survive 1.2 s for +12 energy, get hit and take ×1.5 damage.'];
 const pside = p => G.pvp && G.pvp.teams ? p.idx%2 : p.idx;   // 2v2: P1+P3 vs P2+P4
 const sameSide = (a, b) => a===b || (!!G.pvp && G.pvp.teams && !!a && !!b && a.idx%2===b.idx%2);
 function sideName(sd){ return G.pvp && G.pvp.teams ? (sd ? 'TEAM BLUE' : 'TEAM GREEN') : `P${sd+1}`; }
@@ -643,9 +898,12 @@ function hitPvP(q, a, dir){
   if(!a.keepHeld && !a.toss && !pvpHittable(q)) return;
   const air = q.z > 2 || q.state==='down';
   const decay = Math.max(0.35, 1 - (q.juggle||0)*0.15);      // long juggles do less and less
-  let dmg = a.dmg * PVP_DMG * ((by && (by.cls==='warrior' ? 1 : by.dmgK)) || 1) * (air ? decay : 1);   // PvP HP already evens out the classes: no armor multiplier
+  let dmg = a.dmg * PVP_DMG * RULES.dmg/100 * ((by && (archOf(by)==='warrior' ? 1 : by.dmgK)) || 1) * (air ? decay : 1);   // PvP HP already evens out the classes: no armor multiplier
   const blocked = q.guard>0 && dir === -q.face && !a.ult && !a.toss;   // Bin Shield blocks hits from the front
   if(blocked) dmg *= 0.3;
+  if(q.state==='cast' && q.cast==='taunt' && !blocked){   // caught taunting: the taunt ends and the hit lands ×1.5
+    dmg *= 1.5; popText(q.x, q.y-q.z-132, 'PUNISHED ×1.5', '#ff5a5a', 20, 44);
+  }
   if(q.barrier>0){ const ab = Math.min(q.barrier, dmg); q.barrier -= ab; dmg -= ab; }
   q.hp -= dmg; q.hurtF = G.frame;
   if(by){
@@ -707,31 +965,36 @@ function pvpKO(q, by, dir){
 }
 function pvpRound(){
   const V = G.pvp;
-  V.st='intro'; V.t=0; V.time = 90*60; V.win=-1; V.bombT = 420;
-  G.proj=[]; G.zones=[]; G.roots=[]; G.bhz=[]; G.truck=null; G.truckT=720; G.props=[]; G.slow=0;
-  for(let k=0;k<3;k++) spawnProp(['can','tire','barrel'][k], rand(140, W-140), rand(GT+30, GB-20));
-  const L = G.players.slice().sort((a,b) => pside(a)-pside(b) || a.idx-b.idx), n = L.length;
+  V.st='intro'; V.t=0; V.time = RULES.time ? RULES.time*60 : -1; V.win=-1; V.bombT = 420; V.canT = 0;
+  G.proj=[]; G.zones=[]; G.roots=[]; G.bhz=[]; G.truck=null; G.truckT=720; G.slow=0;
+  G.props = G.props.filter(pr => pr.kind==='can' && !pr.dead && !pr.carried);   // only the trash can stays in the arena
+  for(const pr of G.props){ pr.vx = 0; pr.vz = 0; pr.z = 0; pr.flying = false; }
+  if(RULES.can && !G.props.length) spawnProp('can', W/2, (GT+GB)/2 + 46);
+  const L = G.players.filter(p => !p.elim).sort((a,b) => pside(a)-pside(b) || a.idx-b.idx), n = L.length;
+  for(const p of G.players) if(p.elim){ Object.assign(p, {x:-400, y:(GT+GB)/2, z:0, hp:0, vx:0, vy:0, vz:0, state:'down', t:0, held:null, carry:null, cast:null}); }
   L.forEach((p,i) => {
     const sp = Math.min(300, 660/Math.max(1, n-1));
     p.x = n>1 ? W/2 + (i-(n-1)/2)*sp : W/2; p.y = (GT+GB)/2 + (i%2 ? 30 : -22); p.z = 0;
     p.face = p.x < W/2 ? 1 : -1;
-    p.maxHp = PVP_HP[p.cls] || 130; p.hp = p.maxHp;
+    if(p.fresh || !(p.hp>0)){ p.maxHp = Math.round((PVP_HP[p.cls] || 130) * RULES.hp/100); p.hp = p.maxHp; p.fresh = false; }   // survivors keep the HP they have
     Object.assign(p, {vx:0, vy:0, vz:0, state:'idle', t:0, inv:0, rooted:0, stun:0, juggle:0, slowZ:0, guard:0, barrier:0, barrierT:0,
-      cast:null, qte:null, held:null, carry:null, ultBeams:null, running:false, atk:null, pc:0, ultCool:0});
+      cast:null, qte:null, held:null, carry:null, ultBeams:null, running:false, atk:null, pc:0, ultCool:0, tauntBuff:0});
     for(const k in p.cds) p.cds[k] = 0;
     for(const k in p.buf) p.buf[k] = 0;
-    p.meter = Math.min(p.meter, 150); p._hpPrev = undefined; p.subCd = 0; p.cbD = 0; p.brk = false; p.lastHitBy = null;
+    p.meter = Math.min(p.meter, 150); p._hpPrev = undefined; p.cbD = 0; p.brk = false; p.lastHitBy = null;
   });
 }
 function pvpTick(){
   const V = G.pvp; V.t++;
   if(V.st==='intro'){
-    if(V.t===1){ setBanner(`ROUND ${V.round}`, pvpScoreLine(), V.round===1 ? `Best of ${V.need*2-1} · Dash while hit = SUBSTITUTION · dash dodges ultimates` : '', 100); sfx('wave'); }
+    if(V.t===1){
+      const ins = G.players.filter(p => !p.elim).map(p => `P${p.idx+1} ${shortName(p.cls)}`).join('  vs  ');
+      setBanner(`ROUND ${V.round}`, pvpScoreLine(), V.round===1 ? (V.need > 1 ? `Lineups of ${V.need} · the winner keeps their HP · ` : '') + 'dash dodges ultimates' : ins, 100); sfx('wave'); }
     if(V.t>=100){ V.st='fight'; V.t=0; popText(W/2, 230, 'FIGHT!', '#ffd84a', 60, 50); sfx('roar'); }
     return;
   }
   if(V.st==='fight'){
-    const sides = new Set(G.players.map(pside));
+    const sides = new Set(G.players.filter(p => !p.elim).map(pside));
     V.wait = sides.size < 2;
     if(V.wait){ if(V.t%200===1) popText(W/2, 200, 'WAITING FOR AN OPPONENT…', '#ffe9a8', 20, 150); return; }
     if(V.time>0) V.time--;
@@ -741,26 +1004,38 @@ function pvpTick(){
       const q = pick(alivePlayers());
       if(q){ G.bhz.push({k:'bomb', x:clamp(q.x + q.vx*24, 40, W-40), y:clamp(q.y + q.vy*20, GT+10, GB), t:-6, life:54, r:72, dmg:14, sx:rand(0, W), sy:-30}); sfx('whistle'); }
     }
+    if(RULES.can && !G.props.some(pr => pr.kind==='can') && ++V.canT >= 480){   // one trash can: a fresh one 8 s after it breaks
+      V.canT = 0; const x = rand(200, W-200), y = rand(GT+40, GB-30);
+      spawnProp('can', x, y); smogPuff(x, y-20, 6); popText(x, y-74, 'FRESH TRASH CAN', '#8dffb0', 15, 50); sfx('pickup');
+    }
     const alive = new Set(alivePlayers().map(pside));
-    if(alive.size<=1 || V.time<=0){
+    if(alive.size<=1 || V.time===0){
       let w = -1;
       if(alive.size===1) w = [...alive][0];
       else if(alive.size>1){                // time up: the side with the most HP left (in %) wins the round
         const sc = {};
-        for(const p of G.players){ const sd = pside(p); sc[sd] = sc[sd] || [0, 0]; sc[sd][0] += Math.max(0, p.hp)/p.maxHp; sc[sd][1]++; }
+        for(const p of G.players){ if(p.elim) continue; const sd = pside(p); sc[sd] = sc[sd] || [0, 0]; sc[sd][0] += Math.max(0, p.hp)/p.maxHp; sc[sd][1]++; }
         let best = -1;
         for(const sd in sc){ const v = sc[sd][0]/sc[sd][1]; if(v > best + 1e-6){ best = v; w = +sd; } else if(Math.abs(v-best) <= 1e-6) w = -1; }
+        for(const p of alivePlayers()) if(pside(p)!==w){ p.hp = 0; p.state='down'; p.t=0; p.vz = 6; releaseCast(p); }
       }
       V.win = w; V.st='ko'; V.t=0;
       if(w>=0) V.score[w]++;
-      setBanner(alive.size===0 ? 'DOUBLE K.O.!' : V.time<=0 ? 'TIME!' : 'K.O.!', w>=0 ? `${sideName(w)} takes round ${V.round}` : 'Draw: nobody scores', '', 150);
-      sfx(V.time<=0 ? 'whistle' : 'clear');
+      const next = G.players.filter(p => !p.elim && p.hp<=0).map(p => { const ln = lineOf(p), nx = ln[(p.li|0)+1]; return nx ? `P${p.idx+1} sends in ${shortName(nx)}` : `P${p.idx+1} is out of fighters`; }).join(' · ');
+      setBanner(alive.size===0 ? 'DOUBLE K.O.!' : V.time===0 ? 'TIME!' : 'K.O.!', w>=0 ? `${sideName(w)} takes round ${V.round}` : 'Draw', next, 150);
+      sfx(V.time===0 ? 'whistle' : 'clear');
     }
     return;
   }
   if(V.st==='ko' && V.t>=165){
-    const champ = V.score.findIndex(x => x>=V.need);
-    if(champ>=0){ V.champ = champ; G.state='win'; sfx('win'); }
+    for(const p of G.players){
+      if(p.elim || p.hp>0) continue;
+      const ln = lineOf(p); p.li = (p.li|0) + 1;
+      if(p.li < ln.length){ p.cls = ln[p.li]; applyClass(p); p.fresh = true; }
+      else { p.elim = true; p.hp = 0; }
+    }
+    const left = new Set(G.players.filter(p => !p.elim).map(pside));
+    if(left.size<=1){ V.champ = left.size ? [...left][0] : V.win; G.state='win'; sfx('win'); }
     else { V.round++; pvpRound(); }
   }
 }
@@ -782,7 +1057,7 @@ function mkPlayer(idx, devs, keys, peer, cls){
   return p;
 }
 function classOf(p){ return CLASSES[p.cls] || CLASSES.ranger; }
-function applyClass(p){ const C = classOf(p); p.maxHp = C.hp; p.hp = C.hp; p.dmgK = C.dmg; p.armorK = C.armor; }
+function applyClass(p){ const C = classOf(p); p.maxHp = C.hp + (C.perks.includes('hedge') ? 25 : 0); p.hp = p.maxHp; p.dmgK = C.dmg; p.armorK = C.armor; }
 function nextFreeClass(p, dir){
   let i = CLASS_ORDER.indexOf(p.cls);
   const NC = CLASS_ORDER.length;
@@ -802,14 +1077,30 @@ function classPickInput(){
 }
 // mode: 'solo' | 'coop' | 'host'  (guests never simulate)
 let MODE = 'solo';
+let SOLO_CLS = 'ranger';
+try { const v = localStorage.getItem('ssm_solo'); if(v && CLASSES[v]) SOLO_CLS = v; } catch(err){}
 let PVP = null;   // PvP battle settings ({teams}) or null for co-op
+// fighter art (Codex key art, art/<id>.webp); a fighter without art falls back to the in-game model
+const ART = {}, ARTF = {};
+for(const c of ROSTER){ if(c.id==='messi') continue; const im = new Image(); im.decoding = 'async'; im.onload = () => { ART[c.id] = im; }; im.src = 'art/' + c.id + '.webp'; }
+const SEL = {i:0, last:-1, t:0};             // highlighted fighter on the select screens
+const LOBBY = {sub:'pick', row:0};           // online room: 'pick' fighters or the 'room' view
+let MYLINE = [];                             // this computer's lineup in the room
+// room rules (the host edits them, guests see them): mode 0 co-op, 1 PvP free-for-all, 2 PvP 2v2
+const RULES = {mode:0, fmt:3, time:90, hp:100, dmg:100, en:0, haz:1, can:1};
+const RS_OPT = {fmt:[1,3,5], time:[60,90,120,180,0], hp:[50,75,100,125,150,200], dmg:[50,75,100,125,150,200], en:[0,50,100,150]};
+const cycRS = (k, d) => { const o = RS_OPT[k], i = Math.max(0, o.indexOf(RULES[k])); RULES[k] = o[(i + d + o.length) % o.length]; };
+function syncPVP(){ PVP = RULES.mode ? {teams: RULES.mode===2} : null; }
+const lineN = () => RULES.mode ? RULES.fmt : 1;
+const lineOf = p => p.line && p.line.length ? p.line : [p.cls];
+const shortName = id => { const n = (CLASSES[id] || CLASSES.ranger).name; return n.length <= 11 ? n : n.split(' ').slice(-1)[0]; };
 function basePlayers(){
-  if(MODE==='coop' || MODE==='pvp') return [mkPlayer(0,['p1'],'p1',null,'warrior'), mkPlayer(1,['p2'],'p2',null, MODE==='pvp' ? 'mage' : 'healer')];
-  if(MODE==='host') return [mkPlayer(0,['solo','pad0','pad1','pad2','pad3'],'solo',null,'warrior')];
-  return [mkPlayer(0,['solo','pad0','pad1','pad2','pad3'],'solo')];
+  if(MODE==='coop' || MODE==='pvp') return [mkPlayer(0,['p1'],'p1',null,'ronaldo'), mkPlayer(1,['p2'],'p2',null, MODE==='pvp' ? 'einstein' : 'mrbeast')];
+  if(MODE==='host') return [mkPlayer(0,['solo','pad0','pad1','pad2','pad3'],'solo',null,'ranger')];
+  return [mkPlayer(0,['solo','pad0','pad1','pad2','pad3'],'solo',null,SOLO_CLS)];
 }
 function newGame(state='play', keepPlayers){
-  const players = keepPlayers ? keepPlayers.map(o => { const p = mkPlayer(o.idx, o.devs, o.keys, o.peer, o.cls); p.locked = o.locked; return p; }) : basePlayers();
+  const players = keepPlayers ? keepPlayers.map(o => { const p = mkPlayer(o.idx, o.devs, o.keys, o.peer, o.line && o.line[0] || o.cls); p.locked = o.locked; p.line = o.line ? o.line.slice() : null; p.pkRaw = o.pkRaw; return p; }) : basePlayers();
   const multi = MODE!=='solo' || players.length>1;
   G = {state, frame:0, players, enemies:[], proj:[], parts:[], texts:[], pickups:[], saplings:[], mols:[], roots:[], props:[],
     wave:-1, queue:[], waveMax:3, banner:0, bannerMax:1, bannerText:'', bannerSub:'', bannerFact:'', between:0, spawnT:0,
@@ -818,15 +1109,19 @@ function newGame(state='play', keepPlayers){
     captured:{CO2:0,CH4:0,NO2:0}, escaped:0, uid:0, diff:DIFF,
     truck:null, truckT:420, level:-1, bombT:360, perks:[], perkChoices:[], perkSel:1, menuSel:0, fx:[], fxSeq:0, zones:[], bhz:[], energy:[], killE:0, waves:null, aqPer:AQ_PER, pickT:0};
   for(const p of G.players) p.uid = ++G.uid;
-  if(multi && state!=='title' && !PVP){
+  if(!['title','splash','select'].includes(state) && !PVP){
     G.waves = genWaves(LEVEL); G.level = LEVEL;
     const n = players.length;
     const tot = G.waves.filter(w => !w.boss).reduce((s,w) => s + w.spawns.length + Math.round(w.spawns.length*0.3*(n-1)), 0);
     G.aqPer = 70 / Math.max(1, tot);
   }
   if(state==='play' && PVP && (MODE==='pvp' || MODE==='host')){
-    G.pvp = {teams:!!PVP.teams, need:2, round:1, score:[0,0,0,0], st:'intro', t:0, time:5400, win:-1, champ:-1, chaos:true, bombT:420,
+    G.pvp = {teams:!!PVP.teams, need:RULES.fmt, round:1, score:[0,0,0,0], st:'intro', t:0, time:5400, win:-1, champ:-1, chaos:!!RULES.haz, bombT:420, canT:0,
       th:Math.floor(Math.random()*THEMES.length), stats:{}, wait:false};
+    for(const p of G.players){   // lineups: fill to the room's format, start with the first fighter
+      const ln = lineOf(p).slice(0, RULES.fmt); while(ln.length < RULES.fmt) ln.push(pick(CLASS_ORDER.filter(c => !ln.includes(c))));
+      p.line = ln; p.li = 0; p.elim = false; p.cls = ln[0]; applyClass(p); p.fresh = true; p.meter = RULES.en;
+    }
     G.aq = 75;
     pvpRound();
   } else if(state==='play') startWave(0);
@@ -836,14 +1131,13 @@ const anyAlive = () => G.players.some(p => p.hp>0);
 const nP = () => G.players.length;
 function nearestPlayer(x, y){
   let best = null, bd = 1e9;
-  for(const p of G.players){ if(p.hp<=0) continue; const d = Math.abs(p.x-x) + Math.abs(p.y-y)*1.5; if(d<bd){ bd = d; best = p; } }
+  for(const p of G.players){ if(p.hp<=0) continue; const d = (Math.abs(p.x-x) + Math.abs(p.y-y)*1.5) * (p.tauntBuff>0 ? 0.25 : 1); if(d<bd){ bd = d; best = p; } }
   return best || G.players[0];
 }
 function addPlayer(devs, keys, peer){
   if(G.players.length >= MAXP) return null;
   const used = new Set(G.players.map(p => p.idx)); let idx = 0; while(used.has(idx)) idx++;
-  const p = mkPlayer(idx, devs, keys, peer, CLASS_ORDER.find(c => !G.players.some(q => q.cls===c)) || 'warrior'); p.uid = ++G.uid;
-  if(hasPerk('hedge', p)){ p.maxHp += 25; p.hp += 25; }
+  const p = mkPlayer(idx, devs, keys, peer, CLASS_ORDER.find(c => !G.players.some(q => q.cls===c)) || 'ranger'); p.uid = ++G.uid;
   const ref = alivePlayers()[0]; if(ref){ p.x = clamp(ref.x - 60, 40, W-40); p.y = ref.y; }
   p.inv = 90; G.players.push(p); G.players.sort((a,b) => a.idx-b.idx);
   if(G.state==='play'){ popText(p.x, p.y-130, `P${idx+1} JOINED!`, p.col.tag, 24, 70); sfx('perk'); leaves(p.x, p.y-40, 14); }
@@ -1412,7 +1706,8 @@ function updateEnemy(e){
   if(!e.tgt || e.tgt.hp<=0 || !G.players.includes(e.tgt) || (!(e.tauntT>0) && G.frame % 90 === (e.id % 90) && e.state==='move')) e.tgt = nearestPlayer(e.x, e.y);
   const p = e.tgt;
   e.t++; e.anim++;
-  if(e.flash>0) e.flash--; if(e.squash>0) e.squash--; if(e.cd>0) e.cd--; if(e.stagger>0) e.stagger--;
+  if(e.flash>0) e.flash--; if(e.squash>0) e.squash--; if(e.stagger>0) e.stagger--;
+  if(e.cd>0){ e.cd--; if(e.cd>0 && p && p.tauntBuff>0 && G.frame%10<3) e.cd--; }   // a taunting target is attacked 30% more often
   if(e.rooted>0){
     e.rooted--;
     if(hasPerk('thorns') && !e.dead && e.rooted%30===0){
@@ -1561,7 +1856,7 @@ function landPlayer(){ const p=ME; p.state='land'; p.t=0; p.airAtks=0; p.jumps=0
 function startUlt(tier){
   const p = ME; tier = clamp(tier||1, 1, 5);
   p.state='ult'; p.t=0; p.ultTier = tier; p.meter = Math.max(0, p.meter - ultCost(tier)); p.ultCool = 360;
-  sfx('ult_' + (p.cls || 'ranger')); p.ultBeams = null; p.running = false; p.qte = null;
+  sfx('ult_' + archOf(p)); p.ultBeams = null; p.running = false; p.qte = null;
   if(G.pvp){ popText(W/2, 160, `P${p.idx+1} ULTIMATE: DASH TO DODGE!`, p.col.tag, 24, 50); sfx('warn'); }
   if(p.held){ p.held.state='hurt'; p.held.t=0; p.held.stun=10; p.held=null; }
   dropCarry(p);
@@ -1576,7 +1871,7 @@ function ultHitAll(p, a, filter){
 }
 function randomFoes(n){ const L = foes(ME).filter(e => !e.dead); const out = []; for(let i=0;i<n && L.length;i++) out.push(pick(L)); return out; }
 function ultTick(){
-  const p = ME, T = p.ultTier || 1, c = p.cls || 'ranger';
+  const p = ME, T = p.ultTier || 1, c = archOf(p);
   const fire = p.t===42, volley = p.t>42 && (p.t-42)%14===0 && (p.t-42)/14 < T;
   if(fire){
     G.proj = G.proj.filter(pr => pr.owner!=='enemy');
@@ -1776,7 +2071,13 @@ function trySkills(){
   for(const k of ['gale','root','vac','beam','taunt']){
     if(p.buf[k] <= 0 || !canCast()) continue;
     take(k);
-    if(k==='taunt'){ p.state='cast'; p.cast='taunt'; p.t=0; p.running=false; popText(p.x, p.y-p.z-120, 'REDUCE! REUSE! RECYCLE!', '#8dffb0', 18, 50); sfx('taunt'); return; }
+    if(k==='taunt'){
+      p.state='cast'; p.cast='taunt'; p.t=0; p.running=false; sfx('taunt');
+      if(G.pvp){ popText(p.x, p.y-p.z-120, 'COME ON!', '#ffb36b', 18, 50); return; }
+      // PvE: monsters focus the taunter for 5 s (75% of those nearby switch at once) and attack them 30% more often
+      p.tauntBuff = 300; popText(p.x, p.y-p.z-120, 'OVER HERE!', '#ff8a5a', 18, 50);
+      for(const e of G.enemies) if(!e.dead && Math.abs(e.x-p.x)<420 && Math.random()<0.75){ e.tgt = p; e.tauntT = 200; }
+      return; }
     const s = C.sk[SLOTS.indexOf(k)], id = s[0], cost = s[3] || 0;
     if(GROUND_ONLY.has(id) && p.z>0){ popText(p.x, p.y-p.z-110, 'GROUND ONLY', '#ffe08a', 15, 30); sfx('warn'); continue; }
     if(p.cds[k]>0){ popText(p.x, p.y-p.z-110, 'RECHARGING…', '#ffe08a', 15, 30); sfx('warn'); continue; }
@@ -1795,7 +2096,8 @@ function castTick(p){
     case 'root': if(t===8) doRoots(); break;
     case 'vac': if(t===4) doVacuum(); break;
     case 'beam': case 'sunbeam': if(t>=16 && t<=36 && (t-16)%5===0){ if(t===16) sfx('beam'); doBeam((t-16)/5, c==='sunbeam'); } break;
-    case 'taunt': if(t===50){ const near = G.enemies.some(e => !e.dead && Math.abs(e.x-p.x)<280 && Math.abs(e.y-p.y)<90); if(near && G.frame-(p.tauntE||-9999)>360){ p.tauntE = G.frame; gainMeter(p, 10, true); popText(p.x, p.y-p.z-110, 'STYLE +10 ENERGY', '#ffd84a', 18, 40); sfx('pickup'); } else popText(p.x, p.y-p.z-110, near ? 'STYLE (cooling down)' : 'NO AUDIENCE', '#9cbcaa', 14, 35); } break;
+    case 'taunt': if(G.pvp){ if(t===71){ gainMeter(p, 12, true); popText(p.x, p.y-p.z-110, 'NERVES OF STEEL +12 ENERGY', '#ffd84a', 16, 44); sfx('pickup'); } break; }
+      if(t===50){ const near = G.enemies.some(e => !e.dead && Math.abs(e.x-p.x)<280 && Math.abs(e.y-p.y)<90); if(near && G.frame-(p.tauntE||-9999)>360){ p.tauntE = G.frame; gainMeter(p, 10, true); popText(p.x, p.y-p.z-110, 'STYLE +10 ENERGY', '#ffd84a', 18, 40); sfx('pickup'); } else popText(p.x, p.y-p.z-110, near ? 'STYLE (cooling down)' : 'NO AUDIENCE', '#9cbcaa', 14, 35); } break;
     case 'slam': if(t===12) doSlam(); break;
     case 'guard': if(t===6) doGuard(); break;
     case 'charge': chargeTick(p); break;
@@ -1820,7 +2122,7 @@ function castTick(p){
     case 'cage': if(t===8) doCage(); break;
     case 'sink': if(t===10) doSink(); break;
   }
-  if(p.state==='cast' && p.t>=(CAST_DUR[c]||24)){ p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; }
+  if(p.state==='cast' && p.t>=(c==='taunt' && G.pvp ? 72 : CAST_DUR[c]||24)){ p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; }
 }
 const HEAL_K = 0.6;   // every heal in the game is scaled by this (revives are not)
 function healP(q, v){
@@ -2171,7 +2473,7 @@ function updatePlayer(p){
     if(p.rooted>0) p.rooted = Math.max(0, p.rooted-2); if(p.slowZ>0) p.slowZ--;
     if(p.subCd>0) p.subCd--;
     if(p.brk && p.state!=='down') p.brk = false;
-    if(p.hp>0 && p.buf.dash>0 && !(p.subCd>0) && (p.state==='hurt' || p.state==='held' || (p.state==='down' && p.z>0 && !p.brk))){ take('dash'); doSub(p); }
+
   }   // crowd control lasts half as long on fighters
   const mx = (p.inp.held.right?1:0)-(p.inp.held.left?1:0), my = (p.inp.held.down?1:0)-(p.inp.held.up?1:0);
   if(p.inp.runHold && p.inp.runHold===mx && !p.running && ['idle','walk'].includes(p.state)) p.runPend = mx;
@@ -2179,7 +2481,7 @@ function updatePlayer(p){
   if(p.running && mx !== p.runDir) p.running = false;
   if(p.ultCool>0) p.ultCool--;
   // classes without heals slowly patch themselves up (faster after 4 s without being hit)
-  if(!G.pvp && p.hp>0 && p.cls!=='healer' && p.hp<p.maxHp && p.state!=='down'){
+  if(!G.pvp && p.hp>0 && archOf(p)!=='healer' && p.hp<p.maxHp && p.state!=='down'){
     const calm = G.frame-(p.hurtF||-9999) > 240;
     p.hp = Math.min(p.maxHp, p.hp + (calm ? 1.6 : 0.35)*HEAL_K/60);
     if(calm && (G.frame+p.idx*11)%36===0) G.parts.push({type:'spark',x:p.x+rand(-16,16),y:p.y-p.z-rand(20,70),vx:0,vy:-1.3,life:22,max:22,color:'#7dff9b',w:3});
@@ -2386,13 +2688,11 @@ function updateProj(pr){
 
 /* ---------------- MAIN STEP ---------------- */
 const MENU = [
-  ['SOLO', 'One ranger · keyboard or gamepad'],
-  ['LOCAL CO-OP', '2–4 rangers · pick a class each'],
-  ['PVP BATTLE', '2–4 fighters · best of 3 rounds'],
-  ['HOST ONLINE', 'Get a room code for friends'],
+  ['SOLO', 'Pick a fighter, a level and a difficulty'],
+  ['HOST ONLINE', 'Open a room: co-op or PvP, your own rules'],
   ['JOIN ONLINE', "Type a friend's room code"],
-  ['HEROES', 'All 7 characters, their story and skills'],
-  ['SETTINGS', 'Sound, screen shake, difficulty'],
+  ['HEROES', '23 fighters: story, passive, every skill'],
+  ['SETTINGS', 'Sound, screen shake, full screen'],
 ];
 function gatherInputs(){
   for(const p of G.players){
@@ -2421,17 +2721,41 @@ function menuStep(M){
   let c = -1;
   for(let i=1;i<=NM;i++) if(M['pick'+i]) c = i-1;
   if(M.start) c = G.menuSel;
-  if(M.mleft || M.mright){ DIFF = (DIFF + (M.mright ? 1 : DIFFS.length-1)) % DIFFS.length; G.diff = DIFF; sfx('swing'); try { localStorage.setItem('ssm_diff', String(DIFF)); } catch(err){} }
   if(c<0) return;
   G.menuSel = c; sfx('pickup');
-  if(c===0){ MODE = 'solo'; PVP = null; newGame('play'); }
-  else if(c===1){ MODE = 'coop'; PVP = null; newGame('classpick'); }
-  else if(c===2){ MODE = 'pvp'; PVP = {teams:false}; newGame('classpick'); }
-  else if(c===5){ G.state = 'heroes'; G.heroI = G.heroI|0; }
-  else if(c===6){ G.state = 'settings'; G.setI = 0; }
+  if(c===0) openSelect('solo');
+  else if(c===3) openSelect('heroes');
+  else if(c===4){ G.state = 'settings'; G.setI = 0; }
   else if(!ROOM){ NET.status = ROOM_TRIED ? (window.claude ? 'Online play is not available in this view. Open the share link while signed in to Claude.' : 'Online play could not reach the internet. Check your connection and reload.') : 'Connecting to the room server… try again in a few seconds.'; }
-  else if(c===3) netHost();
+  else if(c===1) netHost();
   else { G.state = 'joincode'; typing = ''; NET.status = ''; }
+}
+function openSelect(mode){
+  G.state = 'select'; G.selMode = mode; NET.status = '';
+  SEL.i = Math.max(0, CLASS_ORDER.indexOf(mode==='solo' ? SOLO_CLS : CLASS_ORDER[SEL.i] || 'ranger')); SEL.last = -1;
+}
+function startSolo(){
+  SOLO_CLS = CLASS_ORDER[SEL.i]; try { localStorage.setItem('ssm_solo', SOLO_CLS); } catch(err){}
+  MODE = 'solo'; PVP = null; G.diff = DIFF; newGame('play');
+}
+function selectStep(M){
+  pickNav(M);
+  const mode = G.selMode;
+  if(M.pause || M.back){ G.state = 'title'; sfx('swing'); return; }
+  if(mode==='solo'){
+    if(M.q1 || M.q2){ LEVEL = (LEVEL + (M.q2 ? 1 : -1) + LEVELS.length) % LEVELS.length; sfx('swing'); }
+    if(M.z1 || M.z2){ DIFF = (DIFF + (M.z2 ? 1 : -1) + DIFFS.length) % DIFFS.length; G.diff = DIFF; sfx('swing'); try { localStorage.setItem('ssm_diff', String(DIFF)); } catch(err){} }
+    if(M.start) startSolo();
+  }
+  updateParts();
+}
+function pickNav(M){
+  const n = CLASS_ORDER.length, i0 = SEL.i;
+  if(M.mleft) SEL.i = (SEL.i + n - 1) % n;
+  if(M.mright) SEL.i = (SEL.i + 1) % n;
+  if(M.mup && SEL.i >= 4) SEL.i -= 4;
+  if(M.mdown) SEL.i = Math.min(n-1, SEL.i + 4);
+  if(SEL.i !== i0) sfx('swing');
 }
 let INFO = false;   // the in-match skill / upgrade panel (online: does not pause anyone)
 function toTitle(){
@@ -2468,6 +2792,7 @@ function simStep(M){
   }
   if(G.state==='title'){ G.frame++; menuStep(M); updateParts(); return; }
   if(G.state==='heroes'){ G.frame++; heroesStep(M); return; }
+  if(G.state==='select'){ G.frame++; selectStep(M); return; }
   if(G.state==='settings'){ G.frame++; settingsStep(M); return; }
   if(G.state==='joincode'){
     G.frame++;
@@ -2476,14 +2801,7 @@ function simStep(M){
     if(M.start && typing && typing.length>=4) netJoin(typing);
     return;
   }
-  if(G.state==='lobby'){
-    G.frame++;
-    if(M.pause){ toTitle(); return; }
-    if(M.mode){ PVP = !PVP ? {teams:false} : !PVP.teams ? {teams:true} : null; sfx('swing'); }   // co-op → PvP → PvP 2v2
-    gatherInputs(); classPickInput(); if(!PVP) levelInput(M);
-    if(M.start){ const keep = G.players; newGame('play', keep); }
-    return;
-  }
+  if(G.state==='lobby'){ G.frame++; lobbyStep(M); return; }
   if(G.state==='classpick'){
     G.frame++;
     if(M.pause){ toTitle(); return; }
@@ -2501,6 +2819,7 @@ function simStep(M){
       if(G.state==='win' && G.level>=0 && LEVEL < LEVELS.length-1) LEVEL++;
       newGame('play', MODE!=='solo' ? G.players : null);
     }
+    else if(M.pause && NET.role==='host'){ LOBBY.sub = 'room'; newGame('lobby', G.players); }
     else if(M.pause) toTitle();
     updateParts();
     return;
@@ -2529,6 +2848,7 @@ function simStep(M){
   for(const p of G.players){
     for(const k in p.buf) if(p.buf[k]>0) p.buf[k]--;
     for(const k in p.cds) if(p.cds[k]>0) p.cds[k]--;
+    if(p.tauntBuff>0) p.tauntBuff--;
   }
   for(const p of G.players) updatePlayer(p);
   ME = G.players[0];
@@ -2826,7 +3146,7 @@ function drawTruckWarn(){
   const T = G.truck; if(!T || T.state!=='warn') return;
   const a = 0.16 + 0.12*Math.sin(T.t*0.4);
   ctx.fillStyle = `rgba(255,60,40,${a})`; ctx.fillRect(0, T.y-32, W, 64);
-  ctx.font='900 20px system-ui'; ctx.textAlign='center';
+  ctx.font='900 20px '+UIF+''; ctx.textAlign='center';
   ctx.fillStyle = (T.t>>3)%2 ? '#ffe04a' : '#ff5a3a';
   const ex = T.dir>0 ? 90 : W-90;
   ctx.fillText(T.electric ? 'BUS COMING' : 'TRUCK COMING', ex, T.y+7);
@@ -2892,7 +3212,7 @@ function drawMol(m){
   else if(m.kind==='CH4'){ for(const [x,y] of [[-8,-8],[8,-8],[-8,8],[8,8]]) bond(x,y); for(const [x,y] of [[-8,-8],[8,-8],[-8,8],[8,8]]) atom(x,y,3.8,'#f4f4f4'); atom(0,0,6,'#2d2d2d'); }
   else { bond(-10,6); bond(10,6); atom(-10,6,5,'#e8473c'); atom(10,6,5,'#e8473c'); atom(0,0,6,'#3b6fe0'); }
   ctx.restore();
-  ctx.font='800 11px system-ui'; ctx.textAlign='center'; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.7)';
+  ctx.font='800 11px '+UIF+''; ctx.textAlign='center'; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.7)';
   ctx.strokeText(info.label, 0, 28); ctx.fillStyle='#fff'; ctx.fillText(info.label, 0, 28);
   ctx.restore();
 }
@@ -2968,6 +3288,43 @@ function drawLeg2(hx, hy, fx, fy, L, ink, back){
 }
 function drawHand(x, y, L, ink){ ctx.beginPath(); ctx.arc(x, y, 3.8, 0, 7); blob(L.skin, ink, 1.4); }
 function drawLookChest(L, bob){
+  const B = bob, dk = shadeC(L.body, -0.35);
+  switch(L.chest){
+    case 'tee':
+      ctx.strokeStyle = dk; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(1.5,-65+B,5,0.25,Math.PI-0.25); ctx.stroke(); return;
+    case 'suit':
+      ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.moveTo(-4,-64+B); ctx.lineTo(7,-64+B); ctx.lineTo(1.5,-50+B); ctx.fill();
+      ctx.fillStyle = L.tie || '#c8202a'; ctx.beginPath(); ctx.moveTo(0,-61+B); ctx.lineTo(3,-61+B); ctx.lineTo(4,-44+B); ctx.lineTo(1.5,-40+B); ctx.lineTo(-1,-44+B); ctx.fill();
+      ctx.strokeStyle = dk; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-5,-64+B); ctx.lineTo(-1,-46+B); ctx.moveTo(8,-64+B); ctx.lineTo(4,-46+B); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.fillRect(-9,-57+B,3,1.6); return;
+    case 'jersey': {
+      if(L.num==='10'){ ctx.fillStyle = L.stripe || '#fff'; for(const x of [-7,-1,5]) ctx.fillRect(x,-63+B,3,26); }
+      else { ctx.fillStyle = L.stripe || '#0a7a3a'; ctx.fillRect(-9,-64+B,21,2.4); }
+      ctx.fillStyle = L.num==='10' ? '#1a3a6a' : '#ffd84a'; ctx.font = `800 10px ${UIF}`; ctx.textAlign = 'center'; ctx.fillText(L.num || '', 2, -45+B);
+      return; }
+    case 'sweater':
+      ctx.fillStyle = '#f2f2f2'; ctx.beginPath(); ctx.moveTo(-4,-64+B); ctx.lineTo(1,-58+B); ctx.lineTo(7,-64+B); ctx.lineTo(7,-60+B); ctx.lineTo(1,-52+B); ctx.lineTo(-4,-60+B); ctx.fill();
+      ctx.strokeStyle = dk; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(1,-52+B); ctx.lineTo(1,-37+B); ctx.stroke();
+      ctx.fillStyle = shadeC(L.body, 0.35); for(const y of [-49,-44,-39]){ ctx.beginPath(); ctx.arc(3,y+B,1.2,0,7); ctx.fill(); } return;
+    case 'labcoat':
+      ctx.fillStyle = '#f4f6f8'; ctx.beginPath(); ctx.moveTo(-10,-64+B); ctx.lineTo(-2,-64+B); ctx.lineTo(0,-36+B); ctx.lineTo(-11,-36+B); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(4,-64+B); ctx.lineTo(12,-64+B); ctx.lineTo(13,-36+B); ctx.lineTo(3,-36+B); ctx.fill();
+      ctx.strokeStyle = '#b8c0c8'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-2,-64+B); ctx.lineTo(1,-55+B); ctx.lineTo(4,-64+B); ctx.stroke();
+      ctx.fillStyle = '#7affc0'; ctx.fillRect(6,-52+B,4,5); return;
+    case 'robe':
+      ctx.strokeStyle = L.trim; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(-8,-64+B); ctx.lineTo(7,-44+B); ctx.moveTo(9,-64+B); ctx.lineTo(2,-54+B); ctx.stroke();
+      ctx.fillStyle = shadeC(L.trim, -0.2); ctx.fillRect(-10,-42+B,22,4); return;
+    case 'ruff':
+      ctx.fillStyle = '#d8b060'; for(const y of [-56,-50,-44]){ ctx.beginPath(); ctx.arc(2,y+B,1.3,0,7); ctx.fill(); }
+      ctx.fillStyle = '#f6f2e8'; ctx.strokeStyle = '#b8b0a0'; ctx.lineWidth = 0.8;
+      for(let k=0;k<7;k++){ const a = Math.PI*(0.95 + k*0.18); ctx.beginPath(); ctx.arc(1.5+Math.cos(a)*9, -64+B+Math.sin(a)*3.5+3, 3.4, 0, 7); ctx.fill(); ctx.stroke(); }
+      return;
+    case 'stripes':
+      ctx.fillStyle = L.trim; for(const y of [-62,-56,-50,-44,-38]) ctx.fillRect(-10,y+B,22,2.6); return;
+    case 'jumpsuit':
+      ctx.fillStyle = L.trim; ctx.fillRect(-10,-64+B,3,28); ctx.fillRect(9,-64+B,3,28);
+      ctx.strokeStyle = shadeC(L.body,-0.3); ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-3,-64+B); ctx.lineTo(1,-58+B); ctx.lineTo(5,-64+B); ctx.stroke(); return;
+  }
   if(L.chest==='wrap'){            // assassin: crossed sash + belt pouch
     ctx.strokeStyle = L.trim; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-10,-63+bob); ctx.lineTo(10,-38+bob); ctx.stroke();
     ctx.strokeStyle = shadeC(L.body, 0.2); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-6,-64+bob); ctx.lineTo(3,-54+bob); ctx.lineTo(12,-64+bob); ctx.stroke();
@@ -3040,6 +3397,39 @@ function drawLookHair(L, hy, ink){
     if(!ink){ ctx.strokeStyle = shadeC(L.hair, 0.25); ctx.lineWidth = 1.2; for(const [x,y] of [[-6,hy-13],[2,hy-17],[-11,hy-6]]){ ctx.beginPath(); ctx.arc(x,y,3,0,4); ctx.stroke(); } }
     if(L.goggles){ ctx.fillStyle = ink || '#3a3a3a'; ctx.fillRect(-10,hy-9.5,25,3.5);
       if(!ink) for(const gx of [4,11]){ ctx.beginPath(); ctx.arc(gx,hy-9,4,0,7); ctx.fillStyle='#7cf0ff'; ctx.fill(); ctx.strokeStyle='#c0c8d0'; ctx.lineWidth=1.8; ctx.stroke(); ctx.fillStyle='rgba(255,255,255,0.8)'; ctx.fillRect(gx-1.8,hy-11,1.6,1.6); } }
+  } else if(L.hairStyle==='wig'){       // 17th/18th-century wig: rolls of curls to the shoulders
+    ctx.beginPath(); ctx.arc(2,hy-3,13.5,Math.PI*0.9,Math.PI*2.05); ctx.fill();
+    for(const [x,y,r] of [[-10,hy+2,6.5],[-11,hy+10,6],[-9,hy+17,5.5],[13,hy-6,4.5],[-4,hy-14,6],[6,hy-15,5.5]]){ ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); }
+    if(!ink){ ctx.strokeStyle = shadeC(L.hair,-0.2); ctx.lineWidth = 1; for(const [x,y] of [[-10,hy+2],[-11,hy+10],[-9,hy+17]]){ ctx.beginPath(); ctx.arc(x,y,3,0.5,5); ctx.stroke(); } }
+  } else if(L.hairStyle==='swoop'){     // big swept-back blond volume
+    ctx.beginPath(); ctx.moveTo(-12,hy+2); ctx.quadraticCurveTo(-16,hy-12,-2,hy-16); ctx.quadraticCurveTo(14,hy-19,18,hy-10); ctx.quadraticCurveTo(10,hy-12,4,hy-9); ctx.quadraticCurveTo(-4,hy-8,-8,hy+4); ctx.closePath(); ctx.fill();
+    if(!ink){ ctx.strokeStyle = shadeC(L.hair,-0.2); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-6,hy-12); ctx.quadraticCurveTo(6,hy-17,15,hy-11); ctx.stroke(); }
+  } else if(L.hairStyle==='wild'){      // wild white tufts in every direction
+    for(let k=0;k<11;k++){ const a = Math.PI*(0.85 + k*0.13), r = 13 + (k%2)*4; ctx.beginPath(); ctx.moveTo(2+Math.cos(a-0.12)*9, hy-2+Math.sin(a-0.12)*9); ctx.lineTo(2+Math.cos(a)*r, hy-2+Math.sin(a)*r); ctx.lineTo(2+Math.cos(a+0.14)*9, hy-2+Math.sin(a+0.14)*9); ctx.fill(); }
+    ctx.beginPath(); ctx.arc(2,hy-4,11,Math.PI*1.05,Math.PI*1.95); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-9,hy+1,5,7,0,0,7); ctx.fill();
+  } else if(L.hairStyle==='bald'){      // bald crown, a fringe around the back
+    ctx.beginPath(); ctx.ellipse(-9,hy+1,4,6.5,0.1,0,7); ctx.fill();
+    if(!ink){ ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(4,hy-9,4,2,-0.3,0,7); ctx.fill(); }
+  } else if(L.hairStyle==='cap'){       // Renaissance cap over long hair
+    ctx.beginPath(); ctx.ellipse(-8,hy+6,6,12,0.1,0,7); ctx.fill();
+    ctx.fillStyle = ink || L.capCol || '#4a2418'; ctx.beginPath(); ctx.ellipse(1,hy-9,15,7,-0.08,Math.PI,0); ctx.lineTo(15,hy-7); ctx.lineTo(-13,hy-7); ctx.fill();
+    if(!ink){ ctx.strokeStyle = OUTL; ctx.lineWidth = 1.2; ctx.stroke(); }
+  } else if(L.hairStyle==='bard'){      // high forehead, hair at the sides and back
+    ctx.beginPath(); ctx.ellipse(-8,hy+3,6.5,11,0.05,0,7); ctx.fill();
+    ctx.beginPath(); ctx.arc(1,hy-2,12.8,Math.PI*0.95,Math.PI*1.35); ctx.lineTo(-4,hy-4); ctx.fill();
+  } else if(L.hairStyle==='bowl'){      // short black hair with a fringe
+    ctx.beginPath(); ctx.arc(2,hy-2,13,Math.PI*0.98,Math.PI*2.02); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-10,hy-4); ctx.quadraticCurveTo(4,hy-15,15,hy-6); ctx.lineTo(14,hy-3); ctx.quadraticCurveTo(4,hy-9,-8,hy-1); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-8,hy,5,6.5,0,0,7); ctx.fill();
+  } else if(L.hairStyle==='topknot'){   // hair drawn up into a knot with a cloth wrap
+    ctx.beginPath(); ctx.arc(2,hy-2,12.8,Math.PI*1.0,Math.PI*1.98); ctx.fill();
+    ctx.beginPath(); ctx.arc(0,hy-15,5.5,0,7); ctx.fill();
+    ctx.fillStyle = ink || '#5a3a20'; ctx.fillRect(-4,hy-14,8,3);
+  } else if(L.hairStyle==='short'){     // short neat hair
+    ctx.beginPath(); ctx.arc(2,hy-2.5,12.8,Math.PI*1.0,Math.PI*1.98); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-7,hy-1,5.5,6.5,0,0,7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(6,hy-12,8,3.2,-0.15,0,7); ctx.fill();
   } else if(L.hairStyle==='hardhat'){   // warrior: cropped hair under a scuffed yellow hard hat
     ctx.beginPath(); ctx.ellipse(-7,hy-1,6,7,0,0,7); ctx.fill();
     ctx.fillStyle = ink || '#ffc72e'; ctx.beginPath(); ctx.arc(2,hy-5,13.5,Math.PI,0); ctx.lineTo(18,hy-5); ctx.lineTo(18,hy-2); ctx.lineTo(-12,hy-2); ctx.closePath(); ctx.fill();
@@ -3072,12 +3462,111 @@ function drawLookFace(L, hy){
     ctx.fillStyle = '#f2c79b'; ctx.beginPath(); ctx.ellipse(8,hy+6,3.5,2,0,0,7); ctx.fill();
   }
   if(L.glasses){ ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(8,hy-1,3.8,0,7); ctx.moveTo(4.2,hy-1.5); ctx.lineTo(-4,hy-3); ctx.stroke(); }
+  if(L.aviators){ ctx.fillStyle = '#1a2230'; ctx.beginPath(); ctx.moveTo(4,hy-4); ctx.lineTo(13,hy-4); ctx.quadraticCurveTo(13,hy+2,8.5,hy+2); ctx.quadraticCurveTo(4,hy+2,4,hy-4); ctx.fill();
+    ctx.fillStyle = 'rgba(120,170,255,0.5)'; ctx.fillRect(6,hy-3,3,1.2); ctx.strokeStyle = '#c8a030'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(4,hy-3.5); ctx.lineTo(-4,hy-3); ctx.stroke(); }
+  const bc = L.beardCol || L.hair;
+  if(L.stubble){ ctx.fillStyle = 'rgba(40,30,25,0.22)'; ctx.beginPath(); ctx.arc(4,hy+3,11,Math.PI*0.05,Math.PI*0.8); ctx.fill(); }
+  if(L.beard==='short' || L.beard==='full'){
+    ctx.fillStyle = bc; ctx.beginPath(); ctx.moveTo(-6,hy+1); ctx.quadraticCurveTo(-4,hy+12,4,hy+13.5); ctx.quadraticCurveTo(13,hy+13,15,hy+5); ctx.lineTo(14,hy+4); ctx.quadraticCurveTo(10,hy+L.beard==='full'?9:10,5,hy+9); ctx.quadraticCurveTo(-1,hy+8,-4,hy+1); ctx.fill();
+    if(L.beard==='full'){ ctx.fillRect(7,hy+4.5,7,1.8); }
+  } else if(L.beard==='long'){
+    ctx.fillStyle = bc; ctx.beginPath(); ctx.moveTo(-5,hy+1); ctx.quadraticCurveTo(-4,hy+20,4,hy+30); ctx.quadraticCurveTo(10,hy+20,15,hy+4); ctx.quadraticCurveTo(10,hy+8,4,hy+8); ctx.quadraticCurveTo(-1,hy+7,-5,hy+1); ctx.fill();
+    ctx.fillRect(5,hy+4,9,2.2);
+    ctx.strokeStyle = shadeC(bc.length===7 ? bc : '#e8e8e8', -0.15); ctx.lineWidth = 0.9; for(const x of [2,6,10]){ ctx.beginPath(); ctx.moveTo(x,hy+9); ctx.lineTo(x-1,hy+20); ctx.stroke(); }
+  } else if(L.beard==='goatee'){
+    ctx.fillStyle = bc; ctx.beginPath(); ctx.ellipse(10,hy+10,3,3.6,0,0,7); ctx.fill(); ctx.fillRect(6,hy+4.6,8,1.6);
+  }
+  if(L.mustache){ ctx.fillStyle = L.mustache; ctx.beginPath(); ctx.ellipse(10.5,hy+4.4,4.6,1.9,0.05,0,7); ctx.fill(); }
 }
 const MAPLE = [[0,-1],[0.18,-0.62],[0.42,-0.75],[0.36,-0.38],[0.78,-0.48],[0.62,-0.22],[0.95,0.02],[0.48,0.18],[0.55,0.42],[0.1,0.3],[0.06,0.75],[-0.06,0.75],[-0.1,0.3],[-0.55,0.42],[-0.48,0.18],[-0.95,0.02],[-0.62,-0.22],[-0.78,-0.48],[-0.36,-0.38],[-0.42,-0.75],[-0.18,-0.62]];
+// heads for the roster's props (local coords: the shaft ends at 0,0 and points along +x)
+function drawPropHead(w, glow){
+  const o = (fill, lw=1.3) => { ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = OUTL; ctx.lineWidth = lw; ctx.stroke(); };
+  switch(w){
+    case 'rocket':
+      ctx.beginPath(); ctx.moveTo(26,0); ctx.quadraticCurveTo(18,-7,4,-6); ctx.lineTo(4,6); ctx.quadraticCurveTo(18,7,26,0); o('#e8ecf0');
+      ctx.beginPath(); ctx.moveTo(6,-6); ctx.lineTo(0,-11); ctx.lineTo(2,-5); ctx.moveTo(6,6); ctx.lineTo(0,11); ctx.lineTo(2,5); o('#d8202a', 1);
+      ctx.fillStyle = '#4a8ad0'; ctx.beginPath(); ctx.arc(15,0,2.6,0,7); ctx.fill();
+      ctx.fillStyle = `rgba(255,170,60,${0.5+glow*0.5})`; ctx.beginPath(); ctx.moveTo(3,-3); ctx.lineTo(-7-glow*8,0); ctx.lineTo(3,3); ctx.fill(); return true;
+    case 'phone':
+      ctx.beginPath(); ctx.roundRect(0,-9,26,18,3); o('#2a2a30');
+      ctx.fillStyle = glow>0.5 ? '#ffb070' : '#ff8a3a'; ctx.fillRect(3,-6.5,20,13); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(5,-5,6,2); return true;
+    case 'cup':
+      ctx.beginPath(); ctx.moveTo(0,-4); ctx.lineTo(8,-4); ctx.quadraticCurveTo(10,-12,22,-11); ctx.quadraticCurveTo(26,0,22,11); ctx.quadraticCurveTo(10,12,8,4); ctx.lineTo(0,4); ctx.closePath(); o('#ffd84a');
+      ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(13,-7,2,12); return true;
+    case 'ball':
+      ctx.beginPath(); ctx.arc(10,0,10,0,7); o('#f8f8f8', 1.4);
+      ctx.fillStyle = '#1a1a1a'; ctx.beginPath(); for(let k=0;k<5;k++){ const a = k*1.2566 - 1.57; ctx.lineTo(10+Math.cos(a)*4, Math.sin(a)*4); } ctx.fill();
+      for(let k=0;k<5;k++){ const a = k*1.2566 - 1.57 + 0.63; ctx.beginPath(); ctx.arc(10+Math.cos(a)*9, Math.sin(a)*9, 2.2, 0, 7); ctx.fill(); } return true;
+    case 'abacus':
+      ctx.beginPath(); ctx.rect(0,-12,24,24); o('#8a5a2a');
+      ctx.fillStyle = '#f0e0c0'; ctx.fillRect(3,-9,18,18);
+      for(let r=0;r<4;r++){ ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(3+r*5+2,-9); ctx.lineTo(3+r*5+2,9); ctx.stroke();
+        for(let b=0;b<3;b++){ ctx.fillStyle = b ? '#c8202a' : '#2a2a2a'; ctx.beginPath(); ctx.arc(3+r*5+2, -6+b*6 + ((r+b)%2)*2, 1.8, 0, 7); ctx.fill(); } } return true;
+    case 'penguin':
+      ctx.save(); ctx.rotate(Math.PI/2);
+      ctx.beginPath(); ctx.ellipse(0,-12,9,12,0,0,7); o('#1a1a20');
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(0,-10,6,9,0,0,7); ctx.fill();
+      ctx.fillStyle = '#ffb020'; ctx.beginPath(); ctx.moveTo(-3,-17); ctx.lineTo(3,-17); ctx.lineTo(0,-13); ctx.fill();
+      ctx.fillStyle = '#d8202a'; ctx.fillRect(-7,-8,14,3);
+      ctx.fillStyle = '#000'; for(const x of [-3,3]){ ctx.beginPath(); ctx.arc(x,-20,1.3,0,7); ctx.fill(); } ctx.restore(); return true;
+    case 'gavel':
+      ctx.rotate(Math.PI/2); ctx.beginPath(); ctx.roundRect(-14,-11,28,13,4); o('#e0b040', 1.6);
+      ctx.fillStyle = '#a07818'; ctx.fillRect(-14,-6,3,4); ctx.fillRect(11,-6,3,4); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(-10,-9,20,2); return true;
+    case 'icecream':
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(14,-7); ctx.lineTo(14,7); ctx.closePath(); o('#d8a050');
+      for(const [x,y,c] of [[19,-4,'#f8e0f0'],[19,5,'#7ad0a0'],[27,0,'#fff4d8']]){ ctx.beginPath(); ctx.arc(x,y,6.5,0,7); o(c, 1); } return true;
+    case 'apple':
+      ctx.beginPath(); ctx.arc(10,-4,7.5,0,7); ctx.arc(10,4,7.5,0,7); o('#d8202a');
+      ctx.strokeStyle = '#5a3a1a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(18,0); ctx.lineTo(22,-1); ctx.stroke();
+      ctx.fillStyle = '#4cd964'; ctx.beginPath(); ctx.ellipse(21,-5,4,2,0.8,0,7); ctx.fill(); return true;
+    case 'atom':
+      ctx.save(); ctx.translate(12,0); ctx.strokeStyle = '#8ff5ff'; ctx.lineWidth = 1.6;
+      for(let k=0;k<3;k++){ ctx.beginPath(); ctx.ellipse(0,0,12,4.5,k*1.047 + G.frame*0.03,0,7); ctx.stroke(); }
+      ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(0,0,3.4,0,7); ctx.fill(); ctx.restore(); return true;
+    case 'magnifier':
+      ctx.lineWidth = 3; ctx.strokeStyle = '#c8a030'; ctx.beginPath(); ctx.arc(12,0,9,0,7); ctx.stroke();
+      ctx.fillStyle = 'rgba(180,230,255,0.45)'; ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(8,-5,3,2); return true;
+    case 'gear':
+      ctx.save(); ctx.translate(12,0); ctx.rotate(G.frame*0.04); ctx.beginPath();
+      for(let k=0;k<16;k++){ const a = k*Math.PI/8, r = k%2 ? 9 : 12.5; ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r); } ctx.closePath(); o('#b88a4a');
+      ctx.fillStyle = '#5a3a1a'; ctx.beginPath(); ctx.arc(0,0,3,0,7); ctx.fill(); ctx.restore(); return true;
+    case 'brush':
+      ctx.fillStyle = '#c8c8d0'; ctx.fillRect(0,-4,8,8);
+      ctx.beginPath(); ctx.moveTo(8,-6); ctx.quadraticCurveTo(22,-6,28,0); ctx.quadraticCurveTo(22,6,8,6); ctx.closePath(); o('#2a2a2a', 1);
+      for(const [y,c] of [[-3,'#ff5a5a'],[0,'#ffd84a'],[3,'#4a8aff']]){ ctx.fillStyle = c; ctx.beginPath(); ctx.arc(26 + Math.abs(y)*-0.5, y, 2.2, 0, 7); ctx.fill(); } return true;
+    case 'flask':
+      ctx.beginPath(); ctx.moveTo(0,-3); ctx.lineTo(8,-3); ctx.lineTo(20,-11); ctx.quadraticCurveTo(26,0,20,11); ctx.lineTo(8,3); ctx.lineTo(0,3); ctx.closePath(); o('rgba(230,245,255,0.85)');
+      ctx.fillStyle = `rgba(122,255,192,${0.6+glow*0.4})`; ctx.beginPath(); ctx.moveTo(14,-7); ctx.quadraticCurveTo(24,0,14,7); ctx.lineTo(19,9); ctx.quadraticCurveTo(25,0,19,-9); ctx.fill();
+      ctx.fillStyle = `rgba(122,255,192,${0.25*glow})`; ctx.beginPath(); ctx.arc(18,0,14,0,7); ctx.fill(); return true;
+    case 'coil':
+      ctx.fillStyle = '#6a7480'; ctx.fillRect(0,-5,16,10);
+      ctx.strokeStyle = '#d88a3a'; ctx.lineWidth = 1.6; for(let x=1;x<16;x+=3){ ctx.beginPath(); ctx.moveTo(x,-5); ctx.lineTo(x+2,5); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(21,0,6.5,0,7); o('#c0c8d0');
+      ctx.strokeStyle = '#9ff0ff'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(26,-2); ctx.lineTo(31,-7+Math.random()*4); ctx.lineTo(35,-3); ctx.moveTo(26,2); ctx.lineTo(32,6-Math.random()*4); ctx.stroke(); return true;
+    case 'note':
+      ctx.save(); ctx.rotate(Math.PI/2); ctx.fillStyle = '#ff8ab0'; ctx.strokeStyle = OUTL; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(-4,-6,5.5,4,-0.4,0,7); ctx.fill(); ctx.stroke(); ctx.fillRect(0.5,-24,2.4,18);
+      ctx.beginPath(); ctx.moveTo(2.9,-24); ctx.quadraticCurveTo(10,-20,8,-13); ctx.lineWidth = 2.4; ctx.strokeStyle = '#ff8ab0'; ctx.stroke(); ctx.restore(); return true;
+    case 'quill':
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(14,-12,32,-4); ctx.quadraticCurveTo(18,2,0,0); o('#f6f2e8', 1);
+      ctx.strokeStyle = '#b8b0a0'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(16,-5,31,-4); ctx.stroke(); return true;
+    case 'nunchaku': {
+      const sw = Math.sin(G.frame*0.3)*0.9;
+      ctx.strokeStyle = '#9aa3ad'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(6,sw*3); ctx.stroke();
+      ctx.save(); ctx.translate(6, sw*3); ctx.rotate(sw); ctx.beginPath(); ctx.roundRect(0,-2.5,22,5,2); o('#3a2a1a'); ctx.restore(); return true; }
+    case 'scroll':
+      ctx.beginPath(); ctx.roundRect(2,-12,20,24,3); o('#e8d8a8');
+      ctx.fillStyle = '#7a5a2a'; ctx.fillRect(0,-13,24,3); ctx.fillRect(0,10,24,3);
+      ctx.fillStyle = '#3a2a1a'; for(let k=0;k<3;k++) ctx.fillRect(6+k*5,-7,1.4,14); return true;
+  }
+  return false;
+}
 function drawWeaponHead(L, ex, ey, ang, glow){
   ctx.fillStyle = `rgba(140,255,170,${glow*0.8})`; ctx.beginPath(); ctx.arc(ex,ey,8+glow*9,0,7); ctx.fill();
   ctx.save(); ctx.translate(ex, ey); ctx.rotate(ang);
-  if(L.weapon==='hammer'){          // a scrap compactor block as the hammer head
+  if(drawPropHead(L.weapon, glow)){}
+  else if(L.weapon==='hammer'){          // a scrap compactor block as the hammer head
     ctx.rotate(Math.PI/2);
     const g = ctx.createLinearGradient(-16,-12,16,12); g.addColorStop(0,'#c9d1d9'); g.addColorStop(1,'#6a747e');
     ctx.fillStyle = g; ctx.strokeStyle = OUTL; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.roundRect(-17,-13,34,22,4); ctx.fill(); ctx.stroke();
@@ -3105,10 +3594,9 @@ function drawWeaponHead(L, ex, ey, ang, glow){
     ctx.fillStyle = '#bbb'; for(const wx of [-12,12]){ ctx.beginPath(); ctx.arc(wx,4,2,0,7); ctx.fill(); }
     ctx.fillStyle = '#fff6c0'; ctx.fillRect(18,-6,3,3);
     ctx.fillStyle = '#ffe14a'; ctx.beginPath(); ctx.moveTo(1,-7); ctx.lineTo(-3,-1); ctx.lineTo(0,-1); ctx.lineTo(-2,4); ctx.lineTo(4,-3); ctx.lineTo(1,-3); ctx.fill();
-  } else if(L.weapon==='sign'){      // a school-strike placard
-    ctx.fillStyle = '#f5efe0'; ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.rect(-4,-17,28,34); ctx.fill(); ctx.stroke();
-    ctx.rotate(Math.PI/2); ctx.fillStyle = '#1b1b1b'; ctx.textAlign = 'center'; ctx.font = '900 7px system-ui';
-    ctx.fillText('SCHOOL', 0, -15); ctx.fillText('STRIKE', 0, -7); ctx.fillStyle = '#2f9e4f'; ctx.fillText('CLIMATE', 0, 1);
+  } else if(L.weapon==='sign'){      // a cardboard placard with a painted leaf
+    ctx.fillStyle = '#e8d8b0'; ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.rect(-4,-17,28,34); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#2f9e4f'; ctx.beginPath(); ctx.ellipse(10,0,9,5,0.6,0,7); ctx.fill(); ctx.strokeStyle = '#1a6a30'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(3,6); ctx.lineTo(16,-5); ctx.stroke();
   } else if(L.weapon==='maple'){     // a maple-leaf staff
     ctx.translate(9,0); ctx.rotate(Math.PI/2); ctx.scale(15,15);
     ctx.fillStyle = '#d52b1e'; ctx.beginPath(); MAPLE.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y)); ctx.closePath(); ctx.fill();
@@ -3136,7 +3624,7 @@ function drawPortrait(cls, x, y, sc){
   ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); drawPlayer(fake); ctx.restore();
 }
 function drawPlayer(p, ghost){
-  const LK0 = LOOKS[p.cls], L = LK0 || rangerLook(p);
+  const LK0 = CLASSES[p.cls] ? CLASSES[p.cls].look : null, L = LK0 || rangerLook(p);
   const st = ghost ? 'ghost' : p.state;
   if(!ghost && !LK0) drawScarf(p);
   ctx.save();
@@ -3224,7 +3712,7 @@ function drawPlayer(p, ghost){
   // weapon + front arm
   if(st!=='down'){
     let ang = ghost ? 0.25 : staffAngle(p); if(!Number.isFinite(ang)) ang = 0.1;
-    const hx = 7, hyy = -48+bob, Ln = L.weapon==='blade' ? 30 : 64;
+    const hx = 7, hyy = -48+bob, Ln = L.weapon==='blade' || L.weapon==='nunchaku' ? 30 : 64;
     if(!ghost && p.state==='atk' && p.t>=p.atk.a0-1 && p.t<=Math.min(p.atk.a1,p.atk.a0+8)+3){
       const S = ARCS[p.atk.arc], a0 = S[0], anti = S[1] < S[0], La = 64;
       const alpha = p.t<=p.atk.a1 ? 0.75 : 0.3, sc = classOf(p).col || '#96ffbe';
@@ -3304,7 +3792,7 @@ function drawEnemy(e){
   }
   if(e.elite && !e.dead){
     ctx.fillStyle = `rgba(255,90,210,${0.24+0.1*Math.sin(t*0.15)})`; ctx.beginPath(); ctx.ellipse(e.x, e.y, T.w*0.9, 12, 0, 0, 7); ctx.fill();
-    ctx.font='900 15px system-ui'; ctx.textAlign='center'; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.6)'; ctx.strokeText('★ ELITE', e.x, e.y-e.z-T.h-10); ctx.fillStyle='#ff9df0'; ctx.fillText('★ ELITE', e.x, e.y-e.z-T.h-10);
+    ctx.font='900 15px '+UIF+''; ctx.textAlign='center'; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.6)'; ctx.strokeText('★ ELITE', e.x, e.y-e.z-T.h-10); ctx.fillStyle='#ff9df0'; ctx.fillText('★ ELITE', e.x, e.y-e.z-T.h-10);
   }
   ctx.save();
   const hop = e.walking && e.state==='move' && !e.dead && !T.fly ? -Math.abs(Math.sin(t*0.25))*3 : 0;
@@ -3413,9 +3901,9 @@ function drawEnemy(e){
   }
   if(wind && !e.dead){
     const s = e.T.boss ? 34 : 24;
-    ctx.fillStyle = (e.t>>2)%2 ? '#ff3b3b' : '#ffe04a'; ctx.font = `900 ${s}px system-ui`; ctx.textAlign='center';
+    ctx.fillStyle = (e.t>>2)%2 ? '#ff3b3b' : '#ffe04a'; ctx.font = `900 ${s}px ${UIF}`; ctx.textAlign='center';
     ctx.fillText('!', e.x, e.y-e.z-e.T.h-14);
-    if(e.T.boss){ ctx.font='700 13px system-ui'; ctx.fillText({slam:'JUMP!', quake:'JUMP!', rain:'MOVE!', spew:'DODGE!', charge:'LEAVE THE LANE!', summon:'BACKUP!'}[e.move] || 'DODGE!', e.x, e.y-e.z-e.T.h-46); }
+    if(e.T.boss){ ctx.font='700 13px '+UIF+''; ctx.fillText({slam:'JUMP!', quake:'JUMP!', rain:'MOVE!', spew:'DODGE!', charge:'LEAVE THE LANE!', summon:'BACKUP!'}[e.move] || 'DODGE!', e.x, e.y-e.z-e.T.h-46); }
   }
   if(!e.T.boss && !e.dead){
     const by = e.y-e.z-e.T.h-10;
@@ -3495,7 +3983,7 @@ function drawTexts(){
   ctx.textAlign='center';
   for(const t of G.texts){
     const a = Math.min(1, t.life/(t.max*0.4)), pop = 1 + Math.max(0,(t.life-(t.max-6)))/6*0.4;
-    ctx.globalAlpha = a; ctx.font = `900 ${t.size*pop|0}px system-ui`;
+    ctx.globalAlpha = a; ctx.font = `900 ${t.size*pop|0}px ${UIF}`;
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(t.str, t.x, t.y);
     ctx.fillStyle = t.color; ctx.fillText(t.str, t.x, t.y);
   }
@@ -3525,7 +4013,7 @@ function bar(x,y,w,h,f,c1,c2,label){
     ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.roundRect(x+1,y+1,Math.max(0,fw-2),h*0.42,[r,r,1,1]); ctx.fill();   // gloss
     if(f < 1 && h >= 8){ ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(x+fw-1.5, y+1, 1.5, h-2); }
   }
-  if(label){ ctx.font='800 11px system-ui'; ctx.textAlign='left'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineJoin='round'; ctx.strokeText(label, x+6, y+h-2.5); ctx.fillStyle='#fff'; ctx.fillText(label, x+6, y+h-2.5); ctx.lineJoin='miter'; }
+  if(label){ ctx.font='800 11px '+UIF+''; ctx.textAlign='left'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineJoin='round'; ctx.strokeText(label, x+6, y+h-2.5); ctx.fillStyle='#fff'; ctx.fillText(label, x+6, y+h-2.5); ctx.lineJoin='miter'; }
 }
 function skillBar(p){
   const C = classOf(p);
@@ -3559,9 +4047,9 @@ function drawSkillRow(p, x0, y, s, gap, big){
     ctx.textAlign='center'; ctx.fillStyle = ready ? '#fff' : 'rgba(255,255,255,0.45)';
     const k = keys[i];
     if(big){
-      ctx.font='900 16px system-ui'; ctx.fillText(k, x+s/2, y+19);
-      ctx.font='600 9.5px system-ui'; ctx.fillStyle = ready ? '#cfe' : 'rgba(200,230,220,0.45)'; ctx.fillText(b[1], x+s/2, y+s-5);
-    } else { ctx.font = `900 ${k.length>1?10:13}px system-ui`; ctx.fillText(k, x+s/2, y+s/2+5); }
+      ctx.font='900 16px '+UIF+''; ctx.fillText(k, x+s/2, y+19);
+      ctx.font='600 9.5px '+UIF+''; ctx.fillStyle = ready ? '#cfe' : 'rgba(200,230,220,0.45)'; ctx.fillText(b[1], x+s/2, y+s-5);
+    } else { ctx.font = `900 ${k.length>1?10:13}px ${UIF}`; ctx.fillText(k, x+s/2, y+s/2+5); }
   });
 }
 function isMe(p){
@@ -3583,10 +4071,10 @@ function drawPanel(p, x, y){
     ctx.fillStyle = gl; ctx.beginPath(); ctx.roundRect(x-6,y-4,222,80,10); ctx.fill();
     ctx.strokeStyle = me ? hexA(p.col.tag, 0.7) : 'rgba(255,255,255,0.10)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x-5.5,y-3.5,221,79,10); ctx.stroke();
     ctx.fillStyle = p.col.tag; ctx.beginPath(); ctx.roundRect(x-6, y+4, 3.5, 64, 2); ctx.fill(); }
-  ctx.font='900 13px system-ui'; ctx.textAlign='left'; ctx.fillStyle=p.col.tag; ctx.fillText(`P${p.idx+1}${me?' · YOU':''}`, x, y+10);
+  ctx.font='900 13px '+UIF+''; ctx.textAlign='left'; ctx.fillStyle=p.col.tag; ctx.fillText(`P${p.idx+1}${me?' · YOU':''}`, x, y+10);
   const pw = ctx.measureText(`P${p.idx+1}${me?' · YOU':''}`).width;
-  ctx.font='900 10px system-ui'; ctx.fillStyle=C.col; ctx.fillText(C.role, x+pw+8, y+10);
-  ctx.font='600 10px system-ui'; ctx.fillStyle='rgba(255,255,255,0.6)'; ctx.textAlign='right'; ctx.fillText(`E ${Math.floor(p.meter)}`, x+210, y+10);
+  ctx.font='900 11px '+UIF+''; ctx.fillStyle=C.col; ctx.fillText(shortName(p.cls), x+pw+8, y+10);
+  ctx.font='600 10px '+UIF+''; ctx.fillStyle='rgba(255,255,255,0.6)'; ctx.textAlign='right'; ctx.fillText(`E ${Math.floor(p.meter)}`, x+210, y+10);
   if(p.hp<=0 && G.pvp) bar(x, y+16, 210, 12, 0, '#ff4a3a', '#ffb03a', 'K.O.');
   else if(p.hp<=0) bar(x, y+16, 210, 12, p.out ? 0 : p.revive/REV_NEED, '#7dff9b', '#e0ff6a', p.out ? 'OUT — back after this wave' : `DOWN — revive within ${bleedLeft(p)}s`);
   else bar(x, y+16, 210, 12, p.hp/p.maxHp, '#ff4a3a', '#ffb03a', `HP ${Math.ceil(p.hp)}${p.barrier>0?' +'+Math.ceil(p.barrier):''}`);
@@ -3597,17 +4085,18 @@ function bleedLeft(p){ return NET.role==='guest' ? Math.max(0, p.bleedS|0) : Mat
 function drawPvpHud(){
   const V = G.pvp;
   G.players.forEach((p,i) => drawPanel(p, i%2===0 ? 20 : W-230, 12 + Math.floor(i/2)*84));
-  const secs = Math.max(0, Math.ceil(V.time/60)), hot = secs<=10 && !V.wait && V.st==='fight';
+  const secs = Math.max(0, Math.ceil(V.time/60)), hot = V.time>=0 && secs<=10 && !V.wait && V.st==='fight';
   panel(W/2-70, 8, 140, 72);
-  txt(V.wait ? '--' : String(secs), W/2, 50, 36, 900, hot ? ((G.frame>>3)%2 ? '#ff6a4a' : '#fff') : '#fff', 'center');
-  txt(`ROUND ${V.round} · BEST OF ${V.need*2-1}`, W/2, 70, 10, 800, UI.mute, 'center');
-  const sides = V.teams ? [0,1] : G.players.map(p => p.idx);
-  sides.forEach((sd,k) => {
-    const x = W/2 - (sides.length-1)*46 + k*92, y = 98;
-    txt(V.teams ? (sd ? 'BLUE' : 'GREEN') : `P${sd+1}`, x, y, 11, 900, PCOL[sd].tag, 'center');
-    for(let j=0;j<V.need;j++){ ctx.fillStyle = j < (V.score[sd]|0) ? PCOL[sd].tag : 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(x - (V.need-1)*7 + j*14, y+11, 5, 0, 7); ctx.fill(); }
+  txt(V.wait ? '--' : V.time<0 ? '∞' : String(secs), W/2, 50, 36, 900, hot ? ((G.frame>>3)%2 ? '#ff6a4a' : '#fff') : '#fff', 'center');
+  txt(`ROUND ${V.round}${V.need>1 ? ` · LINEUPS OF ${V.need}` : ''}`, W/2, 70, 10, 800, UI.mute, 'center');
+  G.players.forEach((p,k) => {   // each player's lineup: lit = still standing
+    const n = G.players.length, ln = lineOf(p), x = W/2 - (n-1)*50 + k*100, y = 98, li = p.li|0;
+    txt(V.teams ? `P${p.idx+1} ${p.idx%2 ? 'BLUE' : 'GREEN'}` : `P${p.idx+1}`, x, y, 11, 900, V.teams ? PCOL[p.idx%2].tag : p.col.tag, 'center');
+    ln.forEach((c,j) => { const dead = p.elim || j < li || (j===li && p.hp<=0), cx = x - (ln.length-1)*8 + j*16;
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.arc(cx, y+12, 6.5, 0, 7); ctx.fill();
+      ctx.fillStyle = dead ? 'rgba(255,255,255,0.15)' : CLASSES[c].col; ctx.beginPath(); ctx.arc(cx, y+12, j===li && !dead ? 6 : 4.5, 0, 7); ctx.fill(); });
   });
-  ctx.font='600 11px system-ui'; ctx.textAlign='right'; ctx.fillStyle='rgba(255,255,255,0.55)';
+  ctx.font='600 11px '+UIF+''; ctx.textAlign='right'; ctx.fillStyle='rgba(255,255,255,0.55)';
   if(NET.role) ctx.fillText(`Room ${NET.code} · Esc ${NET.role==='host' ? 'menu' : 'leaves'}`, W-12, H-8);
   drawBanner();
 }
@@ -3615,32 +4104,32 @@ function drawHUD(){
   if(G.pvp){ drawPvpHud(); return; }
   const multi = G.players.length>1 || !!NET.role;
   const aq = G.aq/100;
-  ctx.textAlign='center'; ctx.font='800 12px system-ui'; ctx.fillStyle='#fff';
+  ctx.textAlign='center'; ctx.font='800 12px '+UIF+''; ctx.fillStyle='#fff';
   ctx.fillText(`CITY AIR QUALITY  ${Math.round(G.aq)}%`, W/2, 22);
   bar(W/2-150, 28, 300, 12, aq, '#8a6d3b', mixC([138,109,59],[60,230,120],aq), '');
-  ctx.font='600 11px system-ui'; ctx.fillStyle='rgba(255,255,255,0.85)';
+  ctx.font='600 11px '+UIF+''; ctx.fillStyle='rgba(255,255,255,0.85)';
   ctx.fillText(`${G.saplings.length} trees planted · ${G.co2.toFixed(1)} t CO₂ scrubbed`, W/2, 56);
   const c = G.captured;
   if(!multi){
     const p = G.players[0];
-    ctx.font='900 14px system-ui'; ctx.textAlign='left'; ctx.fillStyle='#fff'; ctx.fillText('ECO RANGER', 20, 26);
+    ctx.font='900 14px '+UIF+''; ctx.textAlign='left'; ctx.fillStyle='#fff'; ctx.fillText('ECO RANGER', 20, 26);
     bar(20, 33, 230, 16, p.hp/p.maxHp, '#ff4a3a', '#ffb03a', `HP ${Math.ceil(p.hp)}`);
     const tier = Math.min(5, Math.floor(p.meter/ultCost(1, p))), ul = (KEYLAB[p.keys]||KEYLAB.solo)[6], m = Math.floor(p.meter);
     meterBar(p, 20, 56, 230, 11);
-    ctx.font='700 11px system-ui'; ctx.textAlign='left'; ctx.fillStyle = tier ? (G.frame>>3)%2 ? '#fff' : '#e0ff6a' : '#bfe';
+    ctx.font='700 11px '+UIF+''; ctx.textAlign='left'; ctx.fillStyle = tier ? (G.frame>>3)%2 ? '#fff' : '#e0ff6a' : '#bfe';
     ctx.fillText(tier>=2 ? `ENERGY ${m}/500 — ${ul}: ${tier}× COMBO ULT (type the keys)` : tier ? `ENERGY ${m}/500 — ${ul}: SOLAR FLARE · 200+ = COMBO` : `GREEN ENERGY ${m}/500`, 22, 82);
     drawSkillRow(p, 20, 90, 38, 5, true);
-    ctx.textAlign='left'; ctx.font='600 11px system-ui'; ctx.fillStyle='rgba(255,255,255,0.85)';
+    ctx.textAlign='left'; ctx.font='600 11px '+UIF+''; ctx.fillStyle='rgba(255,255,255,0.85)';
     ctx.fillText(`Captured  CO₂ ${c.CO2} · CH₄ ${c.CH4} · NO₂ ${c.NO2}    Escaped ${G.escaped}`, 20, 146);
     if(G.perks.length){ ctx.fillStyle='#ffe9a8'; ctx.fillText('Upgrades: ' + G.perks.map(id => PERKS.find(q=>q.id===id).name).join(' · '), 20, 162); }
-    ctx.textAlign='right'; ctx.font='900 20px system-ui'; ctx.fillStyle='#fff'; ctx.fillText(G.score.toLocaleString(), W-20, 30);
-    ctx.font='700 12px system-ui'; ctx.fillStyle='#cfe'; ctx.fillText(`${G.level>=0 ? 'LEVEL '+(G.level+1)+' · ' : ''}WAVE ${Math.max(1,G.wave+1)}/${waveTotal()} · ${waveName(G.wave)}`, W-20, 48);
-    ctx.font='900 11px system-ui'; ctx.fillStyle=dif().col; ctx.fillText(dif().id, W-20, 64);
+    ctx.textAlign='right'; ctx.font='900 20px '+UIF+''; ctx.fillStyle='#fff'; ctx.fillText(G.score.toLocaleString(), W-20, 30);
+    ctx.font='700 12px '+UIF+''; ctx.fillStyle='#cfe'; ctx.fillText(`${G.level>=0 ? 'LEVEL '+(G.level+1)+' · ' : ''}WAVE ${Math.max(1,G.wave+1)}/${waveTotal()} · ${waveName(G.wave)}`, W-20, 48);
+    ctx.font='900 11px '+UIF+''; ctx.fillStyle=dif().col; ctx.fillText(dif().id, W-20, 64);
   } else {
     G.players.forEach((p,i) => drawPanel(p, i%2===0 ? 20 : W-230, 12 + Math.floor(i/2)*84));
-    ctx.textAlign='center'; ctx.font='900 15px system-ui'; ctx.fillStyle='#fff';
+    ctx.textAlign='center'; ctx.font='900 15px '+UIF+''; ctx.fillStyle='#fff';
     ctx.fillText(`${G.score.toLocaleString()}   ·   ${dif().id}   ·   ${G.level>=0 ? 'LEVEL '+(G.level+1)+' · ' : ''}WAVE ${Math.max(1,G.wave+1)}/${waveTotal()} ${waveName(G.wave)}`, W/2, 76);
-    ctx.font='600 11px system-ui'; ctx.fillStyle='rgba(255,255,255,0.85)';
+    ctx.font='600 11px '+UIF+''; ctx.fillStyle='rgba(255,255,255,0.85)';
     ctx.fillText(`Captured CO₂ ${c.CO2} · CH₄ ${c.CH4} · NO₂ ${c.NO2} · Escaped ${G.escaped}`, W/2, 92);
     if(G.perks.length){ ctx.textAlign='left'; ctx.fillStyle='#ffe9a8'; ctx.fillText('Team upgrades: ' + G.perks.map(id => PERKS.find(q=>q.id===id).name).join(' · '), 12, H-8); }
     if(NET.role==='guest'){ ctx.textAlign='right'; ctx.fillStyle='rgba(255,255,255,0.55)'; ctx.fillText(`Room ${NET.code} · Esc leaves`, W-12, H-8); }
@@ -3649,17 +4138,17 @@ function drawHUD(){
   if(G.combo>=2){
     const r = rankOf(G.combo), s = 1 + G.comboPop*0.04, cy = !multi ? 150 : nP()>2 ? 250 : 160;
     ctx.save(); ctx.translate(W-80, cy); ctx.scale(s,s);
-    ctx.textAlign='center'; ctx.font='900 54px system-ui'; ctx.lineWidth=6; ctx.strokeStyle='rgba(0,0,0,0.7)';
+    ctx.textAlign='center'; ctx.font='900 54px '+UIF+''; ctx.lineWidth=6; ctx.strokeStyle='rgba(0,0,0,0.7)';
     ctx.strokeText(G.combo, 0, 0); ctx.fillStyle='#fff'; ctx.fillText(G.combo, 0, 0);
-    ctx.font='900 15px system-ui'; ctx.strokeText(multi?'TEAM HITS':'HITS',0,20); ctx.fillStyle='#ffd84a'; ctx.fillText(multi?'TEAM HITS':'HITS',0,20);
-    ctx.font='900 40px system-ui'; ctx.strokeText(r[1], -70, -4); ctx.fillStyle=r[2]; ctx.fillText(r[1], -70, -4);
+    ctx.font='900 15px '+UIF+''; ctx.strokeText(multi?'TEAM HITS':'HITS',0,20); ctx.fillStyle='#ffd84a'; ctx.fillText(multi?'TEAM HITS':'HITS',0,20);
+    ctx.font='900 40px '+UIF+''; ctx.strokeText(r[1], -70, -4); ctx.fillStyle=r[2]; ctx.fillText(r[1], -70, -4);
     ctx.restore();
     ctx.fillStyle='rgba(255,255,255,0.6)'; ctx.fillRect(W-130, cy+28, 100*(G.comboT/120), 3);
   }
   const b = G.boss;
   if(b && !b.remove){
     const by = multi ? 112 : 80;
-    ctx.textAlign='center'; ctx.font='900 13px system-ui'; ctx.fillStyle='#ffcf9a'; ctx.fillText(b.mini ? (MINI_NAME[b.type]||'MINI-BOSS').toUpperCase() + ' · MINI-BOSS' : waveName(G.wave).includes('Mega') ? 'MEGA GOLEM' : 'LANDFILL GOLEM', W/2, by);
+    ctx.textAlign='center'; ctx.font='900 13px '+UIF+''; ctx.fillStyle='#ffcf9a'; ctx.fillText(b.mini ? (MINI_NAME[b.type]||'MINI-BOSS').toUpperCase() + ' · MINI-BOSS' : waveName(G.wave).includes('Mega') ? 'MEGA GOLEM' : 'LANDFILL GOLEM', W/2, by);
     bar(W/2-200, by+6, 400, 12, Math.max(0,b.hp/b.maxHp), '#8b2c1d', '#ff7a3a', '');
     if(poiseMax(b) && b.stagger<=0 && !b.dead) bar(W/2-200, by+23, 400, 4, clamp(b.poise/poiseMax(b), 0, 1), '#888', '#ddd', '');
   }
@@ -3670,9 +4159,9 @@ function drawBanner(){
     const k = G.banner, a = clamp(Math.min(k/20, (G.bannerMax-k+1)/10), 0, 1), tall = !!G.bannerFact;
     ctx.globalAlpha = a;
     ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(0, H/2-62, W, tall?132:100);
-    ctx.textAlign='center'; ctx.font='900 52px system-ui'; ctx.fillStyle = G.bannerText==='BOSS'?'#ff6a4a':'#fff';
-    ctx.fillText(G.bannerText, W/2, H/2); ctx.font='700 18px system-ui'; ctx.fillStyle='#bfffd0'; ctx.fillText(G.bannerSub, W/2, H/2+28);
-    if(tall){ ctx.font='600 15px system-ui'; ctx.fillStyle='#ffe9a8'; ctx.fillText(G.bannerFact, W/2, H/2+58); }
+    ctx.textAlign='center'; ctx.font='900 52px '+UIF+''; ctx.fillStyle = G.bannerText==='BOSS'?'#ff6a4a':'#fff';
+    ctx.fillText(G.bannerText, W/2, H/2); ctx.font='700 18px '+UIF+''; ctx.fillStyle='#bfffd0'; ctx.fillText(G.bannerSub, W/2, H/2+28);
+    if(tall){ ctx.font='600 15px '+UIF+''; ctx.fillStyle='#ffe9a8'; ctx.fillText(G.bannerFact, W/2, H/2+58); }
     ctx.globalAlpha = 1;
   }
 }
@@ -3680,7 +4169,7 @@ function drawBanner(){
 /* ---------------- MENU UI KIT ---------------- */
 const UI = {panel:'rgba(9,20,14,0.86)', line:'rgba(141,255,176,0.20)', text:'#e8f5ec', mute:'#9cbcaa', green:'#8dffb0', gold:'#ffd84a', warn:'#ffb36b'};
 function txt(s, x, y, size=13, weight=600, color=UI.text, align='left'){
-  ctx.font = `${weight} ${size}px system-ui`; ctx.textAlign = align; ctx.fillStyle = color; ctx.fillText(s, x, y);
+  ctx.font = `${weight} ${size}px ${UIF}`; ctx.textAlign = align; ctx.fillStyle = color; ctx.fillText(s, x, y);
 }
 function panel(x, y, w, h, accent){
   ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.roundRect(x+2, y+6, w, h, 15); ctx.fill();      // soft drop shadow, no blur
@@ -3697,14 +4186,14 @@ function dim(a=0.62){
   const v = ctx.createRadialGradient(W/2, H/2, H*0.35, W/2, H/2, W*0.75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.45)');
   ctx.fillStyle = v; ctx.fillRect(0,0,W,H);
 }
-function capW(t){ ctx.font = '800 12px system-ui'; return Math.max(24, ctx.measureText(t).width + 14); }
+function capW(t){ ctx.font = '800 12px '+UIF+''; return Math.max(24, ctx.measureText(t).width + 14); }
 function keycap(t, x, y){   // x,y = top-left; returns width
   const w = capW(t), h = 22;
   ctx.fillStyle = '#4f5f57'; ctx.beginPath(); ctx.roundRect(x, y+3, w, h, 6); ctx.fill();
   const g = ctx.createLinearGradient(0, y, 0, y+h); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#d6e4dc');
   ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x, y, w, h, 6); ctx.fill();
   ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x+0.5, y+0.5, w-1, h-1, 6); ctx.stroke();
-  ctx.fillStyle = '#16241c'; ctx.font = '800 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(t, x+w/2, y+15.5);
+  ctx.fillStyle = '#16241c'; ctx.font = '800 12px '+UIF+''; ctx.textAlign = 'center'; ctx.fillText(t, x+w/2, y+15.5);
   return w;
 }
 function capsW(list){ return list.reduce((s,t) => s + capW(t), 0) + (list.length-1)*4; }
@@ -3715,12 +4204,12 @@ function caps(list, x, y, align='left'){
 }
 // bottom hint bar: [[keys...], 'label'], centred
 function hints(items, y=508){
-  ctx.font = '700 13px system-ui';
+  ctx.font = '700 13px '+UIF+'';
   const parts = items.map(([k,l]) => capsW(k) + 6 + ctx.measureText(l).width);
   let x = W/2 - (parts.reduce((a,b)=>a+b,0) + (items.length-1)*26)/2;
   items.forEach(([k,l], i) => {
     const x0 = x, act = {Enter:'start', Esc:'esc', Backspace:'back', M:'mode'}[k[0]];
-    x = caps(k, x, y-16) + 2; txt(l, x, y, 13, 700, UI.text); ctx.font = '700 13px system-ui'; x += ctx.measureText(l).width;
+    x = caps(k, x, y-16) + 2; txt(l, x, y, 13, 700, UI.text); ctx.font = '700 13px '+UIF+''; x += ctx.measureText(l).width;
     if(act && hot(x0-4, y-20, x-x0+8, 28, () => menuPress(act))){ ctx.fillStyle = 'rgba(141,255,176,0.9)'; ctx.fillRect(x0, y+6, x-x0, 2); }
     x += 26;
   });
@@ -3734,7 +4223,7 @@ function drawLogo(y, size=48){
     c = LOGOC[k] = document.createElement('canvas');
     const cw = Math.ceil(W*RS), ch = Math.ceil(size*2.4*RS); c.width = cw; c.height = ch;
     const g2 = c.getContext('2d'); g2.setTransform(RS,0,0,RS,0,0);
-    g2.textAlign='center'; g2.font=`900 italic ${size}px system-ui`; g2.lineJoin='round';
+    g2.textAlign='center'; g2.font=`900 italic ${size}px ${UIF}`; g2.lineJoin='round';
     const line = (t, yy, c1, c2, glow) => {
       g2.save(); g2.shadowColor = glow; g2.shadowBlur = 24; g2.lineWidth = size/5; g2.strokeStyle = '#120806'; g2.strokeText(t, W/2, yy+3); g2.restore();
       g2.lineWidth = size/5; g2.strokeStyle = '#120806'; g2.strokeText(t, W/2, yy);
@@ -3818,7 +4307,7 @@ function drawTitle(){
   // menu (left)
   const mx = 40, my = 156;
   MENU.forEach((m,i) => {
-    const sel = i===G.menuSel, y = my + i*40, off = (i===3 || i===4) && !ROOM;
+    const sel = i===G.menuSel, y = my + i*40, off = (i===1 || i===2) && !ROOM;
     if(hot(mx, y, 330, 36, () => menuPress('pick'+(i+1))) && MOUSE.moved) G.menuSel = i;
     const slide = sel ? Math.min(10, (G.frame - (G.selT||0))*2) : 0;
     if(sel && G.selI !== i){ G.selI = i; G.selT = G.frame; }
@@ -3837,53 +4326,36 @@ function drawTitle(){
   if(sel===0){
     txt('CONTROLS', ix, py+28, 12, 900, UI.green);
     drawSoloTable(ix, py+42, pw-48, true);
-  } else if(sel===1){
-    txt('TWO PLAYERS · ONE KEYBOARD', ix, py+28, 12, 900, UI.green);
-    drawCoopTable(ix, py+40, pw-48);
-  } else if(sel===5){
+  } else if(sel===3){
     txt('HEROES', ix, py+28, 12, 900, UI.green);
-    HERO_ORDER.forEach((id, k) => {
-      const C = CLASSES[id], cx = ix + 34 + k*68, cy = py + 186;
-      const g = ctx.createRadialGradient(cx, cy-50, 4, cx, cy-50, 46); g.addColorStop(0, hexA(C.col, 0.3)); g.addColorStop(1, hexA(C.col, 0));
-      ctx.fillStyle = g; ctx.fillRect(cx-40, cy-110, 80, 120);
-      drawPortrait(id, cx-4, cy, 0.62);
-      fitTxt(C.name.split(' ')[0], cx, cy+22, 64, 11, 900, '#fff', 'center');
-      txt(C.role, cx, cy+36, 8, 800, C.col, 'center');
-    });
-    txt('7 original characters · stats, story, every skill explained', ix, py+ph-22, 13, 700, UI.text);
-  } else if(sel===6){
+    CLASS_ORDER.forEach((id, k) => { const x = ix + (k%12)*40, y = py + 44 + Math.floor(k/12)*46; drawHead(id, x, y, 38);
+      ctx.strokeStyle = hexA(CLASSES[id].col, 0.6); ctx.lineWidth = 1; ctx.strokeRect(x+0.5, y+0.5, 37, 37); });
+    txt('Scientists, artists, athletes, founders and leaders.', ix, py+170, 14, 700, '#fff');
+    txt('Each one has a passive, four skills and an ultimate of their own.', ix, py+192, 13, 600, UI.text);
+    txt('Online PvP: pick a lineup of 1, 3 or 5 · survivors keep their HP.', ix, py+ph-22, 13, 700, UI.gold);
+  } else if(sel===4){
     txt('SETTINGS', ix, py+28, 12, 900, UI.green);
     settingRows().forEach((r, k) => { const yy = py + 70 + k*38; txt(r[0], ix, yy, 15, 700, UI.mute); txt(r[1](), ix+pw-48, yy, 15, 900, '#fff', 'right'); });
+    txt('Difficulty and level are chosen when you start SOLO or open a room.', ix, py+ph-22, 13, 600, UI.mute);
   } else {
-    const host = sel===3, pvp = sel===2;
-    txt(pvp ? 'PVP BATTLE' : host ? 'HOST A ROOM' : 'JOIN A ROOM', ix, py+28, 12, 900, UI.green);
-    const steps = pvp
-      ? ['Two fighters on one keyboard; gamepads join as P3 / P4.', 'Free-for-all, or press M on class select for 2v2 teams.', 'Best of 3 rounds. 90 s a round; on time-out most HP wins.', 'Dash while hit = SUBSTITUTION (5 s). Mashing gets punished.']
-      : host
-      ? ['Press Enter to get a 4-letter room code.', 'Friends open this same page, pick JOIN ONLINE and type it.', 'Everyone picks one of 6 classes, then the host presses Enter.', '3 themed levels: 6 waves and a boss each. Pick with W / S.']
-      : ['Ask the host for their 4-letter room code.', 'Press Enter, type the code, press Enter again.', 'Play with the solo keys or a gamepad.', 'The host runs the match; you see it live.'];
-    steps.forEach((s,i) => {
+    const host = sel===1;
+    txt(host ? 'HOST A ROOM' : 'JOIN A ROOM', ix, py+28, 12, 900, UI.green);
+    const steps = host
+      ? ['Press Enter to open a room and get a 4-letter code.', 'Set the rules: co-op or PvP, level, difficulty, format.', 'PvP lineups: BO3 = pick 3 fighters, BO5 = pick 5.', 'Everyone picks on their own screen, then you press Enter.']
+      : ['Ask the host for their 4-letter room code.', 'Press Enter, type the code, press Enter again.', 'Pick your fighter (or your lineup) on your screen.', 'The host runs the match; your fighter has a ring.'];
+    steps.forEach((st,i) => {
       const yy = py + 62 + i*40;
       ctx.fillStyle='rgba(141,255,176,0.16)'; ctx.beginPath(); ctx.arc(ix+12, yy-5, 12, 0, 7); ctx.fill();
       txt(String(i+1), ix+12, yy, 13, 900, UI.green, 'center');
-      txt(s, ix+34, yy, 14, 600, UI.text);
+      txt(st, ix+34, yy, 14, 600, UI.text);
     });
     const ok = !!ROOM;
-    if(pvp) txt('Online PvP: HOST ONLINE, then press M in the room.', ix, py+ph-20, 13, 800, UI.gold);
-    else txt(ok ? '● Online play is ready' : ROOM_TRIED ? '● Online play only works on the published page' : '● Checking online play…', ix, py+ph-20, 13, 800, ok ? UI.green : UI.warn);
+    txt(ok ? '● Online play is ready' : ROOM_TRIED ? '● Online play only works on the published page' : '● Checking online play…', ix, py+ph-20, 13, 800, ok ? UI.green : UI.warn);
   }
-  // tips row under both columns
   if(NET.status) txt(NET.status, W/2, 456, 14, 800, UI.warn, 'center');
   else if(sel===0) tipLines(TIPS, W/2, 450, 'center');
-  else if(sel===1) tipLines(COOP_TIPS, W/2, 450, 'center');
-  else if(sel===2) tipLines(PVP_TIPS, W/2, 450, 'center');
-  { const D = DIFFS[DIFF], dx = px + pw - 24, dy = py + 28;
-    txt(`◀  ${D.id}  ▶`, dx, dy, 13, 900, D.col, 'right');
-    { const tw = ctx.measureText(`◀  ${D.id}  ▶`).width;
-      hot(dx-tw-4, dy-16, 22, 22, () => menuPress('mleft'), {title:D.id, col:D.col, sub:'Difficulty', body:D.d});
-      hot(dx-20, dy-16, 24, 22, () => menuPress('mright'), {title:D.id, col:D.col, sub:'Difficulty', body:D.d}); }
-    txt('DIFFICULTY', dx - 14 - (ctx.measureText(`◀  ${D.id}  ▶`).width), dy, 10, 900, UI.mute, 'right'); }
-  hints([[['↑','↓'],'choose'], [['←','→'],'difficulty'], [['Enter'],'start'], [['1','–','7'],'pick']], 522);
+  else if(sel===1) tipLines(PVP_TIPS, W/2, 450, 'center');
+  hints([[['↑','↓'],'choose'], [['Enter'],'open'], [['1','–','5'],'pick']], 522);
   if(G.wipe > 0){   // ink wipe from the opening screen
     G.wipe--; const p = G.wipe/26, x = -200 + (1-p)*(W+400);
     ctx.fillStyle = '#0a0406'; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(W+200, 0); ctx.lineTo(W+200, H); ctx.lineTo(x-200, H); ctx.closePath(); ctx.fill();
@@ -3918,7 +4390,7 @@ function drawSkillInfo(list, y0){
     y += 44;
     const rows = C.sk.map((sk, k) => [kl[k], sk[1], (sk[3] ? sk[3]+' energy · ' : '') + 'cooldown ' + fmtCd(Math.round(sk[2]*(!sk[3] && hasPerk('turbine', p) ? 0.65 : 1))), sk[4] || ''])
       .concat([[kl[4], 'Grab / Throw', 'no cooldown', 'Grab a stunned monster, throw it into others'],
-               [kl[5], 'Taunt', 'every 6s', 'Show off near monsters for +10 energy'],
+               [kl[5], 'Taunt', G.pvp ? '1.2 s' : '5 s focus', G.pvp ? 'Bait for 1.2 s: not hit = +12 energy, hit = ×1.5 damage' : 'Monsters focus you (75%) and attack 30% faster; +10 energy'],
                [kl[6], C.ult, ultCost(1, p)+' energy', (C.ud || '') + '. 200+ energy: type the keys shown for a ×2–×5 combo']]);
     const rh = big ? 40 : 46;
     for(const r of rows){
@@ -3926,14 +4398,14 @@ function drawSkillInfo(list, y0){
       txt(r[0], x+31, y+1, 11, 900, '#fff', 'center');
       txt(r[1], x+56, y+1, big?14:12, 800, r[1]===C.ult ? UI.gold : UI.text);
       if(big) txt(r[2], x+cw-14, y+1, 11, 700, UI.green, 'right');
-      ctx.font = '500 11px system-ui'; ctx.fillStyle = 'rgba(232,245,236,0.7)'; ctx.textAlign = 'left';
+      ctx.font = '500 11px '+UIF+''; ctx.fillStyle = 'rgba(232,245,236,0.7)'; ctx.textAlign = 'left';
       if(big) wrapTextL(r[3], x+56, y+17, cw-72, 13, 2);
       else { ctx.fillStyle = UI.green; ctx.fillText(r[2], x+56, y+15); ctx.fillStyle = 'rgba(232,245,236,0.7)'; wrapTextL(r[3], x+56, y+28, cw-66, 12, 1); }
       y += rh;
     }
-    txt(C.cls==='healer' || p.cls==='healer' ? 'PASSIVE  no self-regen — heals the squad instead' : 'PASSIVE  regenerates HP, faster after 4s without a hit', x+14, y+2, 11, 800, '#7dff9b');
+    txt(archOf(p)==='healer' ? 'PASSIVE  no self-regen — heals the squad instead' : 'PASSIVE  regenerates HP, faster after 4s without a hit', x+14, y+2, 11, 800, '#7dff9b');
     const mine = (p.perks||[]).map(id => PERKS.find(q => q.id===id)).filter(Boolean);
-    ctx.font = '600 11px system-ui'; ctx.fillStyle = '#ffe9a8'; ctx.textAlign = 'left';
+    ctx.font = '600 11px '+UIF+''; ctx.fillStyle = '#ffe9a8'; ctx.textAlign = 'left';
     wrapTextL('UPGRADES  ' + (mine.length ? mine.map(q => q.name).join(' · ') : 'none yet'), x+14, y+22, cw-28, 14, 2);
   });
 }
@@ -3956,7 +4428,7 @@ function drawPerks(){
     txt(String(i+1), x+34, y+43, 18, 900, '#0b120e', 'center');
     txt(pk.name, x+w/2, y+94, 21, 900, pk.col, 'center');
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x+40, y+110, w-80, 1);
-    ctx.fillStyle = UI.text; ctx.font='500 15px system-ui'; ctx.textAlign='center'; wrapText(pk.desc, x+w/2, y+140, w-44, 21);
+    ctx.fillStyle = UI.text; ctx.font='500 15px '+UIF+''; ctx.textAlign='center'; wrapText(pk.desc, x+w/2, y+140, w-44, 21);
     if(picked){ txt('✓ PICKED', x+w/2, y+h-16, 15, 900, UI.green, 'center'); }
     ctx.globalAlpha = 1;
   });
@@ -3991,7 +4463,7 @@ function drawPerksMulti(list){
       panel(x, y, cw, h, sel ? pk.col : null);
       txt(pk.name, x+12, y+20, 14, 900, pk.col);
       if(picked) txt('✓', x+cw-14, y+20, 16, 900, UI.green, 'right');
-      ctx.font='500 11px system-ui'; ctx.fillStyle = UI.text; ctx.textAlign='left'; wrapTextL(pk.desc, x+12, y+38, cw-24, 14, Math.floor((h-30)/14));
+      ctx.font='500 11px '+UIF+''; ctx.fillStyle = UI.text; ctx.textAlign='left'; wrapTextL(pk.desc, x+12, y+38, cw-24, 14, Math.floor((h-30)/14));
       ctx.globalAlpha = 1;
     });
   });
@@ -4019,8 +4491,8 @@ function drawPlayerList(y){
   }
 }
 function fitTxt(str, x, y, maxW, size, weight, color, align){
-  ctx.font = `${weight} ${size}px system-ui`;
-  while(size > 8 && ctx.measureText(str).width > maxW){ size -= 0.5; ctx.font = `${weight} ${size}px system-ui`; }
+  ctx.font = `${weight} ${size}px ${UIF}`;
+  while(size > 8 && ctx.measureText(str).width > maxW){ size -= 0.5; ctx.font = `${weight} ${size}px ${UIF}`; }
   ctx.textAlign = align || 'left'; ctx.fillStyle = color; ctx.fillText(str, x, y);
 }
 const hotR = (...a) => hot(...a);
@@ -4054,7 +4526,7 @@ function drawClassCards(y, h){
     ctx.fillStyle = g; ctx.fillRect(x+2, y+16, w-4, 104);
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x+w/2, y+116, 30, 6, 0, 0, 7); ctx.fill();
     ctx.save(); ctx.globalAlpha = hot ? 1 : 0.75; ctx.beginPath(); ctx.rect(x+2, y+24, w-4, 100); ctx.clip(); drawPortrait(id, x+w/2-6, y+118, 0.74); ctx.restore();
-    { ctx.font = '900 10px system-ui'; const rw = ctx.measureText(C.role).width + 16;
+    { ctx.font = '900 10px '+UIF+''; const rw = ctx.measureText(C.role).width + 16;
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.roundRect(x+w/2-rw/2, y+7, rw, 16, 8); ctx.fill();
       ctx.strokeStyle = hexA(C.col, 0.6); ctx.lineWidth = 1; ctx.stroke();
       txt(C.role, x+w/2, y+19, 10, 900, C.col, 'center'); }
@@ -4172,20 +4644,20 @@ function drawPvpResults(){
   txt('Final score   ' + pvpScoreLine(), W/2, 116, 16, 700, '#fff', 'center');
   const list = G.players, pw = 720, px = W/2-pw/2, py = 146, rh = 46;
   panel(px, py, pw, 54 + list.length*rh);
-  const cols = [['FIGHTER', 24, 'left'], ['CLASS', 150, 'left'], ['ROUNDS', 410, 'center'], ['DAMAGE', 500, 'center'], ['K.O.s', 580, 'center'], ['BEST COMBO', 660, 'center']];
+  const cols = [['PLAYER', 24, 'left'], ['LINEUP', 110, 'left'], ['ROUNDS', 410, 'center'], ['DAMAGE', 500, 'center'], ['K.O.s', 580, 'center'], ['BEST COMBO', 660, 'center']];
   cols.forEach(cl => txt(cl[0], px+cl[1], py+30, 11, 900, UI.mute, cl[2]));
   list.forEach((p,i) => {
     const y = py + 72 + i*rh, st = V.stats[p.idx] || {dmg:0, ko:0, combo:0}, sd = V.teams ? p.idx%2 : p.idx, won = sd===c;
     if(won){ ctx.fillStyle='rgba(255,216,74,0.10)'; ctx.fillRect(px+8, y-26, pw-16, rh-6); }
     txt(`P${p.idx+1}${won ? ' ★' : ''}`, px+24, y, 18, 900, p.col.tag);
-    txt(classOf(p).name, px+150, y, 14, 800, classOf(p).col);
+    fitTxt(lineOf(p).map(shortName).join(' · '), px+110, y, 270, 14, 800, classOf(p).col);
     txt(String(V.score[sd]|0), px+410, y, 17, 900, '#fff', 'center');
     txt(String(Math.round(st.dmg)), px+500, y, 17, 900, '#fff', 'center');
     txt(String(st.ko|0), px+580, y, 17, 900, '#fff', 'center');
     txt(String(st.combo|0), px+660, y, 17, 900, '#fff', 'center');
   });
   if(guest) txt('Waiting for the host to start a rematch…', W/2, 470, 15, 700, '#ffe9a8', 'center');
-  hints(guest ? [[['Esc'],'leave room']] : [[['Enter'],'rematch'], [['Esc'],'title screen']]);
+  hints(guest ? [[['Esc'],'leave room']] : [[['Enter'],'rematch'], [['Esc'], NET.role==='host' ? 'back to room' : 'title screen']]);
 }
 function drawResults(){
   if(G.pvp){ drawPvpResults(); return; }
@@ -4219,14 +4691,15 @@ function drawResults(){
   });
   ctx.fillStyle='rgba(255,255,255,0.1)'; ctx.fillRect(W/2, py+12, 1, rows*rh-8);
   if(NET.role==='guest') txt('Waiting for the host to play again…', W/2, 470, 15, 700, '#ffe9a8', 'center');
-  hints(NET.role==='guest' ? [[['Esc'],'leave room']] : [[['Enter'], win && more ? 'next level' : lvl ? 'retry level' : 'play again'], [['Esc'],'title screen']]);
+  hints(NET.role==='guest' ? [[['Esc'],'leave room']] : [[['Enter'], win && more ? 'next level' : lvl ? 'retry level' : 'play again'], [['Esc'], NET.role==='host' ? 'back to room' : 'title screen']]);
 }
 function drawOverlay(){
   if(G.state==='splash') drawSplash();
   else if(G.state==='title') drawTitle();
   else if(G.state==='heroes') drawHeroes();
+  else if(G.state==='select') drawSelect(G.selMode);
   else if(G.state==='settings') drawSettings();
-  else if(G.state==='lobby') drawLobby();
+  else if(G.state==='lobby'){ if(LOBBY.sub==='pick') drawSelect('lobby'); else drawLobbyRoom(); }
   else if(G.state==='classpick') drawClassPick();
   else if(G.state==='joincode') drawJoinCode();
   else if(G.state==='guestwait') drawGuestWait();
@@ -4238,8 +4711,17 @@ function drawOverlay(){
 function drawPlayerTag(p){
   if(nP()<2 && !NET.role) return;
   const y = p.y - p.z - (p.state==='down' ? 50 : 104);
-  ctx.textAlign='center'; ctx.font='900 12px system-ui'; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.7)';
-  const label = `P${p.idx+1} ${classOf(p).role}${isMe(p)?' (YOU)':''}`;
+  ctx.textAlign='center'; ctx.font='900 12px '+UIF+''; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.7)';
+  const label = `P${p.idx+1} ${shortName(p.cls)}${isMe(p)?' · YOU':''}`;
+  if(NET.role && isMe(p) && p.hp>0){   // online: your own fighter gets a ring and a bouncing arrow
+    const pu = 0.5 + 0.5*Math.sin(G.frame*0.12);
+    ctx.save(); ctx.globalAlpha = 0.16 + 0.1*pu; ctx.fillStyle = p.col.tag; ctx.beginPath(); ctx.ellipse(p.x, p.y+2, 38, 11, 0, 0, 7); ctx.fill();
+    ctx.globalAlpha = 0.65 + 0.35*pu; ctx.strokeStyle = p.col.tag; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.globalAlpha = 1; const ay = y - (G.pvp ? 44 : 22) - 5*pu;
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x-9, ay-8); ctx.lineTo(p.x+9, ay-8); ctx.lineTo(p.x, ay+3); ctx.closePath(); ctx.stroke(); ctx.fill();
+    ctx.restore(); ctx.textAlign='center'; ctx.font='900 12px '+UIF; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.7)';
+  }
+  if(p.tauntBuff>0 && !G.pvp){ ctx.save(); ctx.globalAlpha = 0.35 + 0.25*Math.sin(G.frame*0.3); ctx.strokeStyle = '#ff5a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(p.x, p.y+2, 44, 13, 0, 0, 7); ctx.stroke(); ctx.restore(); ctx.textAlign='center'; ctx.font='900 12px '+UIF; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.7)'; }
   ctx.strokeText(label, p.x, y); ctx.fillStyle = p.col.tag; ctx.fillText(label, p.x, y);
   ctx.fillStyle = p.col.tag; ctx.beginPath(); ctx.moveTo(p.x-5, y+3); ctx.lineTo(p.x+5, y+3); ctx.lineTo(p.x, y+8); ctx.fill();
   if(G.pvp && p.hp>0){   // overhead HP + ultimate bars
@@ -4247,16 +4729,13 @@ function drawPlayerTag(p){
     ctx.fillStyle='rgba(0,0,0,0.65)'; ctx.fillRect(p.x-w/2-1, by-1, w+2, 10);
     ctx.fillStyle = f>0.5 ? '#7dff9b' : f>0.25 ? '#ffd84a' : '#ff5a4a'; ctx.fillRect(p.x-w/2, by, w*f, 5);
     ctx.fillStyle = p.meter>=100 ? ((G.frame>>3)%2 ? '#fff' : '#e0ff6a') : '#c8e05a'; ctx.fillRect(p.x-w/2, by+6, w*clamp(p.meter/100, 0, 1), 2);
-    const sc = G.pvp.sub ? (G.pvp.sub[p.idx]|0) : (p.subCd|0);   // substitution: a dot that fills back up
-    ctx.fillStyle='rgba(0,0,0,0.65)'; ctx.beginPath(); ctx.arc(p.x+w/2+9, by+4, 5.5, 0, 7); ctx.fill();
-    ctx.fillStyle = sc>0 ? 'rgba(143,245,255,0.35)' : '#8ff5ff'; ctx.beginPath(); ctx.moveTo(p.x+w/2+9, by+4); ctx.arc(p.x+w/2+9, by+4, 4.5, -Math.PI/2, -Math.PI/2 + Math.PI*2*(1 - sc/300)); ctx.fill();
-    if(G.pvp.teams){ ctx.font='900 10px system-ui'; ctx.fillStyle = PCOL[p.idx%2].tag; ctx.fillText(p.idx%2 ? 'BLUE' : 'GREEN', p.x, by-4); }
+    if(G.pvp.teams){ ctx.font='900 10px '+UIF+''; ctx.fillStyle = PCOL[p.idx%2].tag; ctx.fillText(p.idx%2 ? 'BLUE' : 'GREEN', p.x, by-4); }
   }
   if(p.hp<=0 && !G.pvp){
     const k = p.out ? 0 : clamp(p.revive/REV_NEED, 0, 1);
     ctx.strokeStyle='rgba(0,0,0,0.5)'; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(p.x, p.y-30, 26, 0, 7); ctx.stroke();
     ctx.strokeStyle='#7dff9b'; ctx.beginPath(); ctx.arc(p.x, p.y-30, 26, -Math.PI/2, -Math.PI/2 + k*Math.PI*2); ctx.stroke();
-    ctx.font='900 13px system-ui'; ctx.fillStyle = p.out ? '#ff9a7a' : (G.frame>>4)%2 ? '#fff' : '#ffb36b'; ctx.fillText(p.out ? 'OUT' : `HELP! ${bleedLeft(p)}s`, p.x, y-14);
+    ctx.font='900 13px '+UIF+''; ctx.fillStyle = p.out ? '#ff9a7a' : (G.frame>>4)%2 ? '#fff' : '#ffb36b'; ctx.fillText(p.out ? 'OUT' : `HELP! ${bleedLeft(p)}s`, p.x, y-14);
   }
 }
 
@@ -4342,24 +4821,24 @@ function drawQte(p){
   ctx.fillStyle='rgba(0,0,0,0.66)'; ctx.beginPath(); ctx.roundRect(x0-12, y-30, w+24, s+56, 10); ctx.fill();
   ctx.strokeStyle = classOf(p).col; ctx.lineWidth = 2; ctx.stroke();
   const reach = Math.max(1, Math.min(q.T, q.i-1));
-  ctx.textAlign='center'; ctx.font='900 13px system-ui'; ctx.fillStyle = classOf(p).col;
+  ctx.textAlign='center'; ctx.font='900 13px '+UIF+''; ctx.fillStyle = classOf(p).col;
   ctx.fillText(`COMBO ULT  ${reach}× / ${q.T}×`, x0+w/2, y-11);
   q.seq.forEach((k,i) => {
     const x = x0 + i*(s+gap), done = i<q.i, cur = i===q.i;
     ctx.fillStyle = done ? '#4cd964' : cur ? '#ffffff' : 'rgba(255,255,255,0.14)'; ctx.beginPath(); ctx.roundRect(x, y, s, s, 6); ctx.fill();
     if(cur){ ctx.strokeStyle = (G.frame>>3)%2 ? '#ffd84a' : '#fff'; ctx.lineWidth = 3; ctx.stroke(); }
-    ctx.fillStyle = done ? '#0b2a17' : cur ? '#0b120e' : '#fff'; ctx.font = `900 ${Math.round(s*0.55)}px system-ui`; ctx.fillText(lab[k] || '?', x+s/2, y+s*0.72);
+    ctx.fillStyle = done ? '#0b2a17' : cur ? '#0b120e' : '#fff'; ctx.font = `900 ${Math.round(s*0.55)}px ${UIF}`; ctx.fillText(lab[k] || '?', x+s/2, y+s*0.72);
   });
   const f = clamp(q.left/q.max, 0, 1);
   ctx.fillStyle='rgba(255,255,255,0.18)'; ctx.fillRect(x0, y+s+8, w, 5);
   ctx.fillStyle = f>0.3 ? '#8dffb0' : '#ff7a6a'; ctx.fillRect(x0, y+s+8, w*f, 5);
-  ctx.font='700 10px system-ui'; ctx.fillStyle='rgba(255,255,255,0.7)'; ctx.fillText(`${(KEYLAB[p.keys]||KEYLAB.solo)[6]} = release now`, x0+w/2, y+s+22);
+  ctx.font='700 10px '+UIF+''; ctx.fillStyle='rgba(255,255,255,0.7)'; ctx.fillText(`${(KEYLAB[p.keys]||KEYLAB.solo)[6]} = release now`, x0+w/2, y+s+22);
 }
 // Ultimate visuals: every energy tier adds a new layer, every class has its own accent.
 function hsh(i){ const s = Math.sin(i*127.1 + 311.7)*43758.5453; return s - Math.floor(s); }
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
 function drawUltFx(p, lead=true){
-  const k = p.t, T = clamp(p.ultTier||1, 1, 5), C = classOf(p), col = C.col, c = p.cls || 'ranger';
+  const k = p.t, T = clamp(p.ultTier||1, 1, 5), C = classOf(p), col = C.col, c = archOf(p);
   const pre = Math.min(1, k/42), dur = Math.max(43, ultDur(p)), post = k>42 ? (k-42)/(dur-42) : 0, fade = 1 - Math.max(0, post-0.7)/0.3;
   const ox = p.x, oy = p.y-p.z-140;
   // dim the street; tiers 3+ wash it in the class colour
@@ -4448,12 +4927,12 @@ function drawUltFx(p, lead=true){
   // title: bigger per tier, MAX COMBO gets a rainbow
   if(k<56){
     const un = C.ult + '!', tx = nP()>1 ? `P${p.idx+1} ${un}` : un, pop = 1 + Math.max(0, 8-k)/8*0.5, size = Math.round((32 + T*5)*pop), ty = 196;
-    ctx.globalAlpha = k>46 ? (56-k)/10 : 1; ctx.textAlign = 'center'; ctx.font = `900 ${size}px system-ui`;
+    ctx.globalAlpha = k>46 ? (56-k)/10 : 1; ctx.textAlign = 'center'; ctx.font = `900 ${size}px ${UIF}`;
     ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.strokeText(tx, W/2, ty);
     if(T>=5){ const lg = ctx.createLinearGradient(W/2-260,0,W/2+260,0); ['#ff5a7a','#ffd84a','#7dff9b','#5ad8ff','#c08bff'].forEach((cc,i)=>lg.addColorStop(i/4, cc)); ctx.fillStyle = lg; }
     else ctx.fillStyle = col;
     ctx.fillText(tx, W/2, ty);
-    if(T>=2){ const sub = T>=5 ? '★ MAX COMBO ×5 ★' : `COMBO ×${T}`; ctx.font = `900 ${18 + T*3}px system-ui`; ctx.lineWidth = 5; ctx.strokeText(sub, W/2, ty+30+T*2); ctx.fillStyle = T>=4 ? '#ffd84a' : '#ffffff'; ctx.fillText(sub, W/2, ty+30+T*2); }
+    if(T>=2){ const sub = T>=5 ? '★ MAX COMBO ×5 ★' : `COMBO ×${T}`; ctx.font = `900 ${18 + T*3}px ${UIF}`; ctx.lineWidth = 5; ctx.strokeText(sub, W/2, ty+30+T*2); ctx.fillStyle = T>=4 ? '#ffd84a' : '#ffffff'; ctx.fillText(sub, W/2, ty+30+T*2); }
     ctx.globalAlpha = 1;
   }
 }
@@ -4593,7 +5072,7 @@ function drawSplash(){
 function drawTip(){
   if(!TIP || MOUSE.x<0) return;
   const T = TIP, w = 250;
-  ctx.font = '600 12px system-ui';
+  ctx.font = '600 12px '+UIF+'';
   const words = (T.body||'').split(' '), lines = []; let ln = '';
   for(const wd of words){ const t = ln ? ln+' '+wd : wd; if(ctx.measureText(t).width > w-24 && ln){ lines.push(ln); ln = wd; } else ln = t; }
   if(ln) lines.push(ln);
@@ -4610,7 +5089,7 @@ function drawTip(){
   lines.forEach((l,i) => txt(l, x+14, yy+18+i*16, 12, 600, UI.text));
 }
 function wrapTxt(str, x, y, maxW, lh, size, weight, color, maxLines){
-  ctx.font = `${weight} ${size}px system-ui`;
+  ctx.font = `${weight} ${size}px ${UIF}`;
   const words = String(str).split(' '); let line = '', n = 0;
   for(const wd of words){
     const t = line ? line+' '+wd : wd;
@@ -5035,7 +5514,7 @@ function genCode(){ const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; fo
 async function netHost(){
   netLeave();
   const code = genCode();
-  MODE = 'host'; PVP = null; newGame('lobby'); NET.role = 'host'; NET.code = code; NET.status = 'Opening room…';
+  MODE = 'host'; syncPVP(); newGame('lobby'); LOBBY.sub = 'pick'; LOBBY.row = 0; MYLINE = []; SEL.i = 0; NET.role = 'host'; NET.code = code; NET.status = 'Opening room…';
   try {
     const r = await ROOM.join('ssm-' + code.toLowerCase());
     if(NET.role!=='host' || NET.code!==code){ r.leave().catch(()=>{}); return; }
@@ -5052,10 +5531,12 @@ function hostPeers(peers, left){
     const dn = 'net:' + pe.peer;
     const d = DEV[dn] || (DEV[dn] = mkDev());
     applyNetInput(d, pr, pe.peer);
-    if(!G.players.some(p => p.peer===pe.peer) && ['lobby','play','pause','perk'].includes(G.state)){
-      const p = addPlayer([dn], 'net', pe.peer);
-      if(p && G.state!=='lobby') G.queue.push(pick(['gob','blob']));
+    let p = G.players.find(q => q.peer===pe.peer);
+    if(!p && ['lobby','play','pause','perk'].includes(G.state)){
+      p = addPlayer([dn], 'net', pe.peer);
+      if(p && G.state!=='lobby' && !G.pvp) G.queue.push(pick(['gob','blob']));
     }
+    if(p) p.pkRaw = arr(pr.pk).slice(0, 5).map(i => CLS_K[num(i, -1)|0]).filter(Boolean);
   }
   for(const pe of arr(left)) removeNetPlayer(pe.peer);
 }
@@ -5088,8 +5569,8 @@ function buildSnap(){
     pk:G.perks.map(id => PERKS.findIndex(q => q.id===id)),
     pc: G.state==='perk' ? G.perkChoices.map(q => PERKS.indexOf(q)) : 0, ps:G.perkSel,
     b: G.boss && !G.boss.remove ? G.boss.id : 0,
-    pm: pvpSel(), df: G.diff|0,
-    pv: G.pvp ? [G.pvp.round, G.pvp.score, Math.ceil(G.pvp.time/60), ['intro','fight','ko'].indexOf(G.pvp.st), G.pvp.teams?1:0, G.pvp.win, G.pvp.champ, G.pvp.th, G.pvp.need,
+    pm: pvpSel(), df: G.diff|0, rs:[RULES.mode, RULES.fmt, RULES.time, RULES.hp, RULES.dmg, RULES.en, RULES.haz, RULES.can],
+    pv: G.pvp ? [G.pvp.round, G.pvp.score, Math.ceil(G.pvp.time<0 ? -1 : G.pvp.time/60), ['intro','fight','ko'].indexOf(G.pvp.st), G.pvp.teams?1:0, G.pvp.win, G.pvp.champ, G.pvp.th, G.pvp.need,
       [0,1,2,3].map(i => { const q = G.pvp.stats[i]; return q ? [R1(q.dmg), q.ko, q.combo] : 0; }), G.pvp.wait?1:0, [0,1,2,3].map(i => { const q = G.players.find(o => o.idx===i); return q ? q.subCd|0 : 0; })] : 0,
     P: G.players.map(p => [p.idx, p.uid, p.peer||'', R1(p.x), R1(p.y), R1(p.z), p.face, PST.indexOf(p.state), p.t, R1(p.hp), R1(p.meter), p.inv,
       R1(p.sy*100), R1(p.lean*100), R1(p.spinA*100), p.state==='atk' && p.atk ? p.atk.id : 0, p.cast ? CST.indexOf(p.cast) : -1, p.kneeT, p.running?1:0,
@@ -5098,7 +5579,8 @@ function buildSnap(){
       CLS_K.indexOf(p.cls), p.locked?1:0, p.qte ? [p.qte.seq.join(''), p.qte.i, p.qte.left|0, p.qte.max, p.qte.T] : 0,
       p.ultTier||1, R1(p.guard), R1(p.barrier), p.out?1:0, bleedLeft(p), R1(p.maxHp),
       G.state==='perk' && p.perkChoices ? p.perkChoices.map(q => PERKS.indexOf(q)) : 0, p.perkSel|0,
-      p.perkPick ? (p.perkPick==='none' ? -2 : PERKS.findIndex(q => q.id===p.perkPick)) : -1, (p.perks||[]).map(id => PERKS.findIndex(q => q.id===id))]),
+      p.perkPick ? (p.perkPick==='none' ? -2 : PERKS.findIndex(q => q.id===p.perkPick)) : -1, (p.perks||[]).map(id => PERKS.findIndex(q => q.id===id)),
+      p.line ? p.line.map(c => CLS_K.indexOf(c)) : 0, p.li|0, p.elim ? 1 : 0]),
     E: G.enemies.map(e => [e.id, ETK.indexOf(e.type), R1(e.x), R1(e.y), R1(e.z), e.face, EST.indexOf(e.state), e.t, e.flash, e.squash, e.walking?1:0, e.dead?1:0,
       R1(e.spin*100), R1(e.hp), e.maxHp, R1(e.shield), e.stagger, Math.max(0, BMV.indexOf(e.move||'')), e.rooted, R1(e.poise), R1(e.vx), e.elite?1:0, e.enraged?1:0, e.mega?1:0, e.mini?1:0]),
     R: G.props.map(pr => [pr.id, PRK.indexOf(pr.kind), R1(pr.x), R1(pr.y), R1(pr.z), R1(pr.rot*100), pr.flying?1:0]),
@@ -5161,6 +5643,7 @@ async function netJoin(code){
   netLeave();
   code = code.toUpperCase().slice(0,5);
   MODE = 'guest'; newGame('guestwait'); typing = null;
+  LOBBY.sub = 'pick'; MYLINE = []; SEL.i = 0;
   NET.role = 'guest'; NET.code = code; NET.status = 'Connecting…'; NET.waitT0 = performance.now();
   try {
     const r = await (ROOM.joinGuest ? ROOM.joinGuest('ssm-' + code.toLowerCase()) : ROOM.join('ssm-' + code.toLowerCase()));
@@ -5226,6 +5709,8 @@ function applySnap(s){
   G.perks = arr(s.pk).map(i => PERKS[num(i)|0]).filter(Boolean).map(q => q.id);
   G.perkChoices = arr(s.pc).map(i => PERKS[num(i)|0]).filter(Boolean); G.perkSel = clamp(num(s.ps)|0, 0, 2);
   NET.pm = clamp(num(s.pm)|0, 0, 2); G.diff = clamp(num(s.df,1)|0, 0, DIFFS.length-1);
+  if(Array.isArray(s.rs)){ const r = s.rs; RULES.mode = clamp(num(r[0])|0, 0, 2); RULES.fmt = [1,3,5].includes(num(r[1])) ? num(r[1]) : 3; RULES.time = clamp(num(r[2])|0, 0, 600);
+    RULES.hp = clamp(num(r[3],100)|0, 10, 500); RULES.dmg = clamp(num(r[4],100)|0, 10, 500); RULES.en = clamp(num(r[5])|0, 0, 300); RULES.haz = r[6] ? 1 : 0; RULES.can = r[7] ? 1 : 0; }
   if(Array.isArray(s.pv)){
     const v = s.pv;
     G.pvp = {round:num(v[0],1)|0, score:[0,1,2,3].map(i => num(arr(v[1])[i])|0), time:(num(v[2])|0)*60, st:['intro','fight','ko'][num(v[3])|0] || 'fight',
@@ -5253,6 +5738,7 @@ function applySnap(s){
     const kl = str(a[24], 5); p.keys = KEYLAB[kl] ? kl : 'solo';
     p.ultBeams = Array.isArray(a[25]) ? a[25].slice(0,14).map(v => num(v)) : null;
     p.cls = CLS_K[num(a[26],-1)|0] || 'ranger'; p.locked = !!a[27];
+    p.line = Array.isArray(a[39]) ? a[39].slice(0, 5).map(i => CLS_K[num(i,-1)|0]).filter(Boolean) : null; p.li = clamp(num(a[40])|0, 0, 4); p.elim = !!a[41];
     if(Array.isArray(a[28])){ const q = a[28]; p.qte = {seq:str(q[0],8).split('').map(Number).filter(v => v>=0 && v<QKEYS.length), i:num(q[1])|0, left:num(q[2]), max:Math.max(1,num(q[3],1)), T:clamp(num(q[4])|0,1,5)}; }
     else p.qte = null;
     p.ultTier = clamp(num(a[29],1)|0, 1, 5); p.guard = num(a[30]); p.barrier = num(a[31]); p.out = !!a[32]; p.bleedS = num(a[33]); p.maxHp = Math.max(1, num(a[34],100));
@@ -5341,17 +5827,18 @@ function sendGuestInput(force){
   if(d.runReq===-1) NET.rr[0] = (NET.rr[0]+1) % 1000;
   if(d.runReq===1) NET.rr[1] = (NET.rr[1]+1) % 1000;
   const c = ACTS.map(a => NET.myCounts[a]|0);
-  const key = h + '|' + c.join(',') + '|' + NET.rr.join(',') + '|' + d.runHold;
+  const pk = MYLINE.map(c => CLS_K.indexOf(c));
+  const key = h + '|' + c.join(',') + '|' + NET.rr.join(',') + '|' + d.runHold + '|' + pk.join(',');
   if(!force && key === NET.lastIn) return;
   NET.lastIn = key;
-  NET.room.presence({r:'guest', h, c, rr:NET.rr.slice(), rh:d.runHold}).catch(()=>{});
+  NET.room.presence({r:'guest', h, c, rr:NET.rr.slice(), rh:d.runHold, pk}).catch(()=>{});
 }
 function guestStep(M){
   G.frame++;
-  if(M.esc && ['lobby','guestwait','over','win'].includes(G.state)){ INFO = false; toTitle(); return; }
+  if(G.state==='lobby'){ INFO = false; lobbyStep(M); sendGuestInput(false); return; }
+  if(M.esc && ['guestwait','over','win'].includes(G.state)){ INFO = false; toTitle(); return; }
   if(M.esc || M.pause) INFO = !INFO;
   if(INFO && M.back){ INFO = false; toTitle(); return; }
-  guestPickStep();
   sendGuestInput(false);
   if(NET.hostPeer && performance.now() - NET.lastSnap > 6000 && NET.lastSnap){ NET.status = 'The host stopped responding…'; G.state = 'guestwait'; NET.lastSnap = 0; NET.hostPeer = null; }
   if(G.state==='guestwait' || G.state==='lobby'){ updateParts(); return; }
