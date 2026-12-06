@@ -586,7 +586,7 @@ function pvpRound(){
 function pvpTick(){
   const V = G.pvp; V.t++;
   if(V.st==='intro'){
-    if(V.t===1){ setBanner(`ROUND ${V.round}`, pvpScoreLine(), V.round===1 ? `First to ${V.need} · Dash while hit = SUBSTITUTION · dash dodges ultimates` : '', 100); sfx('wave'); }
+    if(V.t===1){ setBanner(`ROUND ${V.round}`, pvpScoreLine(), V.round===1 ? `Best of ${V.need*2-1} · Dash while hit = SUBSTITUTION · dash dodges ultimates` : '', 100); sfx('wave'); }
     if(V.t>=100){ V.st='fight'; V.t=0; popText(W/2, 230, 'FIGHT!', '#ffd84a', 60, 50); sfx('roar'); }
     return;
   }
@@ -685,7 +685,7 @@ function newGame(state='play', keepPlayers){
     G.aqPer = 70 / Math.max(1, tot);
   }
   if(state==='play' && PVP && (MODE==='pvp' || MODE==='host')){
-    G.pvp = {teams:!!PVP.teams, need:3, round:1, score:[0,0,0,0], st:'intro', t:0, time:5400, win:-1, champ:-1, chaos:true, bombT:420,
+    G.pvp = {teams:!!PVP.teams, need:2, round:1, score:[0,0,0,0], st:'intro', t:0, time:5400, win:-1, champ:-1, chaos:true, bombT:420,
       th:Math.floor(Math.random()*THEMES.length), stats:{}, wait:false};
     G.aq = 75;
     pvpRound();
@@ -2248,7 +2248,7 @@ function updateProj(pr){
 const MENU = [
   ['SOLO', 'One ranger · keyboard or gamepad'],
   ['LOCAL CO-OP', '2–4 rangers · pick a class each'],
-  ['PVP BATTLE', '2–4 fighters · first to 3 rounds'],
+  ['PVP BATTLE', '2–4 fighters · best of 3 rounds'],
   ['HOST ONLINE', 'Get a room code for friends'],
   ['JOIN ONLINE', "Type a friend's room code"],
 ];
@@ -3447,7 +3447,7 @@ function drawPvpHud(){
   const secs = Math.max(0, Math.ceil(V.time/60)), hot = secs<=10 && !V.wait && V.st==='fight';
   panel(W/2-70, 8, 140, 72);
   txt(V.wait ? '--' : String(secs), W/2, 50, 36, 900, hot ? ((G.frame>>3)%2 ? '#ff6a4a' : '#fff') : '#fff', 'center');
-  txt(`ROUND ${V.round} · FIRST TO ${V.need}`, W/2, 70, 10, 800, UI.mute, 'center');
+  txt(`ROUND ${V.round} · BEST OF ${V.need*2-1}`, W/2, 70, 10, 800, UI.mute, 'center');
   const sides = V.teams ? [0,1] : G.players.map(p => p.idx);
   sides.forEach((sd,k) => {
     const x = W/2 - (sides.length-1)*46 + k*92, y = 98;
@@ -3667,7 +3667,7 @@ function drawTitle(){
     const host = sel===3, pvp = sel===2;
     txt(pvp ? 'PVP BATTLE' : host ? 'HOST A ROOM' : 'JOIN A ROOM', ix, py+28, 12, 900, UI.green);
     const steps = pvp
-      ? ['Two fighters on one keyboard; gamepads join as P3 / P4.', 'Free-for-all, or press M on class select for 2v2 teams.', 'First to 3 rounds. 90 s a round; on time-out most HP wins.', 'Dash while hit = SUBSTITUTION (5 s). Mashing gets punished.']
+      ? ['Two fighters on one keyboard; gamepads join as P3 / P4.', 'Free-for-all, or press M on class select for 2v2 teams.', 'Best of 3 rounds. 90 s a round; on time-out most HP wins.', 'Dash while hit = SUBSTITUTION (5 s). Mashing gets punished.']
       : host
       ? ['Press Enter to get a 4-letter room code.', 'Friends open this same page, pick JOIN ONLINE and type it.', 'Everyone picks one of 6 classes, then the host presses Enter.', '3 themed levels: 6 waves and a boss each. Pick with W / S.']
       : ['Ask the host for their 4-letter room code.', 'Press Enter, type the code, press Enter again.', 'Play with the solo keys or a gamepad.', 'The host runs the match; you see it live.'];
@@ -3862,7 +3862,7 @@ const PICK_KEYS = {p1:['A','D','F','G'], p2:['←','→','J','K'], pad:['◀','�
 function drawClassPick(){
   dim(0.72);
   txt('CHOOSE YOUR CLASS', W/2, 58, 34, 900, UI.green, 'center');
-  if(PVP) txt(`PVP · ${PVP.teams ? '2v2 TEAMS (P1+P3 vs P2+P4)' : 'FREE-FOR-ALL'} · first to 3 rounds · M switches mode`, W/2, 84, 14, 800, UI.gold, 'center');
+  if(PVP) txt(`PVP · ${PVP.teams ? '2v2 TEAMS (P1+P3 vs P2+P4)' : 'FREE-FOR-ALL'} · best of 3 · M switches mode`, W/2, 84, 14, 800, UI.gold, 'center');
   else txt('Each class can be picked once. Every class has its own skills and ultimate.', W/2, 84, 14, 600, UI.mute, 'center');
   if(G.level>=0 && !PVP){ G.level = LEVEL; drawLevelPick(W-250, 10, true); }
   drawClassCards(102, 280);
