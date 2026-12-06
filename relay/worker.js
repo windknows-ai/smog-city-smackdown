@@ -11,6 +11,7 @@ const MAX_MSG = 8192;
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === '/turn') return turn(env);
     const m = url.pathname.match(/^\/room\/([^/]+)$/);
     if (!m) return new Response('Smog City relay', { status: 200 });
     const name = decodeURIComponent(m[1]);
@@ -19,6 +20,27 @@ export default {
     return env.ROOMS.get(env.ROOMS.idFromName(name)).fetch(req);
   },
 };
+
+// ICE servers for players' direct links. With a Cloudflare TURN key (secrets TURN_KEY_ID / TURN_KEY_TOKEN)
+// it adds short-lived TURN credentials, so players behind strict NATs (mobile networks) can still connect.
+// Plain Worker request: no Durable Object involved.
+async function turn(env) {
+  let ice = [{ urls: 'stun:stun.cloudflare.com:3478' }];
+  if (env.TURN_KEY_ID && env.TURN_KEY_TOKEN) {
+    try {
+      const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${env.TURN_KEY_TOKEN}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ttl: 86400 }),
+      });
+      const j = await r.json();
+      if (j && j.iceServers) ice = Array.isArray(j.iceServers) ? j.iceServers : [j.iceServers];
+    } catch (e) {}
+  }
+  return new Response(JSON.stringify({ iceServers: ice }), {
+    headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' },
+  });
+}
 
 export class Room {
   constructor(state) {

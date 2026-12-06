@@ -3644,9 +3644,9 @@ const RELAY_URL = 'wss://smog-city-relay.smogcity.workers.dev';
 function relayRoom(){
   NET.snapBudget = 6400;   // the relay accepts 8 KiB messages (trees + energy ride along)
   const myId = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join('');
-  const ICE = [{urls:'stun:stun.cloudflare.com:3478'}, {urls:'stun:stun.l.google.com:19302'}];
   return { join: name => new Promise((resolve, reject) => {
     const peers = new Map(), listeners = [], rtc = new Map();
+    iceReady();
     let ws = null, myPres = {}, list = Object.freeze([]), closed = false, done = false, retry = 0, seen = null;
     const me = myId;
     const refresh = () => { list = Object.freeze([...peers.values()]); };
@@ -3678,7 +3678,7 @@ function relayRoom(){
     }
     function rtcNew(id, tries){
       if(!window.RTCPeerConnection) return null;
-      let pc; try { pc = new RTCPeerConnection({iceServers:ICE}); } catch(err){ return null; }
+      let pc; try { pc = new RTCPeerConnection({iceServers:ICE_SERVERS}); } catch(err){ return null; }
       const r = {pc, dc:null, q:[], tries:tries||0, failed:false};
       rtc.set(id, r);
       pc.onicecandidate = ev => { if(ev.candidate && rtc.get(id) === r) sig(id, {c:ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate}); };
@@ -3689,6 +3689,8 @@ function relayRoom(){
     }
     async function rtcStart(id, tries){
       if(closed || rtc.has(id) || !(me < id)) return;   // the lower id makes the offer
+      await iceReady();
+      if(closed || rtc.has(id) || !peers.has(id)) return;
       const r = rtcNew(id, tries); if(!r) return;
       wireDc(id, r, r.pc.createDataChannel('g', {ordered:true}));
       try { await r.pc.setLocalDescription(await r.pc.createOffer()); if(rtc.get(id) === r) sig(id, {sdp:{type:r.pc.localDescription.type, sdp:r.pc.localDescription.sdp}}); }
@@ -3700,6 +3702,7 @@ function relayRoom(){
         if(d.sdp && typeof d.sdp.sdp === 'string' && d.sdp.sdp.length < 8000){
           if(d.sdp.type === 'offer'){
             if(!(id < me)) return;
+            await iceReady();
             rtcClose(id);
             const r = rtcNew(id); if(!r) return;
             await r.pc.setRemoteDescription({type:'offer', sdp:d.sdp.sdp});
@@ -3788,14 +3791,56 @@ function relayRoom(){
   }) };
 }
 function fallbackRoom(a, b){
-  return { join: name => a.join(name).catch(err => { console.warn('Relay unavailable, using backup signaling', err); return b.join(name); }) };
+  const hasHost = (r, ms) => new Promise(res => {
+    const ok = () => r.peers().some(p => !p.isMe && p.presence && p.presence.r === 'host');
+    if(ok()) return res(true);
+    let un = null; const t = setTimeout(() => { if(un) un(); res(ok()); }, ms);
+    un = r.onPeers(() => { if(ok()){ clearTimeout(t); setTimeout(() => un && un(), 0); res(true); } });
+  });
+  return {
+    join: name => a.join(name).catch(err => { console.warn('Relay unavailable, using backup signaling', err); return b.join(name); }),
+    // a guest's host may be on either server (e.g. the relay came back after the room was opened)
+    joinGuest: async name => {
+      let r = null, rErr = null;
+      try { r = await a.join(name); if(await hasHost(r, 3500)) return r; } catch(err){ rErr = err; }
+      try {
+        const p = await b.join(name);
+        if(!p.isHub()){ if(r) r.leave().catch(()=>{}); return p; }
+        if(!r) return p;                // no relay: wait for the host here
+        p.leave().catch(()=>{});
+      } catch(err){ if(!r) throw err; }
+      return r;
+    },
+  };
 }
 /* Backup rooms: a public PeerJS signaling server introduces players, then everything runs over direct
    WebRTC links. The first player in a room (the host) is the hub: everyone links to the hub and the hub
    forwards presence between them, so the room behaves exactly like the relay's. */
 const PEER_SIG = 'wss://0.peerjs.com/peerjs?key=peerjs';
+const STUN_ONLY = [{urls:'stun:stun.cloudflare.com:3478'}, {urls:'stun:stun.l.google.com:19302'}];
+let ICE_SERVERS = STUN_ONLY, ICE_T = 0, ICE_P = null;
+function iceReady(){
+  if(ICE_P && performance.now() - ICE_T < 6*3600e3) return ICE_P;
+  ICE_T = performance.now();
+  return ICE_P = (async () => {
+    try {
+      const c = new AbortController(); const t = setTimeout(() => c.abort(), 3500);
+      const r = await fetch(RELAY_URL.replace(/^ws/, 'http') + '/turn', {signal:c.signal, cache:'no-store'});
+      clearTimeout(t);
+      const j = await r.json();
+      const list = (Array.isArray(j && j.iceServers) ? j.iceServers : [j && j.iceServers]).filter(x => x && x.urls).map(x => {
+        const urls = (Array.isArray(x.urls) ? x.urls : [x.urls]).filter(u => typeof u === 'string' && /^(stun|turns?):/.test(u) && !/:53(\?|$)/.test(u));
+        const o = {urls};
+        if(typeof x.username === 'string') o.username = x.username;
+        if(typeof x.credential === 'string') o.credential = x.credential;
+        return o;
+      }).filter(x => x.urls.length);
+      if(list.length) ICE_SERVERS = list.concat(STUN_ONLY);
+    } catch(err){ ICE_P = null; }   // keep STUN; try again next time
+    return ICE_SERVERS;
+  })();
+}
 function peerRoom(){
-  const ICE = [{urls:'stun:stun.cloudflare.com:3478'}, {urls:'stun:stun.l.google.com:19302'}];
   const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join('');
   return { join: name => new Promise((resolve, reject) => {
     const hubId = 'ssm2-' + name.replace(/[^a-z0-9-]/g, '');
@@ -3857,7 +3902,7 @@ function peerRoom(){
     }
     function newLink(id){
       const old = links.get(id); if(old){ links.delete(id); try { old.pc.close(); } catch(err){} }
-      const pc = new RTCPeerConnection({iceServers:ICE});
+      const pc = new RTCPeerConnection({iceServers:ICE_SERVERS});
       const l = {pc, dc:null, q:[]};
       links.set(id, l);
       pc.onicecandidate = ev => { if(ev.candidate && links.get(id) === l) sigSend('CANDIDATE', id, {c:ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate}); };
@@ -3869,6 +3914,7 @@ function peerRoom(){
       if(!okId(src) || !d || typeof d !== 'object') return;
       try {
         if(type === 'OFFER' && isHub && d.sdp && typeof d.sdp.sdp === 'string' && d.sdp.sdp.length < 8000 && links.size < 7){
+          await iceReady();
           const l = newLink(src);
           await l.pc.setRemoteDescription({type:'offer', sdp:d.sdp.sdp});
           for(const c of l.q.splice(0)) l.pc.addIceCandidate(c).catch(()=>{});
@@ -3886,6 +3932,8 @@ function peerRoom(){
       } catch(err){}
     }
     async function joinHub(){
+      await iceReady();
+      if(closed) return;
       const l = newLink(hubId);
       wire(hubId, l, l.pc.createDataChannel('g', {ordered:true}));
       try { await l.pc.setLocalDescription(await l.pc.createOffer()); sigSend('OFFER', hubId, {sdp:{type:'offer', sdp:l.pc.localDescription.sdp}}); }
@@ -3906,6 +3954,7 @@ function peerRoom(){
       onPeers: fn => { listeners.push(fn); setTimeout(() => { refresh(); fn({peers:list, joined:list, left:[], updated:[]}); }, 0); return () => { const i = listeners.indexOf(fn); if(i>=0) listeners.splice(i,1); }; },
       peers: () => list,
       connected: () => !closed,
+      isHub: () => isHub,
       direct: () => [...links.values()].filter(dcOk).length,
       leave: async () => { closed = true; listeners.length = 0; clearInterval(hb); clearTimeout(timer); for(const [, l] of links) try { l.pc.close(); } catch(err){} links.clear(); try { ws && ws.close(); } catch(err){} },
     };
@@ -3917,9 +3966,12 @@ function peerRoom(){
         let m; try { m = JSON.parse(ev.data); } catch(err){ return; }
         if(!m || typeof m.type !== 'string') return;
         if(m.type === 'OPEN'){
-          me = id; isHub = id === hubId; setPeer(me, myPres); refresh();
           clearInterval(hb); hb = setInterval(() => { if(ws && ws.readyState === 1) try { ws.send('{"type":"HEARTBEAT"}'); } catch(err){} }, 5000);
+          if(done && isHub) return;   // the hub got its room back after a dropped connection
+          me = id; isHub = id === hubId; setPeer(me, myPres); refresh();
           if(isHub){ done = true; clearTimeout(timer); resolve(api); } else joinHub();
+        } else if(m.type === 'ID-TAKEN' && done && isHub){
+          ws = null; try { sock.close(); } catch(err){} setTimeout(() => open(hubId), 3000);   // the server still holds our old connection
         } else if(m.type === 'ID-TAKEN'){
           if(id === hubId){ ws = null; try { sock.close(); } catch(err){} open('ssm2m-' + rid()); }   // room exists: join it
           else { ws = null; try { sock.close(); } catch(err){} open('ssm2m-' + rid()); }
@@ -3930,10 +3982,16 @@ function peerRoom(){
           if(w && ['OFFER','ANSWER','CANDIDATE'].includes(w.k)) onSig(w.k, m.src, w.d);
         }
       };
-      sock.onclose = () => { if(sock === ws && !done) fail('signaling closed'); };
+      sock.onclose = () => {
+        if(sock !== ws) return;
+        if(!done){ fail('signaling closed'); return; }
+        // the host keeps its room: reconnect (players already linked stay connected meanwhile)
+        if(isHub && !closed){ clearInterval(hb); ws = null; setTimeout(() => open(hubId), 1000); }
+      };
       sock.onerror = () => { try { sock.close(); } catch(err){} };
     }
     if(!window.RTCPeerConnection){ fail('WebRTC unavailable'); return; }
+    document.addEventListener('visibilitychange', () => { if(!closed && ws && ws.readyState === 1) try { ws.send('{"type":"HEARTBEAT"}'); } catch(err){} });
     open(hubId);
   }) };
 }
@@ -4086,14 +4144,17 @@ async function netJoin(code){
   MODE = 'guest'; newGame('guestwait'); typing = null;
   NET.role = 'guest'; NET.code = code; NET.status = 'Connecting…'; NET.waitT0 = performance.now();
   try {
-    const r = await ROOM.join('ssm-' + code.toLowerCase());
+    const r = await (ROOM.joinGuest ? ROOM.joinGuest('ssm-' + code.toLowerCase()) : ROOM.join('ssm-' + code.toLowerCase()));
     if(NET.role!=='guest' || NET.code!==code){ r.leave().catch(()=>{}); return; }
     NET.room = r; NET.status = 'Looking for the host…'; NET.joinedT = performance.now();
     NET.unsubs.push(r.onPeers(ch => guestPeers(ch.peers, ch.left), err => { NET.status = 'Room connection lost (' + str(err && err.code, 30) + ')'; }));
     sendGuestInput(true);
   } catch(err){
     const c = str(err && err.code, 30);
-    NET.status = c==='not_permitted' ? 'This account cannot join online rooms here.' : c==='upstream_error' ? 'The room did not answer. Press Esc and try again.' : 'Could not join (' + c + ').';
+    const why = str(err && err.message, 60);
+    NET.status = c==='not_permitted' ? 'This account cannot join online rooms here.'
+      : why.startsWith('no direct connection') ? 'Could not reach the host directly. Try another network (e.g. phone hotspot).'
+      : c==='upstream_error' ? 'The room did not answer. Press Esc and try again.' : 'Could not join (' + c + ').';
   }
 }
 function guestPeers(peers, left){
