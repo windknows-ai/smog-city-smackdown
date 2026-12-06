@@ -25,6 +25,9 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
   | Assassin | Rin Kestrel | Solar blade | Shadow Step, Solar Kunai, Smoke Bomb, Leaf Clone |
   | Engineer | Juno Volt | Charged wrench | Solar Turret, Chain Spark, Guard Drone, EMP Blast |
 
+- **Full mouse support:** hover any skill on the class cards for its description, click a card to pick and click again to lock in. Every menu button and key hint is clickable.
+- **Heroes gallery:** story, stats, complexity and every skill for all 7 characters.
+- **Settings:** volume, difficulty, screen shake, HP pop-ups and full screen, saved on this computer.
 - **Four difficulties:** Easy, Normal, Hard and Nightmare. Pick one with ←/→ on the title screen.
 - **Green energy meter (500):**
   - 100 energy fires an ultimate.

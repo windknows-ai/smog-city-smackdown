@@ -64,7 +64,7 @@ const LAYOUTS = {
 // HUD key labels: gale, root, vac, beam, grab, taunt, ult
 const KEYLAB = {solo:['Q','E','R','F','U','T','I'], p1:['1','2','3','4','R','T','5'], p2:['7','8','9','0','U','O','I'], pad:['LB','LT','RT','BK','RB','L3','R3'], net:['Q','E','R','F','U','T','I']};
 const MENUMAP = {Enter:'start',NumpadEnter:'start',KeyP:'pause',Escape:'esc',
-  Digit1:'pick1',Digit2:'pick2',Digit3:'pick3',Digit4:'pick4',Digit5:'pick5',Numpad1:'pick1',Numpad2:'pick2',Numpad3:'pick3',Numpad4:'pick4',Numpad5:'pick5',KeyM:'mode',
+  Digit1:'pick1',Digit2:'pick2',Digit3:'pick3',Digit4:'pick4',Digit5:'pick5',Digit6:'pick6',Digit7:'pick7',Numpad1:'pick1',Numpad2:'pick2',Numpad3:'pick3',Numpad4:'pick4',Numpad5:'pick5',KeyM:'mode',
   ArrowUp:'mup',KeyW:'mup',ArrowDown:'mdown',KeyS:'mdown',ArrowLeft:'mleft',KeyA:'mleft',ArrowRight:'mright',KeyD:'mright',Backspace:'back'};
 const mkDev = () => ({held:{}, pressed:{}, lastTap:{}, runReq:0, runHold:0, any:false});
 const DEV = {solo:mkDev(), p1:mkDev(), p2:mkDev(), menu:mkDev()};
@@ -92,6 +92,23 @@ addEventListener('keyup', e => {
   const m = MENUMAP[e.code]; if(m) devRelease(DEV.menu, m);
 });
 addEventListener('blur', () => { for(const n in DEV) for(const k in DEV[n].held) DEV[n].held[k] = false; });
+/* Mouse: every menu draws its clickable parts with hot(); the next step resolves a click against them. */
+const MOUSE = {x:-1, y:-1, click:false, moved:false};
+let UIR = [], UIR_PREV = [], TIP = null, HOVK = '', PICKGO = null;
+function mouseAt(e){ const r = cv.getBoundingClientRect(); MOUSE.x = (e.clientX-r.left)*W/r.width; MOUSE.y = (e.clientY-r.top)*H/r.height; }
+cv.addEventListener('mousemove', e => { mouseAt(e); MOUSE.moved = true; });
+cv.addEventListener('mousedown', e => { mouseAt(e); initAudio(); if(e.button===0) MOUSE.click = true; });
+cv.addEventListener('mouseleave', () => { MOUSE.x = MOUSE.y = -1; });
+const inR = (x,y,w,h) => MOUSE.x>=x && MOUSE.x<x+w && MOUSE.y>=y && MOUSE.y<y+h;
+function hot(x, y, w, h, on, tip){ UIR.push({x,y,w,h,on,tip}); const o = inR(x,y,w,h); if(o && tip) TIP = tip; return o; }
+const menuPress = k => { DEV.menu.pressed[k] = true; };
+function mouseStep(){
+  if(!MOUSE.click) return; MOUSE.click = false;
+  for(let i=UIR_PREV.length-1;i>=0;i--){ const r = UIR_PREV[i]; if(r.on && inR(r.x,r.y,r.w,r.h)){ r.on(); return; } }
+}
+const SET = {vol:7, shake:true, nums:true};
+try { Object.assign(SET, JSON.parse(localStorage.getItem('ssm_set') || '{}')); } catch(err){}
+function saveSet(){ try { localStorage.setItem('ssm_set', JSON.stringify(SET)); } catch(err){} if(master) master.gain.value = 0.36*SET.vol/7; }
 // Standard gamepad mapping
 const PADMAP = {0:'jump',1:'dash',2:'light',3:'heavy',4:'gale',5:'grab',6:'root',7:'vac',8:'beam',10:'taunt',11:'ult',12:'up',13:'down',14:'left',15:'right'};
 function pollPads(){
@@ -132,7 +149,7 @@ function initAudio(){
     const comp = AC.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
     comp.connect(AC.destination);
-    master = AC.createGain(); master.gain.value = 0.36; master.connect(comp);
+    master = AC.createGain(); master.gain.value = 0.36*SET.vol/7; master.connect(comp);
     const len = Math.floor(AC.sampleRate*1.8), ir = AC.createBuffer(2, len, AC.sampleRate);
     for(let ch=0; ch<2; ch++){ const d = ir.getChannelData(ch); for(let i=0;i<len;i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/len, 2.6); }
     const conv = AC.createConvolver(); conv.buffer = ir;
@@ -324,6 +341,122 @@ CLASSES.engineer = {name:'JUNO VOLT', role:'ENGINEER', col:'#ff8a5c', hp:105, dm
   desc:'Builds solar tech out of city scrap.', ud:'Lightning on every foe, shields allies'};
 Object.assign(CAST_DUR, {blink:20, kunai:18, smoke:22, clone:22, turret:26, shock:22, drone:20, emp:30});
 const CLASS_ORDER = ['warrior','healer','mage','control','ninja','engineer'];
+const HERO_ORDER = ['ranger'].concat(CLASS_ORDER);
+const LORE = {
+  ranger:   {bio:'A city park ranger who learned to bend wind, roots and sunlight. Fights alone when nobody else will, and is the one you play in solo.', stars:2, from:'Riverside Park'},
+  warrior:  {bio:'Runs the biggest scrapyard in Smog City and believes every problem can be solved by compacting it. Usually right. Stands in front so everyone else can breathe.', stars:1, from:'East Scrapyard'},
+  healer:   {bio:'A community gardener who turns empty lots into forests overnight. Keeps the squad standing: nobody stays down on her watch.', stars:2, from:'Old Market Gardens'},
+  mage:     {bio:'A solar engineer turned street fighter. Nobody hits harder from range, but one good punch puts her on the floor, so keep your distance.', stars:2, from:'Sunset Rooftops'},
+  control:  {bio:'Forty years reading the sky from the weather station. Knows where the wind will go before the wind does, and drags whole crowds where he wants them.', stars:3, from:'Hilltop Observatory'},
+  ninja:    {bio:'A free-runner from the rooftops. Steps through the smog behind her target, strikes, and is gone before it clears. Fragile, fast, and hard to pin down.', stars:3, from:'The Chimney Line'},
+  engineer: {bio:'Builds turrets out of old fridges and drones out of toasters. Everything she makes sparks. Sets up a position and makes everyone near it stronger.', stars:3, from:'Volt Street Workshop'},
+};
+function heroesStep(M){
+  const n = HERO_ORDER.length;
+  if(M.pause || M.back){ G.state = 'title'; sfx('swing'); return; }
+  if(M.mleft || M.mup){ G.heroI = (G.heroI + n - 1) % n; sfx('swing'); }
+  if(M.mright || M.mdown){ G.heroI = (G.heroI + 1) % n; sfx('swing'); }
+  updateParts();
+}
+function settingRows(){
+  return [
+    ['Volume', () => SET.vol ? '■'.repeat(SET.vol) + '□'.repeat(10-SET.vol) : 'MUTED', d => { SET.vol = clamp(SET.vol + d, 0, 10); }],
+    ['Difficulty', () => DIFFS[DIFF].id, d => { DIFF = (DIFF + d + DIFFS.length) % DIFFS.length; G.diff = DIFF; try { localStorage.setItem('ssm_diff', String(DIFF)); } catch(err){} }],
+    ['Screen shake', () => SET.shake ? 'ON' : 'OFF', () => { SET.shake = !SET.shake; }],
+    ['HP pop-ups over players', () => SET.nums ? 'ON' : 'OFF', () => { SET.nums = !SET.nums; }],
+    ['Full screen', () => document.fullscreenElement ? 'ON' : 'OFF', () => { try { if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch(err){} }],
+  ];
+}
+function settingsStep(M){
+  const rows = settingRows();
+  if(M.pause || M.back){ G.state = 'title'; sfx('swing'); return; }
+  if(M.mup) G.setI = (G.setI + rows.length - 1) % rows.length;
+  if(M.mdown) G.setI = (G.setI + 1) % rows.length;
+  if(M.mleft || M.mright || M.start){ rows[G.setI][2](M.mleft ? -1 : 1); saveSet(); sfx('pickup'); }
+  updateParts();
+}
+function statBar(label, val, x, y, w, col){
+  txt(label, x, y, 10, 900, UI.mute);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.roundRect(x, y+6, w, 8, 4); ctx.fill();
+  for(let i=0;i<10;i++){ ctx.fillStyle = i < Math.round(val*10) ? col : 'rgba(255,255,255,0.06)'; ctx.beginPath(); ctx.roundRect(x + i*(w/10) + 1, y+6, w/10 - 2, 8, 2); ctx.fill(); }
+}
+function drawHeroes(){
+  dim(0.78);
+  backBtn();
+  txt('HEROES', W/2, 40, 26, 900, '#fff', 'center');
+  const n = HERO_ORDER.length, cw = 104, gap = 8, x0 = (W - (n*cw + (n-1)*gap))/2;
+  HERO_ORDER.forEach((id, k) => {
+    const C = CLASSES[id], x = x0 + k*(cw+gap), y = 58, sel = k===G.heroI;
+    const o = hot(x, y, cw, 58, () => { G.heroI = k; sfx('swing'); });
+    ctx.fillStyle = sel ? hexA(C.col, 0.28) : o ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.roundRect(x, y, cw, 58, 10); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, cw, 58, 10); ctx.clip(); drawPortrait(id, x+26, y+100, 0.62); ctx.restore();
+    ctx.strokeStyle = sel ? C.col : 'rgba(255,255,255,0.14)'; ctx.lineWidth = sel ? 2 : 1; ctx.beginPath(); ctx.roundRect(x+0.5, y+0.5, cw-1, 57, 10); ctx.stroke();
+    fitTxt(C.name.split(' ')[0], x+cw-8, y+26, 50, 12, 900, sel ? '#fff' : UI.text, 'right');
+    txt(C.role.split('-')[0], x+cw-8, y+42, 8, 800, C.col, 'right');
+  });
+  const id = HERO_ORDER[G.heroI|0], C = CLASSES[id], L = LORE[id];
+  // stage
+  panel(30, 130, 300, 372, C.col);
+  { const g = ctx.createRadialGradient(180, 330, 10, 180, 330, 190); g.addColorStop(0, hexA(C.col, 0.35)); g.addColorStop(1, hexA(C.col, 0));
+    ctx.fillStyle = g; ctx.fillRect(32, 132, 296, 368);
+    for(let i=0;i<14;i++){ const a = G.frame*0.01 + i*0.45, r = 60 + (i*37)%90; ctx.fillStyle = hexA(C.col, 0.25 + 0.2*Math.sin(G.frame*0.05+i)); ctx.beginPath(); ctx.arc(180 + Math.cos(a)*r, 300 + Math.sin(a*1.3)*r*0.8, 2, 0, 7); ctx.fill(); }
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(180, 458, 80, 14, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = hexA(C.col, 0.6); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(180, 458, 86 + Math.sin(G.frame*0.06)*3, 16, 0, 0, 7); ctx.stroke();
+    drawPortrait(id, 168, 458, 1.75);
+    txt(L.from.toUpperCase(), 180, 490, 10, 800, UI.mute, 'center'); }
+  // info
+  const ix = 345, iy = 130;
+  panel(ix, iy, 585, 372);
+  txt(C.name, ix+22, iy+40, 28, 900, '#fff');
+  ctx.font = '900 11px system-ui'; const rw = ctx.measureText(C.role).width + 18;
+  ctx.fillStyle = hexA(C.col, 0.2); ctx.beginPath(); ctx.roundRect(ix+22, iy+50, rw, 20, 10); ctx.fill();
+  txt(C.role, ix+22+rw/2, iy+64, 11, 900, C.col, 'center');
+  txt('COMPLEXITY', ix+38+rw, iy+64, 10, 800, UI.mute);
+  for(let k=0;k<3;k++) txt('★', ix+38+rw+76+k*14, iy+65, 13, 900, k < L.stars ? UI.gold : 'rgba(255,255,255,0.2)');
+  txt(id==='ranger' ? 'SOLO HERO' : `PVP HP ${PVP_HP[id]}`, ix+563, iy+64, 11, 800, UI.mute, 'right');
+  wrapTxt(L.bio, ix+22, iy+92, 540, 17, 13, 600, 'rgba(232,245,236,0.85)', 3);
+  statBar('HEALTH', C.hp/150, ix+22, iy+148, 170, '#ff7a5a');
+  statBar('POWER', C.dmg/1.15, ix+208, iy+148, 170, '#ffd84a');
+  statBar('TOUGHNESS', (1/C.armor)/1.25, ix+394, iy+148, 170, '#8ff5ff');
+  C.sk.forEach((sk, k) => {
+    const cx = ix + 22 + (k%2)*276, cy = iy + 176 + Math.floor(k/2)*70, o = inR(cx, cy, 266, 62);
+    ctx.fillStyle = o ? hexA(C.col, 0.16) : 'rgba(255,255,255,0.05)'; ctx.beginPath(); ctx.roundRect(cx, cy, 266, 62, 10); ctx.fill();
+    ctx.strokeStyle = o ? hexA(C.col, 0.7) : 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(cx+0.5, cy+0.5, 265, 61, 10); ctx.stroke();
+    ctx.fillStyle = hexA(C.col, 0.9); ctx.beginPath(); ctx.roundRect(cx+10, cy+10, 22, 22, 6); ctx.fill();
+    txt(String(k+1), cx+21, cy+26, 13, 900, '#0b1a12', 'center');
+    txt(sk[1], cx+40, cy+26, 14, 900, '#fff');
+    txt(`${sk[3] ? sk[3]+'E · ' : ''}${fmtCd(sk[2])}`, cx+256, cy+26, 11, 800, sk[3] ? UI.green : UI.mute, 'right');
+    wrapTxt(sk[4] || '', cx+12, cy+50, 244, 14, 12, 600, 'rgba(232,245,236,0.75)', 1);
+  });
+  { const uy = iy + 318, g = ctx.createLinearGradient(ix+22, 0, ix+563, 0); g.addColorStop(0, 'rgba(255,216,74,0.22)'); g.addColorStop(1, 'rgba(255,157,46,0.04)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(ix+22, uy, 541, 44, 10); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,216,74,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(ix+22.5, uy+0.5, 540, 43, 10); ctx.stroke();
+    txt('ULTIMATE', ix+36, uy+18, 10, 900, UI.gold);
+    txt(C.ult, ix+36, uy+35, 15, 900, '#fff4c0');
+    ctx.font = '900 15px system-ui'; const ux = ix + 52 + Math.max(150, ctx.measureText(C.ult).width); wrapTxt((C.ud || '') + ' · 100 energy, combo ×2–×5 at 200+', ux, uy+20, ix+550-ux, 14, 12, 600, UI.text, 2); }
+  hints([[['←','→'],'browse'], [['Esc'],'back']], 528);
+}
+function drawSettings(){
+  dim(0.78);
+  backBtn();
+  txt('SETTINGS', W/2, 66, 30, 900, '#fff', 'center');
+  const rows = settingRows(), pw = 560, px = W/2 - pw/2, py = 100;
+  panel(px, py, pw, 40 + rows.length*58);
+  rows.forEach((r, k) => {
+    const y = py + 22 + k*58, sel = k===G.setI;
+    if(hot(px+16, y, pw-32, 50, () => { G.setI = k; r[2](1); saveSet(); sfx('pickup'); }) && MOUSE.moved) G.setI = k;
+    if(sel){ ctx.fillStyle = 'rgba(141,255,176,0.12)'; ctx.beginPath(); ctx.roundRect(px+16, y, pw-32, 50, 12); ctx.fill(); ctx.strokeStyle = UI.green; ctx.lineWidth = 1.5; ctx.stroke(); }
+    txt(r[0], px+36, y+31, 16, 800, sel ? '#fff' : UI.text);
+    const v = r[1]();
+    txt(v, px+pw-84, y+31, 15, 900, v==='OFF' || v==='MUTED' ? UI.warn : UI.green, 'right');
+    if(hot(px+pw-74, y+12, 26, 26, () => { G.setI = k; r[2](-1); saveSet(); sfx('pickup'); })) { ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.beginPath(); ctx.arc(px+pw-61, y+25, 13, 0, 7); ctx.fill(); }
+    txt("◀", px+pw-61, y+30, 13, 900, UI.mute, 'center');
+    if(hot(px+pw-48, y+12, 26, 26, () => { G.setI = k; r[2](1); saveSet(); sfx('pickup'); })) { ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.beginPath(); ctx.arc(px+pw-35, y+25, 13, 0, 7); ctx.fill(); }
+    txt("▶", px+pw-35, y+30, 13, 900, UI.mute, 'center');
+  });
+  txt('Settings are saved on this computer.', W/2, py + 40 + rows.length*58 + 28, 12, 600, UI.mute, 'center');
+  hints([[['↑','↓'],'choose'], [['←','→'],'change'], [['Esc'],'back']], 520);
+}
 const CLS_K = Object.keys(CLASSES);
 const GROUND_ONLY = new Set(['beam','sunbeam','crush','charge']);
 const QKEYS = ['up','down','left','right','light','heavy'];
@@ -2251,6 +2384,8 @@ const MENU = [
   ['PVP BATTLE', '2–4 fighters · best of 3 rounds'],
   ['HOST ONLINE', 'Get a room code for friends'],
   ['JOIN ONLINE', "Type a friend's room code"],
+  ['HEROES', 'All 7 characters, their story and skills'],
+  ['SETTINGS', 'Sound, screen shake, difficulty'],
 ];
 function gatherInputs(){
   for(const p of G.players){
@@ -2285,6 +2420,8 @@ function menuStep(M){
   if(c===0){ MODE = 'solo'; PVP = null; newGame('play'); }
   else if(c===1){ MODE = 'coop'; PVP = null; newGame('classpick'); }
   else if(c===2){ MODE = 'pvp'; PVP = {teams:false}; newGame('classpick'); }
+  else if(c===5){ G.state = 'heroes'; G.heroI = G.heroI|0; }
+  else if(c===6){ G.state = 'settings'; G.setI = 0; }
   else if(!ROOM){ NET.status = ROOM_TRIED ? (window.claude ? 'Online play is not available in this view. Open the share link while signed in to Claude.' : 'Online play could not reach the internet. Check your connection and reload.') : 'Connecting to the room server… try again in a few seconds.'; }
   else if(c===3) netHost();
   else { G.state = 'joincode'; typing = ''; NET.status = ''; }
@@ -2294,7 +2431,7 @@ function toTitle(){
   INFO = false; netLeave(); MODE = 'solo'; PVP = null; newGame('title');
 }
 function step(){
-  pollPads();
+  pollPads(); mouseStep();
   const M = Object.assign({}, DEV.menu.pressed);
   try {
     if(NET.role==='guest') guestStep(M);
@@ -2304,6 +2441,7 @@ function step(){
 }
 // Float every HP change above the ranger's head: red for damage, green for healing.
 function hpPops(){
+  if(!SET.nums) return;
   if(!G || !G.players || G.state!=='play') { if(G && G.players) for(const p of G.players) p._hpPrev = undefined; return; }
   for(const p of G.players){
     if(p._hpPrev===undefined){ p._hpPrev = p.hp; p._healAcc = 0; continue; }
@@ -2316,6 +2454,8 @@ function hpPops(){
 function simStep(M){
   if(M.esc) M.pause = true;
   if(G.state==='title'){ G.frame++; menuStep(M); updateParts(); return; }
+  if(G.state==='heroes'){ G.frame++; heroesStep(M); return; }
+  if(G.state==='settings'){ G.frame++; settingsStep(M); return; }
   if(G.state==='joincode'){
     G.frame++;
     if(M.back){ if(typing) typing = typing.slice(0,-1); else G.state = 'title'; }
@@ -3567,7 +3707,12 @@ function hints(items, y=508){
   ctx.font = '700 13px system-ui';
   const parts = items.map(([k,l]) => capsW(k) + 6 + ctx.measureText(l).width);
   let x = W/2 - (parts.reduce((a,b)=>a+b,0) + (items.length-1)*26)/2;
-  items.forEach(([k,l], i) => { x = caps(k, x, y-16) + 2; txt(l, x, y, 13, 700, UI.text); ctx.font = '700 13px system-ui'; x += ctx.measureText(l).width + 26; });
+  items.forEach(([k,l], i) => {
+    const x0 = x, act = {Enter:'start', Esc:'esc', Backspace:'back', M:'mode'}[k[0]];
+    x = caps(k, x, y-16) + 2; txt(l, x, y, 13, 700, UI.text); ctx.font = '700 13px system-ui'; x += ctx.measureText(l).width;
+    if(act && hot(x0-4, y-20, x-x0+8, 28, () => menuPress(act))){ ctx.fillStyle = 'rgba(141,255,176,0.9)'; ctx.fillRect(x0, y+6, x-x0, 2); }
+    x += 26;
+  });
 }
 function drawLogo(y, size=48){
   ctx.save();
@@ -3641,20 +3786,21 @@ function drawTitle(){
   drawLogo(66, 46);
   txt('Monsters leak CO₂, CH₄ and NO₂ when you hit them — catch the gas before it escapes the sky.', W/2, 136, 14, 600, '#d8efe0', 'center');
   // menu (left)
-  const mx = 40, my = 162;
+  const mx = 40, my = 156;
   MENU.forEach((m,i) => {
-    const sel = i===G.menuSel, y = my + i*53, off = i>=3 && !ROOM;
-    panel(mx, y, 330, 47, sel ? UI.green : null);
+    const sel = i===G.menuSel, y = my + i*40, off = (i===3 || i===4) && !ROOM;
+    if(hot(mx, y, 330, 36, () => menuPress('pick'+(i+1))) && MOUSE.moved) G.menuSel = i;
+    panel(mx, y, 330, 36, sel ? UI.green : null);
     if(sel){ const g = ctx.createLinearGradient(mx,0,mx+330,0); g.addColorStop(0,'rgba(141,255,176,0.22)'); g.addColorStop(1,'rgba(141,255,176,0.02)');
-      ctx.fillStyle=g; ctx.beginPath(); ctx.roundRect(mx, y, 330, 47, 14); ctx.fill();
-      ctx.fillStyle = UI.green; ctx.beginPath(); ctx.roundRect(mx+322, y+12, 4, 23, 2); ctx.fill(); }
-    ctx.fillStyle = sel ? UI.green : 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.arc(mx+30, y+23.5, 14, 0, 7); ctx.fill();
-    txt(String(i+1), mx+30, y+29, 15, 900, sel ? '#0b1a12' : UI.text, 'center');
-    txt(m[0], mx+56, y+21, 17, 900, off ? 'rgba(255,255,255,0.4)' : sel ? '#fff' : UI.text);
-    txt(m[1], mx+56, y+38, 12, 600, off ? 'rgba(200,220,210,0.35)' : UI.mute);
+      ctx.fillStyle=g; ctx.beginPath(); ctx.roundRect(mx, y, 330, 36, 14); ctx.fill();
+      ctx.fillStyle = UI.green; ctx.beginPath(); ctx.roundRect(mx+322, y+9, 4, 18, 2); ctx.fill(); }
+    ctx.fillStyle = sel ? UI.green : 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.arc(mx+24, y+18, 11, 0, 7); ctx.fill();
+    txt(String(i+1), mx+24, y+23, 13, 900, sel ? '#0b1a12' : UI.text, 'center');
+    txt(m[0], mx+46, y+16, 15, 900, off ? 'rgba(255,255,255,0.4)' : sel ? '#fff' : UI.text);
+    txt(m[1], mx+46, y+30, 11, 600, off ? 'rgba(200,220,210,0.35)' : UI.mute);
   });
   // details (right)
-  const px = 392, py = 162, pw = 528, ph = 256, sel = G.menuSel;
+  const px = 392, py = 156, pw = 528, ph = 276, sel = G.menuSel;
   panel(px, py, pw, ph);
   const ix = px + 24;
   if(sel===0){
@@ -3663,6 +3809,20 @@ function drawTitle(){
   } else if(sel===1){
     txt('TWO PLAYERS · ONE KEYBOARD', ix, py+28, 12, 900, UI.green);
     drawCoopTable(ix, py+40, pw-48);
+  } else if(sel===5){
+    txt('HEROES', ix, py+28, 12, 900, UI.green);
+    HERO_ORDER.forEach((id, k) => {
+      const C = CLASSES[id], cx = ix + 34 + k*68, cy = py + 186;
+      const g = ctx.createRadialGradient(cx, cy-50, 4, cx, cy-50, 46); g.addColorStop(0, hexA(C.col, 0.3)); g.addColorStop(1, hexA(C.col, 0));
+      ctx.fillStyle = g; ctx.fillRect(cx-40, cy-110, 80, 120);
+      drawPortrait(id, cx-4, cy, 0.62);
+      fitTxt(C.name.split(' ')[0], cx, cy+22, 64, 11, 900, '#fff', 'center');
+      txt(C.role, cx, cy+36, 8, 800, C.col, 'center');
+    });
+    txt('7 original characters · stats, story, every skill explained', ix, py+ph-22, 13, 700, UI.text);
+  } else if(sel===6){
+    txt('SETTINGS', ix, py+28, 12, 900, UI.green);
+    settingRows().forEach((r, k) => { const yy = py + 70 + k*38; txt(r[0], ix, yy, 15, 700, UI.mute); txt(r[1](), ix+pw-48, yy, 15, 900, '#fff', 'right'); });
   } else {
     const host = sel===3, pvp = sel===2;
     txt(pvp ? 'PVP BATTLE' : host ? 'HOST A ROOM' : 'JOIN A ROOM', ix, py+28, 12, 900, UI.green);
@@ -3682,14 +3842,17 @@ function drawTitle(){
     else txt(ok ? '● Online play is ready' : ROOM_TRIED ? '● Online play only works on the published page' : '● Checking online play…', ix, py+ph-20, 13, 800, ok ? UI.green : UI.warn);
   }
   // tips row under both columns
-  if(NET.status) txt(NET.status, W/2, 452, 14, 800, UI.warn, 'center');
-  else if(sel===0) tipLines(TIPS, W/2, 440, 'center');
-  else if(sel===1) tipLines(COOP_TIPS, W/2, 440, 'center');
-  else if(sel===2) tipLines(PVP_TIPS, W/2, 440, 'center');
+  if(NET.status) txt(NET.status, W/2, 456, 14, 800, UI.warn, 'center');
+  else if(sel===0) tipLines(TIPS, W/2, 450, 'center');
+  else if(sel===1) tipLines(COOP_TIPS, W/2, 450, 'center');
+  else if(sel===2) tipLines(PVP_TIPS, W/2, 450, 'center');
   { const D = DIFFS[DIFF], dx = px + pw - 24, dy = py + 28;
     txt(`◀  ${D.id}  ▶`, dx, dy, 13, 900, D.col, 'right');
+    { const tw = ctx.measureText(`◀  ${D.id}  ▶`).width;
+      hot(dx-tw-4, dy-16, 22, 22, () => menuPress('mleft'), {title:D.id, col:D.col, sub:'Difficulty', body:D.d});
+      hot(dx-20, dy-16, 24, 22, () => menuPress('mright'), {title:D.id, col:D.col, sub:'Difficulty', body:D.d}); }
     txt('DIFFICULTY', dx - 14 - (ctx.measureText(`◀  ${D.id}  ▶`).width), dy, 10, 900, UI.mute, 'right'); }
-  hints([[['↑','↓'],'choose'], [['←','→'],'difficulty'], [['Enter'],'start'], [['1','2','3','4','5'],'pick']]);
+  hints([[['↑','↓'],'choose'], [['←','→'],'difficulty'], [['Enter'],'start'], [['1','–','7'],'pick']], 522);
 }
 function drawPause(){
   dim(0.72);
@@ -3824,6 +3987,26 @@ function fitTxt(str, x, y, maxW, size, weight, color, align){
   while(size > 8 && ctx.measureText(str).width > maxW){ size -= 0.5; ctx.font = `${weight} ${size}px system-ui`; }
   ctx.textAlign = align || 'left'; ctx.fillStyle = color; ctx.fillText(str, x, y);
 }
+const hotR = (...a) => hot(...a);
+function cardClick(id){
+  if(NET.role==='guest'){ const me = G.players.find(isMe); if(me) PICKGO = {id, lock: me.cls===id, n:0}; return; }
+  const loc = G.players.filter(p => !p.peer);
+  const p = loc.find(q => q.cls===id && !q.locked) || loc.find(q => !q.locked);
+  if(!p){ const q = loc.find(o => o.cls===id && o.locked); if(q){ q.locked = false; sfx('warn'); } return; }
+  if(p.cls===id){ p.locked = true; sfx('pickup'); return; }
+  if(!PVP && G.players.some(q => q!==p && q.cls===id)){ sfx('warn'); return; }
+  p.cls = id; applyClass(p); sfx('swing');
+}
+// a guest clicking a card: step through classes with the same buttons the host already understands
+function guestPickStep(){
+  if(!PICKGO || G.state!=='lobby'){ PICKGO = null; return; }
+  const me = G.players.find(isMe), d = DEV.solo;
+  if(!me || ++PICKGO.n > 240){ PICKGO = null; return; }
+  if(PICKGO.n % 8) return;
+  if(me.locked){ if(me.cls!==PICKGO.id) d.pressed.heavy = true; else PICKGO = null; return; }
+  if(me.cls!==PICKGO.id) d.pressed.right = true;
+  else { if(PICKGO.lock) d.pressed.light = true; PICKGO = null; }
+}
 function drawClassCards(y, h){
   const n = CLASS_ORDER.length, gap = 10, w = Math.floor((W - 32 - gap*(n-1))/n), x0 = (W - (n*w + (n-1)*gap))/2, pv = pvpSel();
   CLASS_ORDER.forEach((id, i) => {
@@ -3834,18 +4017,25 @@ function drawClassCards(y, h){
     const g = ctx.createRadialGradient(x+w/2, y+92, 6, x+w/2, y+92, 70); g.addColorStop(0, hexA(C.col, hot ? 0.38 : 0.16)); g.addColorStop(1, hexA(C.col, 0));
     ctx.fillStyle = g; ctx.fillRect(x+2, y+16, w-4, 104);
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x+w/2, y+116, 30, 6, 0, 0, 7); ctx.fill();
-    ctx.save(); ctx.globalAlpha = hot ? 1 : 0.75; drawPortrait(id, x+w/2-6, y+116, 0.8); ctx.restore();
-    txt(C.role, x+w/2, y+17, 10, 900, C.col, 'center');
+    ctx.save(); ctx.globalAlpha = hot ? 1 : 0.75; ctx.beginPath(); ctx.rect(x+2, y+24, w-4, 100); ctx.clip(); drawPortrait(id, x+w/2-6, y+118, 0.74); ctx.restore();
+    { ctx.font = '900 10px system-ui'; const rw = ctx.measureText(C.role).width + 16;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.roundRect(x+w/2-rw/2, y+7, rw, 16, 8); ctx.fill();
+      ctx.strokeStyle = hexA(C.col, 0.6); ctx.lineWidth = 1; ctx.stroke();
+      txt(C.role, x+w/2, y+19, 10, 900, C.col, 'center'); }
+    const over = hotR(x, y, w, h, () => cardClick(id), {title:C.name, col:C.col, sub:C.role + (pv ? ` · PvP HP ${PVP_HP[id]}` : ` · HP ${C.hp}`), body:C.desc + ' Click to pick, click again to lock in.'});
+    if(over){ ctx.strokeStyle = hexA(C.col, 0.9); ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x+1, y+1, w-2, h-2, 14); ctx.stroke(); }
     ctx.globalAlpha = hot ? 1 : 0.8;
     fitTxt(C.name, x+w/2, y+134, w-14, 14, 900, '#fff', 'center');
     txt(pv ? `PVP HP ${PVP_HP[id]}` : `HP ${C.hp} · DMG ${C.dmg>=1?'+':''}${Math.round((C.dmg-1)*100)}%`, x+w/2, y+149, 10, 700, UI.mute, 'center');
     ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x+10, y+156, w-20, 1);
     C.sk.forEach((sk, k) => {
       const yy = y+172 + k*17;
+      if(hotR(x+6, yy-12, w-12, 16, null, {title:sk[1], col:C.col, sub:`Skill ${k+1} · ${sk[3] ? sk[3]+' energy · ' : ''}cooldown ${fmtCd(sk[2])}`, body:sk[4] || ''})){ ctx.fillStyle = hexA(C.col, 0.14); ctx.beginPath(); ctx.roundRect(x+6, yy-12, w-12, 16, 4); ctx.fill(); }
       txt(String(k+1), x+12, yy, 10, 900, hexA(C.col, 0.9));
       fitTxt(sk[1], x+24, yy, w-(sk[3] ? 58 : 34), 11, 800, UI.text);
       if(sk[3]) txt(sk[3]+'E', x+w-10, yy, 10, 900, UI.green, 'right');
     });
+    if(hotR(x+6, y+231, w-12, 16, null, {title:C.ult, col:UI.gold, sub:'Ultimate · 100 energy', body:(C.ud || '') + '. With 200+ energy it becomes a ×2–×5 combo ultimate.'})){ ctx.fillStyle = 'rgba(255,216,74,0.14)'; ctx.beginPath(); ctx.roundRect(x+6, y+231, w-12, 16, 4); ctx.fill(); }
     txt('ULT', x+12, y+243, 10, 900, UI.gold);
     fitTxt(C.ult, x+34, y+243, w-44, 11, 900, '#ffe9a8');
     ctx.globalAlpha = 1;
@@ -3997,6 +4187,8 @@ function drawResults(){
 }
 function drawOverlay(){
   if(G.state==='title') drawTitle();
+  else if(G.state==='heroes') drawHeroes();
+  else if(G.state==='settings') drawSettings();
   else if(G.state==='lobby') drawLobby();
   else if(G.state==='classpick') drawClassPick();
   else if(G.state==='joincode') drawJoinCode();
@@ -4231,14 +4423,15 @@ function drawUltFx(p, lead=true){
 function render(){
   ctx.setTransform(RS,0,0,RS,0,0);
   ctx.save();
-  if(G.shake>0) ctx.translate(rand(-1,1)*G.shake, rand(-1,1)*G.shake);
+  UIR = []; TIP = null;
+  if(G.shake>0 && SET.shake) ctx.translate(rand(-1,1)*G.shake, rand(-1,1)*G.shake);
   drawBackground();
   drawRoots();
   drawZones();
   drawWarnings();
   drawHazards(false);
   drawTruckWarn();
-  const inGame = !['title','lobby','joincode','guestwait','classpick'].includes(G.state);
+  const inGame = !['title','lobby','joincode','guestwait','classpick','heroes','settings'].includes(G.state);
   const ents = [];
   for(const e of G.enemies){ shadow(e.x,e.y,e.z,e.T.w*(e.mini?1.5:1)); ents.push({y:e.y, d:()=>drawEnemy(e)}); }
   if(inGame) for(const p of G.players){
@@ -4271,6 +4464,48 @@ function render(){
   if(G.hurtFlash>0){ ctx.strokeStyle=`rgba(255,40,40,${G.hurtFlash/12*0.7})`; ctx.lineWidth=24; ctx.strokeRect(0,0,W,H); }
   if(inGame && G.state==='play') drawHUD();
   drawOverlay();
+  drawTip();
+  // pointer cursor + a soft tick when the mouse moves onto something clickable
+  let hk = ''; for(const r of UIR) if(r.on && inR(r.x,r.y,r.w,r.h)) hk = r.x+'|'+r.y;
+  cv.style.cursor = hk ? 'pointer' : 'default';
+  if(hk && hk!==HOVK && AC) tone('sine', 1500, 1900, 0.04, 0.025);
+  HOVK = hk; UIR_PREV = UIR; MOUSE.moved = false;
+}
+function drawTip(){
+  if(!TIP || MOUSE.x<0) return;
+  const T = TIP, w = 250;
+  ctx.font = '600 12px system-ui';
+  const words = (T.body||'').split(' '), lines = []; let ln = '';
+  for(const wd of words){ const t = ln ? ln+' '+wd : wd; if(ctx.measureText(t).width > w-24 && ln){ lines.push(ln); ln = wd; } else ln = t; }
+  if(ln) lines.push(ln);
+  const h = 30 + (T.sub ? 17 : 0) + lines.length*16 + 8;
+  let x = MOUSE.x + 16, y = MOUSE.y + 18;
+  if(x + w > W-6) x = MOUSE.x - w - 12; if(y + h > H-6) y = MOUSE.y - h - 10;
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+  ctx.fillStyle = 'rgba(8,14,13,0.96)'; ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill(); ctx.restore();
+  ctx.strokeStyle = hexA(T.col || '#8dffb0', 0.8); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(x+0.5, y+0.5, w-1, h-1, 10); ctx.stroke();
+  ctx.fillStyle = T.col || '#8dffb0'; ctx.beginPath(); ctx.roundRect(x, y+8, 3, h-16, 2); ctx.fill();
+  txt(T.title, x+14, y+22, 14, 900, '#fff');
+  let yy = y+22;
+  if(T.sub){ yy += 17; txt(T.sub, x+14, yy, 11, 800, T.col || UI.green); }
+  lines.forEach((l,i) => txt(l, x+14, yy+18+i*16, 12, 600, UI.text));
+}
+function wrapTxt(str, x, y, maxW, lh, size, weight, color, maxLines){
+  ctx.font = `${weight} ${size}px system-ui`;
+  const words = String(str).split(' '); let line = '', n = 0;
+  for(const wd of words){
+    const t = line ? line+' '+wd : wd;
+    if(ctx.measureText(t).width > maxW && line){ txt(line, x, y+n*lh, size, weight, color); n++; line = wd; if(maxLines && n>=maxLines) return n; }
+    else line = t;
+  }
+  if(line){ txt(line, x, y+n*lh, size, weight, color); n++; }
+  return n;
+}
+function backBtn(){
+  const o = hot(16, 14, 96, 32, () => menuPress('esc'));
+  ctx.fillStyle = o ? 'rgba(141,255,176,0.2)' : 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.roundRect(16, 14, 96, 32, 16); ctx.fill();
+  ctx.strokeStyle = o ? UI.green : 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(16.5, 14.5, 95, 31, 16); ctx.stroke();
+  txt('←  BACK', 64, 35, 13, 900, o ? '#fff' : UI.text, 'center');
 }
 
 /* =================== ONLINE (room capability) ===================
@@ -4997,6 +5232,7 @@ function guestStep(M){
   if(M.esc && ['lobby','guestwait','over','win'].includes(G.state)){ INFO = false; toTitle(); return; }
   if(M.esc || M.pause) INFO = !INFO;
   if(INFO && M.back){ INFO = false; toTitle(); return; }
+  guestPickStep();
   sendGuestInput(false);
   if(NET.hostPeer && performance.now() - NET.lastSnap > 6000 && NET.lastSnap){ NET.status = 'The host stopped responding…'; G.state = 'guestwait'; NET.lastSnap = 0; NET.hostPeer = null; }
   if(G.state==='guestwait' || G.state==='lobby'){ updateParts(); return; }
