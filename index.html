@@ -4020,7 +4020,7 @@ function drawPlayer(p, ghost){
 
 
 /* ---- in-game sprites (drawn by Codex from the key art), animated like puppets ---- */
-const SPR = {}, SPRA = {"biden":0.492,"brucelee":0.499,"carney":0.376,"confucius":0.47,"curie":0.467,"darwin":0.402,"davinci":0.445,"einstein":0.394,"greta":0.402,"jackma":0.415,"leijun":0.417,"mozart":0.498,"mrbeast":0.408,"musk":0.377,"newton":0.463,"picasso":0.409,"ponyma":0.499,"ranger":0.417,"ronaldo":0.482,"shakespeare":0.426,"tesla":0.452,"trump":0.397}, SPRF = {darwin:1, ronaldo:1};   // SPRF: drawn facing left, mirror them
+const SPR = {}, SPRA = {"biden":0.492,"brucelee":0.499,"carney":0.376,"confucius":0.47,"curie":0.467,"darwin":0.402,"davinci":0.445,"einstein":0.394,"greta":0.402,"jackma":0.415,"leijun":0.417,"mozart":0.498,"mrbeast":0.408,"musk":0.377,"newton":0.463,"picasso":0.409,"ponyma":0.499,"ranger":0.417,"ronaldo":0.482,"shakespeare":0.426,"tesla":0.452,"trump":0.397}, SPRF = {};   // SPRF: any sprite drawn facing left gets mirrored (none right now)
 for(const c of ROSTER){ const im = new Image(); im.decoding = 'async'; im.onload = () => { SPR[c.id] = im; }; im.src = 'spr/' + c.id + '.webp'; }
 const SPR_H = 122, HIP = 0.54;
 const sprOf = p => (p && SPR[p.cls]) || null;
