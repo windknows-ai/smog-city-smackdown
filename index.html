@@ -333,7 +333,7 @@ for(const k in ATK) ATK[k].id = k;
 const ARCS = {1:[-2.3,0.5], '-1':[0.9,-1.5], 2:[-2.6,0.75], 3:[1.3,-1.95], 4:[0.1,0.1], 5:[1.1,1.5], 6:[-2.9,0.65], 7:[0.5,0.5]};
 const SK = {gale:{cd:330}, root:{cd:480}, vac:{cd:390}, beam:{cd:420, cost:50}};
 const BEAM_LEN = 360;
-const CAST_DUR = {gale:22, root:24, vac:30, beam:48, taunt:56, slam:28, guard:18, charge:28, crush:36, bloom:24, garden:24, pollen:20, regrow:30, sunbeam:48, turbine:22, orb:24, photon:36, freeze:28, cyclone:22, cage:22, sink:26};
+const CAST_DUR = {recall:10, gale:22, root:24, vac:30, beam:48, taunt:56, slam:28, guard:18, charge:28, crush:36, bloom:24, garden:24, pollen:20, regrow:30, sunbeam:48, turbine:22, orb:24, photon:36, freeze:28, cyclone:22, cage:22, sink:26};
 const MAXM = 500;          // green energy: 100 = ultimate, 200–500 = QTE combo ultimates
 const SLOTS = ['gale','root','vac','beam'];   // the four skill keys
 // The playable roster: every fighter combines skills from the 7 archetype kits below, with a passive and their own ultimate.
@@ -424,7 +424,7 @@ const sigOf = p => (p && SIG[p.cls]) || SIG0;
 const onBeat = () => { const m = G.frame % 40; return m < 7 || m > 35; };
 const sameSideOk = (a, b) => !G.pvp || sameSide(a, b);
 function sigUnit(p){ return sigOf(p).unit || 100; }
-function sigReset(p){ p.sigN = 0; p.sigK = 0; p.sigS = 0; p.sigT = 0; p.sigLv = 0; p.sigBuff = 0; p.chg = {}; }
+function sigReset(p){ p.adapt = {}; p.evoT = 0; p.tileHp = 0; p.tileT = 0; p.parryT = 0; p.apronT = 0; p.immT = 0; p.recall = null; p.landFx = null; p.sigN = 0; p.sigK = 0; p.sigS = 0; p.sigT = 0; p.sigLv = 0; p.sigBuff = 0; p.chg = {}; }
 function sigChg(p, k){ const n = (sigOf(p).chg || {})[k] || 0; if(n){ p.chg = p.chg || {}; if(p.chg[k] === undefined) p.chg[k] = n; } return n; }
 function sigDmg(by, e, a){
   const S = sigOf(by); let m = 1;
@@ -1348,7 +1348,7 @@ function newGame(state='play', keepPlayers){
     aq:AQ_START, score:0, combo:0, comboT:0, comboPop:0, maxCombo:0, hitstop:0, shake:0, flash:0, hurtFlash:0,
     slow:0, kills:0, dodges:0, counters:0, splats:0, throws:0, recycled:0, truckHits:0, teamUps:0, revives:0, tokens:0, time:0, overT:0, winT:0, co2:0, boss:null, addT:0,
     captured:{CO2:0,CH4:0,NO2:0}, escaped:0, uid:0, diff:DIFF,
-    truck:null, truckT:420, level:-1, bombT:360, perks:[], perkChoices:[], perkSel:1, menuSel:0, fx:[], fxSeq:0, zones:[], bhz:[], energy:[], killE:0, waves:null, aqPer:AQ_PER, pickT:0};
+    truck:null, truckT:420, level:-1, bombT:360, perks:[], perkChoices:[], perkSel:1, menuSel:0, fx:[], fxSeq:0, zones:[], hk:[], tstop:0, bhz:[], energy:[], killE:0, waves:null, aqPer:AQ_PER, pickT:0};
   for(const p of G.players) p.uid = ++G.uid;
   G.run = RUNON && MODE==='solo' && !keepPlayers && !PVP && !['title','splash','select'].includes(state);
   if(G.run) runApply();
@@ -1393,7 +1393,7 @@ function startWave(i){
   G.aqFloor = G.aq;   // escaped gas can slow the clean-up, never undo a cleared wave
   G.queue = w.spawns.slice(); G.waveMax = w.max + (w.boss ? 0 : n-1); G.spawnT = 90;
   if(!w.boss && n>1){ const ex = multi ? Math.round(w.spawns.length*0.3*(n-1)) : n-1; for(let k=0;k<ex;k++) G.queue.push(pick(w.spawns)); }
-  if(multi) G.queue = G.queue.slice(0,1).concat(shuffle(G.queue.slice(1)));   // a boss stays first in line
+  { const L = w.bt==='stack' ? 3 : 1; if(multi) G.queue = G.queue.slice(0,L).concat(shuffle(G.queue.slice(L))); }   // a boss stays first in line
   if(G.state==='play') sfx('wave');
   setBanner(w.boss ? 'BOSS' : w.mini ? `WAVE ${i+1} · MINI-BOSS` : `WAVE ${i+1}`, G.run ? `${runTag()} · ${RWORLD[RUN.world].name} · ${w.name}` : multi ? `Level ${G.level+1} · ${w.name}` : w.name, w.hint, 190);
   const up = hasPerk('upcycle');
@@ -1653,7 +1653,8 @@ function spawn(type, add=false){
     k *= runHpK(); const RW = G.waves[G.wave] || {};
     if(e.T.boss) k *= RW.final ? 0.75 : 0.5;
     else if(e.mini){ k *= 4; e.dmgK = 1.4; }
-    else if(Math.random() < (RW.elite ? 0.35 : 0.02 + 0.015*RUN.world + 0.03*RUN.loop)){ e.elite = true; k *= 2.5; e.dmgK = 1.3; }
+    else if(e.T.bossy) k *= 0.5;
+    else if(e.type!=='tent' && Math.random() < (RW.elite ? 0.35 : 0.02 + 0.015*RUN.world + 0.03*RUN.loop)){ e.elite = true; k *= 2.5; e.dmgK = 1.3; }
   } else if(G.waves){
     k *= 1.2 + 0.08*wv;    // and they keep getting tougher every wave
     if(e.T.boss) k *= G.waves[G.wave] && G.waves[G.wave].final ? 1.5 : 0.75;
@@ -1662,13 +1663,14 @@ function spawn(type, add=false){
   }
   e.hp = e.maxHp = Math.round(e.T.hp*k); if(e.shield) e.shield = Math.round(e.shield*(1+0.25*(n-1))*(e.elite?1.5:1));
   if(e.mini){ G.boss = e; e.x = Math.random()<0.5 ? -60 : W+60; e.y = (GT+GB)/2; G.shake = 10; sfx('roar', 1.4); popText(W/2, 170, `${MINI_NAME[e.type]||'MINI-BOSS'} APPEARS!`, '#ffb36b', 26, 80); }
+  if(e.T.bossy && (!G.boss || G.boss.dead || G.boss.remove)) G.boss = e;
   if(e.T.boss){ G.boss = e; e.x = W+90; e.y = (GT+GB)/2; G.shake = 14; sfx('boom'); sfx('roar', 1); e.mega = !!(G.waves && G.waves[G.wave] && G.waves[G.wave].final); e.spCd = 150; }
   return e;
 }
 function releaseToken(e){ if(e.token){ e.token = false; G.tokens = Math.max(0, G.tokens-1); } }
 // how many monsters may attack at once; the squad faces more of them every wave
 function tokCap(b){ return Math.max(1, b + dif().tok + (G.waves ? nP() + Math.floor((dIdx()+2)/3) : 0)); }
-function eDmg(e, base){ let k = e.dmgK || 1; if(G.run) k *= 1.1*runDmgK(); else if(G.waves) k *= 1.25 + 0.15*(nP()-1) + 0.1*dIdx(); return base*k*dif().dmg; }
+function eDmg(e, base){ let k = (e.dmgK || 1)*(e.tariffT > G.frame ? 0.85 : 1); if(G.run) k *= 1.1*runDmgK(); else if(G.waves) k *= 1.25 + 0.15*(nP()-1) + 0.1*dIdx(); return base*k*dif().dmg; }
 function startWindup(e, move){
   e.state = 'windup'; e.t = 0; e.move = move || null;
   if(!e.token){ e.token = true; G.tokens++; }
@@ -1677,6 +1679,7 @@ function startWindup(e, move){
 function windupLen(e){ if(e.move && MSP[e.move]) return MSP[e.move]; if(e.T.boss) return Math.round((BOSS_WIND[e.move] || 34) * (e.enraged ? 0.85 : 1)); return e.T.windup; }
 
 function hitEnemy(e, a, dir){
+  if(e.ko) return;
   if(e.isP) return hitPvP(e, a, dir);
   const T = e.T, by = a.by !== undefined ? a.by : ME;   // which ranger gets the credit
   // Oil Brute shield: blocks weak frontal hits
@@ -1698,6 +1701,8 @@ function hitEnemy(e, a, dir){
     return;
   }
   let mult = 1 + Math.min(G.combo,50)*0.01;
+  { const D = BOSSDEF[e.type]; if(D && D.guard) mult *= D.guard(e, a, by); }
+  mult *= hkTaken(e);
   // TEAM-UP: a different ranger follows up on the same monster within a second
   if(by && e.lastBy && e.lastBy!==by && G.frame-e.lastByT < 60 && !a.noMeter){
     mult *= 1.25; G.teamUps++;
@@ -1714,6 +1719,7 @@ function hitEnemy(e, a, dir){
   if(by && by.isP) mult *= elHit(by, e, a);
   if(by && hasPerk('sun', by) && !a.ult && Math.random() < 0.15){ mult *= 2; popText(e.x, e.y-e.z-T.h-34, 'CRIT!', '#ffb347', 18, 30); }
   const dmg = a.dmg * mult;
+  if(G.tstop > 0 && !a.tsRel){ e.tsD = (e.tsD||0) + dmg; e.flash = 7; if(by) sigHit(by, e, a, dmg); G.combo++; G.comboT = 120; popText(e.x + rand(-10, 10), e.y-e.z-T.h-10, Math.round(dmg) + '', '#ffd84a', 14, 200, 0); return; }
   e.hp -= dmg; e.flash = 7; e.squash = 8;
   if(by) sigHit(by, e, a, dmg);
   if(!(e.shield>0)) e.face = -dir;
@@ -1753,6 +1759,7 @@ function hitEnemy(e, a, dir){
   else { e.state='hurt'; e.t=0; e.stun=a.stun||16; e.vx=dir*(a.kb||2)/w*(e.rooted>0?0.2:1); }
 }
 function kill(e, dir, a){
+  if(e.type==='stack' && !e.dead && stackKill(e)) return;
   { const kb = a && a.by !== undefined ? a.by : ME; if(kb && !e.dead){ sigKill(kb, e); elKill(kb, e); } }
   e.dead = true; e.state = 'air'; releaseToken(e); e.rooted = 0;
   for(const p of G.players) if(p.held===e) p.held = null;
@@ -1765,6 +1772,8 @@ function kill(e, dir, a){
 }
 function poof(e){
   e.remove = true;
+  { const D = BOSSDEF[e.type]; if(D && D.dead) D.dead(e); }
+  if(e.T.boss) for(const o of G.enemies) if(o !== e && o.isAdd && !o.dead) kill(o, 1, {kb:4});
   if(G.run) runLoot(e);
   if(e.type==='bomber' && !e.blown){ e.blown = true; bomberBoom(e, false); }
   if(e.type==='blob' && !e.mini && G.state==='play'){
@@ -1807,10 +1816,12 @@ function enemyHitCheck(e){
 }
 function dropCarry(p){ if(p.carry){ p.carry.carried = null; p.carry.vz = 1; p.carry = null; } }
 function hurtPlayer(p, dmg, dir, knock, el){
+  p.lastEl = el || 'none';
   if(el) dmg *= elMul(el, elOf(p));
   if(p.state==='ult' || p.state==='qte' || p.state==='down' || p.hp<=0) return 'miss';
   if(p.state==='dash' && p.t<=13){ if(p.t<=11 && G.slow<=0) perfectDodge(p); return 'dodge'; }
   if(p.inv>0) return 'miss';
+  { const S = sigOf(p); if(S.preHurt){ const r = S.preHurt(p, dmg, dir, el); if(r) return r; } }
   if(p.state==='cast' && p.cast==='charge' && p.t>=4 && p.t<=24) return 'miss';
   dmg *= p.armorK || 1; p.hurtF = G.frame;
   dmg = sigHurt(p, dmg);
@@ -1828,9 +1839,10 @@ function hurtPlayer(p, dmg, dir, knock, el){
   if(p.held){ const h = p.held; h.state='hurt'; h.t=0; h.stun=12; p.held=null; }
   dropCarry(p);
   if(p.guard<=0){ p.hp -= dmg; G.combo = 0; G.comboT = 0; }
+  if(p.hp<=0 && !G.pvp && sigOf(p).cheat && sigOf(p).cheat(p)) return 'hit';
   if(p.hp<=0 && hasPerk('second', p) && !p.swUsed){ p.swUsed = true; p.hp = 1; p.inv = 120; popText(p.x, p.y-p.z-120, 'SECOND WIND!', '#ff9db0', 22, 60); sfx('perk'); return 'hit'; }
   p.vx = dir*(knock?8:4); p.t = 0; p.inv = isMulti() ? 30 : 45; p.sy = 0.8; p.running = false;
-  if(knock || dmg>=14){ p.state='down'; p.vz=5; } else p.state='hurt';
+  if(knock || dmg>=14){ if(sigOf(p).steady && !knock && p.hp > 0){ p.vx = 0; p.state = 'idle'; } else { p.state='down'; p.vz=5; } } else if(sigOf(p).steady && p.hp > 0){ p.vx = 0; p.state = 'idle'; } else p.state='hurt';
   G.shake = Math.max(G.shake, 9); G.hitstop = Math.max(G.hitstop, 6); G.hurtFlash = 12; sfx('hurt');
   sparks(p.x, p.y-p.z-40, -dir, 10, true);
   if(p.hp<=0 && G.pvp){ pvpKO(p, null, dir); return 'hit'; }
@@ -1864,6 +1876,7 @@ const BMV = ['', 'sweep', 'slam', 'rain', 'spew', 'quake', 'charge', 'summon', '
 const MSP = {toss:24, vent:30, drop:36, rush:44, heal:66, fuse:50};
 const BOSS_WIND = {slam:48, sweep:34, rain:40, spew:36, quake:52, charge:58, summon:44};
 function bossPickMove(e){
+  { const D = BOSSDEF[e.type]; if(D && D.moves){ let o = D.moves(e); const f = o.filter(m => m!==e.lastMove); o = f.length ? f : o; return e.lastMove = pick(o); } }
   let opts = ['slam','rain','spew'];
   if(e.enraged || e.mega) opts.push('quake');
   if(e.mega) opts.push('rain','spew');
@@ -1875,7 +1888,8 @@ function bossPickMove(e){
 function bossEnrage(e){
   e.enraged = true; e.cd = 20; e.spCd = 40;
   G.shake = 24; G.flash = 0.5; G.hitstop = Math.max(G.hitstop, 10); sfx('boom'); sfx('roar', 0.8); smogPuff(e.x, e.y-120, 20);
-  popText(e.x, e.y-e.T.h-70, e.mega ? 'MEGA GOLEM ENRAGED!' : 'GOLEM ENRAGED!', '#ff5a3a', 30, 90);
+  popText(e.x, e.y-e.T.h-70, bossName(e) + ' ENRAGED!', '#ff5a3a', 30, 90);
+  { const D = BOSSDEF[e.type]; if(D && D.phase2) D.phase2(e); }
   ring(e.x, e.y, 30, 18, 30, '#ff5a3a', true);
   if(e.mega) bossSummon(e, 2);
 }
@@ -1884,6 +1898,7 @@ function bossSummon(e, n){
   popText(e.x, e.y-e.T.h-50, 'CALLS FOR BACKUP!', '#ffb36b', 22, 60);
 }
 function bossMove(e, p){
+  { const D = BOSSDEF[e.type]; if(D && D.move && D.move(e, p, e.move)) return; }
   const alive = G.players.filter(q => q.hp>0);
   if(e.move==='rain'){
     sfx('warn'); popText(e.x, e.y-e.T.h-50, 'TRASH RAIN!', '#ffcf9a', 22, 50);
@@ -2319,7 +2334,7 @@ function updateEnemy(e){
 /* ---------------- PLAYER ---------------- */
 function startAtk(id){
   const p = ME, a = ATK[id];
-  p.state='atk'; p.t=0; p.atk=a; p.hitMap=new Map(); p.hitConfirm=false;
+  p.state='atk'; p.t=0; p.atk=a; p.hitMap=new Map(); p.hitConfirm=false; p.lastAtkF = G.frame;
   if(a.air){ p.airAtks++; if(p.vz<1.4 && p.airAtks<=7) p.vz = 1.4; }
   if(!a.slide) p.running = false;
 }
@@ -2327,9 +2342,10 @@ function startDash(mx){
   const p = ME;
   p.state='dash'; p.t=0; p.dashDir = mx || p.face; p.face = p.dashDir;
   p.dashY = p.inp.held.up?-1:p.inp.held.down?1:0; p.sy = 0.85; sfx('swing');
+  { const S = sigOf(p); if(S.dash) S.dash(p); }
 }
 function doJump(mx){ const p=ME; p.state='jump'; p.t=0; p.vz=11*(sigOf(p).jump||1); p.vx = p.vx*0.8 + mx*1.5; p.airAtks=0; p.jumps=1; p.sy=1.28; sfx('jump'); dust(p.x,p.y,4); }
-function landPlayer(){ const p=ME; p.state='land'; p.t=0; p.airAtks=0; p.jumps=0; p.airDashed=false; p.spinA=0; p.sy=0.72; dust(p.x,p.y,5); }
+function landPlayer(){ const p=ME; if(p.landFx){ const f = p.landFx; p.landFx = null; f(p); } p.state='land'; p.t=0; p.airAtks=0; p.jumps=0; p.airDashed=false; p.spinA=0; p.sy=0.72; dust(p.x,p.y,5); }
 /* ---- ultimates: 100 energy = tier 1; QTE combos reach tier 2–5 ---- */
 function startUlt(tier){
   const p = ME; tier = clamp(tier||1, 1, 5);
@@ -2356,7 +2372,8 @@ function ultTick(){
     G.proj = G.proj.filter(pr => pr.owner!=='enemy');
     G.flash = 1; G.shake = 18 + T*3; G.hitstop = 14; sfx('ultfire', T*0.3);
   }
-  if(c==='warrior'){
+  if(HULT[p.cls]) HULT[p.cls].tick(p, T, fire, volley);
+  else if(c==='warrior'){
     if(fire){
       ultHitAll(p, {dmg:34+(T-1)*12, knockdown:true, kb:15, stagger:120}, e => e.z<70);
       for(let i=0;i<6;i++) dust(rand(60,W-60), rand(GT+30,GB-10), 10);
@@ -2561,6 +2578,7 @@ function trySkills(){
     if(G.run && !(RUN.sk[k] > 0)){ popText(p.x, p.y-p.z-110, 'LOCKED · BUY AT THE SHOP', '#ffe08a', 15, 40); sfx('warn'); continue; }
     const s = C.sk[SLOTS.indexOf(k)], id = s[0], cost = s[3] || 0;
     if(GROUND_ONLY.has(id) && p.z>0){ popText(p.x, p.y-p.z-110, 'GROUND ONLY', '#ffe08a', 15, 30); sfx('warn'); continue; }
+    if(p.recall && p.recall.k===k && G.frame - p.recall.t < 180 && HK[id] && HK[id].recall){ p.recall = null; HK[id].recall(p, hkLv(p, id)); p.cds[k] = Math.round(p.cds[k]*(HK[id].rk ?? 0.6)); if(!HK[id].rk) popText(p.x, p.y-p.z-130, 'RECOVERED!', '#c8d8ff', 18, 40); sfx('perk'); p.state='cast'; p.cast='recall'; p.t=0; return; }
     const chM = sigChg(p, k);
     if(chM ? p.chg[k]<=0 : p.cds[k]>0){ popText(p.x, p.y-p.z-110, 'RECHARGING…', '#ffe08a', 15, 30); sfx('warn'); continue; }
     if(cost && p.meter < cost){ popText(p.x, p.y-p.z-110, `NEED ${cost} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); continue; }
@@ -2569,13 +2587,16 @@ function trySkills(){
     if(G.run){ p.lastSkT = G.frame; p.lastSkLv = RUN.sk[k]|0; }
     if(chM){ p.chg[k]--; if(p.cds[k]<=0){ p.cds[k] = cd; p.cdMax[k] = cd; } } else { p.cds[k] = cd; p.cdMax[k] = cd; }
     p.state='cast'; p.cast=id; p.t=0; p.running=false; sfx('sk_' + id);
+    p.recall = HK[id] && HK[id].recall ? {k, t:G.frame} : null;
+    if(p.recall) popText(p.x, p.y-p.z-142, HK[id].rk ? 'PRESS AGAIN TO TELEPORT' : 'PRESS AGAIN TO RECOVER', '#c8d8ff', 12, 50);
     return;
   }
 }
 function castTick(p){
   THEME_P = p;
   const c = p.cast, t = p.t;
-  if(c!=='charge'){ p.vx *= 0.8; p.vy *= 0.8; }
+  if(c!=='charge' && !(HK[c] && HK[c].move)){ p.vx *= 0.8; p.vy *= 0.8; }
+  { const H = HK[c]; if(H){ const lv = hkLv(p, c); if(t===H.at) H.fn(p, lv); if(H.tick && p.state==='cast') H.tick(p, t, lv); } }
   switch(c){
     case 'gale': if(t===6) doGale(); break;
     case 'root': if(t===8) doRoots(); break;
@@ -3051,7 +3072,7 @@ function updatePlayer(p){
     case 'jump':
       p.vx = lerp(p.vx, mx*4, 0.1); p.vy = my*1.4;
       if(mx) p.face = mx;
-      if(take('jump') && p.jumps<2){ p.jumps++; p.vz = 10; p.spinA = 0.01; p.sy = 1.25; sfx('djump'); leaves(p.x, p.y-p.z, 8); ring(p.x, p.y-p.z, 8, 4, 14, '#b6ffcf', true); break; }
+      if(take('jump') && p.jumps<(HERO_JUMPS[p.cls]||2)){ p.jumps++; p.vz = 10; p.spinA = 0.01; p.sy = 1.25; sfx('djump'); leaves(p.x, p.y-p.z, 8); ring(p.x, p.y-p.z, 8, 4, 14, '#b6ffcf', true); break; }
       if(take('light') && p.airAtks<8){ startAtk('A1'); break; }
       if(take('heavy')){ startAtk('AS'); break; }
       if(take('dash') && !p.airDashed){ p.airDashed = true; startDash(mx); break; }
@@ -3062,7 +3083,7 @@ function updatePlayer(p){
       if(p.t>=6){ p.state='idle'; p.t=0; }
       break;
     case 'dash': {
-      const sp = p.t<10 ? 11.5 : 11.5*Math.max(0,1-(p.t-10)/8);
+      const sp = (p.t<10 ? 11.5 : 11.5*Math.max(0,1-(p.t-10)/8))*(sigOf(p).dashK||1);
       p.vx = p.dashDir*sp; p.vy = p.dashY*sp*0.4;
       if(p.t%2===0) p.ghosts.push({x:p.x,y:p.y,z:p.z,face:p.face,life:14,lean:0.35,cyc:p.cyc});
       if(p.t>2 && take('light')){ startAtk(p.z>0 ? 'A1' : 'DA'); break; }
@@ -3147,6 +3168,7 @@ function updateScarf(p){
 /* ---------------- PROJECTILES ---------------- */
 function updateProj(pr){
   pr.x += pr.vx; pr.life--;
+  if(pr.ret && pr.life===pr.ret) pr.vx = -pr.vx;
   if(pr.kind==='smog' && G.frame%3===0) G.parts.push({type:'smoke',x:pr.x,y:pr.y-pr.z,vx:-pr.vx*0.1,vy:-0.4,life:18,max:18,r:7,color:pr.owner==='player'?'rgba(120,255,200,':'rgba(70,66,60,'});
   if(pr.kind==='wave' && G.frame%2===0) dust(pr.x, pr.y, 1);
   if(pr.kind==='shot'){ if(pr.owner!=='enemy') shotStep(pr); if(pr.x<-60 || pr.x>W+60) pr.life = 0; return; }
@@ -3154,10 +3176,10 @@ function updateProj(pr){
     for(const p of G.players){
       if(p.hp<=0) continue;
       if(pr.kind==='smog' && pr.life>0 && Math.abs(pr.x-p.x)<22 && Math.abs(pr.y-p.y)<18 && Math.abs(p.z+38-pr.z)<36){
-        const r = hurtPlayer(p, pr.dmg, Math.sign(pr.vx), false, pr.el); if(r==='hit') pr.life = 0;
+        const r = hurtPlayer(p, pr.dmg*(sigOf(p).projK||1), Math.sign(pr.vx), false, pr.el); if(r==='hit') pr.life = 0;
       }
       if(pr.kind==='wave' && Math.abs(pr.x-p.x)<26 && Math.abs(pr.y-p.y)<42 && p.z<16 && !(pr.hitP && pr.hitP.has(p))){
-        const r = hurtPlayer(p, pr.dmg, Math.sign(pr.vx), true, pr.el); if(r!=='miss') (pr.hitP = pr.hitP || new Set()).add(p);
+        const r = hurtPlayer(p, pr.dmg*(sigOf(p).projK||1), Math.sign(pr.vx), true, pr.el); if(r!=='miss') (pr.hitP = pr.hitP || new Set()).add(p);
       }
     }
   } else {
@@ -3266,10 +3288,10 @@ function runWaves(){
     return out;
   }
   if(s===4){
-    const fin = w===2, esc = [];
-    for(let k=0;k<(fin ? 5 : 3);k++) esc.push(pick(LV.pool));
-    return [mk(['golem'].concat(esc), fin ? 4 : 3, {boss:true, final:fin, name: fin ? 'The Mega Golem' : 'The Landfill Golem',
-      hint: fin ? 'Final fight. It hits harder and calls for help. Use everything!' : 'Break its armor with hold-K smashes, thrown junk and passing trucks.'})];
+    const fin = w===2, esc = [], bt = RBOSS[w][Math.floor(mulberry(R.seed + w*17 + R.loop*131)()*3)], D = BOSSDEF[bt];
+    for(let k=0;k<(bt==='stack' ? 2 : fin ? 4 : 3);k++) esc.push(pick(LV.pool));
+    const lead = bt==='stack' ? ['stack','stack','stack'] : [bt];
+    return [mk(lead.concat(esc), (fin ? 4 : 3) + lead.length - 1, {boss:true, final:fin && bt==='golem', bt, name: 'The ' + D.name.split(' ').map(t => t[0] + t.slice(1).toLowerCase()).join(' '), hint: D.hint})];
   }
   const elite = s===3;
   for(let k=0;k<3;k++){
@@ -3663,6 +3685,1432 @@ function dexGrowth(C, id, x, y, w){
     L.forEach((t, l) => fitTxt(t, x + 36, yy + 38 + l*15, w - 50, 11, 700, l ? 'rgba(232,245,236,0.8)' : UI.mute));
   });
 }
+/* ---------------- BOSSES ----------------
+   Nine bosses, three a world; a run meets one at random at each x-5. Each has its own element, moves and a puzzle:
+   Goblin King (minion shield) · Garbage Truck Beast (armored until it crashes) · Plastic Jellyfish (cut the tentacles) ·
+   Exhaust Titan (overheats; Flow cools it) · Gridlock King (traffic, honks, red lights) · Oil Tanker (oil everywhere; Energy ignites it) ·
+   Smog Golem (turns Flow in phase 2) · Smokestack Trio (drop all three together) · Chemical Baron (changes element every third). */
+Object.assign(ET, {
+  gobking:   {name:'Goblin King',        hp:620, w:90,  h:130, spd:1.3,  reach:120, dmg:13, windup:30, act:12, lunge:3, rec:44, weight:3, armor:true, poise:150, score:5000, boss:true, gas:['CH4','CO2']},
+  trashbeast:{name:'Garbage Truck Beast',hp:760, w:130, h:130, spd:1.0,  reach:140, dmg:16, windup:34, act:12, lunge:2, rec:50, weight:4, armor:true, poise:200, score:5000, boss:true, gas:['CH4','CH4','CO2']},
+  jelly:     {name:'Plastic Jellyfish',  hp:520, w:110, h:150, spd:0.9,  reach:120, dmg:11, windup:34, act:12, lunge:0, rec:50, weight:3, score:5000, boss:true, fly:true, gas:['NO2','CO2']},
+  titan:     {name:'Exhaust Titan',      hp:720, w:110, h:160, spd:0.95, reach:135, dmg:17, windup:34, act:12, lunge:2, rec:48, weight:4, armor:true, poise:190, score:5000, boss:true, gas:['CO2','CO2','NO2']},
+  gridlock:  {name:'Gridlock King',      hp:680, w:100, h:150, spd:1.05, reach:130, dmg:15, windup:34, act:12, lunge:2, rec:46, weight:3.5, armor:true, poise:170, score:5000, boss:true, gas:['NO2','CO2']},
+  tanker:    {name:'Oil Tanker',         hp:800, w:140, h:130, spd:0.85, reach:170, dmg:16, windup:36, act:12, lunge:1, rec:52, weight:4.5, armor:true, poise:210, score:5000, boss:true, gas:['CH4','CO2']},
+  baron:     {name:'Chemical Baron',     hp:900, w:80,  h:160, spd:1.2,  reach:120, dmg:16, windup:30, act:12, lunge:3, rec:42, weight:3, armor:true, poise:180, score:8000, boss:true, gas:['NO2','CH4','CO2']},
+  stack:     {name:'Smokestack',         hp:300, w:70,  h:150, spd:0.3,  reach:0,   dmg:10, windup:42, act:6,  ranged:true, rec:80, weight:9, score:1500, bossy:true, gas:['CO2','CO2']},
+  tent:      {name:'Tentacle',           hp:70,  w:30,  h:110, spd:0,    reach:0,   dmg:0,  windup:99, act:1,  lunge:0, rec:99, weight:99, score:100, special:true, gas:['CO2']},
+});
+Object.assign(MON_EL, {gobking:'steel', trashbeast:'steel', jelly:'smog', titan:'energy', gridlock:'steel', tanker:'flow', baron:'energy', stack:'smog', tent:'smog'});
+Object.assign(RDROP, {gobking:40, trashbeast:40, jelly:40, titan:40, gridlock:40, tanker:40, baron:40, stack:15, tent:3});
+Object.assign(BOSS_WIND, {crown:30, summon3:40, dump:40, spray:36, wrap:44, split:34, flame:36, heatwave:46, traffic:40, honk:50, redlight:40, wave:40, anchor:52, leak:34, flask:36, acid:44, guards:40});
+const RBOSS = [['gobking','trashbeast','jelly'], ['titan','gridlock','tanker'], ['golem','stack','baron']];
+const MFLIP = new Set(['gobking','trashbeast','jelly','titan','gridlock','tanker','stack','baron']);   // drawn facing left
+const bossAdds = (e, t) => G.enemies.filter(o => o !== e && !o.dead && o.isAdd && (!t || o.type===t));
+function bossPop(e, s, c){ popText(e.x, e.y-e.z-e.T.h-60, s, c || '#ffcf9a', 22, 55); }
+function guardPop(e, s, c){ if(G.frame - (e.gPopT||-99) > 50){ e.gPopT = G.frame; popText(e.x, e.y-e.z-e.T.h-30, s, c || '#c9d2da', 16, 40); } }
+const BOSSDEF = {
+  golem:{name:'LANDFILL GOLEM', hint:'Break its armor with hold-K smashes, thrown junk and passing trucks.',
+    phase2:e => { if(G.run){ e.el = 'flow'; bossPop(e, 'PHASE 2 · NOW 💧 FLOW!', '#4fc3ff'); } }},
+  gobking:{name:'GOBLIN KING', hint:'The Goblin King is shielded while his goblins stand. Clear them, then strike!',
+    moves:e => e.enraged ? ['crown','crown','summon3','slam'] : ['crown','summon3','slam'],
+    move:(e, p, m) => {
+      if(m==='crown'){ bossPop(e, 'CROWN TOSS!');
+        for(const off of (e.enraged ? [-30, 30] : [0])){ const q = p, d = Math.sign(q.x-e.x)||e.face;
+          G.proj.push({kind:'smog', owner:'enemy', el:elOf(e), crown:true, x:e.x+d*50, y:clamp(q.y+off, GT+8, GB), z:70, vx:d*7.5, dmg:eDmg(e, 11), life:150, ret:78, r:18}); }
+        return true; }
+      if(m==='summon3'){ const n = (e.enraged ? 4 : 3) - bossAdds(e, 'gob').length; for(let i=0;i<n;i++){ const a = spawn('gob', true); a.x = clamp(e.x + rand(-140, 140), 50, W-50); a.y = clamp(e.y + rand(-60, 60), GT+15, GB); smogPuff(a.x, a.y-30, 8); }
+        bossPop(e, 'TO ME, MY SUBJECTS!'); return true; }
+    },
+    guard:e => { if(bossAdds(e, 'gob').length){ guardPop(e, 'MINION SHIELD!'); return 0.25; } return 1; },
+    draw:e => { if(!bossAdds(e, 'gob').length || e.dead) return; ctx.strokeStyle = `rgba(255,216,74,${0.35 + 0.2*Math.sin(G.frame*0.15)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(e.x, e.y-e.z-e.T.h*0.55, e.T.w*0.9, e.T.h*0.7, 0, 0, 7); ctx.stroke(); }},
+  trashbeast:{name:'GARBAGE TRUCK BEAST', hint:'Its hide is armored. Make it charge into a wall: while it is stunned, it takes extra damage!',
+    moves:e => e.enraged ? ['charge','charge','dump','slam'] : ['charge','dump','slam'],
+    move:(e, p, m) => {
+      if(m==='dump'){ bossPop(e, 'GARBAGE DUMP!');
+        for(const q of G.players) if(q.hp > 0) for(let i=0;i<3;i++) G.bhz.push({k:'rain', x:clamp(q.x + rand(-120, 120), 50, W-50), y:clamp(q.y + rand(-40, 40), GT+10, GB), t:-i*8, life:58, r:56});
+        for(let i=0;i<2;i++) if(G.props.length < 7) spawnProp(pick(['barrel','tire']), clamp(e.x + rand(-160, 160), 60, W-60), rand(GT+30, GB-20));
+        return true; }
+    },
+    guard:e => { if(e.state==='hurt' && e.stagger > 0){ guardPop(e, 'WEAK SPOT!', '#ffd84a'); return 1.6; } guardPop(e, 'ARMORED'); return 0.55; }},
+  jelly:{name:'PLASTIC JELLYFISH', hint:'It floats out of reach. Cut its three tentacles and it falls: then hit it hard!',
+    moves:e => e.float ? ['spray','wrap','split'] : ['spray','wrap'],
+    move:(e, p, m) => {
+      if(m==='spray'){ bossPop(e, 'MICROPLASTIC FOG!', '#c8a0ff');
+        for(const q of G.players) if(q.hp > 0) G.bhz.push({k:'puddle', x:q.x, y:q.y, t:0, life:300, r:52});
+        for(const q of G.players) if(q.hp > 0){ const d = Math.sign(q.x-e.x)||1; G.proj.push({kind:'smog', owner:'enemy', el:elOf(e), x:e.x, y:q.y, z:90, vx:d*4.5, dmg:eDmg(e, 9), life:220, r:14}); }
+        return true; }
+      if(m==='wrap'){ bossPop(e, 'WRAPPED!', '#c8a0ff');
+        for(const q of G.players) if(q.hp > 0 && Math.abs(q.x-e.x) < 230 && Math.abs(q.y-e.y) < 90){ zap(e.x, e.y-e.z-40, q.x, q.y-q.z-40, '#e8e0ff'); hurtPlayer(q, eDmg(e, 12), Math.sign(q.x-e.x)||1, true, elOf(e)); }
+        return true; }
+      if(m==='split'){ for(let i=0;i<2;i++){ const a = spawn('blobling', true); a.x = clamp(e.x + rand(-90, 90), 40, W-40); a.y = clamp(e.y + rand(-40, 40), GT+10, GB); } bossPop(e, 'SPLITS OFF!', '#c8a0ff'); return true; }
+    },
+    tick:e => {
+      if(!e.tentInit){ e.tentInit = true; e.float = true; jellyTents(e); }
+      const tents = G.enemies.filter(o => o.type==='tent' && !o.dead && o.host===e);
+      tents.forEach((o, i) => { o.x = e.x + (i - 1)*38; o.y = e.y + 6; o.face = e.face; o.state = 'move'; });
+      if(e.float && !tents.length){ e.float = false; e.fallT = 380; bossPop(e, 'IT FELL! HIT IT NOW!', '#ffd84a'); G.shake = 14; sfx('boom'); }
+      if(!e.float && e.fallT > 0 && --e.fallT === 0){ e.float = true; jellyTents(e); bossPop(e, 'NEW TENTACLES!', '#c8a0ff'); }
+      e.z = lerp(e.z, e.float ? 120 : 0, 0.06);
+    },
+    guard:e => { if(e.float){ guardPop(e, 'TOO HIGH! CUT THE TENTACLES'); return 0.15; } return 1.5; },
+    dead:e => { for(const o of G.enemies) if(o.type==='tent' && !o.dead) kill(o, 1, {kb:2}); }},
+  titan:{name:'EXHAUST TITAN', hint:'It overheats and explodes when the bar is full. 💧 Flow hits cool it down. Jump the heat waves!',
+    moves:e => e.enraged ? ['flame','heatwave','slam','flame'] : ['flame','heatwave','slam'],
+    move:(e, p, m) => {
+      if(m==='flame'){ bossPop(e, 'EXHAUST FLAMES!', '#ff8a3d'); e.heat = Math.min(100, e.heat + 8);
+        for(const q of G.players) if(q.hp > 0){ const d = Math.sign(q.x-e.x)||1; for(const off of [-30, 0, 30]) G.proj.push({kind:'smog', owner:'enemy', el:'energy', x:e.x+d*60, y:clamp(q.y+off, GT+8, GB), z:70, vx:d*5.2, dmg:eDmg(e, 9), life:200, r:15}); }
+        return true; }
+      if(m==='heatwave'){ bossPop(e, 'HEAT WAVE — JUMP!', '#ff8a3d'); e.heat = Math.min(100, e.heat + 5); G.bhz.push({k:'quake', x:e.x, y:e.y, t:0, life:66, r:0, hits:new Set()}); G.shake = 12; return true; }
+    },
+    tick:e => {
+      if(e.heat === undefined) e.heat = 10;
+      e.heat = Math.min(100, e.heat + (e.enraged ? 0.075 : 0.055));
+      if(e.heat >= 100 && ['move','recover'].includes(e.state)){
+        e.heat = 15; bossPop(e, 'OVERHEAT — MELTDOWN!', '#ff5a3a'); G.shake = 26; G.flash = 0.6; sfx('boom');
+        G.bhz.push({k:'bomb', x:e.x, y:e.y, t:0, life:54, r:300, dmg:eDmg(e, 26)}); ring(e.x, e.y-60, 30, 22, 30, '#ff5a3a', true);
+      }
+      if(e.heat > 70 && G.frame % 4 === 0) G.parts.push({type:'spark', x:e.x + rand(-40, 40), y:e.y-e.z-e.T.h*rand(0.6, 1.1), vx:rand(-0.5, 0.5), vy:-rand(1, 3), life:20, max:20, color:'#ff8a3d', w:4});
+    },
+    guard:(e, a, by) => { if((a.el || elOf(by))==='flow'){ e.heat = Math.max(0, (e.heat||0) - 6); guardPop(e, 'COOLED!', '#4fc3ff'); } return 1; },
+    hud:(e, y) => { bar(W/2-200, y+30, 400, 6, (e.heat||0)/100, '#7a2a10', (e.heat||0) > 75 ? ((G.frame>>2)%2 ? '#ffd84a' : '#ff3a2a') : '#ff8a3d', ''); txt('HEAT', W/2-208, y+37, 9, 900, '#ff8a3d', 'right'); }},
+  gridlock:{name:'GRIDLOCK KING', hint:'Watch the traffic light: on RED, stand still! Jump its honk wave, and dodge the cars it calls.',
+    moves:e => e.enraged ? ['traffic','honk','redlight','slam','traffic'] : ['traffic','honk','redlight','slam'],
+    move:(e, p, m) => {
+      if(m==='traffic'){ bossPop(e, 'RUSH HOUR!', '#ffd84a'); if(!G.truck) G.truckT = 1; else e.trafficQ = 1; return true; }
+      if(m==='honk'){ bossPop(e, 'HOOONK! — JUMP!', '#ffd84a'); sfx('warn'); G.bhz.push({k:'quake', x:e.x, y:e.y, t:0, life:66, r:0, hits:new Set()}); if(e.enraged) G.bhz.push({k:'quake', x:e.x, y:e.y, t:-20, life:66, r:0, hits:new Set()}); return true; }
+      if(m==='redlight'){ e.light = 260; bossPop(e, 'AMBER… THEN RED: FREEZE!', '#ffb33a'); return true; }
+    },
+    tick:e => {
+      if(e.trafficQ && !G.truck){ e.trafficQ = 0; G.truckT = 1; }
+      if(e.light > 0){
+        e.light--;
+        if(e.light < 200 && e.light > 0 && G.frame % 15 === 0) for(const q of G.players)
+          if(q.hp > 0 && (Math.abs(q.vx) > 1.2 || Math.abs(q.vy) > 1) && q.state!=='ult'){ q.hp = Math.max(1, q.hp - Math.max(2, eDmg(e, 3))); q.hurtF = G.frame; popText(q.x, q.y-q.z-120, 'MOVED ON RED!', '#ff5a4a', 15, 30); }
+        if(e.light === 0) popText(W/2, 150, 'GREEN — GO!', '#7be07f', 26, 50);
+      }
+    },
+    draw:e => { if(e.dead) return; const x = e.x, y = e.y-e.z-e.T.h-48, ph = e.light > 200 ? 1 : e.light > 0 ? 0 : 2;
+      ctx.fillStyle = '#1a1d22'; ctx.beginPath(); ctx.roundRect(x-12, y-30, 24, 62, 6); ctx.fill();
+      ['#ff3a2a','#ffb33a','#4cff7a'].forEach((c, i) => { ctx.fillStyle = i===ph ? c : 'rgba(255,255,255,0.1)'; ctx.beginPath(); ctx.arc(x, y-18+i*20, 7, 0, 7); ctx.fill(); });
+      if(ph===0){ ctx.fillStyle = 'rgba(255,40,30,0.08)'; ctx.fillRect(0, 0, W, H); } }},
+  tanker:{name:'OIL TANKER', hint:'It leaks oil everywhere. 🔥 Energy sets the oil on fire: it burns the tanker, and you, so lure it in!',
+    moves:e => e.enraged ? ['wave','anchor','leak','anchor'] : ['wave','anchor','leak'],
+    move:(e, p, m) => {
+      if(m==='wave'){ bossPop(e, 'OIL WAVE!', '#4fc3ff'); for(const d of [-1, 1]) G.proj.push({kind:'wave', owner:'enemy', el:'flow', x:e.x+d*60, y:e.y, z:0, vx:d*6.4, dmg:eDmg(e, 13), life:120, r:22}); G.shake = 8; return true; }
+      if(m==='anchor'){ bossPop(e, 'ANCHOR DROP!', '#c9d2da'); const q = p, d = Math.sign(q.x-e.x)||1;
+        for(let i=0;i<5;i++) G.bhz.push({k:'rain', x:clamp(e.x + d*(80 + i*70), 40, W-40), y:clamp(lerp(e.y, q.y, i/4), GT+10, GB), t:-i*5, life:58, r:50}); return true; }
+      if(m==='leak'){ bossPop(e, 'LEAK!', '#4fc3ff'); for(const q of G.players) if(q.hp > 0) G.bhz.push({k:'oil', x:clamp(q.x, 40, W-40), y:q.y, t:0, life:480, r:60}); return true; }
+    },
+    tick:e => { if(G.frame % (e.enraged ? 110 : 160) === 0 && G.bhz.filter(h => h.k==='oil').length < 6) G.bhz.push({k:'oil', x:clamp(e.x + rand(-90, 90), 40, W-40), y:clamp(e.y + rand(-30, 30), GT+10, GB), t:0, life:520, r:64}); }},
+  stack:{name:'SMOKESTACK TRIO', hint:'Three chimneys. A fallen one rises again unless all three are down together!',
+    tick:e => {
+      if(e.ko){ if(--e.koT <= 0){ e.ko = false; e.hp = Math.round(e.maxHp*0.5); e.state = 'move'; e.t = 0; popText(e.x, e.y-e.T.h-50, 'RELIT!', '#ff8a3d', 22, 50); smogPuff(e.x, e.y-120, 12); } return; }
+      if(!e.posSet){ e.posSet = true; const i = G.enemies.filter(o => o.type==='stack').indexOf(e); e.x = W*(0.5 + i*0.17); e.y = GT + 40 + i*45; }
+      if(G.frame % 360 === (e.id*97) % 360){ const q = pick(alivePlayers()); if(q){ bossPop(e, 'SOOT FALL!', '#b9a6c9'); for(let i=0;i<3;i++) G.bhz.push({k:'rain', x:clamp(q.x + rand(-90, 90), 40, W-40), y:clamp(q.y + rand(-30, 30), GT+10, GB), t:-i*6, life:58, r:50}); } }
+    }},
+  baron:{name:'CHEMICAL BARON', hint:'Final boss. Every third of its health it switches element: 🔥 then 🌿 then 💧. Change your plan with it!',
+    moves:e => ['flask','acid','slam','guards'].concat(e.enraged ? ['flask','acid'] : []),
+    move:(e, p, m) => {
+      if(m==='flask'){ bossPop(e, 'TOXIC FLASKS!', '#9dff6a');
+        for(const q of G.players) if(q.hp > 0) for(let i=0;i<3;i++){ const tx = clamp(q.x + q.vx*20 + rand(-60, 60), 40, W-40), ty = clamp(q.y + rand(-20, 20), GT+10, GB);
+          G.bhz.push({k:'bomb', x:tx, y:ty, t:-i*8, life:54, r:62, dmg:eDmg(e, 12), sx:e.x, sy:e.y-e.T.h}); if(i===0) G.bhz.push({k:'puddle', x:tx, y:ty, t:-40, life:360, r:46}); }
+        return true; }
+      if(m==='acid'){ bossPop(e, 'ACID RAIN!', '#9dff6a'); for(let i=0;i<7;i++) G.bhz.push({k:'rain', x:rand(60, W-60), y:rand(GT+15, GB-5), t:-i*6, life:58, r:54}); for(const q of G.players) if(q.hp > 0) G.bhz.push({k:'rain', x:q.x, y:q.y, t:-20, life:58, r:54}); return true; }
+      if(m==='guards'){ if(bossAdds(e, 'brute').length < 2){ for(let i=0;i<2;i++){ const a = spawn('brute', true); a.x = e.x < W/2 ? W+60 : -60; a.y = rand(GT+20, GB-10); } bossPop(e, 'GUARDS!', '#ffb36b'); } return true; }
+    },
+    tick:e => {
+      const ph = e.hp < e.maxHp/3 ? 2 : e.hp < e.maxHp*2/3 ? 1 : 0;
+      if(ph !== (e.phase||0)){ e.phase = ph; e.el = ['energy','nature','flow'][ph]; bossPop(e, `SWITCHES TO ${ELI[e.el]} ${ELN[e.el]}!`, ELC[e.el]); G.flash = 0.4; G.shake = 16; sfx('roar', 1.2); }
+    }},
+};
+function jellyTents(e){ for(let i=0;i<3;i++){ const o = spawn('tent', true); o.host = e; o.x = e.x + (i-1)*38; o.y = e.y + 6; o.hp = o.maxHp = Math.round(o.maxHp*(e.tentK||1)); } }
+function bossTick(){
+  for(const e of G.enemies){ const D = BOSSDEF[e.type]; if(D && D.tick && !e.dead) D.tick(e); }
+}
+function bossDraw(e){ const D = BOSSDEF[e.type]; if(D && D.draw) D.draw(e); }
+const bossName = b => (BOSSDEF[b.type] && b.type!=='golem') ? BOSSDEF[b.type].name : b.mega ? 'MEGA GOLEM' : G.run ? 'SMOG GOLEM' : 'LANDFILL GOLEM';
+function bossFrac(b){ if(b.type==='stack'){ const s = G.enemies.filter(o => o.type==='stack'); let h = 0, m = 0; for(const o of s){ m += o.maxHp; h += o.dead || o.ko ? 0 : Math.max(0, o.hp); } return m ? h/m : 0; } return Math.max(0, b.hp/b.maxHp); }
+// a smokestack only really falls when the other two are down too
+function stackKill(e){
+  if(G.stackFin) return false;
+  const up = G.enemies.filter(o => o !== e && o.type==='stack' && !o.dead && !o.ko);
+  if(up.length){ e.ko = true; e.koT = 420; e.hp = 0; e.state = 'down'; releaseToken(e); popText(e.x, e.y-e.T.h-40, 'DOWN… IT WILL RELIGHT!', '#b9a6c9', 18, 60); smogPuff(e.x, e.y-80, 14); return true; }
+  G.stackFin = true;
+  for(const o of G.enemies) if(o !== e && o.type==='stack' && o.ko){ o.ko = false; o.dead = false; o.hp = 0; kill(o, 1, {kb:4}); }
+  G.stackFin = false;
+  return false;
+}
+function drawTent(e){
+  const x = e.x, y = e.y, top = y - 120 - (G.boss ? G.boss.z*0.6 : 0), sw = Math.sin(G.frame*0.08 + e.id)*10;
+  ctx.strokeStyle = e.flash > 0 ? '#fff' : 'rgba(225,215,240,0.85)'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, top); ctx.quadraticCurveTo(x + sw, (top + y)/2, x - sw*0.5, y - 8); ctx.stroke();
+  ctx.strokeStyle = 'rgba(150,120,200,0.7)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, top); ctx.quadraticCurveTo(x + sw, (top + y)/2, x - sw*0.5, y - 8); ctx.stroke();
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x-16, y-130, 32, 4); ctx.fillStyle = '#c8a0ff'; ctx.fillRect(x-16, y-130, 32*Math.max(0, e.hp/e.maxHp), 4);
+}
+function drawCrown(pr){
+  const x = pr.x, y = pr.y - pr.z; ctx.save(); ctx.translate(x, y); ctx.rotate(G.frame*0.3);
+  ctx.fillStyle = '#ffd84a'; ctx.strokeStyle = '#7a5a10'; ctx.lineWidth = 2; ctx.beginPath();
+  for(let i=0;i<10;i++){ const a = i/10*Math.PI*2, r = i%2 ? 9 : 17; ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r); }
+  ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+}
+/* ---- hero reworks: every fighter gets a kit of their own (skills, passive, ultimate, I/II/III levels) ---- */
+const HK = {};      // HK[skillId] = {at, dur, fn(p, lv), tick?(p, t, lv), recall?(p, lv), move?, ground?}
+const HULT = {};    // HULT[cls] = {tick(p, T, fire), dur?(p)}
+const HKD = {}, HKK = [];   // drawable effect kinds (synced to online guests by index)
+function hkKind(k, draw, top){ HKD[k] = {draw, top:!!top}; HKK.push(k); }
+const fw = e => e.T ? e.T.w : 40, fh = e => e.T ? e.T.h : 100;
+const live = e => e && !e.dead && !e.ko && e.state!=='held' && !(e.isP && e.hp <= 0);
+function hkLv(p, id){
+  if(!G.run || !p || !p.isP || !RUN) return 1;
+  const i = classOf(p).sk.findIndex(s => s[0]===id);
+  return i < 0 ? 1 : clamp(RUN.sk[SLOTS[i]]|0, 1, 3);
+}
+const hkSlotLv = (p, k) => G.run && RUN && p && p.isP ? clamp(RUN.sk[k]|0, 0, 3) : 1;
+function hkHit(p, e, a, dir){
+  const keep = ME; ME = p || ME; THEME_P = p;
+  hitEnemy(e, Object.assign({by:p, hs:2, shake:2, kb:3, stun:16}, a), dir || (e.x >= (p ? p.x : 0) ? 1 : -1));
+  ME = keep;
+}
+// hit every foe inside an ellipse; returns the number hit
+function hkArea(p, x, y, r, a, filter, ry){
+  let n = 0; ry = ry || r*0.45;
+  for(const e of foes(p).slice()){
+    if(!live(e) || (filter && !filter(e))) continue;
+    const dx = (e.x - x)/(r + fw(e)*0.4), dy = (e.y - y)/ry;
+    if(dx*dx + dy*dy <= 1){ hkHit(p, e, a, e.x >= x ? 1 : -1); n++; }
+  }
+  return n;
+}
+function hkNear(p, x, y, range, skip){
+  let t = null, bd = range;
+  for(const e of foes(p)){ if(!live(e) || (skip && skip.has(e))) continue; const d = Math.hypot(e.x-x, (e.y-y)*1.6); if(d < bd){ bd = d; t = e; } }
+  return t;
+}
+function hkFx(o){ (G.hk = G.hk || []).push(Object.assign({t:0, life:60, r:0, a:0, b:0, z:0}, o)); return o; }
+function hkTick(){
+  if(!G.hk) return;
+  for(const o of G.hk){
+    o.t++;
+    if(o.tick && !o.dead){ const keep = ME; ME = o.by || ME; THEME_P = o.by; o.tick(o); ME = keep; }
+    if(o.t >= o.life && o.end && !o.ended){ o.ended = true; const keep = ME; ME = o.by || ME; o.end(o); ME = keep; }
+  }
+  G.hk = G.hk.filter(o => o.t < o.life && !o.dead);
+}
+function hkDraw(top){
+  if(top && G.tstop > 0){ ctx.fillStyle = 'rgba(90,90,140,0.28)'; ctx.fillRect(-20, -20, W + 40, H + 40); const a = G.frame*0.05; ctx.strokeStyle = 'rgba(255,216,74,0.35)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(W/2, 260, 120, 0, 7); ctx.moveTo(W/2, 260); ctx.lineTo(W/2 + Math.cos(-Math.PI/2)*90, 260 - 90); ctx.stroke(); txt(Math.ceil(G.tstop/60) + '', W/2, 280, 48, 900, 'rgba(255,216,74,0.6)', 'center'); }
+  if(!G.hk) return;
+  for(const o of G.hk){ const D = HKD[o.kind]; if(D && D.top === !!top){ ctx.save(); D.draw(o); ctx.restore(); } }
+}
+// a hero's whole kit
+const HKQ = [];
+function hkHero(id, K){ HKQ.push([id, K]); }
+function hkHeroNow(id, K){
+  const C = CLASSES[id]; if(!C) return;
+  C.sk = K.sk.map(([sid, nm, cd, cost, ds, type, lv]) => {
+    SKTYPE[sid] = type; SKLV_TXT[sid] = lv; CAST_DUR[sid] = HK[sid].dur;
+    if(HK[sid].ground) GROUND_ONLY.add(sid);
+    return [sid, nm, Math.round(cd*CD_K), cost, ds];
+  });
+  C.ult = K.ult; C.ud = K.ud;
+  if(K.sig){ SIG[id] = K.sig; C.passive = [K.sig.name, K.sig.desc, C.passive[2]]; }
+  if(K.jumps) HERO_JUMPS[id] = K.jumps;
+  if(K.tips) C.tips = K.tips;
+  if(K.heal) RHEAL.add(id);
+}
+const hkPop = (p, s, col) => popText(p.x, p.y-p.z-112, s, col, 20, 36);
+function hkDash(p, x, y){ p.ghosts.push({x:p.x, y:p.y, z:p.z, face:p.face, life:14, lean:0.35, cyc:p.cyc}); p.x = clamp(x, 30, W-30); p.y = clamp(y, GT, GB); }
+// shared drawings
+function hkBolt(x1, y1, x2, y2, col, w, seed){
+  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x1, y1);
+  const n = Math.max(3, Math.round(Math.hypot(x2-x1, y2-y1)/22));
+  for(let i = 1; i < n; i++){ const f = i/n, j = Math.sin(seed*13.7 + i*7.3 + G.frame*0.9)*10; ctx.lineTo(x1 + (x2-x1)*f + j*0.3, y1 + (y2-y1)*f + j); }
+  ctx.lineTo(x2, y2); ctx.stroke();
+}
+function hkGlow(x, y, r, col, a){ const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, hexA(col, a)); g.addColorStop(1, hexA(col, 0)); ctx.fillStyle = g; ctx.fillRect(x-r, y-r, r*2, r*2); }
+const HKSPR = {};
+for(const n of ['su7','starship','wtower','tcoil','robovac']){ const im = new Image(); im.onload = () => { HKSPR[n] = im; }; im.src = 'fx/' + n + '.webp'; }
+function hkSpr(n, x, y, h, flip, alpha){ const im = HKSPR[n]; if(!im) return false; const w = im.width*h/im.height; ctx.save(); ctx.translate(x, y); if(flip) ctx.scale(-1, 1); if(alpha !== undefined) ctx.globalAlpha *= alpha; ctx.drawImage(im, -w/2, -h, w, h); ctx.restore(); return true; }
+
+/* ===================== TESLA · current, transmission, coils ===================== */
+HK.tpwire = {at:4, dur:20, fn:(p, lv) => {
+  let x = p.x, y = p.y; const hit = new Set();
+  for(let k = 0; k < (lv >= 3 ? 2 : 1); k++){
+    let t = null, bd = lv >= 2 ? 560 : 420;
+    for(const e of foes(p)){ if(!live(e) || hit.has(e)) continue; const d = Math.abs(e.x-x) + Math.abs(e.y-y)*1.6 - (Math.sign(e.x-x)===p.face ? 80 : 0); if(d < bd){ bd = d; t = e; } }
+    if(!t){ if(!k){ zap(p.x, p.y-p.z-50, p.x + p.face*200, p.y-p.z-50); hkDash(p, p.x + p.face*200, p.y); } break; }
+    hit.add(t); const d = t.x >= x ? 1 : -1, nx = t.x - d*(fw(t)*0.5 + 26);
+    for(const e of foes(p)) if(live(e) && !hit.has(e) && Math.abs(e.y - (y + t.y)/2) < 46 && (e.x - x)*(e.x - nx) < 0){ hit.add(e); hkHit(p, e, {dmg:6, stun:24, el:'energy'}); }
+    zap(x, y-p.z-50, nx, t.y-50, '#9ff0ff'); hkDash(p, nx, t.y); p.face = d;
+    hkHit(p, t, {dmg:lv >= 2 ? 11 : 9, stun:30, kb:2, el:'energy'}); x = nx; y = t.y;
+  }
+  p.inv = Math.max(p.inv, 16); sfx('beam'); hkPop(p, 'WIRELESS TRANSMISSION!', '#9ff0ff');
+}};
+HK.tpcoil = {at:8, dur:20, fn:(p, lv) => {
+  G.hk = (G.hk || []).filter(o => !(o.kind==='coil' && o.by===p));
+  hkFx({kind:'coil', by:p, x:clamp(p.x + p.face*60, 30, W-30), y:p.y, life:lv >= 2 ? 480 : 360, a:lv, tick:o => {
+    const q = o.by, spin = o.a >= 3, sx = o.x, sy = o.y;
+    o.b = spin ? G.frame*0.05 : 0;
+    if(o.t % 18) return;
+    const segs = [[sx, sy, q.x, q.y]];
+    if(spin) segs.push([sx, sy, sx + Math.cos(o.b)*150, sy + Math.sin(o.b)*55]);
+    for(const e of foes(q)){ if(!live(e)) continue;
+      for(const [x1, y1, x2, y2] of segs){ const L2 = (x2-x1)**2 + (y2-y1)**2 || 1, f = clamp(((e.x-x1)*(x2-x1) + (e.y-y1)*(y2-y1))/L2, 0, 1);
+        if(Math.hypot(e.x - (x1 + (x2-x1)*f), (e.y - (y1 + (y2-y1)*f))*1.4) < 30 + fw(e)*0.3 && Math.hypot(x2-x1, y2-y1) < 520){ hkHit(q, e, {dmg:4, stun:18, kb:0, el:'energy', hs:0, shake:0}); break; } } }
+  }});
+  sfx('perk'); hkPop(p, 'COIL ARC!', '#9ff0ff');
+}};
+hkKind('coil', o => {
+  const q = o.by, x = o.x, y = o.y, f = Math.min(1, (o.life - o.t)/30);
+  ctx.globalAlpha = f;
+  if(!hkSpr('tcoil', x, y + 4, 92)){ ctx.fillStyle = '#4a3a2a'; ctx.fillRect(x-14, y-20, 28, 20); ctx.fillStyle = '#c87a3a'; for(let i = 0; i < 6; i++) ctx.fillRect(x-9, y-26-i*9, 18, 6); ctx.fillStyle = '#d8e8f0'; ctx.beginPath(); ctx.ellipse(x, y-86, 22, 10, 0, 0, 7); ctx.fill(); }
+  hkGlow(x, y-86, 40, '#9ff0ff', 0.5);
+  if(q && Math.hypot(q.x - x, q.y - y) < 520) hkBolt(x, y-86, q.x, q.y-q.z-60, '#c8f8ff', 3, o.x);
+  if(o.a >= 3) hkBolt(x, y-60, x + Math.cos(o.b)*150, y - 30 + Math.sin(o.b)*55, '#9ff0ff', 3, o.y);
+});
+HK.tpcage = {at:2, dur:14, fn:(p, lv) => {
+  const T = lv >= 2 ? 150 : 120; p.inv = Math.max(p.inv, T);
+  hkFx({kind:'cage', by:p, x:p.x, y:p.y, life:T, a:lv, tick:o => { const q = o.by; o.x = q.x; o.y = q.y;
+    if(o.t % 15 === 0) for(const e of foes(q)) if(live(e) && Math.abs(e.x - q.x) < 70 + fw(e)*0.4 && Math.abs(e.y - q.y) < 40){ zap(q.x, q.y-q.z-60, e.x, e.y-50); hkHit(q, e, {dmg:4, kb:7, stun:14, el:'energy', hs:0}); } },
+    end:o => { if(o.a >= 3){ const q = o.by; ring(q.x, q.y-q.z-50, 30, 12, 24, '#9ff0ff', true); hkArea(q, q.x, q.y, 160, {dmg:14, kb:10, knockdown:true, el:'energy'}); sfx('boom'); } }});
+  sfx('clang'); hkPop(p, 'FARADAY CAGE!', '#9ff0ff');
+}};
+hkKind('cage', o => {
+  const q = o.by; if(!q) return; const x = q.x, y = q.y - q.z, a = 0.55 + 0.25*Math.sin(G.frame*0.5);
+  ctx.strokeStyle = `rgba(160,240,255,${a})`; ctx.lineWidth = 2;
+  for(let i = -3; i <= 3; i++){ ctx.beginPath(); ctx.ellipse(x, y-62, Math.abs(Math.cos(i*0.45))*58 + 2, 80, 0, 0, 7); ctx.stroke(); }
+  for(const h of [-120, -80, -40, -4]){ ctx.beginPath(); ctx.ellipse(x, y + h + 18, 58*Math.sin(Math.acos(clamp((h+62)/82, -1, 1))), 10, 0, 0, 7); ctx.stroke(); }
+  if(G.frame % 3 === 0) hkBolt(x + rand(-50, 50), y - rand(10, 130), x + rand(-50, 50), y - rand(10, 130), '#e8fcff', 1.5, Math.random());
+}, true);
+HK.tpray = {at:30, dur:56, ground:true, tick:(p, t) => { if(t < 30 && t % 4 === 0) G.parts.push({type:'spark', x:p.x + p.face*30 + rand(-20, 20), y:p.y-p.z-58 + rand(-20, 20), vx:-p.face*rand(1, 3), vy:rand(-1, 1), life:12, max:12, color:'#9ff0ff', w:3}); },
+  fn:(p, lv) => {
+    const band = lv >= 2 ? 46 : 30;
+    for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.y - p.y) < band + 10) hkHit(p, e, {dmg:26, kb:12, knockdown:true, stagger:60, el:'energy', hs:6, shake:8}, p.face);
+    hkFx({kind:'ray', by:p, x:p.x + p.face*30, y:p.y, z:p.z, a:p.face, b:band, life:lv >= 3 ? 48 : 18, tick:o => { if(o.a && lv >= 3 && o.t % 8 === 0 && o.t > 4) for(const e of foes(o.by)) if(live(e) && Math.sign(e.x - o.x) === o.a && Math.abs(e.y - o.y) < o.b) hkHit(o.by, e, {dmg:4, kb:0, stun:10, el:'energy', hs:0, shake:0}); }});
+    G.shake = Math.max(G.shake, 10); G.flash = 0.3; sfx('beam'); hkPop(p, 'DEATH RAY!', '#9ff0ff');
+  }};
+hkKind('ray', o => {
+  const f = 1 - o.t/o.life, x0 = o.x, x1 = o.a > 0 ? W + 40 : -40, y = o.y - o.z - 56;
+  const g = ctx.createLinearGradient(0, y - o.b, 0, y + o.b); g.addColorStop(0, 'rgba(120,230,255,0)'); g.addColorStop(0.5, `rgba(230,252,255,${0.9*f})`); g.addColorStop(1, 'rgba(120,230,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(Math.min(x0, x1), y - o.b, Math.abs(x1 - x0), o.b*2);
+  for(let i = 0; i < 2; i++) hkBolt(x0, y, x1, y + rand(-o.b, o.b)*0.5, `rgba(200,248,255,${f})`, 2, i + o.t);
+}, true);
+HULT.tesla = {tick:(p, T, fire) => {
+  if(!fire) return;
+  for(const e of foes(p)) if(live(e)) zap(p.x, p.y-p.z-180, e.x, e.y-e.z-40, '#e8fcff');
+  ultHitAll(p, {dmg:16 + 8*(T-1), stun:60, stagger:60, el:'energy'});
+  hkFx({kind:'tower', by:p, x:p.x, y:p.y, life:480, a:T, tick:o => {
+    if(o.t < 30 || o.t % 24) return;
+    const L = foes(o.by).filter(live); for(let i = 0; i < 2 && L.length; i++){ const e = L.splice(Math.floor(Math.random()*L.length), 1)[0];
+      zap(o.x, o.y-250, e.x, e.y-e.z-40, '#9ff0ff'); hkHit(o.by, e, {dmg:7 + 2*o.a, stun:24, kb:2, el:'energy', ult:true, noMeter:true}); }
+  }});
+}};
+hkKind('tower', o => {
+  const x = o.x, y = o.y, up = Math.min(1, o.t/30), f = Math.min(1, (o.life - o.t)/40); ctx.globalAlpha = f;
+  if(!hkSpr('wtower', x, y + 6, 280*up)){
+    ctx.fillStyle = '#5a4a3a'; ctx.beginPath(); ctx.moveTo(x-40, y); ctx.lineTo(x-16, y-240*up); ctx.lineTo(x+16, y-240*up); ctx.lineTo(x+40, y); ctx.fill();
+    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 2; for(let i = 1; i < 8; i++){ const yy = y - 30*i*up; ctx.beginPath(); ctx.moveTo(x-40 + i*3, yy); ctx.lineTo(x+40 - i*3, yy); ctx.stroke(); }
+    ctx.fillStyle = '#8a8a90'; ctx.beginPath(); ctx.ellipse(x, y-250*up, 56, 26, 0, Math.PI, 0); ctx.fill();
+  }
+  hkGlow(x, y-250*up, 90, '#9ff0ff', 0.45 + 0.2*Math.sin(G.frame*0.4));
+});
+hkHero('tesla', {ult:'WARDENCLYFFE TOWER', ud:'A radio tower rises and zaps foes for 8 s',
+  sk:[
+    ['tpwire','Wireless Transmission',300,0,'Become current and leap to a foe, zapping everyone on the way','MOVE',
+      ['ride the lightning to the nearest foe (9 damage), zapping foes on the path','reaches farther (560) and hits harder (11)','chains on to a second foe after the first']],
+    ['tpcoil','Coil Arc',420,0,'Plant a coil: an arc wall joins it to you and shocks anyone crossing','ZONE',
+      ['a 6 s arc wall between you and the coil, 4 damage every 0.3 s','lasts 8 s','a second arc spins around the coil like a lighthouse']],
+    ['tpcage','Faraday Cage',540,0,'2 s of invulnerability; foes touching the cage get shocked','SHIELD',
+      ['2 s invulnerable, foes that touch it are shocked and pushed away','lasts 2.5 s','the cage discharges when it ends: 14 damage around you']],
+    ['tpray','Death Ray',420,50,'Charge, then fire a beam across the whole street','DAMAGE',
+      ['a screen-wide beam: 26 damage, staggers bosses','a thicker beam','the beam lingers and keeps burning for 0.8 s']]]});
+
+/* ===================== CURIE · radiation, everything is damage over time ===================== */
+const radAdd = (p, e, n) => { if(!e || e.dead) return; e.rad = Math.min(5, (e.rad||0) + n); e.radT = 300; e.radBy = p; };
+hkHero('curie', {ult:'TWO NOBEL PRIZES', ud:'Two rings max out and detonate radiation on every foe',
+  sig:{name:'Radioactivity', desc:'Discovered polonium and radium: every hit adds a radiation stack (up to 5); each stack deals 2 damage a second. Irradiated foes pass their stacks to a neighbour when they die.',
+    hit:(p, e) => radAdd(p, e, 1),
+    kill:(p, e) => { if(!(e.rad > 0)) return; const o = hkNear(p, e.x, e.y, 200, new Set([e])); if(o){ radAdd(p, o, e.rad); zap(e.x, e.y-40, o.x, o.y-40, '#9dff6a'); popText(o.x, o.y-o.z-fh(o)-20, 'CONTAMINATED', '#9dff6a', 13, 30); } },
+    hurt:(p, d) => p.apronT > 0 ? d*0.5 : d,
+    tick:p => { if(p.apronT > 0){ p.apronT--; if(p.apronLv >= 3 && p.apronT % 60 === 0){ for(const e of foes(p)) if(live(e) && Math.abs(e.x-p.x) < 150 && Math.abs(e.y-p.y) < 60) radAdd(p, e, 1); ring(p.x, p.y-p.z-40, 30, 6, 16, '#9dff6a', true); } } }},
+  sk:[
+    ['crhop','Isotope Hop',300,0,'Blink forward; your afterimage explodes and irradiates','MOVE',
+      ['blink 150 forward; the afterimage blows up for 8 damage and 2 stacks','a bigger blast that adds 3 stacks','the afterimage blows up twice']],
+    ['crflask','Polonium Flask',360,0,'Throw a flask that leaves a radioactive pool','ZONE',
+      ['a 5 s pool: every 0.5 s, 3 damage and a stack','lasts 7 s and is wider','the pool keeps spreading while it lasts']],
+    ['crapron','Lead Apron',540,0,'Take half damage and turn your debuffs into radiation','SHIELD',
+      ['3 s of half damage; cleanses you and irradiates foes nearby','lasts 4 s and adds 2 stacks','the apron pulses radiation every second']],
+    ['crburst','Radium Burst',420,50,'Detonate every radiation stack on screen at once','DAMAGE',
+      ['each stack explodes for 6 damage (foes with none take 6)','8 damage a stack','detonated foes keep 2 stacks']]]});
+HK.crhop = {at:3, dur:16, fn:(p, lv) => {
+  const ox = p.x, oy = p.y; hkDash(p, p.x + p.face*150, p.y); p.inv = Math.max(p.inv, 12);
+  const boom = o => { ring(o.x, o.y-40, 24, 8, 20, '#9dff6a', true); const r = o.a >= 2 ? 120 : 90; for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x-o.x, (e.y-o.y)*1.8) < r + fw(e)*0.4){ hkHit(o.by, e, {dmg:8, kb:6, stun:20, el:'energy'}); radAdd(o.by, e, o.a >= 2 ? 3 : 2); } sfx('boom'); };
+  hkFx({kind:'ghost', by:p, x:ox, y:oy, a:lv, b:p.face, life:lv >= 3 ? 74 : 34, tick:o => { if(o.t === 30 || (o.a >= 3 && o.t === 70)) boom(o); }});
+  hkPop(p, 'ISOTOPE HOP!', '#9dff6a');
+}};
+hkKind('ghost', o => { const a = 0.5 + 0.3*Math.sin(o.t*0.6); hkGlow(o.x, o.y-60, 70, '#9dff6a', a); ctx.fillStyle = hexA('#9dff6a', a*0.5); ctx.beginPath(); ctx.ellipse(o.x, o.y-60, 22, 56, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(o.x, o.y-128, 15, 0, 7); ctx.fill(); });
+HK.crflask = {at:8, dur:18, fn:(p, lv) => {
+  const tx = clamp(p.x + p.face*220, 40, W-40), ty = p.y;
+  hkFx({kind:'flaskfly', by:p, x:p.x, y:p.y, a:tx, b:p.x, life:24, tick:o => { o.x = o.b + (o.a - o.b)*o.t/24; o.z = Math.sin(Math.PI*o.t/24)*110 + 40; },
+    end:o => { smogPuff(o.a, ty-10, 6); sfx('throw');
+      hkFx({kind:'pool', by:p, x:o.a, y:ty, r:lv >= 2 ? 95 : 80, a:lv, life:lv >= 2 ? 420 : 300, tick:q => { if(q.a >= 3) q.r = Math.min(170, q.r + 0.25);
+        if(q.t % 30 === 0) for(const e of foes(q.by)) if(live(e) && e.z < 30 && Math.hypot(e.x-q.x, (e.y-q.y)*2.2) < q.r + fw(e)*0.3){ hkHit(q.by, e, {dmg:3, kb:0, stun:6, hs:0, shake:0, el:'energy'}); radAdd(q.by, e, 1); } }}); }});
+  hkPop(p, 'POLONIUM FLASK!', '#9dff6a');
+}};
+hkKind('flaskfly', o => { if(!drawIco('flask', o.x, o.y - o.z, 34, o.t*0.3, 1)){ ctx.fillStyle = '#6aff7a'; ctx.beginPath(); ctx.arc(o.x, o.y - o.z, 10, 0, 7); ctx.fill(); } }, true);
+hkKind('pool', o => {
+  const f = Math.min(1, (o.life - o.t)/40, o.t/10);
+  ctx.fillStyle = `rgba(110,255,90,${0.22*f})`; ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r, o.r*0.42, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = `rgba(170,255,120,${0.6*f})`; ctx.lineWidth = 2; ctx.stroke();
+  for(let i = 0; i < 4; i++){ const a = G.frame*0.03 + i*1.6, b = (G.frame*0.7 + i*23) % 30; ctx.fillStyle = `rgba(200,255,150,${(1 - b/30)*0.7*f})`; ctx.beginPath(); ctx.arc(o.x + Math.cos(a)*o.r*0.6, o.y + Math.sin(a)*o.r*0.25 - b, 4, 0, 7); ctx.fill(); }
+});
+HK.crapron = {at:4, dur:16, fn:(p, lv) => {
+  p.apronT = lv >= 2 ? 240 : 180; p.apronLv = lv;
+  const deb = (p.wet > 0) + (p.burn > 0) + (p.slowZ > 0); p.wet = 0; p.burn = 0; p.slowZ = 0;
+  for(const e of foes(p)) if(live(e) && Math.abs(e.x-p.x) < 170 && Math.abs(e.y-p.y) < 70) radAdd(p, e, (lv >= 2 ? 2 : 1) + deb);
+  ring(p.x, p.y-p.z-40, 30, 8, 20, '#9dff6a', true); sfx('clang'); hkPop(p, deb ? 'LEAD APRON · CLEANSED!' : 'LEAD APRON!', '#9dff6a');
+}};
+HK.crburst = {at:10, dur:30, fn:(p, lv) => {
+  let n = 0;
+  for(const e of foes(p).slice()){ if(!live(e)) continue; const s = e.rad|0;
+    hkHit(p, e, {dmg:(lv >= 2 ? 8 : 6)*Math.max(1, s), kb:5, stun:24, el:'energy', hs:3}); n++;
+    if(s){ ring(e.x, e.y-e.z-40, 10, 6 + s, 18, '#9dff6a', true); e.rad = lv >= 3 ? 2 : 0; if(lv >= 3) e.radT = 300; } }
+  G.flash = 0.35; G.shake = Math.max(G.shake, 8); sfx('boom'); hkPop(p, n ? 'RADIUM BURST!' : 'RADIUM BURST (no targets)', '#9dff6a');
+}};
+HULT.curie = {tick:(p, T) => {
+  if(p.t === 42 || p.t === 62){ hkFx({kind:'nobel', by:p, x:p.x, y:p.y, life:40, a:p.t === 42 ? 0 : 1}); }
+  if(p.t === 42) for(const e of foes(p)) if(live(e)) radAdd(p, e, 5);
+  if(p.t === 62){ for(const e of foes(p).slice()) if(live(e)){ const s = Math.max(1, e.rad|0); hkHit(p, e, {dmg:8*s*(1 + 0.25*(T-1)), kb:8, stun:40, stagger:80, ult:true, noMeter:true, el:'energy'}); e.rad = 0; }
+    G.flash = 0.8; G.shake = 20; sfx('boom'); }
+}};
+hkKind('nobel', o => { const r = o.t/o.life*900; ctx.strokeStyle = hexA(o.a ? '#fff3b0' : '#9dff6a', 1 - o.t/o.life); ctx.lineWidth = 14; ctx.beginPath(); ctx.ellipse(o.x, o.y-40, r, r*0.42, 0, 0, 7); ctx.stroke(); }, true);
+
+/* ===================== MUSK · launch, then recover ===================== */
+function hkBoom(p, x, y, r, dmg, col){ ring(x, y-30, 20, r/12, 22, col || '#ffb36b', true); smogPuff(x, y-20, 8); dust(x, y, 10); hkArea(p, x, y, r, {dmg, kb:10, knockdown:true, el:'energy', hs:4, shake:6}); sfx('boom'); G.shake = Math.max(G.shake, 8); }
+hkHero('musk', {jumps:3, ult:'STARSHIP', ud:'Starship lifts off, then falls on the biggest crowd',
+  sig:{name:'Reusable Rockets', desc:'SpaceX lands its boosters: within 3 s of a skill, press its key again to RECOVER it: 40% of the cooldown comes back and it fires a second stage. His jetpack gives him a third jump.',
+    hurt:(p, d) => { if(p.tileHp > 0 && p.tileT > 0){ p.tileHp -= d; p.tileAbs += d; if(p.tileHp <= 0) muskTiles(p); return 0; } return d; },
+    tick:p => { if(p.tileT > 0 && --p.tileT === 0 && p.tileHp > 0) p.tileHp = 0; }},
+  sk:[
+    ['mkjet','Jetpack',300,0,'Blast up and forward; the landing explodes','MOVE',
+      ['a long jet jump, 10 damage where you land · recover: a second blast there','a bigger landing blast (13)','recovering drops two blasts']],
+    ['mkfalcon','Falcon Rocket',330,0,'Fire a rocket that explodes on the first foe','DAMAGE',
+      ['14 damage blast · recover: the booster falls back on the same spot','18 damage, wider blast','the booster lands twice']],
+    ['mkshield','Heat Tiles',480,0,'Raise heat-shield tiles that soak damage, then blow up','SHIELD',
+      ['absorbs 40 damage for 4 s, then explodes when full · recover: blow it up now','absorbs 60','a much bigger explosion']],
+    ['mklink','Starlink',480,50,'A line of satellite beams sweeps the whole street','DAMAGE',
+      ['a sweeping beam: 22 damage to every foe it passes · recover: it sweeps back at 60%','28 damage','two beams sweep at once']]]});
+function muskTiles(p){ const a = p.tileAbs || 0, lv = p.tileLv || 1; p.tileHp = 0; p.tileT = 0; hkBoom(p, p.x, p.y, lv >= 3 ? 210 : 140, 14 + a*0.3, '#ffcf8a'); popText(p.x, p.y-p.z-120, 'TILES OVERHEATED!', '#ff8a3d', 20, 40); }
+HK.mkjet = {at:1, dur:4, move:true, fn:(p, lv) => {
+  p.state = 'jump'; p.t = 0; p.vz = 13; p.vx = p.face*9; p.jumps = 2; p.airAtks = 0;
+  p.landFx = q => { hkBoom(q, q.x, q.y, lv >= 2 ? 130 : 100, lv >= 2 ? 13 : 10); q.jetX = q.x; q.jetY = q.y; };
+  for(let i = 0; i < 8; i++) G.parts.push({type:'spark', x:p.x - p.face*14, y:p.y-p.z-40, vx:-p.face*rand(1, 4), vy:rand(1, 4), life:16, max:16, color:'#ffb36b', w:4});
+  sfx('jump'); hkPop(p, 'JETPACK!', '#9fc8ff');
+}, recall:(p, lv) => { const x = p.jetX ?? p.x, y = p.jetY ?? p.y;
+  for(const k of lv >= 3 ? [20, 50] : [20]) hkFx({kind:'drop', by:p, x, y, life:k, a:k, end:o => hkBoom(o.by, o.x, o.y, 110, lv >= 2 ? 13 : 10, '#9fc8ff')}); }};
+hkKind('drop', o => { const f = o.t/o.life; drawIco('rocket', o.x, o.y - 360*(1 - f), 40, Math.PI/2, 1); ctx.strokeStyle = 'rgba(255,90,60,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(o.x, o.y, 60*(1 - f) + 20, 10, 0, 0, 7); ctx.stroke(); }, true);
+HK.mkfalcon = {at:6, dur:18, fn:(p, lv) => {
+  hkFx({kind:'rocket', by:p, x:p.x + p.face*30, y:p.y, z:50, a:p.face, life:60, tick:o => { o.x += o.a*12;
+    if(o.t % 2 === 0) G.parts.push({type:'smoke', x:o.x - o.a*20, y:o.y - o.z, vx:-o.a, vy:-0.3, life:20, max:20, size:8});
+    for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 14 && Math.abs(e.y - o.y) < 36){ o.life = o.t; break; }
+    if(o.x < 0 || o.x > W) o.life = o.t; },
+    end:o => { hkBoom(o.by, o.x, o.y, lv >= 2 ? 110 : 90, lv >= 2 ? 18 : 14); o.by.falX = o.x; o.by.falY = o.y; }});
+  muzzle(p.x + p.face*30, p.y-p.z-50, '#9fc8ff'); sfx('throw'); hkPop(p, 'FALCON ROCKET!', '#9fc8ff');
+}, recall:(p, lv) => { const x = p.falX ?? p.x + p.face*200, y = p.falY ?? p.y;
+  for(const k of lv >= 3 ? [30, 60] : [30]) hkFx({kind:'drop', by:p, x, y, life:k, end:o => hkBoom(o.by, o.x, o.y, 110, 12, '#9fc8ff')}); hkPop(p, 'BOOSTER LANDING!', '#9fc8ff'); }};
+hkKind('rocket', o => { if(!drawIco('rocket', o.x, o.y - o.z, 42, 0, o.a)){ ctx.fillStyle = '#dfe6ee'; ctx.fillRect(o.x - 16, o.y - o.z - 5, 32, 10); } hkGlow(o.x - o.a*22, o.y - o.z, 18, '#ffb36b', 0.8); }, true);
+HK.mkshield = {at:4, dur:14, fn:(p, lv) => {
+  p.tileHp = lv >= 2 ? 60 : 40; p.tileT = 240; p.tileAbs = 0; p.tileLv = lv;
+  sfx('clang'); hkPop(p, 'HEAT TILES!', '#ffcf8a');
+  hkFx({kind:'tiles', by:p, x:p.x, y:p.y, life:240, tick:o => { if(!(o.by.tileHp > 0)) o.dead = true; }});
+}, recall:p => { if(p.tileHp > 0) muskTiles(p); }};
+hkKind('tiles', o => { const q = o.by; if(!q) return; const x = q.x + q.face*34, y = q.y - q.z;
+  for(let i = 0; i < 4; i++) for(let j = 0; j < 2; j++){ ctx.fillStyle = (i + j) % 2 ? '#22262c' : '#30353d'; ctx.fillRect(x - 10 + j*10*q.face - (q.face < 0 ? 10 : 0), y - 110 + i*24, 10, 23); }
+  hkGlow(x, y - 60, 50, '#ff8a3d', 0.15 + 0.5*(1 - (q.tileHp||0)/60)); }, true);
+HK.mklink = {at:10, dur:24, fn:(p, lv) => { muskSweep(p, p.face, lv); sfx('beam'); hkPop(p, 'STARLINK!', '#c8d8ff'); },
+  recall:(p, lv) => { muskSweep(p, -p.face, lv, 0.6); hkPop(p, 'STARLINK · RETURN PASS', '#c8d8ff'); }};
+function muskSweep(p, d, lv, k = 1){
+  for(const off of lv >= 3 ? [0, 160] : [0]) hkFx({kind:'sweep', by:p, x:d > 0 ? -off : W + off, y:p.y, a:d, life:Math.round((W + 160)/16), tick:o => { o.x += o.a*16; o.hit = o.hit || new Set();
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < 26){ o.hit.add(e); hkHit(o.by, e, {dmg:(lv >= 2 ? 28 : 22)*k, stun:30, kb:2, launch:4, el:'energy', hs:3}); } }});
+}
+hkKind('sweep', o => { const x = o.x;
+  const g = ctx.createLinearGradient(x - 20, 0, x + 20, 0); g.addColorStop(0, 'rgba(200,216,255,0)'); g.addColorStop(0.5, 'rgba(235,242,255,0.85)'); g.addColorStop(1, 'rgba(200,216,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(x - 20, 0, 40, GB + 20);
+  ctx.fillStyle = '#dfe6ee'; ctx.fillRect(x - 18, 18, 36, 10); ctx.fillStyle = '#2a4a8a'; ctx.fillRect(x - 40, 20, 20, 6); ctx.fillRect(x + 20, 20, 20, 6); }, true);
+HULT.musk = {tick:(p, T, fire) => {
+  if(!fire) return;
+  const L = foes(p).filter(live); let bx = p.x + p.face*300, best = -1;
+  for(const e of L){ const n = L.filter(o => Math.abs(o.x - e.x) < 180).length; if(n > best){ best = n; bx = e.x; } }
+  hkFx({kind:'ship', by:p, x:p.x, y:p.y, a:clamp(bx, 60, W-60), b:p.x, life:110, r:T, end:o => {
+    G.flash = 1; G.shake = 26; sfx('boom', 1.5); for(let i = 0; i < 4; i++) ring(o.a, o.y - 30, 30, 14 + i*4, 30, i % 2 ? '#ffcf8a' : '#ff6a3a', true);
+    for(const e of foes(o.by).slice()) if(live(e)){ const near = Math.abs(e.x - o.a) < 260; hkHit(o.by, e, {dmg:(near ? 46 : 26) + 12*(o.r - 1), kb:14, knockdown:true, stagger:120, ult:true, noMeter:true, el:'energy'}); } }});
+}};
+hkKind('ship', o => {
+  const up = o.t < 55, f = up ? o.t/55 : (o.t - 55)/55, x = up ? o.b : o.a, y = up ? o.y - f*f*900 : o.y - 900*(1 - f*f);
+  if(!up){ ctx.strokeStyle = 'rgba(255,80,50,0.7)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(o.a, o.y, 240*(1 - f) + 40, 30, 0, 0, 7); ctx.stroke(); }
+  ctx.save(); ctx.translate(x, y); if(!up) ctx.rotate(Math.PI);
+  if(!hkSpr('starship', 0, 0, 220)){ ctx.fillStyle = '#c8ccd4'; ctx.fillRect(-24, -220, 48, 220); ctx.beginPath(); ctx.moveTo(-24, -220); ctx.quadraticCurveTo(0, -290, 24, -220); ctx.fill(); }
+  ctx.restore(); hkGlow(x, up ? y + 10 : y - 10, 70, '#ffb36b', 0.9);
+}, true);
+
+/* ===================== LEI JUN · Xiaomi: the car, the chips, fast charging, the ecosystem ===================== */
+hkHero('leijun', {heal:true, ult:'LAUNCH EVENT', ud:'"Are you OK?": every foe freezes to watch, then fireworks',
+  sk:[
+    ['ljsu7','Xiaomi SU7',420,0,'Drive the SU7 across the street, ramming every foe in your lane','MOVE',
+      ['drive the whole lane: 14 damage and a launch to each foe','18 damage, wider lane','drive back the other way too']],
+    ['ljchip','Chip Storm',360,0,'Stick chips on foes, then set them off one after another','DAMAGE',
+      ['4 chips, 10 damage blasts in a chain','5 chips','6 chips, bigger blasts that stun']],
+    ['ljcharge','Fast Charge',600,0,'Stand still to charge: heal a lot and reset a skill','HEAL',
+      ['heal 20 over 2 s, then the slowest skill is ready again','heal 28','+25 energy, and you take half damage while charging']],
+    ['ljeco','Mi Ecosystem',600,50,'A robot vacuum, a fan and a smart speaker fight for 8 s','SUMMON',
+      ['three gadgets fight for 8 s','they last 10 s','they hit 50% harder']]],
+  sig:{name:'Value for Money', desc:'Built Xiaomi on honest prices: his ultimate costs only 80 energy per bar, and every skill recharges 20% faster.', unit:80, cdK:0.8,
+    hurt:(p, d) => p.state==='cast' && p.cast==='ljcharge' && p.chLv >= 3 ? d*0.5 : d}});
+HK.ljsu7 = {at:1, dur:200, move:true, fn:(p, lv) => {
+  p.inv = Math.max(p.inv, 30);
+  hkFx({kind:'car', by:p, x:p.x, y:p.y, a:p.face, b:lv, life:400, tick:o => {
+    const q = o.by; o.x += o.a*17; o.hit = o.hit || new Set(); q.x = clamp(o.x, 30, W-30); q.y = o.y; q.face = o.a; q.inv = Math.max(q.inv, 6); q.t = Math.min(q.t, 100);
+    for(const e of foes(q)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < 60 && Math.abs(e.y - o.y) < (o.b >= 2 ? 55 : 40)){ o.hit.add(e); hkHit(q, e, {dmg:o.b >= 2 ? 18 : 14, launch:9, kb:10, stun:30, el:'energy', hs:4, shake:5}, o.a); }
+    if(G.frame % 2 === 0) dust(o.x - o.a*50, o.y, 1);
+    if(o.x < 20 || o.x > W - 20){ if(o.b >= 3 && !o.back){ o.back = true; o.a = -o.a; o.hit.clear(); } else { o.dead = true; q.state = 'idle'; q.t = 0; } }
+  }});
+  sfx('throw'); hkPop(p, 'XIAOMI SU7!', '#ff9d3d');
+}};
+hkKind('car', o => { const x = o.x, y = o.y;
+  if(!hkSpr('su7', x, y + 8, 70, o.a < 0)){ ctx.fillStyle = '#3a8ad8'; ctx.beginPath(); ctx.roundRect(x - 70, y - 44, 140, 32, 14); ctx.fill(); ctx.fillStyle = '#1a2a3a'; ctx.beginPath(); ctx.roundRect(x - 34, y - 62, 70, 22, 10); ctx.fill(); ctx.fillStyle = '#111'; for(const d of [-42, 42]){ ctx.beginPath(); ctx.arc(x + d, y - 10, 13, 0, 7); ctx.fill(); } }
+  for(let i = 0; i < 3; i++){ ctx.strokeStyle = `rgba(255,255,255,${0.5 - i*0.15})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - o.a*(80 + i*20), y - 30 - i*8); ctx.lineTo(x - o.a*(130 + i*30), y - 30 - i*8); ctx.stroke(); }
+});
+HK.ljchip = {at:8, dur:22, fn:(p, lv) => {
+  const L = foes(p).filter(live).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x)).slice(0, lv >= 3 ? 6 : lv >= 2 ? 5 : 4);
+  if(!L.length){ hkPop(p, 'NO TARGETS', '#ffe08a'); return; }
+  L.forEach((e, i) => { zap(p.x, p.y-p.z-50, e.x, e.y-e.z-50, '#ff9d3d');
+    hkFx({kind:'chip', by:p, x:e.x, y:e.y, life:20 + i*12, tg:e, end:o => { const t = o.tg, x = live(t) ? t.x : o.x, y = live(t) ? t.y : o.y; hkBoom(o.by, x, y, lv >= 3 ? 80 : 60, 10, '#ff9d3d'); if(lv >= 3 && live(t)) t.stun = Math.max(t.stun|0, 30); },
+      tick:o => { if(live(o.tg)){ o.x = o.tg.x; o.y = o.tg.y; o.z = o.tg.z + fh(o.tg)*0.6; } }}); });
+  hkPop(p, 'CHIP STORM!', '#ff9d3d');
+}};
+hkKind('chip', o => { const blink = (o.life - o.t) < 12 && (o.t >> 1) % 2; ctx.fillStyle = blink ? '#fff' : '#2a2a30'; ctx.fillRect(o.x - 8, o.y - o.z - 8, 16, 16); ctx.fillStyle = '#ff9d3d'; ctx.fillRect(o.x - 4, o.y - o.z - 4, 8, 8); ctx.strokeStyle = '#c0c0c8'; ctx.lineWidth = 1; for(let i = -1; i <= 1; i++){ ctx.beginPath(); ctx.moveTo(o.x + i*5, o.y - o.z - 12); ctx.lineTo(o.x + i*5, o.y - o.z + 12); ctx.stroke(); } }, true);
+HK.ljcharge = {at:1, dur:120, tick:(p, t, lv) => {
+  if(t === 1){ p.chLv = lv; hkPop(p, 'FAST CHARGE…', '#7dff9b'); }
+  p.vx = 0; p.vy = 0;
+  if(t % 10 === 5) healP(p, (lv >= 2 ? 28 : 20)/12);
+  if(t % 6 === 0) G.parts.push({type:'spark', x:p.x + rand(-26, 26), y:p.y - p.z - rand(10, 100), vx:0, vy:-2, life:18, max:18, color:'#7dff9b', w:3});
+  if(t === 119){ let k = null; for(const s of SLOTS) if(s !== 'beam' && p.cds[s] > (k ? p.cds[k] : 0)) k = s;
+    if(k){ p.cds[k] = 0; if(p.chg) delete p.chg[k]; }
+    if(lv >= 3) gainMeter(p, 25, true);
+    ring(p.x, p.y-p.z-40, 26, 6, 20, '#7dff9b', true); sfx('perk'); hkPop(p, k ? 'FULLY CHARGED · ' + KEYLAB.solo[SLOTS.indexOf(k)] + ' READY' : 'FULLY CHARGED', '#7dff9b'); }
+}, fn:() => {}};
+HK.ljeco = {at:10, dur:22, fn:(p, lv) => {
+  const life = lv >= 2 ? 600 : 480, k = lv >= 3 ? 1.5 : 1;
+  G.hk = (G.hk || []).filter(o => !(o.eco && o.by === p));
+  hkFx({kind:'robovac', eco:true, by:p, x:p.x + p.face*40, y:p.y, a:p.face, life, tick:o => { const t = hkNear(o.by, o.x, o.y, 600);
+    if(t){ o.a = Math.sign(t.x - o.x) || o.a; o.x += o.a*2.6; o.y += clamp(t.y - o.y, -1.5, 1.5); }
+    if(o.t % 20 === 0) for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < 40 + fw(e)*0.3 && Math.abs(e.y - o.y) < 30) hkHit(o.by, e, {dmg:4*k, kb:2, stun:10, el:'energy', hs:0, shake:0}); }});
+  hkFx({kind:'mifan', eco:true, by:p, x:p.x - p.face*40, y:p.y - 20, a:p.face, life, tick:o => { o.x = lerp(o.x, o.by.x - o.by.face*50, 0.05); o.y = lerp(o.y, o.by.y - 20, 0.05); o.a = o.by.face;
+    if(o.t % 20 === 0) for(const e of foes(o.by)) if(live(e) && Math.sign(e.x - o.x) === o.a && Math.abs(e.x - o.x) < 300 && Math.abs(e.y - o.y) < 60){ e.x += o.a*14; hkHit(o.by, e, {dmg:2*k, kb:4, stun:8, el:'energy', hs:0, shake:0}, o.a); } }});
+  hkFx({kind:'speaker', eco:true, by:p, x:p.x, y:p.y + 10, life, tick:o => {
+    if(o.t % 60 === 30){ ring(o.x, o.y - 30, 20, 9, 22, '#ff9d3d', true); hkArea(o.by, o.x, o.y, 120, {dmg:6*k, stun:20, kb:3, el:'energy'}); } }});
+  sfx('perk'); hkPop(p, 'MI ECOSYSTEM!', '#ff9d3d');
+}};
+const ecoFade = o => Math.min(1, (o.life - o.t)/30, o.t/10);
+hkKind('robovac', o => { ctx.globalAlpha = ecoFade(o); if(!hkSpr('robovac', o.x, o.y + 4, 34)){ ctx.fillStyle = '#f0f0f2'; ctx.beginPath(); ctx.ellipse(o.x, o.y - 10, 30, 13, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#2a2a30'; ctx.beginPath(); ctx.ellipse(o.x, o.y - 16, 12, 5, 0, 0, 7); ctx.fill(); } ctx.fillStyle = (o.t >> 3) % 2 ? '#ff9d3d' : '#7dff9b'; ctx.fillRect(o.x - 2, o.y - 26, 4, 4); });
+hkKind('mifan', o => { ctx.globalAlpha = ecoFade(o); const x = o.x, y = o.y - 70; ctx.fillStyle = '#e8e8ec'; ctx.fillRect(x - 3, y, 6, 60); ctx.beginPath(); ctx.arc(x, y, 24, 0, 7); ctx.fill(); ctx.strokeStyle = '#9aa0aa'; ctx.lineWidth = 3;
+  for(let i = 0; i < 3; i++){ const a = G.frame*0.6 + i*2.1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a)*20, y + Math.sin(a)*20); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)'; for(let i = 1; i <= 3; i++){ const r = ((G.frame*3 + i*40) % 120); ctx.beginPath(); ctx.moveTo(x + o.a*(30 + r), y - 20); ctx.lineTo(x + o.a*(50 + r), y - 20); ctx.stroke(); } });
+hkKind('speaker', o => { ctx.globalAlpha = ecoFade(o); const x = o.x, y = o.y; ctx.fillStyle = '#2a2d33'; ctx.beginPath(); ctx.roundRect(x - 14, y - 50, 28, 46, 10); ctx.fill(); ctx.fillStyle = o.t % 60 < 10 ? '#ff9d3d' : '#4fc3ff'; ctx.beginPath(); ctx.ellipse(x, y - 50, 12, 4, 0, 0, 7); ctx.fill(); });
+HULT.leijun = {tick:(p, T, fire) => {
+  if(fire){ for(const e of foes(p)) if(live(e)){ e.stun = Math.max(e.stun|0, 150 + 30*T); e.state = e.isP ? e.state : 'hurt'; e.t = 0; e.rooted = Math.max(e.rooted|0, 150 + 30*T); releaseToken(e); }
+  }
+  if(p.t === ultDur(p) - 4){ for(let i = 0; i < 8; i++) ring(rand(80, W-80), rand(60, 260), 10, 8, 26, pick(['#ff9d3d','#ffd84a','#7dff9b','#4fc3ff']), false);
+    ultHitAll(p, {dmg:30 + 12*(T-1), launch:10, stagger:120, el:'energy'}); G.flash = 0.6; sfx('boom'); }
+}};
+HULT.leijun.draw = (p, T, k) => { if(k < 42) return; const f = Math.min(1, (k - 42)/12, (ultDur(p) - k)/8);
+  ctx.globalAlpha = f; ctx.fillStyle = 'rgba(10,12,20,0.88)'; ctx.fillRect(W/2 - 260, 70, 520, 160); ctx.strokeStyle = '#ff9d3d'; ctx.lineWidth = 4; ctx.strokeRect(W/2 - 260, 70, 520, 160);
+  txt('Are you OK?', W/2, 165, 54, 900, '#fff', 'center'); txt('Xiaomi · LAUNCH EVENT', W/2, 205, 14, 900, '#ff9d3d', 'center');
+  for(const s of [-1, 1]){ const g = ctx.createLinearGradient(W/2 + s*400, 0, W/2 + s*200, GB); g.addColorStop(0, 'rgba(255,240,200,0.25)'); g.addColorStop(1, 'rgba(255,240,200,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(W/2 + s*420, 0); ctx.lineTo(W/2 + s*380, 0); ctx.lineTo(W/2 + s*(100 + 80*Math.sin(G.frame*0.03)), GB); ctx.lineTo(W/2 + s*(260 + 80*Math.sin(G.frame*0.03)), GB); ctx.fill(); } ctx.globalAlpha = 1; };
+
+/* ===================== BRUCE LEE · all close combat ===================== */
+hkHero('brucelee', {jumps:3, ult:'WAY OF THE DRAGON', ud:'One-on-one with the toughest foe; the rest freeze in awe',
+  sig:{name:'Be Water', desc:'Jeet Kune Do, no wasted motion: he can jump three times (off walls and air), and a perfect dodge makes his next 3 hits deal +50%.',
+    dodgeBuff:3, get chg(){ return hkSlotLv(ME, 'gale') >= 2 ? {gale:2} : {}; },
+    dmg:(p, e, a) => p.sigBuff > 0 && !a.ult ? 1.5 : 1, hit:(p, e, a) => { if(p.sigBuff > 0 && !a.ult){ p.sigBuff--; popText(e.x, e.y-e.z-110, 'WATAAH!', '#ffd84a', 16, 30); } },
+    preHurt:(p, d, dir) => { if(!(p.parryT > 0)) return null; blCounter(p); return 'miss'; },
+    tick:p => { if(p.parryT > 0) p.parryT--; }},
+  sk:[
+    ['blstep','Inch Step',240,0,'Flash behind the nearest foe and strike','MOVE',
+      ['appear behind a foe: 9 damage, knocks it down','holds 2 charges','the strike stuns longer and your next hit deals +50%']],
+    ['blinch','One-Inch Punch',360,0,'A tiny wind-up, then a punch that blasts through a whole line','DAMAGE',
+      ['16 damage through every foe in front (260)','20 damage, reaches 340','breaks shields and staggers bosses']],
+    ['blparry','Jeet Kune Do',300,0,'A 0.6 s stance that stops any attack and counters','SHIELD',
+      ['block one attack in 0.6 s and counter for 14','0.8 s window','the counter hits every foe around you']],
+    ['blfury','Dragon\'s Fury',420,50,'A chain of flying kicks; the last one launches','DAMAGE',
+      ['5 flying kicks, 6 damage each, the last one launches','6 kicks','7 kicks, the last one deals double']]]});
+function blCounter(p){
+  const lv = p.parryLv || 1; p.parryT = 0; p.inv = Math.max(p.inv, 30); G.hitstop = Math.max(G.hitstop, 10); G.slow = Math.max(G.slow, 30);
+  const L = lv >= 3 ? foes(p).filter(e => live(e) && Math.abs(e.x - p.x) < 170 && Math.abs(e.y - p.y) < 70) : [hkNear(p, p.x, p.y, 260)].filter(Boolean);
+  for(const e of L){ hkHit(p, e, {dmg:14, kb:12, knockdown:true, stun:40, unblock:true, el:'flow', hs:6, shake:6}); sparks(e.x, e.y-e.z-50, p.face, 12, true); }
+  if(L[0]) p.face = L[0].x >= p.x ? 1 : -1;
+  popText(p.x, p.y-p.z-120, 'COUNTER!', '#ffd84a', 26, 44); sfx('counter');
+}
+HK.blstep = {at:3, dur:16, fn:(p, lv) => {
+  const t = hkNear(p, p.x, p.y, 320);
+  if(t){ const back = t.face || (t.x > p.x ? -1 : 1); hkDash(p, t.x - back*(fw(t)*0.5 + 26), t.y); p.face = t.x >= p.x ? 1 : -1;
+    hkHit(p, t, {dmg:9, knockdown:true, kb:8, stun:lv >= 3 ? 60 : 30, unblock:true, el:'flow', hs:6, shake:5}, p.face); sparks(t.x, t.y-t.z-50, p.face, 10, true);
+    if(lv >= 3) p.sigBuff = Math.max(p.sigBuff|0, 1);
+  } else hkDash(p, p.x + p.face*150, p.y);
+  p.inv = Math.max(p.inv, 10); hkPop(p, 'INCH STEP!', '#ffd84a');
+}};
+HK.blinch = {at:14, dur:30, ground:true, tick:(p, t) => { if(t < 14 && t % 3 === 0) G.parts.push({type:'spark', x:p.x + p.face*26, y:p.y-p.z-56, vx:rand(-1, 1), vy:rand(-1, 1), life:10, max:10, color:'#ffd84a', w:3}); },
+  fn:(p, lv) => {
+    const R = lv >= 2 ? 340 : 260;
+    for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < R && Math.abs(e.y - p.y) < 36)
+      hkHit(p, e, {dmg:lv >= 2 ? 20 : 16, kb:18, knockdown:true, stun:30, unblock:true, breaker:lv >= 3, stagger:lv >= 3 ? 90 : 0, el:'flow', hs:8, shake:9}, p.face);
+    hkFx({kind:'inch', by:p, x:p.x + p.face*40, y:p.y, z:p.z, a:p.face, r:R, life:16});
+    G.shake = Math.max(G.shake, 10); sfx('heavy'); hkPop(p, 'ONE-INCH PUNCH!', '#ffd84a');
+  }};
+hkKind('inch', o => { const f = o.t/o.life, y = o.y - o.z - 56; ctx.strokeStyle = `rgba(255,216,74,${1 - f})`; ctx.lineWidth = 10*(1 - f) + 2;
+  for(let i = 0; i < 3; i++){ ctx.beginPath(); ctx.ellipse(o.x + o.a*o.r*f*(0.5 + i*0.25), y, 14 + i*6, 30 + i*10, 0, 0, 7); ctx.stroke(); } }, true);
+HK.blparry = {at:1, dur:22, fn:(p, lv) => { p.parryT = lv >= 2 ? 48 : 36; p.parryLv = lv; hkPop(p, 'JEET KUNE DO', '#ffd84a'); sfx('swing'); },
+  tick:(p, t) => { if(p.parryT > 0 && t % 4 === 0) ring(p.x, p.y-p.z-50, 30, 1, 8, '#ffd84a'); }};
+HK.blfury = {at:1, dur:60, move:true, fn:() => {}, tick:(p, t, lv) => {
+  const n = lv >= 3 ? 7 : lv >= 2 ? 6 : 5, step = Math.floor(50/n), k = Math.floor(t/step);
+  if(t === 1) hkPop(p, 'DRAGON\'S FURY!', '#ffd84a');
+  if(t % step || k >= n){ p.vx *= 0.7; return; }
+  const e = hkNear(p, p.x + p.face*60, p.y, 260); const last = k === n - 1;
+  if(e){ p.face = e.x >= p.x ? 1 : -1; hkDash(p, e.x - p.face*(fw(e)*0.5 + 30), lerp(p.y, e.y, 0.6)); }
+  else p.x = clamp(p.x + p.face*30, 30, W-30);
+  p.z = 20; p.sy = 1.2;
+  if(e) hkHit(p, e, {dmg:6*(last && lv >= 3 ? 2 : 1), stun:24, kb:last ? 6 : 1, launch:last ? 12 : 0, el:'flow', hs:3, shake:3}, p.face);
+  sparks(p.x + p.face*30, p.y-p.z-60, p.face, 6, last); sfx('swing');
+  if(last) p.z = 0;
+}};
+HULT.brucelee = {tick:(p, T, fire) => {
+  if(fire){ let t = null; for(const e of foes(p)) if(live(e) && (!t || e.hp > t.hp)) t = e; p.ultTg = t;
+    for(const e of foes(p)) if(live(e) && e !== t){ e.stun = Math.max(e.stun|0, 180); e.rooted = Math.max(e.rooted|0, 180); if(!e.isP){ e.state = 'hurt'; e.t = 0; } }
+    if(t) hkFx({kind:'duel', by:p, x:t.x, y:t.y, life:ultDur(p) - 42}); }
+  const t = p.ultTg; if(!t || !live(t) || p.t <= 42) return;
+  const k = p.t - 42, end = ultDur(p) - 44;
+  if(k % 5 === 0 && k < end){ p.face = Math.random() < 0.5 ? 1 : -1; p.x = clamp(t.x - p.face*(fw(t)*0.5 + 26), 30, W-30); p.y = t.y; p.ghosts.push({x:p.x, y:p.y, z:p.z, face:p.face, life:10, lean:0.3, cyc:p.cyc});
+    hkHit(p, t, {dmg:6 + 2*(T-1), stun:30, kb:0, ult:true, noMeter:true, el:'flow', hs:2, shake:3}, p.face); sparks(t.x, t.y-t.z-50, p.face, 8, true); sfx('swing'); }
+  if(k === end){ hkHit(p, t, {dmg:30 + 10*(T-1), kb:16, knockdown:true, stagger:120, ult:true, noMeter:true, el:'flow', hs:10, shake:16}, p.face); G.flash = 0.6; sfx('heavy'); popText(t.x, t.y-t.z-fh(t)-40, 'WATAAAH!', '#ffd84a', 34, 60); }
+}};
+hkKind('duel', o => { const f = Math.min(1, o.t/10, (o.life - o.t)/10); ctx.fillStyle = `rgba(0,0,0,${0.45*f})`; ctx.fillRect(-20, -20, W + 40, 70); ctx.fillRect(-20, H - 50, W + 40, 70); });
+
+/* ===================== DARWIN · adapt and evolve, everything heals ===================== */
+hkHero('darwin', {heal:true, ult:'EVOLUTION', ud:'Evolve for 10 s: bigger, harder hits that heal',
+  sig:{name:'Adaptation', desc:'Survival of the fittest: every hit he takes makes him 8% tougher against that element (up to 5 times each, for the whole stage).', pips:5,
+    hurt:(p, d) => { const k = p.lastEl || 'none'; p.adapt = p.adapt || {}; if(p.immT > 0 && (p.immAll || k === p.immEl)){ popText(p.x, p.y-p.z-110, 'IMMUNE', '#8dffb0', 15, 26); return 0; }
+      d *= 1 - 0.08*(p.adapt[k]||0); p.adapt[k] = Math.min(5, (p.adapt[k]||0) + 1); p.sigS = p.adapt[k]; return d; },
+    dmg:p => p.evoT > 0 ? 1.3 : 1,
+    hit:(p, e, a) => { if(p.evoT > 0 && !a.sig && ATK[a.id]){ healP(p, 2); const o = hkNear(p, e.x, e.y, 120, new Set([e])); if(o) hkHit(p, o, {dmg:3, kb:2, stun:10, sig:true, el:'nature', hs:0, shake:0}); } },
+    tick:p => { if(p.immT > 0) p.immT--; if(p.evoT > 0 && --p.evoT === 0) popText(p.x, p.y-p.z-110, 'DEVOLVED', '#8dffb0', 14, 30); }},
+  sk:[
+    ['dwfinch','Finch Lift',300,0,'A flock carries you forward; you heal when you land','MOVE',
+      ['fly a short hop and heal 5 on landing','heal 7','landing scatters the finches: 6 damage around you']],
+    ['dwflock','Finch Flock',330,0,'Homing finches peck foes and give you the damage as health','DAMAGE',
+      ['3 homing finches, 7 damage each, 20% of it heals you','4 finches','5 finches, 30% healing']],
+    ['dwshield','Natural Selection',540,0,'Heal and become immune to the element that just hit you','HEAL',
+      ['heal 12 and ignore the last element that hit you for 3 s','heal 16, 4 s','heal 20 and ignore every element for 2 s']],
+    ['dwselect','Survival of the Fittest',480,50,'Strike every foe; weak ones are weeded out and heal you','DAMAGE',
+      ['12 damage to all; normal foes under 30% HP are eliminated, each heals 4','each one heals 6','the cut-off rises to 40%']]]});
+HK.dwfinch = {at:1, dur:4, move:true, fn:(p, lv) => {
+  p.state = 'jump'; p.t = 0; p.vz = 10; p.vx = p.face*7; p.jumps = 2; p.airAtks = 0;
+  p.landFx = q => { healP(q, lv >= 2 ? 7 : 5); leaves(q.x, q.y-30, 8); if(lv >= 3){ hkArea(q, q.x, q.y, 100, {dmg:6, kb:5, stun:20, el:'nature'}); ring(q.x, q.y-20, 20, 7, 18, '#e0c060', true); } };
+  hkFx({kind:'birds', by:p, x:p.x, y:p.y, life:40, tick:o => { o.x = o.by.x; o.y = o.by.y; o.z = o.by.z; }});
+  sfx('jump'); hkPop(p, 'FINCH LIFT!', '#e0c060');
+}};
+hkKind('birds', o => { for(let i = 0; i < 6; i++){ const a = G.frame*0.3 + i; drawIco('finch', o.x + Math.cos(a)*30, o.y - o.z - 120 + Math.sin(a*1.3)*10, 22, 0, Math.cos(a) > 0 ? 1 : -1); } }, true);
+HK.dwflock = {at:6, dur:18, fn:(p, lv) => {
+  const n = lv >= 3 ? 5 : lv >= 2 ? 4 : 3;
+  for(let i = 0; i < n; i++) hkFx({kind:'finch', by:p, x:p.x, y:p.y + (i - n/2)*10, z:70 + i*8, a:p.face*(6 + i*0.5), b:rand(-2, 2), life:150, tick:o => {
+    const t = hkNear(o.by, o.x, o.y, 700);
+    if(t){ const dx = t.x - o.x, dy = t.y - o.y, dz = (t.z + fh(t)*0.5) - o.z, L = Math.hypot(dx, dy, dz) || 1; o.a = lerp(o.a, dx/L*9, 0.12); o.b = lerp(o.b, dy/L*9, 0.12); o.z += dz/L*4;
+      if(L < 30){ const hp0 = t.hp; hkHit(o.by, t, {dmg:7, kb:2, stun:16, el:'nature', hs:1, shake:1}); healP(o.by, Math.max(0, hp0 - t.hp)*(lv >= 3 ? 0.3 : 0.2)); o.dead = true; } }
+    o.x += o.a; o.y += o.b; }});
+  sfx('throw'); hkPop(p, 'FINCH FLOCK!', '#e0c060');
+}};
+hkKind('finch', o => { if(!drawIco('finch', o.x, o.y - o.z, 28, 0, o.a >= 0 ? 1 : -1)){ ctx.fillStyle = '#c09040'; ctx.beginPath(); ctx.arc(o.x, o.y - o.z, 7, 0, 7); ctx.fill(); } }, true);
+HK.dwshield = {at:6, dur:18, fn:(p, lv) => {
+  healP(p, lv >= 3 ? 20 : lv >= 2 ? 16 : 12); p.immEl = p.lastEl || 'none'; p.immAll = lv >= 3; p.immT = lv >= 3 ? 120 : lv >= 2 ? 240 : 180;
+  ring(p.x, p.y-p.z-44, 30, 6, 20, '#8dffb0', true); leaves(p.x, p.y-40, 10); sfx('perk');
+  hkPop(p, p.immAll ? 'ADAPTED TO EVERYTHING!' : 'ADAPTED: ' + (ELN[p.immEl] || 'PHYSICAL').toUpperCase(), '#8dffb0');
+}};
+HK.dwselect = {at:12, dur:30, fn:(p, lv) => {
+  const cut = lv >= 3 ? 0.4 : 0.3; let n = 0;
+  for(const e of foes(p).slice()){ if(!live(e)) continue;
+    if(!e.isP && !e.T.boss && !e.T.bossy && !e.mini && !e.elite && e.hp - 12 < e.maxHp*cut){ e.hp = 0; hkHit(p, e, {dmg:1, kb:8, knockdown:true, el:'nature'}); n++; healP(p, lv >= 2 ? 6 : 4); popText(e.x, e.y-e.z-fh(e)-30, 'NOT FIT!', '#8dffb0', 15, 30); }
+    else hkHit(p, e, {dmg:12, kb:6, stun:30, el:'nature'}); }
+  for(let i = 0; i < 6; i++) leaves(rand(60, W-60), rand(GT, GB), 6);
+  G.flash = 0.3; sfx('boom'); hkPop(p, n ? `NATURAL SELECTION ×${n}` : 'SURVIVAL OF THE FITTEST', '#8dffb0');
+}};
+HULT.darwin = {tick:(p, T, fire) => {
+  if(!fire) return;
+  p.evoT = 600 + 60*(T-1); healP(p, p.maxHp*0.25);
+  ultHitAll(p, {dmg:20 + 10*(T-1), kb:10, knockdown:true, stagger:80, el:'nature'});
+  hkFx({kind:'evo', by:p, x:p.x, y:p.y, life:p.evoT, tick:o => { o.x = o.by.x; o.y = o.by.y; if(!(o.by.evoT > 0)) o.dead = true; }});
+}};
+hkKind('evo', o => { const q = o.by; if(!q) return; hkGlow(q.x, q.y-q.z-60, 90, '#8dffb0', 0.25 + 0.1*Math.sin(G.frame*0.2));
+  for(let i = 0; i < 3; i++){ const a = G.frame*0.08 + i*2.1; drawIco('leaf', q.x + Math.cos(a)*50, q.y - q.z - 60 + Math.sin(a)*24, 18, a, 1); } });
+/* ---- batch 5 reworks: Ronaldo, Einstein, Newton, Mozart, Shakespeare, Trump ---- */
+// walls and storms that stop enemy shots
+function hkBlock(){
+  if(!G.hk || !G.proj.length) return;
+  for(const o of G.hk){ if(!o.block) continue; const [bw, bh] = o.block;
+    for(const pr of G.proj) if(pr.owner==='enemy' && pr.life > 0 && Math.abs(pr.x - o.x) < bw && Math.abs(pr.y - o.y) < bh){ pr.life = 0; sparks(pr.x, pr.y - (pr.z||40), -Math.sign(pr.vx)||1, 5, false); if(o.onBlock) o.onBlock(o, pr); } }
+}
+// Newton: foes sent flying bowl over the foes they hit
+function nwBowl(){
+  for(const e of G.enemies){ if(!(e.nwT > 0) || e.dead) continue; e.nwT--; const sp = Math.abs(e.vx||0); if(sp < 3) continue;
+    for(const o of G.enemies) if(o !== e && live(o) && !(e.nwHit && e.nwHit.has(o)) && Math.abs(o.x - e.x) < 46 && Math.abs(o.y - e.y) < 34){
+      (e.nwHit = e.nwHit || new Set()).add(o); hkHit(e.nwBy, o, {dmg:Math.round(sp*1.4), kb:sp*0.7, stun:24, sig:true, el:'nature', hs:3, shake:3}, Math.sign(e.vx) || 1); popText(o.x, o.y-o.z-fh(o)-24, 'MOMENTUM!', '#9be564', 14, 26); } }
+}
+
+/* ===================== RONALDO · speed, leaps and shots ===================== */
+hkHero('ronaldo', {ult:'BALLON D\'OR', ud:'Seven free kicks that home in; the last one explodes',
+  sig:{name:'CR7', desc:'Number 7 and a famous leap: his dash goes 30% farther, he jumps 25% higher, and every 7th hit is a SIUUU strike for double damage.', every:7, jump:1.25, dashK:1.3,
+    dmgEvery:2, proc:(p, e) => { popText(e.x, e.y-e.z-120, 'SIUUU!', '#ff5a5a', 26, 50); sfx('combo'); }},
+  sk:[
+    ['crstep','Step-Over',180,0,'A blink-fast sidestep past defenders','MOVE',
+      ['side-step with invulnerability, 2 charges','3 charges','skipping past a foe leaves it dazed for 0.7 s']],
+    ['crknuckle','Knuckleball',360,0,'A wobbling power shot that bounces back off the wall','DAMAGE',
+      ['18 damage, rebounds off the screen edge for a second hit','22 damage','bigger wobble and it goes through foes']],
+    ['crsiu','SIUUU!',600,0,'Leap, spin and land with a shockwave; 2 s invulnerable','SHIELD',
+      ['10 damage shockwave, 2 s invulnerable, +15 energy','+25 energy','a wider shockwave and 2.5 s invulnerable']],
+    ['crbicycle','Bicycle Kick',420,50,'Pop a foe in the air and volley it into the others','DAMAGE',
+      ['the kicked foe flies through the rest: 20 damage to each','26 damage','it explodes where it lands']]],
+  tips:['Step-Over has charges: weave through crowds, then shoot.','Knuckleball comes back off the wall: fire it toward the edge.','Bicycle Kick turns the nearest foe into a cannonball.']});
+HK.crstep = {at:1, dur:12, move:true, fn:(p, lv) => {
+  p.stepDir = -(p.stepDir || 1); const ox = p.x, oy = p.y;
+  hkDash(p, p.x + p.face*90, clamp(p.y + p.stepDir*60, GT+10, GB)); p.inv = Math.max(p.inv, 16);
+  if(lv >= 3) for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - (oy + p.y)/2) < 60){ e.stun = Math.max(e.stun|0, 42); if(!e.isP){ e.state = 'hurt'; e.t = 0; } popText(e.x, e.y-e.z-fh(e)-20, 'NUTMEGGED', '#ff5a5a', 14, 26); }
+  dust(ox, oy, 4); sfx('swing');
+}};
+SIG.ronaldo && 0;
+HK.crknuckle = {at:6, dur:18, fn:(p, lv) => {
+  hkFx({kind:'kball', by:p, x:p.x + p.face*30, y:p.y, z:40, a:p.face*13, b:lv, life:150, tick:o => {
+    o.x += o.a; o.z = 40 + Math.sin(o.t*0.35)*(o.b >= 3 ? 26 : 14); o.hit = o.hit || new Set();
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 14 && Math.abs(e.y - o.y) < 40){ o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 22 : 18, kb:9, stun:30, el:'flow', hs:4, shake:5}, Math.sign(o.a)); if(o.b < 3){ o.dead = !o.back ? false : true; if(!o.back){ o.a = -o.a; o.back = true; o.hit.clear(); } } }
+    if((o.x < 10 || o.x > W - 10) && !o.back){ o.a = -o.a; o.back = true; o.hit.clear(); ring(o.x, o.y-o.z, 10, 4, 12, '#fff', false); }
+    else if((o.x < -20 || o.x > W + 20)) o.dead = true; }});
+  sfx('throw'); hkPop(p, 'KNUCKLEBALL!', '#ff5a5a');
+}};
+hkKind('kball', o => { if(!drawIco('ball', o.x, o.y - o.z, 30, o.t*0.5, 1)){ ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(o.x, o.y - o.z, 12, 0, 7); ctx.fill(); } }, true);
+HK.crsiu = {at:1, dur:44, move:true, tick:(p, t, lv) => {
+  if(t === 1){ p.vz = 0; p.z = 0; p.inv = Math.max(p.inv, lv >= 3 ? 150 : 120); }
+  p.z = Math.sin(Math.PI*t/40)*70; p.spinA = (p.spinA||0) + 0.5; p.vx = 0;
+  if(t === 40){ p.z = 0; ring(p.x, p.y, 20, lv >= 3 ? 16 : 11, 24, '#ff5a5a', true); hkArea(p, p.x, p.y, lv >= 3 ? 200 : 140, {dmg:10, kb:12, knockdown:true, el:'flow'}); gainMeter(p, lv >= 2 ? 25 : 15, true); G.shake = 10; sfx('heavy'); popText(p.x, p.y-140, 'SIUUUUU!', '#ff5a5a', 32, 60); }
+}, fn:() => {}};
+HK.crbicycle = {at:12, dur:40, fn:(p, lv) => {
+  const t = hkNear(p, p.x + p.face*60, p.y, 260); if(!t){ hkPop(p, 'NOTHING TO KICK', '#ffe08a'); return; }
+  hkHit(p, t, {dmg:8, launch:10, stun:60, el:'flow'}, p.face);
+  const d = (() => { let o = null, bd = 1e9; for(const e of foes(p)) if(live(e) && e !== t){ const k = Math.abs(e.x - t.x); if(k < bd){ bd = k; o = e; } } return o ? Math.sign(o.x - t.x) || p.face : p.face; })();
+  hkFx({kind:'bodyball', by:p, x:t.x, y:t.y, z:90, a:d*14, b:lv, life:90, tg:t, tick:o => {
+    const tg = o.tg; o.x += o.a; o.z = Math.max(0, o.z - 1.2); if(tg && !tg.dead && !tg.isP){ tg.x = clamp(o.x, 20, W-20); tg.z = o.z; tg.state = 'hurt'; tg.t = 0; tg.stun = Math.max(tg.stun|0, 10); }
+    o.hit = o.hit || new Set([tg]);
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 30 && Math.abs(e.y - o.y) < 46){ o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 26 : 20, kb:12, knockdown:true, el:'flow'}, Math.sign(o.a)); }
+    if(o.x < 20 || o.x > W - 20) o.life = o.t; },
+    end:o => { if(o.tg && !o.tg.dead) hkHit(o.by, o.tg, {dmg:o.b >= 2 ? 26 : 20, kb:6, knockdown:true, el:'flow'}); if(o.b >= 3) hkBoom(o.by, o.x, o.y, 120, 16, '#ff5a5a'); }});
+  sfx('heavy'); hkPop(p, 'BICYCLE KICK!', '#ff5a5a');
+}};
+hkKind('bodyball', o => { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(o.x - o.a*4, o.y - o.z - 40); ctx.lineTo(o.x, o.y - o.z - 40); ctx.stroke(); }, true);
+HULT.ronaldo = {tick:(p, T, fire) => {
+  if(p.t < 42 || (p.t - 42) % 7 || p.t > 42 + 7*6) return;
+  const n = (p.t - 42)/7, last = n === 6;
+  hkFx({kind:'kball', by:p, x:p.x + p.face*30, y:p.y, z:40, a:0, b:1, life:70, tick:o => { const t = hkNear(o.by, o.x, o.y, 1400);
+    if(!t){ o.x += o.by.face*14; return; } const dx = t.x - o.x, dy = t.y - o.y, L = Math.hypot(dx, dy) || 1; o.x += dx/L*16; o.y += dy/L*16;
+    if(L < 26){ o.dead = true; if(last){ hkBoom(o.by, t.x, t.y, 160, 25 + 10*(T-1), '#ffd84a'); } else hkHit(o.by, t, {dmg:10 + 3*(T-1), kb:8, stun:30, ult:true, noMeter:true, el:'flow'}); } }});
+  sfx('throw');
+}};
+
+/* ===================== EINSTEIN · time and space ===================== */
+hkHero('einstein', {ult:'RELATIVITY', ud:'Time stops for 3 s; only he moves. All the damage lands at once',
+  sig:{name:'E = mc²', desc:'Energy and mass are the same thing: every 50 energy he holds adds +4% damage (up to +40%). When he dashes, foes near him are caught in his frame of reference and slow to a crawl for a moment.',
+    dmg:(p, e) => (1 + Math.min(0.4, p.meter/50*0.04))*(e.tdil > 0 && e.tdilBy === p && e.tdilLv >= 3 ? 1.25 : 1),
+    dash:p => { for(const e of foes(p)) if(live(e) && !e.isP && Math.abs(e.x - p.x) < 200 && Math.abs(e.y - p.y) < 80){ e.tdil = Math.max(e.tdil|0, 45); e.tdilBy = p; } }},
+  sk:[
+    ['esjump','Spacetime Jump',300,0,'Fold space: reappear behind the crowd, leaving a wormhole that drags foes in','MOVE',
+      ['warp behind the farthest foe; the wormhole pulls foes in for 0.7 s','the wormhole lasts longer and bites harder','a second wormhole opens where you land']],
+    ['eslight','Light-Speed Ball',330,0,'A ball of light that grows bigger and stronger the farther it flies','DAMAGE',
+      ['6 damage, +4 for every 100 it travels','grows twice as fast','it goes through everything']],
+    ['esdilate','Time Dilation',540,0,'Time crawls for every foe around him','CONTROL',
+      ['foes within 220 move at a third of the speed for 3 s','300 reach, 4 s','slowed foes take +25% from him']],
+    ['esrewind','Time Rewind',480,50,'Mark an area: in 3 s, it replays all the damage foes took there','DAMAGE',
+      ['replays the damage taken inside the circle (up to 90 each)','replays 120%','a much bigger circle']]],
+  tips:['Dash into a crowd: the passive slows everyone near you.','Time Rewind first, then go all out inside the circle.','The ultimate freezes time: your hits pile up and land together.']});
+HK.esjump = {at:4, dur:16, fn:(p, lv) => {
+  let t = null, bd = 0; for(const e of foes(p)) if(live(e)){ const d = Math.abs(e.x - p.x); if(d < 520 && d > bd){ bd = d; t = e; } }
+  const ox = p.x, oy = p.y, worm = (x, y) => hkFx({kind:'worm', by:p, x, y, a:lv, life:lv >= 2 ? 70 : 42, tick:o => {
+    for(const e of foes(o.by)) if(live(e) && !e.isP && !(e.T.boss) && Math.hypot(e.x - o.x, (e.y - o.y)*1.6) < 150){ e.x += Math.sign(o.x - e.x)*2.2; e.y += Math.sign(o.y - e.y)*1.2; }
+    if(o.t % 10 === 0) hkArea(o.by, o.x, o.y, 80, {dmg:o.a >= 2 ? 4 : 3, kb:0, stun:12, hs:0, shake:0, el:'energy'}); }});
+  worm(ox, oy);
+  if(t){ const s = Math.sign(t.x - p.x) || p.face; hkDash(p, t.x + s*(fw(t)*0.5 + 40), t.y); p.face = -s; } else hkDash(p, p.x + p.face*220, p.y);
+  if(lv >= 3) worm(p.x, p.y);
+  p.inv = Math.max(p.inv, 12); sfx('vac'); hkPop(p, 'SPACETIME JUMP!', '#ffd84a');
+}};
+hkKind('worm', o => { const f = Math.min(1, o.t/8, (o.life - o.t)/10); ctx.globalAlpha = f;
+  for(let i = 0; i < 4; i++){ ctx.strokeStyle = hexA(i % 2 ? '#c8a0ff' : '#ffd84a', 0.8 - i*0.15); ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(o.x, o.y - 40, 60 - i*12, 24 - i*5, G.frame*0.1*(i % 2 ? 1 : -1), 0, 7); ctx.stroke(); }
+  hkGlow(o.x, o.y - 40, 50, '#2a0a4a', 0.8); });
+HK.eslight = {at:6, dur:18, fn:(p, lv) => {
+  hkFx({kind:'light', by:p, x:p.x + p.face*30, y:p.y, z:50, a:p.face, b:lv, r:8, life:110, tick:o => {
+    o.x += o.a*10; o.d = (o.d||0) + 10; o.r = 8 + o.d/(o.b >= 2 ? 30 : 60); o.hit = o.hit || new Set();
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + o.r && Math.abs(e.y - o.y) < 30 + o.r*0.5){ o.hit.add(e);
+      hkHit(o.by, e, {dmg:6 + o.d/100*(o.b >= 2 ? 8 : 4), kb:6 + o.r*0.1, stun:24, el:'energy', hs:3}, o.a); if(o.b < 3){ o.dead = true; ring(o.x, o.y-o.z, o.r, 4, 14, '#fff3b0', false); break; } }
+    if(o.x < -40 || o.x > W + 40) o.dead = true; }});
+  sfx('beam'); hkPop(p, 'LIGHT-SPEED BALL!', '#ffd84a');
+}};
+hkKind('light', o => { hkGlow(o.x, o.y - o.z, o.r*2.6, '#fff3b0', 0.9); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(o.x, o.y - o.z, o.r*0.7, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,240,180,0.5)'; ctx.lineWidth = o.r*0.6; ctx.beginPath(); ctx.moveTo(o.x - o.a*o.r*4, o.y - o.z); ctx.lineTo(o.x, o.y - o.z); ctx.stroke(); }, true);
+HK.esdilate = {at:8, dur:20, fn:(p, lv) => {
+  const R = lv >= 2 ? 300 : 220, T = lv >= 2 ? 240 : 180;
+  for(const e of foes(p)) if(live(e) && Math.hypot(e.x - p.x, (e.y - p.y)*1.6) < R){ if(e.isP) e.slowZ = Math.max(e.slowZ|0, T); else { e.tdil = Math.max(e.tdil|0, T); e.tdilBy = p; e.tdilLv = lv; } }
+  hkFx({kind:'clock', by:p, x:p.x, y:p.y, r:R, life:40}); sfx('vac'); hkPop(p, 'TIME DILATION!', '#ffd84a');
+}};
+hkKind('clock', o => { const f = 1 - o.t/o.life; ctx.strokeStyle = `rgba(255,216,74,${f})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(o.x, o.y - 10, o.r*(0.6 + 0.4*o.t/o.life), o.r*0.4*(0.6 + 0.4*o.t/o.life), 0, 0, 7); ctx.stroke();
+  for(let i = 0; i < 12; i++){ const a = i*Math.PI/6; ctx.beginPath(); ctx.moveTo(o.x + Math.cos(a)*o.r*0.8, o.y - 10 + Math.sin(a)*o.r*0.32); ctx.lineTo(o.x + Math.cos(a)*o.r*0.9, o.y - 10 + Math.sin(a)*o.r*0.36); ctx.stroke(); } });
+HK.esrewind = {at:10, dur:22, fn:(p, lv) => {
+  const R = lv >= 3 ? 210 : 150, x = clamp(p.x + p.face*120, 60, W-60), y = p.y;
+  hkFx({kind:'rewind', by:p, x, y, r:R, a:lv, life:180, tick:o => { o.hp0 = o.hp0 || new Map(); for(const e of foes(o.by)) if(live(e) && !o.hp0.has(e) && Math.hypot(e.x - o.x, (e.y - o.y)*2) < o.r) o.hp0.set(e, e.hp); },
+    end:o => { let n = 0; for(const [e, h0] of o.hp0){ if(e.dead) continue; const d = Math.min(90, Math.max(0, h0 - e.hp))*(o.a >= 2 ? 1.2 : 1); if(d > 0){ hkHit(o.by, e, {dmg:d, kb:4, stun:30, el:'energy', hs:3}); n++; ring(e.x, e.y-e.z-40, 10, 5, 16, '#ffd84a', false); } }
+      sfx(n ? 'boom' : 'swing'); popText(o.x, o.y - 140, n ? 'REWIND!' : 'REWIND (nothing to replay)', '#ffd84a', 20, 40); }});
+  hkPop(p, 'TIME REWIND · 3 s', '#ffd84a');
+}};
+hkKind('rewind', o => { const f = o.t/o.life; ctx.strokeStyle = 'rgba(255,216,74,0.7)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r, o.r*0.42, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(255,216,74,0.12)'; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.ellipse(o.x, o.y, o.r, o.r*0.42, 0, -Math.PI/2, -Math.PI/2 + Math.PI*2*f); ctx.fill(); });
+HULT.einstein = {tick:(p, T, fire) => {
+  if(!fire) return;
+  G.tstop = 180 + 30*(T-1); G.tstopBy = p; p.state = 'idle'; p.t = 0; p.inv = Math.max(p.inv, G.tstop);
+  popText(W/2, 200, 'TIME STOPS', '#ffd84a', 40, 90);
+}};
+function tstopEnd(){
+  const p = G.tstopBy; G.tstopBy = null; let n = 0;
+  for(const e of G.enemies.slice()) if(e.tsD > 0 && !e.dead){ const d = e.tsD*1.2; e.tsD = 0; n++; hkHit(p, e, {dmg:d, tsRel:true, kb:10, knockdown:true, stagger:100, ult:true, noMeter:true, el:'energy', hs:6, shake:8}); }
+  G.flash = 0.7; G.shake = 16; sfx('boom'); popText(W/2, 200, n ? 'TIME RESUMES!' : 'TIME RESUMES', '#ffd84a', 32, 60);
+}
+
+/* ===================== NEWTON · force, gravity, inertia ===================== */
+hkHero('newton', {ult:'THE APPLE TREE', ud:'A giant apple tree drops apples on every foe',
+  sig:{name:'Momentum', desc:'F = ma: foes he knocks flying slam into other foes for damage (the faster, the harder). And every 5 s an apple drops on the nearest foe.',
+    hit:(p, e, a) => { if(!e.isP && !a.sig){ e.nwT = 30; e.nwBy = p; e.nwHit = null; } },
+    tick:p => { if(p.hp > 0 && p.anim % 300 === 299){ const e = nearestFoe(p, 420); if(e){ G.parts.push({type:'drop', sub:'apple', x:e.x, y:e.y-e.z-fh(e)-160, vy:12, life:14, max:14}); hkHit(p, e, {dmg:8, stun:34, kb:0, hs:3, shake:3, sig:true, el:'nature'}); popText(e.x, e.y-e.z-130, 'BONK!', '#ff6a5a', 18, 34); } }
+      if(p.reflN > 0 && p.reflT > 0 && --p.reflT === 0) p.reflN = 0; },
+    preHurt:(p, d) => { if(!(p.reflN > 0)) return null; p.reflN--; const e = hkNear(p, p.x, p.y, 260);
+      if(e){ hkHit(p, e, {dmg:d*(p.reflLv >= 3 ? 3 : 2), kb:14, knockdown:true, el:'nature', hs:6, shake:6}); zap(p.x, p.y-p.z-50, e.x, e.y-e.z-40, '#9be564'); }
+      p.inv = Math.max(p.inv, 20); popText(p.x, p.y-p.z-120, 'EQUAL AND OPPOSITE!', '#9be564', 18, 40); sfx('clang'); return 'miss'; }},
+  sk:[
+    ['nwglide','Inertia',300,0,'Slide forward and keep going, bouncing off walls and bowling foes over','MOVE',
+      ['slide 0.7 s, 8 damage to everything you hit','slides longer, 10 damage','bounces off the walls twice and knocks foes down']],
+    ['nwprism','Prism',330,0,'Split white light into a fan of seven coloured rays','DAMAGE',
+      ['7 rays, 5 damage each','6 damage, longer rays','fires two volleys']],
+    ['nwthird','Third Law',480,0,'The next attacks against him bounce straight back','SHIELD',
+      ['the next 3 hits within 6 s are reflected for double damage','4 hits','reflected for triple damage']],
+    ['nwgrav','Universal Gravitation',480,50,'Pull every foe to one point, then slam them down','CONTROL',
+      ['drag all foes together, then 20 damage and a launch','26 damage','they stay stunned for 1.5 s']]],
+  tips:['Knock foes into each other: the passive makes collisions hurt.','Third Law: pop it right before a boss swings.','Gravitation then Prism: everyone is lined up.']});
+HK.nwglide = {at:1, dur:70, move:true, fn:() => {}, tick:(p, t, lv) => {
+  const L = lv >= 2 ? 52 : 40; if(t === 1 || !p.glHit){ p.glDir = p.face; p.glB = lv >= 3 ? 2 : 1; p.glHit = new Set(); hkPop(p, 'INERTIA!', '#9be564'); }
+  if(t > L){ p.vx *= 0.7; if(t > L + 6){ p.state = 'idle'; p.t = 0; p.glHit = null; } return; }
+  p.vx = p.glDir*13; p.inv = Math.max(p.inv, 2); if(t % 2 === 0) dust(p.x, p.y, 1);
+  if((p.x <= 32 && p.glDir < 0) || (p.x >= W - 32 && p.glDir > 0)){ if(p.glB > 0){ p.glB--; p.glDir = -p.glDir; p.face = p.glDir; p.glHit.clear(); ring(p.x, p.y-50, 10, 5, 12, '#9be564', false); sfx('clang'); } }
+  for(const e of foes(p)) if(live(e) && !p.glHit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 26 && Math.abs(e.y - p.y) < 36){ p.glHit.add(e); hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:11, knockdown:lv >= 3, stun:30, el:'nature'}, p.glDir); }
+}};
+HK.nwprism = {at:8, dur:26, fn:(p, lv) => { nwRays(p, lv); if(lv >= 3) hkFx({kind:'none', by:p, life:14, end:o => nwRays(o.by, 3)}); hkPop(p, 'PRISM!', '#9be564'); }};
+hkKind('none', () => {});
+function nwRays(p, lv){
+  const R = lv >= 2 ? 520 : 400, cols = ['#ff4a4a','#ff9d3d','#ffd84a','#7be07f','#4fc3ff','#5a6aff','#c08bff'];
+  cols.forEach((c, i) => { const ang = (i - 3)*0.06, hit = new Set();
+    for(const e of foes(p)) if(live(e)){ const dx = (e.x - p.x)*p.face, dy = e.y - p.y; if(dx > 0 && dx < R && Math.abs(dy - dx*ang*1.6) < 22 && !hit.has(e)){ hit.add(e); hkHit(p, e, {dmg:lv >= 2 ? 6 : 5, kb:2, stun:14, el:'nature', hs:1, shake:1}); } }
+    hkFx({kind:'prism', by:p, x:p.x + p.face*24, y:p.y, z:p.z, a:p.face, b:ang, r:R, life:14, col:i}); });
+  sfx('beam');
+}
+hkKind('prism', o => { const cols = ['#ff4a4a','#ff9d3d','#ffd84a','#7be07f','#4fc3ff','#5a6aff','#c08bff'], f = 1 - o.t/o.life, y = o.y - o.z - 56;
+  ctx.strokeStyle = hexA(cols[Math.round(o.b/0.06) + 3] || '#fff', f); ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(o.x, y); ctx.lineTo(o.x + o.a*o.r, y + o.r*o.b*1.6); ctx.stroke();
+  ctx.fillStyle = `rgba(255,255,255,${f})`; ctx.beginPath(); ctx.moveTo(o.x, y - 14); ctx.lineTo(o.x + o.a*12, y + 8); ctx.lineTo(o.x - o.a*12, y + 8); ctx.fill(); }, true);
+HK.nwthird = {at:4, dur:14, fn:(p, lv) => { p.reflN = lv >= 2 ? 4 : 3; p.reflT = 360; p.reflLv = lv; ring(p.x, p.y-p.z-50, 30, 4, 18, '#9be564', true); sfx('perk'); hkPop(p, 'THIRD LAW · ×' + p.reflN, '#9be564');
+  hkFx({kind:'third', by:p, x:p.x, y:p.y, life:360, tick:o => { if(!(o.by.reflN > 0)) o.dead = true; }}); }};
+hkKind('third', o => { const q = o.by; if(!q) return; ctx.strokeStyle = 'rgba(155,229,100,0.7)'; ctx.lineWidth = 2; for(let i = 0; i < (q.reflN||0); i++){ const a = G.frame*0.06 + i*Math.PI*2/(q.reflN||1); ctx.beginPath(); ctx.arc(q.x + Math.cos(a)*40, q.y - q.z - 60 + Math.sin(a)*20, 7, 0, 7); ctx.stroke(); } });
+HK.nwgrav = {at:20, dur:44, tick:(p, t) => { if(t < 20){ const cx = clamp(p.x + p.face*160, 60, W-60);
+    for(const e of foes(p)) if(live(e) && !e.isP){ const k = e.T.boss || e.T.bossy ? 0.02 : 0.12; e.x = lerp(e.x, cx, k); e.y = lerp(e.y, p.y, k); }
+    if(t % 3 === 0) G.parts.push({type:'swirl', x:cx + rand(-200, 200), y:p.y - 60 + rand(-60, 60), life:20, max:20, tx:cx, ty:p.y - 40}); } },
+  fn:(p, lv) => { const cx = clamp(p.x + p.face*160, 60, W-60);
+    for(const e of foes(p)) if(live(e)) hkHit(p, e, {dmg:lv >= 2 ? 26 : 20, launch:8, kb:2, stun:lv >= 3 ? 90 : 30, el:'nature', hs:5, shake:8});
+    ring(cx, p.y, 20, 12, 22, '#9be564', true); G.shake = 14; sfx('heavy'); hkPop(p, 'UNIVERSAL GRAVITATION!', '#9be564'); }};
+HULT.newton = {tick:(p, T, fire) => {
+  if(fire) hkFx({kind:'tree', by:p, x:p.x, y:p.y, a:T, life:220, tick:o => {
+    if(o.t < 20 || o.t % 6) return; const L = foes(o.by).filter(live); if(!L.length) return; const e = pick(L);
+    hkFx({kind:'apple', by:o.by, x:o.x + rand(-80, 80), y:e.y, z:300, a:e.x, b:o.x, life:30, tg:e, end:q => { const t = q.tg; if(live(t)) hkHit(q.by, t, {dmg:6 + 2*o.a, stun:40, kb:2, ult:true, noMeter:true, el:'nature', hs:1, shake:2}); }}); }});
+}};
+hkKind('tree', o => { const x = o.x, y = o.y, up = Math.min(1, o.t/20), f = Math.min(1, (o.life - o.t)/30); ctx.globalAlpha = f;
+  ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x - 16, y - 200*up, 32, 200*up);
+  for(const [dx, dy, r] of [[0, -250, 110], [-90, -200, 80], [90, -200, 80], [-50, -300, 70], [60, -300, 70]]){ ctx.fillStyle = '#3f8f3a'; ctx.beginPath(); ctx.arc(x + dx*up, y + dy*up, r*up, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#ff4a3a'; for(let i = 0; i < 12; i++) { ctx.beginPath(); ctx.arc(x + (hsh(i)*2 - 1)*150*up, y - (180 + hsh(i*3)*150)*up, 8, 0, 7); ctx.fill(); } });
+hkKind('apple', o => { const f = o.t/o.life, x = lerp(o.x, o.a, f), y = o.y - 320*(1 - f) + -Math.sin(Math.PI*f)*60; if(!drawIco('apple', x, y, 26, f*6, 1)){ ctx.fillStyle = '#ff4a3a'; ctx.beginPath(); ctx.arc(x, y, 10, 0, 7); ctx.fill(); } }, true);
+
+/* ===================== MOZART · rhythm: everything is better on the beat ===================== */
+const mzK = p => p.castBeat ? 1.4 : 1;
+hkHero('mozart', {heal:true, ult:'JUPITER SYMPHONY', ud:'Eight bars of full-screen hits; press attack on the beat to double each one',
+  sig:{name:'Perfect Pitch', desc:'A child prodigy with perfect timing: hits on the beat (watch the note over his head) deal +35% and give 3 energy; skills cast on the beat are 40% stronger. 8 beats in a row start a Cadenza: +20% damage for 5 s.',
+    beat:true, dmg:(p, e, a) => (!a.ult && onBeat() ? 1.35 : 1)*(p.cadT > 0 ? 1.2 : 1),
+    hit:(p, e, a) => { if(a.ult || a.sig) return; if(onBeat()){ gainMeter(p, 3, true); if(G.frame - (p.beatF||0) > 10){ p.beatF = G.frame; p.beatN = (p.beatN||0) + 1; p.sigS = Math.min(8, p.beatN);
+        if(p.beatN >= 8){ p.beatN = 0; p.sigS = 0; p.cadT = 300; popText(p.x, p.y-p.z-130, 'CADENZA!', '#ff9de0', 24, 50); sfx('combo'); } } } else if(ATK[a.id]){ p.beatN = 0; p.sigS = 0; } },
+    tick:p => { if(p.cadT > 0) p.cadT--; if(p.serT > 0){ p.serT--; if(p.serT % 20 === 0){ healP(p, 3); if(p.serLv >= 3){ for(const q of allies(p)) if(q !== p && q.hp > 0 && Math.abs(q.x - p.x) < 200) healP(q, 2); for(const e of foes(p)) if(live(e) && Math.abs(e.x - p.x) < 180 && Math.abs(e.y - p.y) < 70) e.slowZ = Math.max(e.slowZ|0, 30); } } } },
+    pips:8},
+  sk:[
+    ['mzrondo','Rondo',300,0,'Three hops forward in rhythm, each landing with a chord','MOVE',
+      ['3 hops, 5 damage on each landing','7 damage','4 hops']],
+    ['mzflute','The Magic Flute',330,0,'Notes ride a melody wave forward through foes','DAMAGE',
+      ['5 notes, 6 damage each, through foes','7 notes','the melody charms: foes hit are stunned']],
+    ['mzserenade','Serenade',540,0,'Play as you walk: heal over time','HEAL',
+      ['heal 3 every 1/3 s for 3 s while you keep moving','lasts 4 s','also heals allies and slows foes near you']],
+    ['mzrequiem','Requiem',480,50,'Chains of notes bind every foe, then the music swells and bursts','CONTROL',
+      ['bind all foes, then 22 damage after 1.5 s','28 damage','binds longer, 32 damage']]],
+  tips:['Watch the note over his head: press when it flashes.','Skills cast on the beat are 40% stronger.','In the ultimate, press attack on every flash to double it.']});
+for(const id of ['mzrondo','mzflute','mzserenade','mzrequiem']) 0;
+HK.mzrondo = {at:1, dur:62, move:true, fn:p => { p.castBeat = onBeat(); }, tick:(p, t, lv) => {
+  const n = lv >= 3 ? 4 : 3, k = Math.floor((t - 1)/15); if(k >= n){ p.z = 0; return; }
+  const f = ((t - 1) % 15)/15; p.z = Math.sin(Math.PI*f)*40; p.vx = p.face*6;
+  if((t - 1) % 15 === 14){ p.z = 0; ring(p.x, p.y, 14, 6, 14, '#ff9de0', true); hkArea(p, p.x, p.y, 90, {dmg:(lv >= 2 ? 7 : 5)*mzK(p), kb:5, stun:20, el:'flow'}); drawIco && G.parts.push({type:'spark', x:p.x, y:p.y - 30, vx:0, vy:-2, life:20, max:20, color:'#ff9de0', w:4}); sfx('swing'); }
+}};
+HK.mzflute = {at:6, dur:22, fn:(p, lv) => { p.castBeat = onBeat(); const n = lv >= 2 ? 7 : 5;
+  for(let i = 0; i < n; i++) hkFx({kind:'note', by:p, x:p.x + p.face*20, y:p.y, z:60, a:p.face, b:i*0.7, life:80 + i*3, tick:o => { if(o.t < o.b*6){ o.x = o.by.x + o.a*20; return; } o.x += o.a*9; o.z = 60 + Math.sin(o.t*0.25 + o.b)*30; o.hit = o.hit || new Set();
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 10 && Math.abs(e.y - o.y) < 36){ o.hit.add(e); hkHit(o.by, e, {dmg:6*mzK(o.by), kb:2, stun:lv >= 3 ? 50 : 14, el:'flow', hs:1, shake:1}, o.a); } }});
+  sfx('throw'); hkPop(p, p.castBeat ? 'THE MAGIC FLUTE · ON BEAT!' : 'THE MAGIC FLUTE!', '#ff9de0'); }};
+hkKind('note', o => { if(!drawIco('note', o.x, o.y - o.z, 24, 0, 1)){ ctx.fillStyle = '#ff9de0'; ctx.beginPath(); ctx.arc(o.x, o.y - o.z, 7, 0, 7); ctx.fill(); ctx.fillRect(o.x + 5, o.y - o.z - 22, 3, 22); } }, true);
+HK.mzserenade = {at:4, dur:12, fn:(p, lv) => { p.castBeat = onBeat(); p.serT = (lv >= 2 ? 240 : 180)*(p.castBeat ? 1.3 : 1) | 0; p.serLv = lv; sfx('perk'); hkPop(p, 'SERENADE', '#ff9de0');
+  hkFx({kind:'seren', by:p, x:p.x, y:p.y, life:p.serT, tick:o => { o.x = o.by.x; o.y = o.by.y; if(!(o.by.serT > 0)) o.dead = true; }}); }};
+hkKind('seren', o => { const q = o.by; if(!q) return; for(let i = 0; i < 3; i++){ const a = G.frame*0.05 + i*2.1; drawIco('note', q.x + Math.cos(a)*44, q.y - q.z - 90 + Math.sin(a*2)*16, 18, 0, 1); } hkGlow(q.x, q.y - q.z - 60, 70, '#ff9de0', 0.18); });
+HK.mzrequiem = {at:10, dur:26, fn:(p, lv) => { p.castBeat = onBeat(); const T = lv >= 3 ? 150 : 90, L = foes(p).filter(live);
+  for(const e of L){ e.rooted = Math.max(e.rooted|0, T); e.stun = Math.max(e.stun|0, T); if(!e.isP){ e.state = 'hurt'; e.t = 0; } releaseToken(e); }
+  hkFx({kind:'chains', by:p, x:p.x, y:p.y, a:lv, life:T, tgs:L, end:o => { for(const e of o.tgs) if(live(e)) hkHit(o.by, e, {dmg:(o.a >= 3 ? 32 : o.a >= 2 ? 28 : 22)*mzK(o.by), kb:8, launch:6, el:'flow', hs:3, shake:4}); G.flash = 0.4; sfx('boom'); }});
+  sfx('beam'); hkPop(p, 'REQUIEM', '#ff9de0'); }};
+hkKind('chains', o => { const q = o.by; if(!q || !o.tgs) return; const f = o.t/o.life; ctx.strokeStyle = hexA('#ff9de0', 0.4 + 0.5*f); ctx.lineWidth = 2 + 3*f;
+  for(const e of o.tgs) if(!e.dead){ ctx.beginPath(); ctx.moveTo(q.x, q.y - q.z - 70); ctx.quadraticCurveTo((q.x + e.x)/2, Math.min(q.y, e.y) - 160, e.x, e.y - e.z - 50); ctx.stroke(); drawIco('note', e.x, e.y - e.z - fh(e) - 20, 16 + 10*f, 0, 1); } }, true);
+HULT.mozart = {tick:(p, T, fire) => {
+  if(!fire) return; p.state = 'idle'; p.t = 0;
+  hkFx({kind:'jupiter', by:p, x:W/2, y:0, a:T, life:8*40 + 10, tick:o => { if(o.t % 40 !== 39) return; const q = o.by, dbl = G.frame - (q.lastAtkF||-99) < 9;
+    ultHitAll(q, {dmg:(6 + 2*(o.a - 1))*(dbl ? 2 : 1), stun:24, kb:3, el:'flow'}); G.flash = dbl ? 0.5 : 0.25; sfx(dbl ? 'combo' : 'beam');
+    popText(W/2, 180, dbl ? 'FORTISSIMO ×2!' : 'BAR ' + ((o.t + 1)/40), dbl ? '#ffd84a' : '#ff9de0', dbl ? 30 : 20, 30); }});
+}};
+hkKind('jupiter', o => { const k = o.t % 40, f = k > 33 ? (k - 33)/6 : 0; ctx.fillStyle = `rgba(255,157,224,${0.18*f})`; ctx.fillRect(-20, -20, W + 40, H + 40);
+  for(let i = 0; i < 8; i++){ ctx.fillStyle = i < Math.floor(o.t/40) ? '#ff9de0' : 'rgba(255,255,255,0.25)'; ctx.fillRect(W/2 - 160 + i*42, 130, 34, 8); } }, true);
+
+/* ===================== SHAKESPEARE · drama and fate ===================== */
+hkHero('shakespeare', {ult:'ALL THE WORLD\'S A STAGE', ud:'The curtain rises; a spotlight finds every foe for a tragic ending',
+  sig:{name:'Five Acts', desc:'Every play has five acts: each 5 K.O.s closes an act, resetting all his cooldowns and granting 25 energy. When the fifth act closes, his next skill deals double damage.',
+    kill:p => { if(++p.sigK % 5 === 0){ for(const k in p.cds) p.cds[k] = 0; p.chg = {}; gainMeter(p, 25, true); const act = (p.sigK/5|0); popText(p.x, p.y-p.z-120, 'ACT ' + ((act - 1) % 5 + 1) + ' · EXEUNT', '#ffcf8a', 18, 50); if(act % 5 === 0){ p.actBuf = true; popText(p.x, p.y-p.z-146, 'FINALE: NEXT SKILL ×2', '#ffd84a', 16, 60); } } },
+    dmg:(p, e, a) => !ATK[a.id] && !a.sig && !a.ult && G.frame - (p.actT||-999) < 120 ? 2 : 1},
+  sk:[
+    ['skexit','Exit, Pursued by a Bear',300,0,'Vanish; a bear charges out from where you stood','MOVE',
+      ['hop back invisibly; the bear rams foes for 12','15 damage','the bear roars at the end, stunning foes around it']],
+    ['sktongue','Sharp Tongue',420,0,'A cutting insult: the foe it hits turns on its friends','CONTROL',
+      ['the provoked foe attacks other monsters for 5 s','7 s','the quill goes through and provokes 2 foes']],
+    ['sktempest','The Tempest',540,0,'A storm around him shoves foes away and swallows shots','SHIELD',
+      ['3 s storm: pushes foes out, destroys enemy shots','lasts 4 s','lightning strikes foes inside it']],
+    ['skbe','To Be, or Not to Be',420,50,'Every foe flips a coin: heads, a heavy blow; tails, a long stun','DAMAGE',
+      ['heads: 30 damage · tails: stunned 2 s','heads: 38','tails also take 12 damage']]],
+  tips:['Exit, Pursued by a Bear doubles as an escape.','Provoke the toughest foe with Sharp Tongue and let it brawl.','Every fifth act doubles your next skill: save F for it.']});
+const skAct = p => { if(p.actBuf){ p.actBuf = false; p.actT = G.frame; popText(p.x, p.y-p.z-140, 'FINALE ×2!', '#ffd84a', 20, 40); } };
+HK.skexit = {at:2, dur:16, fn:(p, lv) => { skAct(p); const ox = p.x, oy = p.y, d = p.face;
+  hkDash(p, p.x - d*120, p.y); p.inv = Math.max(p.inv, 30); smogPuff(ox, oy - 40, 8);
+  hkFx({kind:'bear', by:p, x:ox, y:oy, a:d, b:lv, life:60, tick:o => { o.x += o.a*10; o.hit = o.hit || new Set();
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 40 && Math.abs(e.y - o.y) < 44){ o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 15 : 12, kb:12, knockdown:true, el:'flow'}, o.a); } },
+    end:o => { if(o.b >= 3){ ring(o.x, o.y - 50, 20, 10, 20, '#ffcf8a', true); for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.x, (e.y - o.y)*1.6) < 130){ e.stun = Math.max(e.stun|0, 60); if(!e.isP){ e.state = 'hurt'; e.t = 0; } } popText(o.x, o.y - 120, 'ROAAAR!', '#ffcf8a', 22, 40); } }});
+  sfx('heavy'); hkPop(p, 'EXIT, PURSUED BY A BEAR', '#ffcf8a'); }};
+hkKind('bear', o => { const x = o.x, y = o.y, b = Math.abs(Math.sin(o.t*0.5))*6; ctx.save(); ctx.translate(x, y - b); ctx.scale(o.a, 1);
+  ctx.fillStyle = '#6a4a2e'; ctx.beginPath(); ctx.ellipse(0, -44, 50, 32, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(46, -62, 22, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(40, -82, 8, 0, 7); ctx.arc(58, -80, 8, 0, 7); ctx.fill(); ctx.fillStyle = '#3a2a1a'; for(const lx of [-30, -10, 14, 32]) ctx.fillRect(lx, -20, 12, 20 + (lx % 20 ? b : -b));
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(54, -66, 3, 0, 7); ctx.fill(); ctx.fillStyle = '#2a1a0a'; ctx.beginPath(); ctx.arc(66, -58, 4, 0, 7); ctx.fill(); ctx.restore(); });
+HK.sktongue = {at:6, dur:18, fn:(p, lv) => { skAct(p);
+  hkFx({kind:'quill', by:p, x:p.x + p.face*20, y:p.y, z:56, a:p.face, b:lv >= 3 ? 2 : 1, life:60, tick:o => { o.x += o.a*14;
+    for(const e of foes(o.by)) if(live(e) && !e.isP && !(o.done && o.done.has(e)) && Math.abs(e.x - o.x) < fw(e)*0.5 + 10 && Math.abs(e.y - o.y) < 36){
+      (o.done = o.done || new Set()).add(e); hkHit(o.by, e, {dmg:5, kb:0, stun:10, el:'flow'}, o.a); skProvoke(o.by, e, lv >= 2 ? 420 : 300); if(o.done.size >= o.b){ o.dead = true; break; } } }});
+  sfx('throw'); hkPop(p, 'SHARP TONGUE!', '#ffcf8a'); }};
+function skProvoke(p, e, T){
+  popText(e.x, e.y-e.z-fh(e)-30, pick(['"Thou art a boil!"', '"Thou clay-brained lout!"', '"Away, you three-inch fool!"']), '#ffcf8a', 14, 50);
+  hkFx({kind:'angry', by:p, x:e.x, y:e.y, life:T, tg:e, tick:o => { const t = o.tg; if(!live(t)){ o.dead = true; return; } o.x = t.x; o.y = t.y; t.stun = Math.max(t.stun|0, 8); t.state = 'hurt';
+    if(o.t % 36 === 0){ const v = hkNear(o.by, t.x, t.y, 400, new Set([t])); if(v){ t.x += clamp(v.x - t.x, -40, 40); t.face = Math.sign(v.x - t.x) || 1; if(Math.abs(v.x - t.x) < 110){ hkHit(o.by, v, {dmg:Math.max(6, (t.T.dmg||8)*1.2), kb:8, stun:24, el:elOf(t)}, t.face); sparks(v.x, v.y-v.z-40, t.face, 6, false); } } } }});
+}
+hkKind('quill', o => { if(!drawIco('ink', o.x, o.y - o.z, 30, 0, o.a)){ ctx.fillStyle = '#e8c070'; ctx.fillRect(o.x - 14, o.y - o.z - 2, 28, 4); } }, true);
+hkKind('angry', o => { ctx.fillStyle = '#ff5a4a'; ctx.font = `900 20px ${UIF}`; ctx.textAlign = 'center'; ctx.fillText('💢', o.x + 18, o.y - (o.tg ? fh(o.tg) : 90) - 10 + Math.sin(G.frame*0.3)*3); }, true);
+HK.sktempest = {at:6, dur:16, fn:(p, lv) => { skAct(p); const T = lv >= 2 ? 240 : 180;
+  hkFx({kind:'storm', by:p, x:p.x, y:p.y, a:lv, life:T, block:[150, 70], tick:o => { o.x = o.by.x; o.y = o.by.y;
+    for(const e of foes(o.by)) if(live(e) && !e.isP && !e.T.boss && Math.hypot(e.x - o.x, (e.y - o.y)*1.6) < 130){ e.x += Math.sign(e.x - o.x || 1)*3.5; }
+    if(o.a >= 3 && o.t % 30 === 15){ const e = hkNear(o.by, o.x, o.y, 160); if(e){ zap(e.x, e.y - 300, e.x, e.y - e.z - 40, '#c8e0ff'); hkHit(o.by, e, {dmg:6, stun:20, kb:2, el:'flow'}); } } }});
+  sfx('vac'); hkPop(p, 'THE TEMPEST!', '#9fd8ff'); }};
+hkKind('storm', o => { const q = o.by; const x = q ? q.x : o.x, y = q ? q.y - q.z : o.y; ctx.strokeStyle = 'rgba(180,220,255,0.55)'; ctx.lineWidth = 3;
+  for(let i = 0; i < 5; i++){ const r = 50 + i*20, a0 = G.frame*0.15 + i; ctx.beginPath(); ctx.ellipse(x, y - 60 + i*6, r, r*0.4, 0, a0, a0 + 4); ctx.stroke(); }
+  if(G.frame % 4 === 0) G.parts.push({type:'spark', x:x + rand(-120, 120), y:y - rand(20, 140), vx:rand(-3, 3), vy:4, life:12, max:12, color:'#c8e0ff', w:2}); }, true);
+HK.skbe = {at:12, dur:30, fn:(p, lv) => { skAct(p); let h = 0, t = 0;
+  for(const e of foes(p).slice()) if(live(e)){ if(Math.random() < 0.5){ h++; hkHit(p, e, {dmg:lv >= 2 ? 38 : 30, kb:10, knockdown:true, el:'flow', hs:4}); popText(e.x, e.y-e.z-fh(e)-30, 'TO BE!', '#ffd84a', 16, 40); }
+    else { t++; if(lv >= 3) hkHit(p, e, {dmg:12, kb:0, stun:120, el:'flow'}); e.stun = Math.max(e.stun|0, 120); e.rooted = Math.max(e.rooted|0, 120); if(!e.isP){ e.state = 'hurt'; e.t = 0; } releaseToken(e); popText(e.x, e.y-e.z-fh(e)-30, 'NOT TO BE…', '#b9a6c9', 15, 50); } }
+  sfx('boom'); hkPop(p, `TO BE ×${h} · NOT TO BE ×${t}`, '#ffcf8a'); }};
+HULT.shakespeare = {tick:(p, T, fire) => {
+  if(fire){ p.stage = foes(p).filter(live); for(const e of p.stage) if(!e.isP && !e.T.boss){ e.x = lerp(e.x, W/2, 0.5); e.stun = Math.max(e.stun|0, 120); e.state = 'hurt'; e.t = 0; } }
+  if(p.t > 42 && p.stage && (p.t - 42) % 6 === 0){ const e = p.stage.shift(); if(e && live(e)){ hkFx({kind:'spot', by:p, x:e.x, y:e.y, life:16}); hkHit(p, e, {dmg:30 + 10*(T-1), kb:10, knockdown:true, stagger:80, ult:true, noMeter:true, el:'flow', hs:4, shake:5}); popText(e.x, e.y-e.z-fh(e)-40, pick(['ALAS!', 'EXEUNT!', 'ET TU?', 'O, I DIE!']), '#ffcf8a', 18, 40); } }
+}};
+HULT.shakespeare.draw = (p, T, k) => { const f = Math.min(1, k/20); ctx.fillStyle = '#7a1020'; ctx.fillRect(-20, -20, (W/2)*(1 - f) + 60, H + 40); ctx.fillRect(W - (W/2)*(1 - f) - 40, -20, W/2 + 60, H + 40); ctx.fillStyle = '#5a0a18'; ctx.fillRect(-20, -20, W + 40, 50); };
+hkKind('spot', o => { const f = 1 - o.t/o.life; const g = ctx.createLinearGradient(o.x, 0, o.x, o.y); g.addColorStop(0, `rgba(255,250,220,0)`); g.addColorStop(1, `rgba(255,250,220,${0.5*f})`); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(o.x - 20, 0); ctx.lineTo(o.x + 20, 0); ctx.lineTo(o.x + 80, o.y); ctx.lineTo(o.x - 80, o.y); ctx.fill(); }, true);
+
+/* ===================== TRUMP · walls, tariffs, firing ===================== */
+hkHero('trump', {ult:'THE TOWER', ud:'A golden tower drops on the crowd and stays as cover for 8 s',
+  sig:{name:'Tariffs', desc:'Everything coming in gets taxed: foes he hits deal 15% less damage for 3 s, and enemy shots do 40% less to him.', projK:0.6,
+    hit:(p, e) => { if(!e.isP){ if(!(e.tariffT > G.frame)) popText(e.x, e.y-e.z-fh(e)-20, 'TARIFFED', '#ffcf3a', 12, 24); e.tariffT = G.frame + 180; } }},
+  sk:[
+    ['trbull','Bulldozer',300,0,'A shoulder charge that shoves a whole row of foes along','MOVE',
+      ['charge and push foes, 8 damage when you stop','10 damage','a longer charge that knocks them down']],
+    ['trgavel','Gavel Boomerang',300,0,'Throw the gavel out and catch it on the way back','DAMAGE',
+      ['hits going out and coming back, 9 damage each','12 damage','throws two gavels at once']],
+    ['trwall','Build the Wall',540,0,'A wall that stops shots and pulls foes in to beat on it','SHIELD',
+      ['a 4 s wall: blocks shots, foes near it get stuck on it','lasts 6 s','the wall blows up at the end: 16 damage around it']],
+    ['trfired','You\'re Fired!',480,50,'Stamp a foe; a second later it is kicked off the screen','DAMAGE',
+      ['normal foes are gone; elites and bosses take 50','70 to elites and bosses','fires two foes at once']]],
+  tips:['Tariffs: hit a foe once and it hits you softer.','Build the Wall in front of the shooters.','Save You\'re Fired! for elites and bosses near the end.']});
+HK.trbull = {at:1, dur:40, move:true, fn:() => {}, tick:(p, t, lv) => {
+  const L = lv >= 3 ? 30 : 20; if(t === 1 || !p.bull){ p.bull = new Set(); hkPop(p, 'BULLDOZER!', '#ffcf3a'); }
+  if(t <= L){ p.vx = p.face*10; for(const e of foes(p)) if(live(e) && !e.isP && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < fw(e)*0.5 + 40 && Math.abs(e.y - p.y) < 40){ p.bull.add(e); e.x = p.x + p.face*(fw(e)*0.5 + 34); e.state = 'hurt'; e.t = 0; e.stun = Math.max(e.stun|0, 10); } if(t % 3 === 0) dust(p.x, p.y, 1); }
+  if(t === L + 1){ for(const e of p.bull) if(live(e)) hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:12, knockdown:lv >= 3, stun:30, el:'steel', hs:4, shake:5}, p.face); p.vx = 0; sfx('heavy'); }
+  if(t > L + 8){ p.state = 'idle'; p.t = 0; p.bull = null; }
+}};
+HK.trgavel = {at:6, dur:18, fn:(p, lv) => { for(const dy of lv >= 3 ? [-30, 30] : [0]) hkFx({kind:'gavel', by:p, x:p.x + p.face*20, y:clamp(p.y + dy, GT+10, GB), z:56, a:p.face*13, b:lv, life:70, tick:o => {
+    if(o.t === 24){ o.a = -o.a; o.hit = new Set(); } if(o.t > 24){ const q = o.by; const dx = q.x - o.x; o.a = Math.sign(dx)*13; o.y = lerp(o.y, q.y, 0.1); if(Math.abs(dx) < 20) o.dead = true; }
+    o.x += o.a; o.hit = o.hit || new Set();
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 14 && Math.abs(e.y - o.y) < 40){ o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 12 : 9, kb:5, stun:24, el:'steel'}, Math.sign(o.a)); } }});
+  sfx('throw'); hkPop(p, 'ORDER!', '#ffcf3a'); }};
+hkKind('gavel', o => { ctx.save(); ctx.translate(o.x, o.y - o.z); ctx.rotate(o.t*0.5); ctx.fillStyle = '#7a4a1e'; ctx.fillRect(-3, -4, 26, 6); ctx.fillStyle = '#9a6a2e'; ctx.fillRect(-16, -12, 16, 22); ctx.fillStyle = '#ffcf3a'; ctx.fillRect(-16, -3, 16, 4); ctx.restore(); }, true);
+HK.trwall = {at:8, dur:20, fn:(p, lv) => { const x = clamp(p.x + p.face*80, 40, W-40);
+  hkFx({kind:'wall', by:p, x, y:p.y, a:lv, life:lv >= 2 ? 360 : 240, block:[30, 90], tick:o => {
+    for(const e of foes(o.by)) if(live(e) && !e.isP && !e.T.boss){ const d = e.x - o.x; if(Math.abs(d) < 260 && Math.abs(e.y - o.y) < 90){ if(Math.abs(d) < 46){ e.x = o.x + Math.sign(d || -o.by.face)*46; e.stun = Math.max(e.stun|0, 6); } else e.x -= Math.sign(d)*1.2; } } },
+    end:o => { if(o.a >= 3) hkBoom(o.by, o.x, o.y, 140, 16, '#ffcf3a'); }});
+  dust(x, p.y, 10); sfx('clang'); hkPop(p, 'BUILD THE WALL!', '#ffcf3a'); }};
+hkKind('wall', o => { const up = Math.min(1, o.t/10), x = o.x, y = o.y, h = 130*up;
+  for(let r = 0; r < 6; r++) for(let c = 0; c < 2; c++){ const yy = y - (r + 1)*h/6; ctx.fillStyle = (r + c) % 2 ? '#b8a088' : '#a8907a'; ctx.fillRect(x - 24 + c*24 - (r % 2 ? 12 : 0)*0, yy, 24, h/6 - 2); }
+  ctx.strokeStyle = '#6a5a4a'; ctx.lineWidth = 2; ctx.strokeRect(x - 24, y - h, 48, h); });
+HK.trfired = {at:6, dur:20, fn:(p, lv) => { const L = foes(p).filter(e => live(e) && Math.abs(e.y - p.y) < 120 && Math.abs(e.x - p.x) < 520).sort((a, b) => (b.maxHp||0) - (a.maxHp||0)).slice(0, lv >= 3 ? 2 : 1);
+  if(!L.length){ hkPop(p, 'NOBODY TO FIRE', '#ffe08a'); return; }
+  for(const e of L) hkFx({kind:'stamp', by:p, x:e.x, y:e.y, life:60, tg:e, a:lv, tick:o => { if(live(o.tg)){ o.x = o.tg.x; o.y = o.tg.y; o.z = o.tg.z; } },
+    end:o => { const t = o.tg; if(!live(t)) return; const big = t.isP || t.T.boss || t.T.bossy || t.mini || t.elite;
+      if(big) hkHit(o.by, t, {dmg:o.a >= 2 ? 70 : 50, kb:16, knockdown:true, stagger:100, el:'steel', hs:8, shake:10}, o.by.face);
+      else { t.hp = 0; hkHit(o.by, t, {dmg:1, kb:30, knockdown:true, el:'steel', hs:8, shake:10}, Math.sign(t.x - o.by.x) || 1); }
+      popText(t.x, t.y-t.z-fh(t)-40, 'YOU\'RE FIRED!', '#ff5a3a', 24, 50); sfx('heavy'); }});
+  hkPop(p, 'YOU\'RE FIRED…', '#ffcf3a'); }};
+hkKind('stamp', o => { const f = Math.min(1, o.t/8); ctx.save(); ctx.translate(o.x, o.y - o.z - (o.tg ? fh(o.tg) : 90) - 30); ctx.rotate(-0.2); ctx.scale(2 - f, 2 - f); ctx.strokeStyle = '#ff3a2a'; ctx.lineWidth = 3; ctx.strokeRect(-46, -14, 92, 28); ctx.fillStyle = '#ff3a2a'; ctx.font = `900 16px ${UIF}`; ctx.textAlign = 'center'; ctx.fillText('FIRED', 0, 6); ctx.restore(); }, true);
+HULT.trump = {tick:(p, T, fire) => {
+  if(!fire) return; const L = foes(p).filter(live); let bx = p.x + p.face*260, best = -1;
+  for(const e of L){ const n = L.filter(o => Math.abs(o.x - e.x) < 200).length; if(n > best){ best = n; bx = e.x; } }
+  bx = clamp(bx, 80, W-80);
+  hkFx({kind:'ttower', by:p, x:bx, y:(GT + GB)/2 + 20, a:T, life:40 + 480, block:[70, 120], tick:o => { if(o.t === 40){ G.shake = 24; G.flash = 0.5; sfx('boom'); dust(o.x, o.y, 20);
+      for(const e of foes(o.by).slice()) if(live(e)){ const near = Math.abs(e.x - o.x) < 220; hkHit(o.by, e, {dmg:near ? 40 + 12*(o.a - 1) : 14, kb:near ? 14 : 4, knockdown:near, stagger:near ? 100 : 0, ult:true, noMeter:true, el:'steel'}); } }
+    if(o.t > 40) for(const e of foes(o.by)) if(live(e) && !e.isP && Math.abs(e.x - o.x) < 70 && Math.abs(e.y - o.y) < 110) e.x = o.x + Math.sign(e.x - o.x || 1)*70; }});
+}};
+hkKind('ttower', o => { const f = Math.min(1, o.t/40), y = o.y - (1 - f*f)*700, x = o.x, a = Math.min(1, (o.life - o.t)/40); ctx.globalAlpha = a;
+  ctx.fillStyle = '#c8a03a'; ctx.fillRect(x - 60, y - 300, 120, 300); ctx.fillStyle = '#e8c860'; ctx.fillRect(x - 60, y - 300, 20, 300);
+  ctx.fillStyle = '#3a3020'; for(let r = 0; r < 9; r++) for(let c = 0; c < 3; c++) ctx.fillRect(x - 40 + c*30, y - 285 + r*30, 16, 18);
+  ctx.fillStyle = '#ffd84a'; ctx.font = `900 22px ${UIF}`; ctx.textAlign = 'center'; ctx.fillText('TOWER', x, y - 310); });
+/* ---- batch 6 reworks: Ranger, MrBeast, Greta, Carney, Jack Ma, Pony Ma, Biden, da Vinci, Picasso, Confucius ---- */
+// marks that make a foe take more damage
+function hkTaken(e){
+  const f = G.frame; let m = 1;
+  if(e.cubeT > f) m *= e.cubeK || 1.2;
+  if(e.stuT > f) m *= 1.3;
+  if(e.taxT > f) m *= 1.2;
+  if(e.recT > f) m *= 1.3;
+  if(e.fearT > f) m *= e.fearK || 1;
+  return m;
+}
+const mark = (e, k, T) => { e[k] = Math.max(e[k]||0, G.frame + T); };
+function hkPick(p, x, y, n){ const L = foes(p).filter(live).sort((a, b) => Math.abs(a.x - x) + Math.abs(a.y - y) - Math.abs(b.x - x) - Math.abs(b.y - y)); return L.slice(0, n); }
+function hkLob(p, kind, tx, ty, T, end, ico){ return hkFx({kind, by:p, x:p.x, y:ty, a:tx, b:p.x, life:T, ico, tick:o => { o.x = o.b + (o.a - o.b)*o.t/T; o.z = Math.sin(Math.PI*o.t/T)*120 + 30; }, end}); }
+hkKind('lob', o => { drawIco(o.ico || 'gear', o.x, o.y - o.z, 30, o.t*0.25, 1) || (ctx.fillStyle = '#fff', ctx.fillRect(o.x - 8, o.y - o.z - 8, 16, 16)); }, true);
+// saplings: block shots, heal whoever stands near
+function sapling(p, x, y, life){
+  const n = (G.hk||[]).filter(o => o.kind==='sapling').length; if(n >= 8) return;
+  hkFx({kind:'sapling', by:p, x:clamp(x, 30, W-30), y:clamp(y, GT+10, GB), life:life || 600, block:[22, 30], tick:o => { if(o.t % 60 === 59) for(const q of allies(o.by)) if(q.hp > 0 && Math.hypot(q.x - o.x, (q.y - o.y)*1.6) < 80) healP(q, 2); if(o.shoot && o.t % 40 === 0){ const e = hkNear(o.by, o.x, o.y, 300); if(e){ zap(o.x, o.y - 60, e.x, e.y - e.z - 40, '#8dffb0'); hkHit(o.by, e, {dmg:3, kb:1, stun:8, el:'nature', hs:0, shake:0}); } } }});
+}
+hkKind('sapling', o => { const g = Math.min(1, o.t/40), f = Math.min(1, (o.life - o.t)/40); ctx.globalAlpha = f; ctx.fillStyle = '#6a4a2a'; ctx.fillRect(o.x - 3, o.y - 40*g, 6, 40*g);
+  ctx.fillStyle = '#4caf50'; ctx.beginPath(); ctx.arc(o.x, o.y - 48*g, 20*g, 0, 7); ctx.fill(); ctx.fillStyle = '#7be07f'; ctx.beginPath(); ctx.arc(o.x - 6*g, o.y - 54*g, 9*g, 0, 7); ctx.fill(); });
+
+/* ===================== ECO RANGER · trees and terrain ===================== */
+hkHero('ranger', {heal:true, ult:'OVERNIGHT FOREST', ud:'The street grows a forest: roots bind every foe, shade heals you',
+  sig:{name:'Park Patrol', desc:'Smog City\'s last park ranger: every K.O. leaves a sapling where the foe fell. Saplings block enemy shots and heal anyone standing near them.',
+    kill:(p, e) => sapling(p, e.x, e.y),
+    hurt:(p, d) => p.barkT > G.frame ? d*0.4 : d,
+    preHurt:(p, d) => { if(p.barkT > G.frame){ const e = hkNear(p, p.x, p.y, 140); if(e){ hkHit(p, e, {dmg:p.barkLv >= 3 ? 10 : 5, kb:5, stun:10, el:'nature', sig:true}); } if(p.barkLv >= 3) healP(p, 2); } return null; }},
+  sk:[
+    ['rgvine','Vine Swing',300,0,'Lash a vine to a sapling or foe and swing in with a kick (works in the air)','MOVE',
+      ['swing up to 400 and kick for 10','13 damage','the kick launches and leaves a sapling']],
+    ['rgseed','Seed Bomb',360,0,'A seed that bursts into a thorn bush, pinning foes','CONTROL',
+      ['thorns pin foes in reach for 2 s, 6 damage','a wider bush','the bush stays 3 s and keeps pinning']],
+    ['rgbark','Bark Armour',540,0,'Take 60% less for 3 s; attackers get splinters','SHIELD',
+      ['3 s of −60% damage, attackers take 5','4 s','splinters deal 10 and each one heals you 2']],
+    ['rglance','Forest Lance',420,50,'A sunlit lance down the lane, stronger for every tree on the field','DAMAGE',
+      ['18 damage, +4 per sapling (up to +24)','22 base','a wider lance that staggers bosses']]],
+  tips:['Fight near your saplings: they heal you and stop shots.','Forest Lance hits harder with more saplings around.','Vine Swing works in the air too.']});
+HK.rgvine = {at:3, dur:20, move:true, fn:(p, lv) => {
+  let t = null, bd = 400; for(const o of G.hk||[]) if(o.kind==='sapling'){ const d = Math.abs(o.x - p.x) + Math.abs(o.y - p.y); if(d < bd && Math.sign(o.x - p.x) === p.face){ bd = d; t = {x:o.x, y:o.y, tree:true}; } }
+  const e = hkNear(p, p.x + p.face*120, p.y, 400); if(e && (!t || Math.abs(e.x - p.x) < bd)) t = e;
+  if(!t){ hkDash(p, p.x + p.face*160, p.y); return; }
+  zap(p.x, p.y-p.z-80, t.x, (t.tree ? t.y - 50 : t.y - t.z - 60), '#7be07f'); hkDash(p, t.x - (t.tree ? 0 : p.face*(fw(t)*0.5 + 26)), t.y); p.z = Math.max(p.z, 40);
+  if(!t.tree){ hkHit(p, t, {dmg:lv >= 2 ? 13 : 10, kb:10, knockdown:lv < 3, launch:lv >= 3 ? 10 : 0, stun:30, el:'nature'}); if(lv >= 3) sapling(p, t.x, t.y); }
+  hkPop(p, 'VINE SWING!', '#8dffb0');
+}};
+HK.rgseed = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40, W-40);
+  hkFx({kind:'lob', ico:'leaf', by:p, x:p.x, y:p.y, a:tx, b:p.x, life:22, tick:o => { o.x = o.b + (o.a - o.b)*o.t/22; o.z = Math.sin(Math.PI*o.t/22)*100 + 30; },
+    end:o => hkFx({kind:'thorns', by:p, x:o.a, y:o.y, r:lv >= 2 ? 110 : 90, life:lv >= 3 ? 180 : 40, tick:q => { if(q.t % 30 !== 1) return; for(const e of foes(q.by)) if(live(e) && Math.hypot(e.x - q.x, (e.y - q.y)*2) < q.r + fw(e)*0.3){ e.rooted = Math.max(e.rooted|0, 120); hkHit(q.by, e, {dmg:q.t < 2 ? 6 : 2, kb:0, stun:20, el:'nature', hs:0, shake:0}); } }})});
+  hkPop(p, 'SEED BOMB!', '#8dffb0'); }};
+hkKind('thorns', o => { const f = Math.min(1, o.t/6, (o.life - o.t)/10); ctx.strokeStyle = hexA('#4a7a2a', f); ctx.lineWidth = 3;
+  for(let i = 0; i < 14; i++){ const a = i*0.45, r = o.r*(0.3 + hsh(i)*0.7); const x = o.x + Math.cos(a)*r, y = o.y + Math.sin(a)*r*0.42; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 8, y - 20, x - 4, y - 34*f); ctx.stroke(); } });
+HK.rgbark = {at:4, dur:14, fn:(p, lv) => { p.barkT = G.frame + (lv >= 2 ? 240 : 180); p.barkLv = lv; ring(p.x, p.y-p.z-44, 30, 4, 18, '#a07a4a', true); sfx('clang'); hkPop(p, 'BARK ARMOUR!', '#c8a070');
+  hkFx({kind:'bark', by:p, x:p.x, y:p.y, life:lv >= 2 ? 240 : 180}); }};
+hkKind('bark', o => { const q = o.by; if(!q) return; ctx.strokeStyle = 'rgba(160,122,74,0.8)'; ctx.lineWidth = 4; for(let i = 0; i < 6; i++){ const a = i*1.05 + G.frame*0.02; ctx.beginPath(); ctx.ellipse(q.x, q.y - q.z - 60, 34, 66, 0, a, a + 0.5); ctx.stroke(); } });
+HK.rglance = {at:14, dur:34, ground:true, fn:(p, lv) => { const n = (G.hk||[]).filter(o => o.kind==='sapling').length, band = lv >= 3 ? 46 : 30, d = (lv >= 2 ? 22 : 18) + Math.min(24, 4*n);
+  for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.y - p.y) < band) hkHit(p, e, {dmg:d, kb:10, stun:30, stagger:lv >= 3 ? 80 : 0, el:'nature', hs:4, shake:6}, p.face);
+  hkFx({kind:'ray', by:p, x:p.x + p.face*30, y:p.y, z:p.z, a:p.face, b:band, life:16}); sfx('beam'); hkPop(p, n ? `FOREST LANCE +${Math.min(24, 4*n)}` : 'FOREST LANCE!', '#8dffb0'); }};
+HULT.ranger = {tick:(p, T, fire) => { if(!fire) return;
+  for(let i = 0; i < 6; i++) sapling(p, 120 + i*(W - 240)/5, rand(GT + 20, GB - 10), 720);
+  for(const e of foes(p)) if(live(e)){ e.rooted = Math.max(e.rooted|0, 180); e.stun = Math.max(e.stun|0, 60); }
+  ultHitAll(p, {dmg:20 + 10*(T-1), kb:4, stagger:80, el:'nature'}); healP(p, p.maxHp*0.3); for(let i = 0; i < 12; i++) leaves(rand(40, W-40), rand(GT, GB), 6); }};
+
+/* ===================== MRBEAST · money, challenges, the audience ===================== */
+hkHero('mrbeast', {heal:true, ult:'MILLION-DOLLAR CHALLENGE', ud:'It rains money: every bill stings; +1 credit for every foe on screen',
+  sig:{name:'Live Stream', desc:'Always filming: every 10 combo hits is another 100K viewers, +5% damage each (up to +25%). Getting hit loses the viewers (your combo resets).',
+    dmg:() => 1 + 0.05*Math.min(5, Math.floor(G.combo/10))},
+  sk:[
+    ['mbcash','Cash Dash',300,0,'Dash and scatter cash; grabbing a bill heals','MOVE',
+      ['dash 200, 6 damage on the way, drops 3 bills that heal 4','4 bills that heal 5','5 bills, and each also gives 5 energy']],
+    ['mbbox','Mystery Box',360,0,'Throw a box: it might explode, freeze everything, or hold a health pack','DAMAGE',
+      ['random: 20 damage blast, a 2 s freeze, or a health pack','26 damage blasts','two surprises at once']],
+    ['mbtrees','#TeamTrees',600,0,'Plant trees around you: they heal and block shots','HEAL',
+      ['3 trees, each heals 2 a second nearby','4 trees','the trees fire leaves at foes too']],
+    ['mblast','Last to Leave',480,50,'Draw a big circle; whoever is still inside in 2 s gets hit hard','DAMAGE',
+      ['40 damage to foes inside after 2 s','50 damage','the circle pulls foes toward the middle']]],
+  tips:['Keep the combo going: more viewers, more damage.','Cash Dash bills heal: dash past them and back.','Herd foes into Last to Leave before it goes off.']});
+HK.mbcash = {at:1, dur:20, move:true, fn:(p, lv) => { const ox = p.x, n = lv >= 3 ? 5 : lv >= 2 ? 4 : 3;
+  hkDash(p, p.x + p.face*200, p.y); p.inv = Math.max(p.inv, 14);
+  for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - p.y) < 46) hkHit(p, e, {dmg:6, kb:4, stun:20, el:'nature'});
+  for(let i = 0; i < n; i++) hkFx({kind:'bill', by:p, x:lerp(ox, p.x, (i + 0.5)/n), y:clamp(p.y + rand(-30, 30), GT+10, GB), a:lv, life:480, tick:o => { for(const q of allies(o.by)) if(q.hp > 0 && Math.abs(q.x - o.x) < 34 && Math.abs(q.y - o.y) < 30 && o.t > 20){ healP(q, o.a >= 2 ? 5 : 4); if(o.a >= 3) gainMeter(q, 5, true); popText(o.x, o.y - 40, '+$', '#7dff9b', 14, 24); sfx('pickup'); o.dead = true; break; } }});
+  sfx('swing'); hkPop(p, 'CASH DASH!', '#7dff9b'); }};
+hkKind('bill', o => { drawIco('cash', o.x, o.y - 12 - Math.abs(Math.sin(o.t*0.08))*6, 26, Math.sin(o.t*0.1)*0.3, 1) || (ctx.fillStyle = '#7dff9b', ctx.fillRect(o.x - 12, o.y - 18, 24, 12)); });
+HK.mbbox = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40, W-40);
+  hkLob(p, 'lob', tx, p.y, 24, o => { const picks = shuffle(['boom', 'ice', 'pack']).slice(0, lv >= 3 ? 2 : 1);
+    for(const k of picks){ if(k === 'boom') hkBoom(o.by, o.a, o.y, 100, lv >= 2 ? 26 : 20, '#7dff9b');
+      if(k === 'ice'){ ring(o.a, o.y - 30, 20, 9, 22, '#9fe8ff', true); for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.a, (e.y - o.y)*1.8) < 130){ e.stun = Math.max(e.stun|0, 120); e.rooted = Math.max(e.rooted|0, 120); if(!e.isP){ e.state = 'hurt'; e.t = 0; } } popText(o.a, o.y - 110, 'FROZEN!', '#9fe8ff', 18, 40); }
+      if(k === 'pack'){ G.pickups.push({x:o.a, y:o.y, z:30, vz:4, t:0}); popText(o.a, o.y - 110, 'HEALTH PACK!', '#7dff9b', 18, 40); } } }, 'parcel');
+  sfx('throw'); hkPop(p, 'MYSTERY BOX!', '#7dff9b'); }};
+HK.mbtrees = {at:8, dur:18, fn:(p, lv) => { const n = lv >= 2 ? 4 : 3; for(let i = 0; i < n; i++){ const a = i*Math.PI*2/n; sapling(p, p.x + Math.cos(a)*90, p.y + Math.sin(a)*40, 600); if(lv >= 3){ const s = G.hk[G.hk.length - 1]; if(s && s.kind === 'sapling') s.shoot = true; } }
+  leaves(p.x, p.y - 30, 12); sfx('perk'); hkPop(p, '#TEAMTREES!', '#7dff9b'); }};
+HK.mblast = {at:8, dur:18, fn:(p, lv) => { const x = clamp(p.x + p.face*150, 120, W-120);
+  hkFx({kind:'circle', by:p, x, y:p.y, r:160, a:lv, life:120, tick:o => { if(o.a >= 3) for(const e of foes(o.by)) if(live(e) && !e.isP && !e.T.boss && Math.hypot(e.x - o.x, (e.y - o.y)*2.2) < o.r + 60){ e.x += Math.sign(o.x - e.x)*0.8; e.y += Math.sign(o.y - e.y)*0.4; } },
+    end:o => { let n = 0; for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.x, (e.y - o.y)*2.2) < o.r){ n++; hkHit(o.by, e, {dmg:o.a >= 2 ? 50 : 40, kb:12, knockdown:true, el:'nature', hs:5, shake:6}); } G.shake = 10; sfx('boom'); popText(o.x, o.y - 140, n ? `${n} ELIMINATED!` : 'NOBODY STAYED', '#7dff9b', 22, 50); }});
+  hkPop(p, 'LAST TO LEAVE WINS!', '#7dff9b'); }};
+hkKind('circle', o => { const f = o.t/o.life; ctx.strokeStyle = (o.t >> 3) % 2 && f > 0.7 ? '#ff5a4a' : '#7dff9b'; ctx.lineWidth = 4; ctx.setLineDash([12, 8]); ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r, o.r*0.45, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  txt(Math.ceil((o.life - o.t)/60) + '', o.x, o.y - 120, 30, 900, '#7dff9b', 'center'); });
+HULT.mrbeast = {tick:(p, T, fire) => {
+  if(fire){ const n = foes(p).filter(live).length; if(G.run && RUN){ RUN.cr += n; popText(W/2, 220, `+${n} CREDITS`, '#ffd84a', 24, 60); } }
+  if(p.t > 42 && p.t % 4 === 0){ const e = pick(foes(p).filter(live)); if(e){ hkHit(p, e, {dmg:3 + T, kb:0, stun:8, ult:true, noMeter:true, el:'nature', hs:0, shake:0}); } }
+}};
+HULT.mrbeast.draw = (p, T, k) => { if(k < 42) return; for(let i = 0; i < 30; i++){ const x = hsh(i)*W, y = ((k - 42)*(4 + hsh(i*3)*4) + hsh(i*7)*H) % (H + 40) - 20; drawIco('cash', x, y, 26, k*0.05 + i, 1); } };
+
+/* ===================== GRETA · protest, standing firm, the crowd ===================== */
+hkHero('greta', {ult:'FRIDAYS FOR FUTURE', ud:'Every smokestack stops; all the smog turns into damage on every foe',
+  sig:{name:'Unwavering', desc:'Began alone outside parliament: normal hits never knock her back. Standing still builds Resolve (1 a second, up to 5); at 5, her next hit deals double.', pips:5, steady:true,
+    tick:p => { const still = Math.abs(p.vx) < 0.6 && Math.abs(p.vy) < 0.6 && p.hp > 0; if(still && ++p.sigT >= 60){ p.sigT = 0; if(p.sigS < 5){ p.sigS++; popText(p.x, p.y-p.z-112, p.sigS === 5 ? 'RESOLVE FULL!' : 'RESOLVE ' + p.sigS, '#ffd84a', 13, 26); } } else if(!still) p.sigT = 0; },
+    dmg:(p, e, a) => (p.sigS >= 5 && !a.sig ? 2 : 1), hit:(p, e, a) => { if(p.sigS >= 5 && !a.sig){ p.sigS = 0; popText(e.x, e.y-e.z-110, 'HOW DARE YOU!', '#ffd84a', 18, 34); } }},
+  sk:[
+    ['grmarch','The March',300,0,'Advance with your sign, unstoppable, shoving foes ahead','MOVE',
+      ['1.5 s march: can\'t be stopped, pushes foes, 3 damage every 1/3 s','5 damage','pushed foes are knocked down at the end']],
+    ['grhowdare','How Dare You!',420,0,'A shout that makes foes in front turn and run','CONTROL',
+      ['foes in front flee for 2 s, 6 damage','3 s','fleeing foes take +25% damage']],
+    ['grhold','Hold the Line',540,0,'For 3 s, every enemy shot near her bounces straight back','SHIELD',
+      ['reflects shots for 3 s','4 s','reflected shots deal double']],
+    ['grstrike','Global Climate Strike',480,50,'A crowd of protesters sweeps across the street, carrying foes away','CONTROL',
+      ['the crowd pushes every foe across the screen, 15 damage','20 damage','they stay dazed for 1 s']]],
+  tips:['Stand still to fill Resolve, then hit for double.','Hold the Line against shooters: their shots come back.','The Strike clears the whole street for a breather.']});
+HK.grmarch = {at:1, dur:96, move:true, fn:() => {}, tick:(p, t, lv) => {
+  p.vx = p.face*2.6; p.inv = Math.max(p.inv, 2);
+  for(const e of foes(p)) if(live(e) && !e.isP && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < fw(e)*0.5 + 44 && Math.abs(e.y - p.y) < 40){ e.x = p.x + p.face*(fw(e)*0.5 + 40); if(t % 20 === 0) hkHit(p, e, {dmg:lv >= 2 ? 5 : 3, kb:2, stun:20, el:'nature', hs:0, shake:1}, p.face); if(t >= 90 && lv >= 3) hkHit(p, e, {dmg:2, kb:8, knockdown:true, el:'nature'}, p.face); }
+  if(t === 1) hkPop(p, 'THE MARCH!', '#ffd84a');
+}};
+HK.grhowdare = {at:8, dur:24, fn:(p, lv) => { const T = lv >= 2 ? 180 : 120;
+  for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < 280 && Math.abs(e.y - p.y) < 90){ hkHit(p, e, {dmg:6, kb:6, stun:10, el:'nature'}, p.face); if(lv >= 3){ e.fearK = 1.25; mark(e, 'fearT', T); }
+    if(!e.isP) hkFx({kind:'fear', by:p, x:e.x, y:e.y, a:p.face, life:T, tg:e, tick:o => { const t = o.tg; if(!live(t)){ o.dead = true; return; } t.x = clamp(t.x + o.a*2.2, 20, W-20); t.face = o.a; t.stun = Math.max(t.stun|0, 4); t.state = 'hurt'; o.x = t.x; o.y = t.y; }}); }
+  ring(p.x + p.face*40, p.y-p.z-60, 20, 10, 18, '#ffd84a', false); sfx('taunt'); hkPop(p, 'HOW DARE YOU!', '#ffd84a'); }};
+hkKind('fear', o => { ctx.fillStyle = '#9fd8ff'; ctx.font = `900 18px ${UIF}`; ctx.textAlign = 'center'; ctx.fillText('💦', o.x - o.a*20, o.y - (o.tg ? fh(o.tg) : 90) - 6); }, true);
+HK.grhold = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 240 : 180;
+  hkFx({kind:'hold', by:p, x:p.x, y:p.y, life:T, a:lv, block:[110, 60], tick:o => { o.x = o.by.x; o.y = o.by.y; },
+    onBlock:(o, pr) => hkFx({kind:'reflect', by:o.by, x:pr.x, y:pr.y, z:pr.z||40, a:-Math.sign(pr.vx||1)*12, b:(pr.dmg||8)*(o.a >= 3 ? 2 : 1.2), life:80, tick:q => { q.x += q.a; for(const e of foes(q.by)) if(live(e) && Math.abs(e.x - q.x) < fw(e)*0.5 + 12 && Math.abs(e.y - q.y) < 36){ hkHit(q.by, e, {dmg:q.b, kb:6, stun:20, el:'nature'}, Math.sign(q.a)); q.dead = true; break; } }})});
+  sfx('clang'); hkPop(p, 'HOLD THE LINE!', '#ffd84a'); }};
+hkKind('hold', o => { const q = o.by; if(!q) return; ctx.strokeStyle = 'rgba(255,216,74,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(q.x, q.y - q.z - 60, 80, 80, 0, -1.2, 1.2); ctx.stroke(); ctx.beginPath(); ctx.ellipse(q.x, q.y - q.z - 60, 80, 80, 0, Math.PI - 1.2, Math.PI + 1.2); ctx.stroke(); });
+hkKind('reflect', o => { hkGlow(o.x, o.y - o.z, 22, '#ffd84a', 0.9); });
+HK.grstrike = {at:10, dur:24, fn:(p, lv) => { const d = p.face;
+  hkFx({kind:'crowd', by:p, x:d > 0 ? -100 : W + 100, y:p.y, a:d, b:lv, life:Math.round((W + 200)/12), tick:o => { o.x += o.a*12; o.hit = o.hit || new Set();
+    for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < 70){ if(!e.isP && !e.T.boss) e.x = clamp(o.x + o.a*60, 20, W-20); if(!o.hit.has(e)){ o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 20 : 15, kb:6, stun:o.b >= 3 ? 60 : 20, el:'nature', hs:2, shake:2}, o.a); } } }});
+  sfx('taunt'); hkPop(p, 'GLOBAL CLIMATE STRIKE!', '#ffd84a'); }};
+hkKind('crowd', o => { for(let i = 0; i < 9; i++){ const x = o.x - o.a*(i % 3)*40 + Math.sin(o.t*0.4 + i)*4, y = GT + 10 + i*(GB - GT)/9, b = Math.abs(Math.sin(o.t*0.5 + i))*6;
+  ctx.fillStyle = ['#3a5a8a','#8a3a3a','#3a7a4a','#7a6a3a'][i % 4]; ctx.fillRect(x - 10, y - 60 - b, 20, 44); ctx.fillStyle = '#e8c8a0'; ctx.beginPath(); ctx.arc(x, y - 70 - b, 10, 0, 7); ctx.fill();
+  ctx.fillStyle = '#8a6a3a'; ctx.fillRect(x + o.a*8 - 1, y - 110 - b, 3, 46); ctx.fillStyle = '#fff'; ctx.fillRect(x + o.a*8 - 20, y - 128 - b, 40, 22); ctx.fillStyle = '#3a8a3a'; ctx.font = `900 9px ${UIF}`; ctx.textAlign = 'center'; ctx.fillText(['NO PLANET B','ACT NOW','SAVE IT'][i % 3], x + o.a*8, y - 114 - b); } }, true);
+HULT.greta = {tick:(p, T, fire) => { if(!fire) return;
+  const n = G.mols.length; for(const m of G.mols) m.suck = p; G.aq = Math.min(100, G.aq + 4);
+  ultHitAll(p, {dmg:12 + 6*(T-1) + Math.min(40, n*2), kb:6, stagger:80, el:'nature'}); popText(W/2, 220, `SMOKESTACKS STOPPED · ${n} CLOUDS CLEANED`, '#ffd84a', 20, 80); }};
+
+/* ===================== CARNEY · interest rates and the economic cycle ===================== */
+hkHero('carney', {ult:'BUSINESS CYCLE', ud:'Recession: foes slow down and take more. Then the boom: his cooldowns reset',
+  sk:[
+    ['cnflight','Capital Flight',300,0,'Swap places with a foe','MOVE',
+      ['swap with the nearest foe within 400, dazing it','reaches 520','the swapped foe is taxed: +20% damage taken for 4 s']],
+    ['cncoin','Maple Coin',300,0,'A coin that ricochets from foe to foe','DAMAGE',
+      ['bounces between up to 5 foes, 8 damage each','6 bounces, 9 damage','8 bounces']],
+    ['cnreserve','Reserves',540,30,'Turn 30 energy into a shield that grows with interest','SHIELD',
+      ['a 20 shield that grows to 40 over 5 s','grows to 55','grows twice as fast']],
+    ['cntax','Carbon Price',480,50,'Every foe nearby pays 15% of its current health','DAMAGE',
+      ['15% of current HP to foes within 260 (bosses at most 60)','20%','reaches 400']]],
+  tips:['Bank energy: it earns interest. Bank credits too: they earn 8% a stage.','Carbon Price hurts most when foes are healthy: open with it.','Capital Flight pulls a back-line shooter into your combo.']});
+HK.cnflight = {at:4, dur:16, fn:(p, lv) => { const t = hkNear(p, p.x, p.y, lv >= 2 ? 520 : 400); if(!t){ hkPop(p, 'NO TARGET', '#ffe08a'); return; }
+  const ox = p.x, oy = p.y; zap(ox, oy - 50, t.x, t.y - 50, '#ff5a4a'); hkDash(p, t.x, t.y); if(!t.isP || true){ t.x = ox; t.y = oy; }
+  hkHit(p, t, {dmg:6, kb:0, stun:30, el:'flow'}); if(lv >= 3) mark(t, 'taxT', 240); p.inv = Math.max(p.inv, 10); sfx('vac'); hkPop(p, 'CAPITAL FLIGHT!', '#ff5a4a'); }};
+HK.cncoin = {at:6, dur:16, fn:(p, lv) => { const n = lv >= 3 ? 8 : lv >= 2 ? 6 : 5, done = new Set(); let x = p.x, y = p.y;
+  hkFx({kind:'coin', by:p, x, y, z:50, life:n*10 + 4, tick:o => { if(o.t % 10 !== 1) return; const e = hkNear(o.by, o.x, o.y, 360, done) || hkNear(o.by, o.x, o.y, 360); if(!e){ o.dead = true; return; }
+    if(done.size >= 3) done.clear(); done.add(e); o.px = o.x; o.py = o.y; o.x = e.x; o.y = e.y; hkHit(o.by, e, {dmg:lv >= 2 ? 9 : 8, kb:3, stun:16, el:'flow', hs:1, shake:1}); sfx('pickup'); }});
+  hkPop(p, 'MAPLE COIN!', '#ff5a4a'); }};
+hkKind('coin', o => { drawIco('maple', o.x, o.y - 50, 26, o.t*0.4, 1) || drawIco('coin', o.x, o.y - 50, 24, 0, 1); if(o.px !== undefined){ ctx.strokeStyle = 'rgba(255,216,74,0.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(o.px, o.py - 50); ctx.lineTo(o.x, o.y - 50); ctx.stroke(); } }, true);
+HK.cnreserve = {at:4, dur:14, fn:(p, lv) => { const cap = lv >= 2 ? 55 : 40; p.barrier = Math.max(p.barrier||0, 20); p.barrierT = 360;
+  hkFx({kind:'none', by:p, life:300, tick:o => { const q = o.by; if(o.t % (lv >= 3 ? 10 : 20) === 0 && q.barrier > 0 && q.barrier < cap){ q.barrier++; q.barrierT = Math.max(q.barrierT, 60); } }});
+  ring(p.x, p.y-p.z-44, 30, 4, 18, '#9df0ff', true); sfx('perk'); hkPop(p, 'RESERVES · +INTEREST', '#9df0ff'); }};
+HK.cntax = {at:10, dur:22, fn:(p, lv) => { const R = lv >= 3 ? 400 : 260, k = lv >= 2 ? 0.2 : 0.15; let sum = 0;
+  for(const e of foes(p)) if(live(e) && Math.hypot(e.x - p.x, (e.y - p.y)*1.6) < R){ let d = e.hp*k; if(e.isP || (e.T && (e.T.boss || e.T.bossy))) d = Math.min(d, 60); sum += d; hkHit(p, e, {dmg:Math.max(1, d), kb:2, stun:20, el:'flow', noMeter:true}); popText(e.x, e.y-e.z-fh(e)-30, 'TAXED', '#ff5a4a', 13, 30); }
+  ring(p.x, p.y - 30, 30, R/14, 20, '#ff5a4a', true); sfx('pickup'); hkPop(p, `CARBON PRICE · ${Math.round(sum)} COLLECTED`, '#ff5a4a'); }};
+HULT.carney = {tick:(p, T, fire) => {
+  if(fire){ for(const e of foes(p)) if(live(e)){ if(!e.isP){ e.tdil = Math.max(e.tdil|0, 180); } mark(e, 'recT', 180); } popText(W/2, 220, 'RECESSION', '#9df0ff', 30, 70); }
+  if(p.t === ultDur(p) - 2) hkFx({kind:'none', by:p, life:120, end:o => { const q = o.by; for(const k in q.cds) q.cds[k] = 0; q.chg = {}; ultHitAll(q, {dmg:20 + 8*(T-1), kb:6, stun:20, el:'flow'}); popText(W/2, 220, 'BOOM! COOLDOWNS RESET', '#7dff9b', 28, 70); G.flash = 0.4; sfx('combo'); }});
+}};
+
+/* ===================== JACK MA · e-commerce and logistics ===================== */
+hkHero('jackma', {heal:true, ult:'GLOBAL SHOPPING FESTIVAL', ud:'Giant parcels crush foes; each one opens a reward',
+  sk:[
+    ['jmparcel','Express Delivery',300,0,'Toss a parcel; press again to teleport to it','MOVE',
+      ['the parcel lands 260 away for 8 damage · press again: teleport to it','10 damage, flies 340','arriving bursts for 10 damage around you']],
+    ['jmcart','Shopping Cart',360,0,'Push a cart that scoops up foes and smashes into the wall','DAMAGE',
+      ['16 damage +4 for each foe in the cart','20 base','the crash explodes']],
+    ['jmescrow','Escrow',540,0,'For 3 s, hold every hit in escrow; half of it comes back as health','HEAL',
+      ['absorb all damage for 3 s, then heal 50% of it','heal 70%','lasts 4 s']],
+    ['jmsesame','Open Sesame',480,50,'Open the treasure cave: it swallows foes, then spits them out','CONTROL',
+      ['pulls foes in for 1 s, then 24 damage and a launch','30 damage','a much wider pull']]],
+  tips:['Double Eleven: every 11th hit refunds energy and cooldowns.','Express Delivery: throw first, teleport when it suits you.','Escrow right before a big hit: it turns into health.']});
+HK.jmparcel = {at:6, dur:16, rk:1, fn:(p, lv) => { const tx = clamp(p.x + p.face*(lv >= 2 ? 340 : 260), 40, W-40), ty = p.y;
+  G.hk = (G.hk||[]).filter(o => !(o.kind === 'parcel' && o.by === p));
+  hkFx({kind:'parcel', by:p, x:p.x, y:ty, a:tx, b:p.x, life:600, tick:o => { if(o.t <= 24){ o.x = o.b + (o.a - o.b)*o.t/24; o.z = Math.sin(Math.PI*o.t/24)*100; if(o.t === 24){ o.z = 0; hkArea(o.by, o.x, o.y, 70, {dmg:lv >= 2 ? 10 : 8, kb:6, stun:24, el:'steel'}); dust(o.x, o.y, 6); } } }});
+  sfx('throw'); hkPop(p, 'EXPRESS DELIVERY!', '#ff9d3d'); },
+  recall:(p, lv) => { const o = (G.hk||[]).find(o => o.kind === 'parcel' && o.by === p); if(!o) return; smogPuff(p.x, p.y - 40, 6); hkDash(p, o.x, o.y); o.dead = true; p.inv = Math.max(p.inv, 12); if(lv >= 3) hkBoom(p, p.x, p.y, 100, 10, '#ff9d3d'); hkPop(p, 'DELIVERED!', '#ff9d3d'); }};
+hkKind('parcel', o => drawIco('parcel', o.x, o.y - o.z - 14, 30, o.t < 24 ? o.t*0.3 : 0, 1) || (ctx.fillStyle = '#c88a3a', ctx.fillRect(o.x - 14, o.y - o.z - 28, 28, 24)));
+HK.jmcart = {at:6, dur:16, fn:(p, lv) => { hkFx({kind:'cart', by:p, x:p.x + p.face*40, y:p.y, a:p.face, b:lv, life:160, load:[], tick:o => { o.x += o.a*9;
+    for(const e of foes(o.by)) if(live(e) && !e.isP && !e.T.boss && !e.T.bossy && !o.load.includes(e) && Math.abs(e.x - o.x) < 40 && Math.abs(e.y - o.y) < 40) o.load.push(e);
+    for(const e of o.load) if(!e.dead){ e.x = o.x; e.y = o.y; e.z = 30; e.state = 'hurt'; e.t = 0; e.stun = Math.max(e.stun|0, 6); }
+    if(o.x < 30 || o.x > W - 30) o.life = o.t; },
+    end:o => { const d = (o.b >= 2 ? 20 : 16) + 4*o.load.length; for(const e of o.load) if(!e.dead){ e.z = 0; hkHit(o.by, e, {dmg:d, kb:-o.a*8, knockdown:true, el:'steel'}); } if(o.b >= 3) hkBoom(o.by, o.x, o.y, 120, 12, '#ff9d3d'); else { sfx('heavy'); G.shake = 8; } popText(o.x, o.y - 110, o.load.length ? `CHECKOUT ×${o.load.length}` : 'CRASH!', '#ff9d3d', 18, 40); }});
+  sfx('throw'); hkPop(p, 'SHOPPING CART!', '#ff9d3d'); }};
+hkKind('cart', o => { ctx.strokeStyle = '#c0c4cc'; ctx.lineWidth = 3; ctx.strokeRect(o.x - 30, o.y - 50, 60, 34); for(let i = 1; i < 4; i++){ ctx.beginPath(); ctx.moveTo(o.x - 30 + i*15, o.y - 50); ctx.lineTo(o.x - 30 + i*15, o.y - 16); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(o.x - o.a*30, o.y - 50); ctx.lineTo(o.x - o.a*46, o.y - 66); ctx.stroke(); ctx.fillStyle = '#333'; for(const d of [-20, 20]){ ctx.beginPath(); ctx.arc(o.x + d, o.y - 8, 6, 0, 7); ctx.fill(); } });
+HK.jmescrow = {at:4, dur:14, fn:(p, lv) => { p.escT = G.frame + (lv >= 3 ? 240 : 180); p.escLv = lv; p.escD = 0; sfx('perk'); hkPop(p, 'ESCROW', '#ff9d3d');
+  hkFx({kind:'escrow', by:p, x:p.x, y:p.y, life:lv >= 3 ? 240 : 180, end:o => { const q = o.by, h = q.escD*(q.escLv >= 2 ? 0.7 : 0.5); if(h > 0) healP(q, h); popText(q.x, q.y-q.z-130, `ESCROW RELEASED +${Math.round(h)}`, '#7dff9b', 16, 50); }}); }};
+hkKind('escrow', o => { const q = o.by; if(!q) return; ctx.strokeStyle = 'rgba(255,157,61,0.7)'; ctx.lineWidth = 3; ctx.strokeRect(q.x - 34, q.y - q.z - 130, 68, 130); txt('¥' + Math.round(q.escD||0), q.x, q.y - q.z - 138, 13, 900, '#ff9d3d', 'center'); });
+SIG.jackma.preHurt = (p, d) => { if(p.escT > G.frame){ p.escD += d; p.inv = Math.max(p.inv, 10); popText(p.x, p.y-p.z-110, 'HELD', '#ff9d3d', 13, 20); return 'miss'; } return null; };
+HK.jmsesame = {at:10, dur:20, fn:(p, lv) => { const x = clamp(p.x + p.face*180, 60, W-60), R = lv >= 3 ? 320 : 220;
+  hkFx({kind:'cave', by:p, x, y:p.y, r:R, a:lv, life:60, tick:o => { for(const e of foes(o.by)) if(live(e) && !e.isP && !e.T.boss && Math.abs(e.x - o.x) < o.r){ e.x = lerp(e.x, o.x, 0.12); e.y = lerp(e.y, o.y, 0.1); e.stun = Math.max(e.stun|0, 6); } },
+    end:o => { for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < 90 && Math.abs(e.y - o.y) < 60) hkHit(o.by, e, {dmg:o.a >= 2 ? 30 : 24, launch:12, kb:8, el:'steel', hs:4, shake:6}); G.shake = 10; sfx('boom'); }});
+  hkPop(p, 'OPEN SESAME!', '#ff9d3d'); }};
+hkKind('cave', o => { const f = Math.min(1, o.t/10); ctx.fillStyle = '#2a1a10'; ctx.beginPath(); ctx.ellipse(o.x, o.y - 10, 70*f, 40*f, 0, Math.PI, 0); ctx.fill(); hkGlow(o.x, o.y - 30, 60, '#ffd84a', 0.6*f); });
+HULT.jackma = {tick:(p, T, fire) => { if(!fire) return; const L = foes(p).filter(live).slice(0, 8);
+  L.forEach((e, i) => hkFx({kind:'bigbox', by:p, x:e.x, y:e.y, life:24 + i*6, tg:e, end:o => { const t = o.tg; if(live(t)) hkHit(o.by, t, {dmg:20 + 8*(T-1), kb:4, knockdown:true, stun:60, ult:true, noMeter:true, el:'steel'}); dust(o.x, o.y, 8); sfx('heavy');
+    const r = Math.floor(Math.random()*3); if(r === 0 && G.run && RUN){ RUN.cr += 2; popText(o.x, o.y - 120, '+2 CR', '#ffd84a', 16, 40); } else if(r === 1){ G.pickups.push({x:o.x, y:o.y, z:30, vz:4, t:0}); } else { gainMeter(o.by, 10, true); popText(o.x, o.y - 120, '+10 ENERGY', '#7dff9b', 16, 40); } }})); }};
+hkKind('bigbox', o => { const f = o.t/o.life, y = o.y - 600*(1 - f); ctx.fillStyle = '#c88a3a'; ctx.fillRect(o.x - 44, y - 80, 88, 80); ctx.fillStyle = '#e8b060'; ctx.fillRect(o.x - 6, y - 80, 12, 80); ctx.fillStyle = '#ff5a3a'; ctx.font = `900 14px ${UIF}`; ctx.textAlign = 'center'; ctx.fillText('11.11', o.x, y - 30); }, true);
+
+/* ===================== PONY MA · the social network ===================== */
+hkHero('ponyma', {ult:'READ, NO REPLY', ud:'Every foe is left on read for 3 s; then each takes what you dealt meanwhile',
+  sig:{name:'Network Effect', desc:'Built an app a billion people use: +6% damage for every fighter or foe within reach (up to +36%). His skills "add" foes as friends, and his Red Packets go to friends first.',
+    dmg:p => { const n = G.players.filter(q => q !== p && q.hp > 0 && Math.abs(q.x - p.x) < 260).length + foes(p).filter(e => live(e) && Math.abs(e.x - p.x) < 260).length; return 1 + 0.06*Math.min(6, n); },
+    hit:(p, e, a, d) => { if(!ATK[a.id] && !a.sig && !e.isP) e.friendBy = p; p.dealt = (p.dealt||0) + (d||0); }},
+  sk:[
+    ['pmcall','Video Call',300,0,'Drop a call point; press again to jump back to it','MOVE',
+      ['drop a call point · press again within 3 s: teleport back','teleporting heals 6','both ends of the call burst for 10 damage']],
+    ['pmpacket','Red Packet Rain',360,0,'Red packets rain on foes (friends first); each hit pays you energy','DAMAGE',
+      ['6 packets, 7 damage and 2 energy each','8 packets','10 packets']],
+    ['pmfire','Firewall',540,0,'A wall of code in front: stops shots and burns foes that touch it','SHIELD',
+      ['a 4 s wall that blocks shots, 3 damage on touch','5 s','the wall slowly advances']],
+    ['pmall','@Everyone',480,50,'A message bubble pops over every foe, then they all burst; more foes, bigger bursts','DAMAGE',
+      ['8 damage +2 for every foe on screen (up to 30)','+3 for every foe','the bursts stun']]],
+  tips:['Stay in the middle of the fight: more people, more damage.','Video Call: drop it before you dive in, call out when hurt.','@Everyone is best against a full screen.']});
+HK.pmcall = {at:4, dur:12, rk:1, fn:(p, lv) => { G.hk = (G.hk||[]).filter(o => !(o.kind === 'callpt' && o.by === p)); hkFx({kind:'callpt', by:p, x:p.x, y:p.y, life:180}); sfx('perk'); hkPop(p, 'CALL POINT SET', '#5ad46a'); },
+  recall:(p, lv) => { const o = (G.hk||[]).find(o => o.kind === 'callpt' && o.by === p); if(!o) return; if(lv >= 3) hkBoom(p, p.x, p.y, 90, 10, '#5ad46a'); zap(p.x, p.y - 50, o.x, o.y - 50, '#5ad46a'); hkDash(p, o.x, o.y); o.dead = true; p.inv = Math.max(p.inv, 12); if(lv >= 2) healP(p, 6); if(lv >= 3) hkBoom(p, p.x, p.y, 90, 10, '#5ad46a'); hkPop(p, 'CALL CONNECTED!', '#5ad46a'); }};
+hkKind('callpt', o => { ctx.fillStyle = '#5ad46a'; ctx.beginPath(); ctx.roundRect(o.x - 14, o.y - 70, 28, 46, 6); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(o.x - 10, o.y - 64, 20, 30); ring && (o.t % 30 === 0) && G.parts.push({type:'spark', x:o.x, y:o.y - 80, vx:0, vy:-1, life:16, max:16, color:'#5ad46a', w:3}); txt(Math.ceil((o.life - o.t)/60) + '', o.x, o.y - 76, 12, 900, '#5ad46a', 'center'); });
+HK.pmpacket = {at:6, dur:20, fn:(p, lv) => { const n = lv >= 3 ? 10 : lv >= 2 ? 8 : 6; const L = foes(p).filter(live).sort((a, b) => (b.friendBy === p) - (a.friendBy === p));
+  if(!L.length){ hkPop(p, 'NO ONE TO SEND TO', '#ffe08a'); return; }
+  for(let i = 0; i < n; i++){ const e = L[i % L.length]; hkFx({kind:'packet', by:p, x:e.x + rand(-20, 20), y:e.y, life:20 + i*5, tg:e, end:o => { const t = o.tg; if(live(t) && Math.abs(t.x - o.x) < 60){ hkHit(o.by, t, {dmg:7, kb:2, stun:14, el:'flow', hs:1, shake:1}); gainMeter(o.by, 2, true); } }}); }
+  hkPop(p, 'RED PACKET RAIN!', '#ff3a3a'); }};
+hkKind('packet', o => { const f = Math.min(1, o.t/18), y = o.y - 400*(1 - f) - 40; ctx.fillStyle = '#e83a3a'; ctx.fillRect(o.x - 10, y - 14, 20, 28); ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(o.x, y - 4, 4, 0, 7); ctx.fill(); }, true);
+HK.pmfire = {at:8, dur:18, fn:(p, lv) => { const x = clamp(p.x + p.face*90, 40, W-40), d = p.face;
+  hkFx({kind:'fwall', by:p, x, y:p.y, a:lv, life:lv >= 2 ? 300 : 240, block:[24, 90], tick:o => { if(o.a >= 3) o.x = clamp(o.x + d*0.6, 30, W-30);
+    for(const e of foes(o.by)) if(live(e) && !e.isP && Math.abs(e.x - o.x) < 40 && Math.abs(e.y - o.y) < 90){ e.x = o.x + d*40; if(o.t % 20 === 0) hkHit(o.by, e, {dmg:3, kb:3, stun:10, el:'flow', hs:0, shake:0}, d); } }});
+  sfx('clang'); hkPop(p, 'FIREWALL!', '#5ad46a'); }};
+hkKind('fwall', o => { const up = Math.min(1, o.t/10); ctx.fillStyle = 'rgba(20,40,20,0.75)'; ctx.fillRect(o.x - 14, o.y - 140*up, 28, 140*up); ctx.fillStyle = '#5ad46a'; ctx.font = `700 10px monospace`; ctx.textAlign = 'center';
+  for(let i = 0; i < 10; i++) ctx.fillText(((G.frame + i*7) >> 2) % 2 ? '1' : '0', o.x + (i % 2 ? -5 : 5), o.y - 10 - ((i*14 + G.frame*2) % (140*up))); });
+HK.pmall = {at:8, dur:20, fn:(p, lv) => { const L = foes(p).filter(live), n = L.length, d = Math.min(30, 8 + (lv >= 2 ? 3 : 2)*n);
+  for(const e of L) hkFx({kind:'bubble', by:p, x:e.x, y:e.y, life:60, tg:e, tick:o => { if(live(o.tg)){ o.x = o.tg.x; o.y = o.tg.y; } }, end:o => { if(live(o.tg)){ hkHit(o.by, o.tg, {dmg:d, kb:4, stun:lv >= 3 ? 60 : 16, el:'flow'}); ring(o.x, o.y - fh(o.tg) - 20, 10, 5, 14, '#5ad46a', false); } }});
+  sfx('perk'); hkPop(p, `@EVERYONE (${n})`, '#5ad46a'); }};
+hkKind('bubble', o => { const y = o.y - (o.tg ? fh(o.tg) : 90) - 30; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(o.x - 22, y - 16, 44, 26, 8); ctx.fill(); ctx.fillStyle = '#5ad46a'; ctx.font = `900 12px ${UIF}`; ctx.textAlign = 'center'; ctx.fillText('@ALL', o.x, y + 2); }, true);
+HULT.ponyma = {tick:(p, T, fire) => { if(!fire) return; p.dealt0 = p.dealt || 0; const L = foes(p).filter(live);
+  for(const e of L){ e.stun = Math.max(e.stun|0, 180); e.rooted = Math.max(e.rooted|0, 180); if(!e.isP){ e.state = 'hurt'; e.t = 0; } releaseToken(e); }
+  hkFx({kind:'read', by:p, x:W/2, y:0, life:180, tgs:L, a:T, end:o => { const q = o.by, d = Math.min(150, ((q.dealt||0) - (q.dealt0||0))*0.6 + 20 + 8*(o.a - 1));
+    for(const e of o.tgs) if(live(e)) hkHit(q, e, {dmg:d, kb:8, knockdown:true, stagger:80, ult:true, noMeter:true, el:'flow'}); G.flash = 0.4; sfx('boom'); popText(W/2, 220, `REPLIED: ${Math.round(d)} EACH`, '#5ad46a', 26, 60); }});
+  p.state = 'idle'; p.t = 0; }};
+hkKind('read', o => { if(!o.tgs) return; for(const e of o.tgs) if(!e.dead){ ctx.fillStyle = '#5ad46a'; ctx.font = `900 13px ${UIF}`; ctx.textAlign = 'center'; ctx.fillText('✓✓ READ', e.x, e.y - e.z - fh(e) - 20); } }, true);
+
+/* ===================== BIDEN · rail, infrastructure, comebacks ===================== */
+hkHero('biden', {heal:true, ult:'HIGH-SPEED RAIL', ud:'A bullet train screams down the street and back',
+  sig:{name:'Comeback Kid', desc:'Ran for president three times before he won: under 40% HP he deals +30% damage and charges energy 50% faster, and the first time he would fall in a stage, he gets back up with 25% HP.',
+    dmg:p => p.hp < p.maxHp*0.4 ? 1.3 : 1, meterK:p => p.hp < p.maxHp*0.4 ? 1.5 : 1,
+    hurt:(p, d) => p.againT > G.frame ? d*0.6 : d,
+    cheat:p => { const k = G.run && RUN ? RUN.world*10 + RUN.stage : G.level*100 + G.wave; if(p.comeback === k) return false; p.comeback = k; p.hp = Math.round(p.maxHp*0.25); p.inv = 120; popText(p.x, p.y-p.z-130, 'COMEBACK!', '#ffcf3a', 26, 70); sfx('perk'); return true; }},
+  sk:[
+    ['bdtrain','Amtrak',360,0,'Ride a train down the lane, carrying foes along','MOVE',
+      ['ride to the far side; foes in the lane are swept along, 8 damage','10 damage','dropped foes are knocked down']],
+    ['bdcone','Ice Cream',360,0,'Throw a cone; the street ices over and foes slip','CONTROL',
+      ['a 5 s patch: foes on it slow to a crawl','lasts 7 s, bigger','the first touch freezes them for 0.7 s']],
+    ['bdagain','Run It Back',600,0,'Heal 25% over 3 s and take less damage meanwhile','HEAL',
+      ['heal 25% over 3 s, −40% damage taken','heal 30%','also +20 energy']],
+    ['bdbridge','Infrastructure Bill',420,50,'Bridge girders slam down in a line','DAMAGE',
+      ['6 girders down the lane, 14 damage each','18 damage','9 girders']]],
+  tips:['Low on health? That is when he hits hardest.','He gets back up once per stage: play bold.','Amtrak sweeps the whole lane: wait until it is crowded.']});
+HK.bdtrain = {at:1, dur:200, move:true, fn:(p, lv) => { p.inv = Math.max(p.inv, 30);
+  hkFx({kind:'train', by:p, x:p.x, y:p.y, a:p.face, b:lv, life:400, load:new Set(), tick:o => { const q = o.by; o.x += o.a*14; q.x = clamp(o.x, 30, W-30); q.y = o.y; q.face = o.a; q.inv = Math.max(q.inv, 6); q.t = Math.min(q.t, 100);
+    for(const e of foes(q)) if(live(e) && Math.abs(e.x - o.x) < 70 && Math.abs(e.y - o.y) < 46){ if(!o.load.has(e)){ o.load.add(e); hkHit(q, e, {dmg:o.b >= 2 ? 10 : 8, kb:0, stun:30, el:'steel'}, o.a); } if(!e.isP && !e.T.boss){ e.x = clamp(o.x + o.a*60, 20, W-20); e.stun = Math.max(e.stun|0, 6); } }
+    if(o.x < 30 || o.x > W - 30){ o.dead = true; q.state = 'idle'; q.t = 0; if(o.b >= 3) for(const e of o.load) if(live(e)) hkHit(q, e, {dmg:2, kb:8, knockdown:true, el:'steel'}, o.a); } }});
+  sfx('throw'); hkPop(p, 'ALL ABOARD AMTRAK!', '#ffcf3a'); }};
+hkKind('train', o => { const x = o.x, y = o.y; ctx.save(); ctx.translate(x, y); ctx.scale(o.a, 1); ctx.fillStyle = '#3a5aa8'; ctx.beginPath(); ctx.roundRect(-110, -70, 160, 56, 10); ctx.fill(); ctx.fillStyle = '#c8d0e0'; ctx.beginPath(); ctx.moveTo(50, -70); ctx.quadraticCurveTo(95, -60, 100, -14); ctx.lineTo(50, -14); ctx.fill();
+  ctx.fillStyle = '#e83a3a'; ctx.fillRect(-110, -36, 210, 6); ctx.fillStyle = '#bfe0ff'; for(let i = 0; i < 4; i++) ctx.fillRect(-100 + i*36, -62, 26, 16); ctx.fillStyle = '#222'; for(const d of [-80, -30, 20]){ ctx.beginPath(); ctx.arc(d, -10, 10, 0, 7); ctx.fill(); } ctx.restore(); });
+HK.bdcone = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40, W-40);
+  hkLob(p, 'lob', tx, p.y, 22, o => hkFx({kind:'ice', by:p, x:o.a, y:o.y, r:lv >= 2 ? 120 : 95, a:lv, life:lv >= 2 ? 420 : 300, seen:new Set(), tick:q => { for(const e of foes(q.by)) if(live(e) && e.z < 20 && Math.hypot(e.x - q.x, (e.y - q.y)*2.2) < q.r){ if(e.isP) e.slowZ = Math.max(e.slowZ|0, 10); else e.tdil = Math.max(e.tdil|0, 10); if(q.a >= 3 && !q.seen.has(e)){ q.seen.add(e); e.stun = Math.max(e.stun|0, 42); if(!e.isP){ e.state = 'hurt'; e.t = 0; } } } }}), 'scoop');
+  sfx('throw'); hkPop(p, 'ICE CREAM!', '#ffc0e0'); }};
+hkKind('ice', o => { const f = Math.min(1, o.t/10, (o.life - o.t)/30); ctx.fillStyle = `rgba(200,240,255,${0.45*f})`; ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r, o.r*0.42, 0, 0, 7); ctx.fill(); ctx.strokeStyle = `rgba(255,255,255,${0.7*f})`; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = `rgba(255,192,224,${0.6*f})`; ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r*0.25, o.r*0.1, 0, 0, 7); ctx.fill(); });
+HK.bdagain = {at:6, dur:16, fn:(p, lv) => { const tot = p.maxHp*(lv >= 2 ? 0.3 : 0.25); p.againT = G.frame + 180; if(lv >= 3) gainMeter(p, 20, true);
+  hkFx({kind:'none', by:p, life:180, tick:o => { if(o.t % 15 === 0) healP(o.by, tot/12); }}); ring(p.x, p.y-p.z-44, 30, 4, 18, '#ffcf3a', true); sfx('perk'); hkPop(p, 'RUN IT BACK!', '#ffcf3a'); }};
+HK.bdbridge = {at:10, dur:22, fn:(p, lv) => { const n = lv >= 3 ? 9 : 6, d = p.face;
+  for(let i = 0; i < n; i++){ const x = p.x + d*(80 + i*70); if(x < 20 || x > W - 20) break; hkFx({kind:'girder', by:p, x, y:p.y, life:16 + i*6, end:o => { hkArea(o.by, o.x, o.y, 60, {dmg:lv >= 2 ? 18 : 14, kb:6, knockdown:true, el:'steel'}); dust(o.x, o.y, 8); G.shake = Math.max(G.shake, 6); sfx('heavy'); }}); }
+  hkPop(p, 'INFRASTRUCTURE BILL!', '#ffcf3a'); }};
+hkKind('girder', o => { const f = Math.min(1, o.t/Math.max(1, o.life - 2)), y = o.y - 500*(1 - f); ctx.fillStyle = '#c84a2a'; ctx.fillRect(o.x - 12, y - 90, 24, 90); ctx.strokeStyle = '#8a2a1a'; ctx.lineWidth = 2; for(let i = 0; i < 4; i++){ ctx.beginPath(); ctx.moveTo(o.x - 12, y - 90 + i*22); ctx.lineTo(o.x + 12, y - 68 + i*22); ctx.stroke(); } }, true);
+HULT.biden = {tick:(p, T, fire) => { if(!fire) return;
+  hkFx({kind:'hsr', by:p, x:-300, y:(GT + GB)/2, a:1, life:Math.round((W + 600)*2/30), tick:o => { o.x += o.a*30; o.hit = o.hit || new Set(); if(o.a > 0 && o.x > W + 300){ o.a = -1; o.hit.clear(); }
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < 120){ o.hit.add(e); hkHit(o.by, e, {dmg:25 + 10*(T-1), kb:14*o.a, knockdown:true, stagger:60, ult:true, noMeter:true, el:'steel'}, o.a); } }}); }};
+hkKind('hsr', o => { ctx.save(); ctx.translate(o.x, GB - 4); ctx.scale(o.a, 1); ctx.fillStyle = '#f0f2f6'; ctx.beginPath(); ctx.moveTo(-300, -110); ctx.lineTo(140, -110); ctx.quadraticCurveTo(300, -100, 320, 0); ctx.lineTo(-300, 0); ctx.fill();
+  ctx.fillStyle = '#2a5ab8'; ctx.fillRect(-300, -50, 600, 12); ctx.fillStyle = '#1a2a3a'; for(let i = 0; i < 8; i++) ctx.fillRect(-280 + i*50, -96, 36, 26); ctx.restore(); }, true);
+
+/* ===================== DA VINCI · inventions from the notebooks ===================== */
+hkHero('davinci', {heal:true, ult:'THE LAST SUPPER', ud:'A giant painting; thirteen figures step out one by one to strike',
+  sk:[
+    ['dvglider','Ornithopter',360,0,'Glide over the crowd on his flying machine, dropping stones','MOVE',
+      ['a 1 s glide, 3 stones (6 damage each)','1.5 s glide','5 bigger stones']],
+    ['dvbow','Giant Crossbow',360,0,'A bolt that goes through everything; foes near a wall get pinned','DAMAGE',
+      ['14 damage through the line; pinned foes stunned 1.5 s','18 damage','three bolts in a fan']],
+    ['dvtank','Armoured Car',540,0,'Climb into his tank: no damage from the front, crush what is ahead','SHIELD',
+      ['3 s: frontal hits do nothing, crush foes ahead for 4','4 s','the tank fires its cannon too']],
+    ['dvvitruv','Vitruvian Man',420,50,'A circle and a square of slashes around him','DAMAGE',
+      ['two rings of slashes, 14 damage each','17 damage','three rings']]],
+  tips:['Notebooks: watch which study he is on: cooldowns, damage or healing.','Crossbow toward a wall pins foes.','The tank blocks only the front: keep foes on one side.']});
+HK.dvglider = {at:1, dur:96, move:true, fn:() => {}, tick:(p, t, lv) => { const L = lv >= 2 ? 90 : 60, n = lv >= 3 ? 5 : 3;
+  if(t <= L){ p.z = Math.min(80, p.z + 6); p.vx = p.face*6; p.inv = Math.max(p.inv, 2); if(t % Math.floor(L/n) === 0){ hkFx({kind:'stone', by:p, x:p.x, y:p.y, z:p.z, life:14, a:lv, end:o => hkArea(o.by, o.x, o.y, lv >= 3 ? 70 : 50, {dmg:6, kb:3, stun:20, el:'steel'})}); } }
+  else { p.z = Math.max(0, p.z - 10); if(p.z <= 0){ p.state = 'idle'; p.t = 0; } }
+  if(t === 1) hkPop(p, 'ORNITHOPTER!', '#e0a040'); }};
+hkKind('stone', o => { const f = o.t/o.life; ctx.fillStyle = '#8a8070'; ctx.beginPath(); ctx.arc(o.x, o.y - o.z*(1 - f), 7, 0, 7); ctx.fill(); }, true);
+HULT.davinci = {tick:(p, T, fire) => { if(fire) hkFx({kind:'supper', by:p, x:W/2, y:200, life:13*8 + 30, a:T, tick:o => { if(o.t < 20 || (o.t - 20) % 8) return; const e = pick(foes(o.by).filter(live)); if(e){ hkHit(o.by, e, {dmg:10 + 3*(o.a - 1), kb:6, stun:30, ult:true, noMeter:true, el:'steel'}); sparks(e.x, e.y - e.z - 50, 1, 8, true); } }}); }};
+hkKind('supper', o => { const f = Math.min(1, o.t/14, (o.life - o.t)/14); ctx.globalAlpha = f; ctx.fillStyle = '#5a4a30'; ctx.fillRect(W/2 - 300, 60, 600, 200); ctx.fillStyle = '#c8b080'; ctx.fillRect(W/2 - 290, 70, 580, 180);
+  ctx.fillStyle = '#8a6a40'; ctx.fillRect(W/2 - 260, 190, 520, 20); const n = Math.max(0, 13 - Math.floor(Math.max(0, o.t - 20)/8));
+  for(let i = 0; i < n; i++){ const x = W/2 - 240 + i*40; ctx.fillStyle = ['#8a3a3a','#3a5a8a','#5a7a3a'][i % 3]; ctx.fillRect(x - 10, 140, 20, 50); ctx.fillStyle = '#e8c8a0'; ctx.beginPath(); ctx.arc(x, 130, 10, 0, 7); ctx.fill(); } }, true);
+HK.dvbow = {at:8, dur:20, fn:(p, lv) => { for(const dy of lv >= 3 ? [-34, 0, 34] : [0]) hkFx({kind:'bolt', by:p, x:p.x + p.face*30, y:clamp(p.y + dy, GT+10, GB), z:50, a:p.face*16, b:lv, life:90, tick:o => { o.x += o.a; o.hit = o.hit || new Set();
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 12 && Math.abs(e.y - o.y) < 34){ o.hit.add(e); const wall = e.x < 90 || e.x > W - 90; hkHit(o.by, e, {dmg:o.b >= 2 ? 18 : 14, kb:wall ? 0 : 6, stun:wall ? 90 : 20, el:'steel'}, Math.sign(o.a)); if(wall) popText(e.x, e.y - e.z - fh(e) - 20, 'PINNED!', '#e0a040', 15, 30); }
+    if(o.x < -30 || o.x > W + 30) o.dead = true; }}); sfx('throw'); hkPop(p, 'GIANT CROSSBOW!', '#e0a040'); }};
+hkKind('bolt', o => { drawIco('arrow', o.x, o.y - o.z, 44, 0, Math.sign(o.a)) || (ctx.fillStyle = '#e8e8e8', ctx.fillRect(o.x - 20, o.y - o.z - 2, 40, 4)); }, true);
+HK.dvtank = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 240 : 180; p.tankT = G.frame + T; sfx('clang'); hkPop(p, 'ARMOURED CAR!', '#e0a040');
+  hkFx({kind:'tank', by:p, x:p.x, y:p.y, a:lv, life:T, tick:o => { const q = o.by; o.x = q.x; o.y = q.y; if(o.t % 15 === 0) for(const e of foes(q)) if(live(e) && Math.sign(e.x - q.x) === q.face && Math.abs(e.x - q.x) < fw(e)*0.5 + 70 && Math.abs(e.y - q.y) < 40) hkHit(q, e, {dmg:4, kb:6, stun:12, el:'steel', hs:0, shake:1}, q.face);
+    if(o.a >= 3 && o.t % 40 === 20){ const e = hkNear(q, q.x + q.face*200, q.y, 400); if(e){ muzzle(q.x + q.face*70, q.y - 50, '#ffb36b'); hkHit(q, e, {dmg:12, kb:8, knockdown:true, el:'steel'}); sfx('boom'); } } }}); }};
+hkKind('tank', o => { const q = o.by; if(!q) return; ctx.save(); ctx.translate(q.x, q.y - q.z); ctx.fillStyle = 'rgba(160,110,60,0.85)'; ctx.beginPath(); ctx.moveTo(-70, 0); ctx.lineTo(70, 0); ctx.lineTo(40, -80); ctx.lineTo(-40, -80); ctx.fill();
+  ctx.fillStyle = '#7a5a30'; ctx.beginPath(); ctx.moveTo(-30, -80); ctx.lineTo(0, -120); ctx.lineTo(30, -80); ctx.fill(); ctx.fillStyle = '#3a2a1a'; for(let i = -2; i <= 2; i++) ctx.fillRect(i*26 - 4, -40, 8, 10); ctx.restore(); }, true);
+SIG.davinci.preHurt = (p, d) => { if(p.tankT > G.frame){ const e = hkNear(p, p.x, p.y, 300); if(!e || Math.sign(e.x - p.x) === p.face){ sparks(p.x + p.face*60, p.y - 50, -p.face, 6, false); sfx('clang'); return 'miss'; } } return null; };
+HK.dvvitruv = {at:8, dur:30, fn:(p, lv) => { const n = lv >= 3 ? 3 : 2;
+  for(let i = 0; i < n; i++) hkFx({kind:'vitru', by:p, x:p.x, y:p.y, a:i, life:12 + i*10, end:o => { hkArea(o.by, o.by.x, o.by.y, 160, {dmg:lv >= 2 ? 17 : 14, kb:8, stun:24, el:'steel', hs:3, shake:4}); sfx('swing'); }});
+  hkPop(p, 'VITRUVIAN MAN!', '#e0a040'); }};
+hkKind('vitru', o => { const q = o.by; if(!q) return; const f = o.t/o.life; ctx.strokeStyle = hexA('#e0a040', f); ctx.lineWidth = 3; const x = q.x, y = q.y - 60;
+  if(o.a % 2 === 0){ ctx.beginPath(); ctx.arc(x, y, 150*f, 0, 7); ctx.stroke(); } else ctx.strokeRect(x - 130*f, y - 130*f, 260*f, 260*f); }, true);
+
+/* ===================== PICASSO · paint, distortion, colour ===================== */
+hkHero('picasso', {heal:true, ult:'MASTERPIECE', ud:'The whole street becomes his canvas: foes are painted into twisted shapes and keep taking damage',
+  sk:[
+    ['pcsmear','Smear',300,0,'Become paint and slide through foes, leaving a sticky trail','MOVE',
+      ['slide 220 (6 damage); the trail slows foes for 4 s','the trail lasts 6 s','the trail also stings']],
+    ['pccubism','Cubism',330,0,'A shot that breaks a foe into cubes: it takes more damage','DAMAGE',
+      ['10 damage; the foe takes +20% damage for 5 s','+30%','goes through foes']],
+    ['pcpalette','Palette',540,0,'A colour shield: red hurts attackers, blue chills foes, yellow speeds you up','SHIELD',
+      ['4 s shield, −30% damage, in the next colour','5 s','all three colours at once']],
+    ['pcguernica','Guernica',480,50,'The world goes black and white: foes freeze, then shatter','CONTROL',
+      ['freeze every foe 1.5 s, then 20 damage','26 damage','frozen for 2.5 s']]],
+  tips:['Blue Period slows, Rose Period heals: plan around the switch.','Cubism first, then everything else hits harder.','Guernica freezes the whole screen.']});
+HK.pcsmear = {at:1, dur:14, move:true, fn:(p, lv) => { const ox = p.x; hkDash(p, p.x + p.face*220, p.y); p.inv = Math.max(p.inv, 12);
+  for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - p.y) < 44) hkHit(p, e, {dmg:6, kb:3, stun:16, el:'flow'});
+  hkFx({kind:'paint', by:p, x:(ox + p.x)/2, y:p.y, r:Math.abs(p.x - ox)/2 + 10, a:lv, life:lv >= 2 ? 360 : 240, tick:o => { for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < o.r && Math.abs(e.y - o.y) < 26){ if(e.isP) e.slowZ = Math.max(e.slowZ|0, 10); else e.tdil = Math.max(e.tdil|0, 10); if(o.a >= 3 && o.t % 20 === 0) hkHit(o.by, e, {dmg:2, kb:0, stun:4, el:'flow', hs:0, shake:0}); } }});
+  sfx('swing'); hkPop(p, 'SMEAR!', '#ff6ad0'); }};
+hkKind('paint', o => { const f = Math.min(1, (o.life - o.t)/40); const g = ctx.createLinearGradient(o.x - o.r, 0, o.x + o.r, 0); g.addColorStop(0, hexA('#4f8aff', 0.5*f)); g.addColorStop(0.5, hexA('#ff6ad0', 0.5*f)); g.addColorStop(1, hexA('#ffd84a', 0.5*f)); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r, 18, 0, 0, 7); ctx.fill(); });
+HK.pccubism = {at:6, dur:16, fn:(p, lv) => { hkFx({kind:'cube', by:p, x:p.x + p.face*30, y:p.y, z:50, a:p.face*12, b:lv, life:70, tick:o => { o.x += o.a; o.hit = o.hit || new Set();
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 12 && Math.abs(e.y - o.y) < 36){ o.hit.add(e); e.cubeK = o.b >= 2 ? 1.3 : 1.2; mark(e, 'cubeT', 300); hkHit(o.by, e, {dmg:10, kb:4, stun:20, el:'flow'}, Math.sign(o.a)); popText(e.x, e.y-e.z-fh(e)-20, 'CUBED', '#ff6ad0', 14, 30); if(o.b < 3){ o.dead = true; break; } }
+    if(o.x < -20 || o.x > W + 20) o.dead = true; }}); sfx('throw'); hkPop(p, 'CUBISM!', '#ff6ad0'); }};
+hkKind('cube', o => { ctx.save(); ctx.translate(o.x, o.y - o.z); ctx.rotate(o.t*0.2); ctx.fillStyle = '#ff6ad0'; ctx.fillRect(-9, -9, 18, 18); ctx.fillStyle = '#4f8aff'; ctx.fillRect(-9, -9, 9, 9); ctx.fillStyle = '#ffd84a'; ctx.fillRect(0, 0, 9, 9); ctx.restore(); }, true);
+hkKind('cubed', () => {});
+HK.pcpalette = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 300 : 240; p.palI = ((p.palI|0) + 1) % 3; p.palC = lv >= 3 ? 'all' : ['red','blue','yellow'][p.palI]; p.palT = G.frame + T;
+  hkFx({kind:'pal', by:p, x:p.x, y:p.y, life:T, tick:o => { const q = o.by, c = q.palC; if((c === 'blue' || c === 'all') && o.t % 10 === 0) for(const e of foes(q)) if(live(e) && Math.abs(e.x - q.x) < 160 && Math.abs(e.y - q.y) < 60){ if(e.isP) e.slowZ = Math.max(e.slowZ|0, 14); else e.tdil = Math.max(e.tdil|0, 14); } if(c === 'yellow' || c === 'all') q.vx *= 1.06; }});
+  sfx('perk'); hkPop(p, 'PALETTE: ' + p.palC.toUpperCase(), p.palC === 'red' ? '#ff4a4a' : p.palC === 'blue' ? '#4f8aff' : '#ffd84a'); }};
+hkKind('pal', o => { const q = o.by; if(!q) return; const c = q.palC, cols = c === 'all' ? ['#ff4a4a','#4f8aff','#ffd84a'] : [c === 'red' ? '#ff4a4a' : c === 'blue' ? '#4f8aff' : '#ffd84a'];
+  cols.forEach((cc, i) => { ctx.strokeStyle = hexA(cc, 0.7); ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(q.x, q.y - q.z - 60, 46 + i*6, 74 + i*6, 0, 0, 7); ctx.stroke(); }); });
+SIG.picasso.hurt = (p, d) => { if(p.palT > G.frame){ d *= 0.7; if(p.palC === 'red' || p.palC === 'all'){ const e = hkNear(p, p.x, p.y, 160); if(e) hkHit(p, e, {dmg:Math.max(3, d*0.5), kb:6, stun:12, el:'flow', sig:true}); } } return d; };
+HK.pcguernica = {at:10, dur:22, fn:(p, lv) => { const T = lv >= 3 ? 150 : 90, L = foes(p).filter(live);
+  for(const e of L){ e.rooted = Math.max(e.rooted|0, T); e.stun = Math.max(e.stun|0, T); if(!e.isP){ e.state = 'hurt'; e.t = 0; } releaseToken(e); }
+  hkFx({kind:'grey', by:p, x:0, y:0, life:T, tgs:L, end:o => { for(const e of o.tgs) if(live(e)){ hkHit(o.by, e, {dmg:lv >= 2 ? 26 : 20, kb:6, stun:20, el:'flow'}); sparks(e.x, e.y - e.z - 40, 1, 8, true); } sfx('boom'); G.flash = 0.3; }});
+  hkPop(p, 'GUERNICA', '#e8e8e8'); }};
+hkKind('grey', o => { const f = Math.min(1, o.t/8, (o.life - o.t)/8); ctx.fillStyle = `rgba(200,200,200,${0.35*f})`; ctx.globalCompositeOperation = 'saturation'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = `rgba(0,0,0,${0.15*f})`; ctx.fillRect(-20, -20, W + 40, H + 40); }, true);
+HULT.picasso = {tick:(p, T, fire) => { if(!fire) return; const L = foes(p).filter(live);
+  for(const e of L){ e.stun = Math.max(e.stun|0, 300); e.rooted = Math.max(e.rooted|0, 300); if(!e.isP){ e.state = 'hurt'; e.t = 0; } e.cubeK = 1.3; mark(e, 'cubeT', 300); }
+  hkFx({kind:'canvas', by:p, x:0, y:0, life:300, a:T, tgs:L, tick:o => { if(o.t % 20 === 10) for(const e of o.tgs) if(live(e)) hkHit(o.by, e, {dmg:4 + o.a, kb:0, stun:24, ult:true, noMeter:true, el:'flow', hs:0, shake:0}); }}); }};
+hkKind('canvas', o => { const f = Math.min(1, o.t/14, (o.life - o.t)/14); ctx.fillStyle = `rgba(255,240,220,${0.12*f})`; ctx.fillRect(-20, -20, W + 40, H + 40); if(!o.tgs) return;
+  for(const e of o.tgs) if(!e.dead){ ctx.save(); ctx.translate(e.x, e.y - e.z - fh(e)*0.5); ctx.rotate(Math.sin(G.frame*0.05 + e.x)*0.4); ctx.strokeStyle = hexA(['#ff6ad0','#4f8aff','#ffd84a'][Math.floor(e.x) % 3], 0.8*f); ctx.lineWidth = 3; ctx.strokeRect(-fw(e)*0.6, -fh(e)*0.6, fw(e)*1.2, fh(e)*1.2); ctx.beginPath(); ctx.moveTo(-fw(e)*0.6, 0); ctx.lineTo(fw(e)*0.6, -fh(e)*0.3); ctx.stroke(); ctx.restore(); } }, true);
+
+/* ===================== CONFUCIUS · teaching, ritual, growth ===================== */
+hkHero('confucius', {heal:true, ult:'GREAT HARMONY', ud:'Every foe lays down its arms to listen; he heals a lot',
+  sk:[
+    ['cfcart','Travels in an Ox Cart',360,0,'Roll forward on his ox cart, unstoppable, bumping foes aside','MOVE',
+      ['ride 260 forward, nothing stops you, 8 damage to foes bumped','10 damage','foes bumped are dazed 1 s']],
+    ['cfslips','Bamboo Slips',330,0,'Unroll bamboo slips along the ground, tossing up every foe on the line','DAMAGE',
+      ['launches foes along a 360 line, 10 damage each','13 damage','longer, and they stay dazed']],
+    ['cfren','Benevolence',540,0,'Heal and take less damage for 3 s','HEAL',
+      ['heal 15 and take 40% less for 3 s','heal 20','heals allies near you too']],
+    ['cfteach','Teaching for All',480,50,'Foes in reach become students: they stop attacking and take more damage','CONTROL',
+      ['foes within 220 become students for 3 s: no attacks, +30% damage taken','reach 300','4 s']]],
+  tips:['Every 8 K.O.s he learns: he gets stronger all run.','Turn a crowd into students, then hit them hard.','The ox cart can\'t be stopped: use it to escape too.']});
+SIG.confucius.hurt = (p, d) => p.renT > G.frame ? d*0.6 : d;
+HK.cfcart = {at:1, dur:54, move:true, fn:() => {}, tick:(p, t, lv) => { if(t === 1){ p.cfHit = new Set(); hkPop(p, 'ON THE ROAD!', '#ffe9a8'); } if(!p.cfHit) p.cfHit = new Set();
+  if(t <= 40){ p.vx = p.face*6.5; p.inv = Math.max(p.inv, 2); for(const e of foes(p)) if(live(e) && !p.cfHit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 40 && Math.abs(e.y - p.y) < 40){ p.cfHit.add(e); if(!e.isP && !e.T.boss) e.y = clamp(e.y + (e.y >= p.y ? 50 : -50), GT, GB); hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:3, stun:lv >= 3 ? 60 : 20, el:'nature'}); } }
+  else if(t > 46){ p.state = 'idle'; p.t = 0; p.cfHit = null; } }};
+hkKind('oxcart', () => {});
+HK.cfslips = {at:8, dur:24, fn:(p, lv) => { const L = lv >= 3 ? 460 : 360;
+  hkFx({kind:'slips', by:p, x:p.x + p.face*30, y:p.y, a:p.face, r:L, b:lv, life:40, tick:o => { o.hit = o.hit || new Set(); const reach = o.r*Math.min(1, o.t/24);
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && (e.x - o.x)*o.a > 0 && Math.abs(e.x - o.x) < reach && Math.abs(e.y - o.y) < 34){ o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 13 : 10, launch:9, kb:2, stun:o.b >= 3 ? 70 : 20, el:'nature'}, o.a); } }});
+  sfx('swing'); hkPop(p, 'BAMBOO SLIPS!', '#ffe9a8'); }};
+hkKind('slips', o => { const reach = o.r*Math.min(1, o.t/24); for(let x = 0; x < reach; x += 14){ ctx.fillStyle = (x/14) % 2 ? '#c8b070' : '#d8c080'; ctx.fillRect(o.x + o.a*x - 6, o.y - 10, 12, 14); ctx.fillStyle = '#5a4a2a'; ctx.fillRect(o.x + o.a*x - 1, o.y - 8, 2, 10); } });
+HK.cfren = {at:6, dur:16, fn:(p, lv) => { healP(p, lv >= 2 ? 20 : 15); p.renT = G.frame + 180; if(lv >= 3) for(const q of allies(p)) if(q !== p && q.hp > 0 && Math.abs(q.x - p.x) < 220) healP(q, 12);
+  ring(p.x, p.y-p.z-44, 30, 5, 20, '#ffe9a8', true); leaves(p.x, p.y - 40, 8); sfx('perk'); hkPop(p, '仁 · BENEVOLENCE', '#ffe9a8'); }};
+HK.cfteach = {at:10, dur:22, fn:(p, lv) => { const R = lv >= 2 ? 300 : 220, T = lv >= 3 ? 240 : 180; let n = 0;
+  for(const e of foes(p)) if(live(e) && Math.hypot(e.x - p.x, (e.y - p.y)*1.6) < R){ n++; mark(e, 'stuT', T); if(!e.isP && !e.T.boss){ e.stun = Math.max(e.stun|0, T); e.state = 'hurt'; e.t = 0; releaseToken(e); } else e.stun = Math.max(e.stun|0, 40);
+    hkFx({kind:'student', by:p, x:e.x, y:e.y, life:T, tg:e, tick:o => { if(live(o.tg)){ o.x = o.tg.x; o.y = o.tg.y; } else o.dead = true; }}); }
+  ring(p.x, p.y - 30, 30, R/14, 20, '#ffe9a8', true); sfx('perk'); hkPop(p, `TEACHING ${n} STUDENTS`, '#ffe9a8'); }};
+hkKind('student', o => { const y = o.y - (o.tg ? fh(o.tg) : 90) - 18; ctx.fillStyle = '#ffe9a8'; ctx.font = `900 16px ${UIF}`; ctx.textAlign = 'center'; ctx.fillText('📖', o.x, y); }, true);
+HULT.confucius = {tick:(p, T, fire) => { if(!fire) return; healP(p, p.maxHp*0.4);
+  for(const e of foes(p)) if(live(e)){ mark(e, 'stuT', 300); e.stun = Math.max(e.stun|0, e.T && e.T.boss ? 90 : 300); if(!e.isP){ e.state = 'hurt'; e.t = 0; } releaseToken(e); hkFx({kind:'student', by:p, x:e.x, y:e.y, life:300, tg:e, tick:o => { if(live(o.tg)){ o.x = o.tg.x; o.y = o.tg.y; } else o.dead = true; }}); }
+  popText(W/2, 220, '天下大同 · GREAT HARMONY', '#ffe9a8', 28, 80); }};
+for(const [id, K] of HKQ) hkHeroNow(id, K);
+for(const [id, t] of Object.entries({"tesla":["Every 3rd hit chains lightning: keep the combo going.","Plant the Coil, then walk so the arc sweeps through the crowd.","Charge the Death Ray when foes line up in your lane."],"curie":["Every hit adds radiation; Radium Burst cashes it all in.","Drop a Polonium Flask where foes are walking.","Irradiated foes infect their neighbours when they die."],"musk":["After any skill, press it again within 3 s to recover it.","Recover the Falcon Rocket: the booster lands on the same spot.","Heat Tiles soak a hit, then explode: raise them, then dive in."],"leijun":["The SU7 crosses the whole lane: line foes up first.","Fast Charge resets your slowest skill.","The ecosystem fights for you: drop it, then keep moving."],"brucelee":["Perfect-dodge for three +50% hits.","Jeet Kune Do: block right as the hit comes, then counter.","One-Inch Punch goes through a whole line."],"darwin":["The same element can't hurt you the same way forever.","Finch Flock heals you for part of its damage.","Survival of the Fittest weeds out every weak foe at once."]})) if(CLASSES[id]) CLASSES[id].tips = t;
 function gatherInputs(){
   for(const p of G.players){
     const inp = p.inp; inp.held = {}; inp.runHold = 0;
@@ -3832,8 +5280,8 @@ function simStep(M){
   THEME_P = null;
   ME = G.players[0];
   const ts = G.slow>0 ? 0.3 : 1; if(G.slow>0) G.slow--;
-  for(const e of G.enemies){ e.acc += ts; while(e.acc>=1){ e.acc -= 1; updateEnemy(e); } }
-  for(const pr of G.proj){ if(pr.owner==='enemy'){ pr.acc=(pr.acc||0)+ts; while(pr.acc>=1){ pr.acc-=1; updateProj(pr); } } else updateProj(pr); }
+  for(const e of G.enemies){ if(e.ko || G.tstop > 0) continue; if(e.tdil > 0) e.tdil--; e.acc += ts*(e.tdil > 0 ? 0.35 : 1); while(e.acc>=1){ e.acc -= 1; updateEnemy(e); } }
+  for(const pr of G.proj){ if(pr.owner==='enemy'){ if(G.tstop > 0) continue; pr.acc=(pr.acc||0)+ts; while(pr.acc>=1){ pr.acc-=1; updateProj(pr); } } else updateProj(pr); }
   G.proj = G.proj.filter(pr => pr.life>0);
   updateProps();
   updateTruck();
@@ -3842,6 +5290,11 @@ function simStep(M){
   updateZones();
   updateHazards();
   elHazTick();
+  bossTick();
+  hkTick();
+  hkBlock();
+  nwBowl();
+  if(G.tstop > 0 && --G.tstop === 0) tstopEnd();
   updateMols();
 
   for(let i=0;i<G.enemies.length;i++) for(let j=i+1;j<G.enemies.length;j++){
@@ -4953,10 +6406,10 @@ function drawBeam(p){
 
 
 /* ---- monster sprites (drawn by Codex), animated like puppets; the canvas models stay as a fallback ---- */
-const MSPR = {}, MSPRA = {"blob":0.443,"bomber":0.457,"bot":0.423,"brute":0.472,"drone":0.508,"gob":0.403,"golem":0.486,"shaman":0.408};
-for(const n of ['gob','blob','bot','drone','brute','golem','shaman','bomber']){ const im = new Image(); im.decoding = 'async'; im.onload = () => { MSPR[n] = im; }; im.src = 'mon/' + n + '.webp'; }
-const MON_H = {gob:64, blob:72, bot:80, drone:58, brute:90, golem:200, shaman:86, bomber:64, blobling:42}, MON_SRC = {blobling:'blob'};
-const monSpr = e => MSPR[MON_SRC[e.type] || e.type] || null;
+const MSPR = {}, MSPRA = {"jelly":0.438,"gridlock":0.415,"stack":0.412,"baron":0.333,"gobking":0.512,"tanker":0.5,"titan":0.47,"trashbeast":0.5,"blob":0.443,"bomber":0.457,"bot":0.423,"brute":0.472,"drone":0.508,"gob":0.403,"golem":0.486,"shaman":0.408};
+for(const n of ['gob','blob','bot','drone','brute','golem','shaman','bomber','gobking','trashbeast','jelly','titan','gridlock','tanker','stack','baron']){ const im = new Image(); im.decoding = 'async'; im.onload = () => { MSPR[n] = im; }; im.src = 'mon/' + n + '.webp'; }
+const MON_H = {gobking:170, trashbeast:175, jelly:200, titan:225, gridlock:195, tanker:180, stack:185, baron:215, gob:64, blob:72, bot:80, drone:58, brute:90, golem:200, shaman:86, bomber:64, blobling:42}, MON_SRC = {blobling:'blob'};
+const monSpr = e => MSPR[MON_SRC[e.type] || e.type] || (ET[e.type] && (ET[e.type].boss || ET[e.type].bossy) ? MSPR.golem : null);
 const TINTC = new Map();
 function tintOf(im, col){
   const k = im.src + col; let c = TINTC.get(k); if(c) return c;
@@ -4974,7 +6427,7 @@ function drawMonSprite(e, im){
   else if(st==='down'){ ctx.rotate(-1.4*e.face); ctx.translate(0, 8); }
   else if(st==='getup'){ ctx.rotate(-1.4*e.face*(1 - e.t/18)); }
   else if(st==='held'){ ctx.translate(0, -6); ctx.rotate(Math.sin(t*0.6)*0.12); }
-  ctx.scale(e.face, 1);
+  ctx.scale(MFLIP.has(e.type) && MSPR[e.type] ? -e.face : e.face, 1);
   if(e.mini) ctx.scale(1.5, 1.5);
   let rot = 0, dx = 0, sx = 1 + e.squash/8*0.16, sy = 1 - e.squash/8*0.12;
   if(!e.dead){
@@ -5001,6 +6454,8 @@ function drawMonSprite(e, im){
   if(e.move==='fuse' && st==='windup' && !e.dead) fxDraw('sparkle', e.x + e.face*4, e.y - e.z - h*1.18, 34, 34, t*0.3, '#ffd84a', 1);
 }
 function drawEnemy(e){
+  if(e.type==='tent'){ drawTent(e); return; }
+  if(e.ko){ ctx.save(); ctx.globalAlpha = 0.35; const im = monSpr(e); if(im) drawMonSprite(e, im); ctx.restore(); if(G.frame % 6 === 0) smogPuff(e.x + rand(-20, 20), e.y-e.T.h, 2); txt(Math.ceil(e.koT/60) + 's', e.x, e.y-e.T.h-20, 14, 900, '#ffb33a', 'center'); return; }
   const T = e.T, t = e.anim;
   if(e.type==='shaman' && e.state==='windup' && e.move==='heal' && !e.dead){   // green beams to the monsters it is about to heal
     const f = clamp(e.t/66, 0, 1);
@@ -5190,6 +6645,7 @@ function drawShot(sub, x, y, d, rot, sc){
   ctx.restore();
 }
 function drawProj(pr){
+  if(pr.crown){ drawCrown(pr); return; }
   if(pr.kind==='shot'){ const d = Math.sign(pr.vx)||1; pr.rot = (pr.rot||0) + 0.25*d; shadow(pr.x, pr.y, pr.z, 14); fxDraw('flare', pr.x, pr.y-pr.z, pr.r*3.4, pr.r*3.4, 0, pr.col||'#fff', 0.55); drawShot(pr.sub, pr.x, pr.y-pr.z, d, pr.rot, pr.r > 14 ? 1.35 : 1); return; }
   if(pr.kind==='smog' && pr.owner==='enemy' && icoOk(pr.sub==='sludge' ? 'sludge' : 'smogball')){
     const n = pr.sub==='sludge' ? 'sludge' : 'smogball', d = Math.sign(pr.vx) || 1;
@@ -5447,11 +6903,13 @@ function drawHUD(){
     ctx.restore();
     ctx.fillStyle='rgba(255,255,255,0.6)'; ctx.fillRect(W-130, cy+28, 100*(G.comboT/120), 3);
   }
-  const b = G.boss;
+  let b = G.boss;
+  if(b && b.type==='stack' && b.remove) b = G.boss = G.enemies.find(o => o.type==='stack' && !o.remove) || b;
   if(b && !b.remove){
     const by = multi ? 112 : 80;
-    ctx.textAlign='center'; ctx.font='900 13px '+UIF+''; ctx.fillStyle='#ffcf9a'; ctx.fillText(b.mini ? (MINI_NAME[b.type]||'MINI-BOSS').toUpperCase() + ' · MINI-BOSS' : waveName(G.wave).includes('Mega') ? 'MEGA GOLEM' : 'LANDFILL GOLEM', W/2, by);
-    bar(W/2-200, by+6, 400, 12, Math.max(0,b.hp/b.maxHp), '#8b2c1d', '#ff7a3a', '');
+    ctx.textAlign='center'; ctx.font='900 13px '+UIF+''; ctx.fillStyle='#ffcf9a'; ctx.fillText(b.mini ? (MINI_NAME[b.type]||'MINI-BOSS').toUpperCase() + ' · MINI-BOSS' : bossName(b), W/2, by);
+    bar(W/2-200, by+6, 400, 12, bossFrac(b), '#8b2c1d', '#ff7a3a', '');
+    { const D = BOSSDEF[b.type]; if(D && D.hud && !b.dead) D.hud(b, by); }
     elBadge(elOf(b), W/2-214, by+12, 11);
     if(poiseMax(b) && b.stagger<=0 && !b.dead) bar(W/2-200, by+23, 400, 4, clamp(b.poise/poiseMax(b), 0, 1), '#888', '#ddd', '');
   }
@@ -6230,6 +7688,7 @@ function drawUltFx(p, lead=true){
   // release: one shockwave per tier
   for(let i=0;i<T;i++){ const f = k-42-i*5; if(f<0 || f>30) continue; const rr = f*(13 + T*3);
     ctx.strokeStyle = hexA(i%2 ? '#ffffff' : col, 1-f/30); ctx.lineWidth = 5 + T; ctx.beginPath(); ctx.ellipse(p.x, p.y-20, rr, rr*0.42, 0, 0, 7); ctx.stroke(); }
+  if(HULT[p.cls]){ if(HULT[p.cls].draw){ ctx.save(); HULT[p.cls].draw(p, T, k); ctx.restore(); } return; }
   // class accents
   if(k>=42){
     const g = Math.min(1, (k-42)/16);
@@ -6280,12 +7739,13 @@ function render(){
   drawBackground();
   drawRoots();
   drawZones();
+  hkDraw(false);
   drawWarnings();
   drawHazards(false);
   drawTruckWarn();
   const inGame = !['title','lobby','joincode','guestwait','classpick','heroes','settings','splash','dex'].includes(G.state);
   const ents = [];
-  for(const e of G.enemies){ shadow(e.x,e.y,e.z,e.T.w*(e.mini?1.5:1)); ents.push({y:e.y, d:()=>drawEnemy(e)}); }
+  for(const e of G.enemies){ shadow(e.x,e.y,e.z,e.T.w*(e.mini?1.5:1)); ents.push({y:e.y, d:()=>{ drawEnemy(e); bossDraw(e); }}); }
   if(inGame) for(const p of G.players){
     shadow(p.x,p.y,p.z,34);
     for(const g of p.ghosts) ents.push({y:g.y-0.1, d:()=>drawPlayer(g, g.life/14)});
@@ -6301,6 +7761,7 @@ function render(){
   ents.sort((a,b)=>a.y-b.y).forEach(o=>o.d());
   if(inGame) for(const p of G.players) drawBeam(p);
   drawHazards(true);
+  hkDraw(true);
   drawParts();
   for(const m of G.mols) drawMol(m);
   if(inGame){
@@ -6935,6 +8396,7 @@ function buildSnap(){
       R1(e.spin*100), R1(e.hp), e.maxHp, R1(e.shield), e.stagger, Math.max(0, BMV.indexOf(e.move||'')), e.rooted, R1(e.poise), R1(e.vx), e.elite?1:0, e.enraged?1:0, e.mega?1:0, e.mini?1:0, e.ward>0?1:0]),
     R: G.props.map(pr => [pr.id, PRK.indexOf(pr.kind), R1(pr.x), R1(pr.y), R1(pr.z), R1(pr.rot*100), pr.flying?1:0]),
     H: G.bhz.map(h => h.sx===undefined ? [BHK.indexOf(h.k), R1(h.x), R1(h.y), h.t, h.life, R1(h.r)] : [BHK.indexOf(h.k), R1(h.x), R1(h.y), h.t, h.life, R1(h.r), R1(h.sx), R1(h.sy)]),
+    K: (G.hk||[]).filter(o => HKD[o.kind]).slice(0, 24).map(o => [HKK.indexOf(o.kind), R1(o.x), R1(o.y), R1(o.z||0), o.t, o.life, R1(o.r||0), ownerIdx(o.by), R1(+o.a||0), R1(+o.b||0)]),
     Z: G.zones.map(z => [R1(z.x), R1(z.y), z.r, z.t, z.life, z.kind, ownerIdx(z.by)]),
     wn: waveName(G.wave), wx: waveName(G.wave+1), wt: waveTotal(),
     J: G.proj.map(pr => [Math.max(0, PJK.indexOf(pr.kind)), pr.owner==='enemy'?0:1, R1(pr.x), R1(pr.y), R1(pr.z), Math.round(pr.vx*10)/10, pr.r||13, Math.max(0, SHOTS.indexOf(pr.sub)), pr.col||0, ownerIdx(pr.by)]),
@@ -7107,6 +8569,7 @@ function applySnap(s){
     e.poise = num(a[19]); e.vx = num(a[20]); e.elite = !!a[21]; e.enraged = !!a[22]; e.mega = !!a[23]; e.mini = !!a[24]; e.ward = a[25] ? 1 : 0;
   });
   G.bhz = arr(s.H).slice(0,16).map(a => { a = arr(a); return {k:BHK[num(a[0])|0] || 'rain', x:num(a[1]), y:num(a[2]), t:num(a[3])|0, life:num(a[4])|0, r:num(a[5]), sx:a[6]===undefined ? undefined : num(a[6]), sy:num(a[7])}; });
+  G.hk = arr(s.K).slice(0,24).map(a => { a = arr(a); return {kind:HKK[num(a[0])|0] || 'pool', x:num(a[1]), y:num(a[2]), z:num(a[3]), t:num(a[4])|0, life:num(a[5])|0, r:num(a[6]), by:ownerOf(num(a[7], -1)|0), a:num(a[8]), b:num(a[9])}; });
   G.zones = arr(s.Z).slice(0,12).map(a => { a = arr(a); return {x:num(a[0]), y:num(a[1]), r:clamp(num(a[2]),10,200), t:num(a[3])|0, life:num(a[4])|0, kind:num(a[5])|0, by:ownerOf(num(a[6], -1)|0)}; });
   G.netWN = str(s.wn, 40); G.netWX = str(s.wx, 40); G.netWT = clamp(num(s.wt)|0, 0, 30);
   const bid = num(s.b)|0; G.boss = bid ? G.enemies.find(e => e.id===bid) || null : null;

@@ -12,6 +12,10 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
   - **Credits** drop from every monster (bosses 40, mini-bosses 15, elites +3), 10 gas = 1 credit, plus a stage bonus. 1-1 and 1-2 always pay enough for the first scroll.
   - **The market** sells your hero's skill scrolls (I 90, II 140, III 200: each level adds damage and cuts cooldown), a health pack, an energy cell and rerolls, plus a free choice: rest (30% HP) or a blessing.
   - **Blessings** come from the market and after each boss, and last the whole run.
+  - **Nine bosses**, three per world; the run's seed picks one for each x-5:
+    - Litter Street: **Goblin King** (minions shield him; dodge his boomerang crown), **Garbage Truck Beast** (bait its charge into a wall to stun it and break its armour), **Plastic Jellyfish** (cut its tentacles to drop it to the ground).
+    - Rush Hour: **Exhaust Titan** (a heat meter; it explodes at 100, and 💧 Flow hits cool it down), **Gridlock King** (calls traffic; on a red light, stand still), **Oil Tanker** (leaks oil; 🔥 Energy sets it on fire).
+    - Smokestack Row: **Smog Golem**, **Smokestack Trio** (a fallen stack relights at 50% unless all three go down together), **Chemical Baron** (switches element at 66% and 33% HP).
   - **Monsters get tougher every stage** (about 11× HP and 2.4× damage by 3-5). After 3-5 you can loop back to 1-1: every loop multiplies their HP ×3 and damage ×1.6 again.
   - **No wave-clear healing.** Heroes without a heal of their own recover 2% HP per K.O. and slowly regenerate out of combat up to half HP.
   - **Money heroes:** Jack Ma gets 10% off and an extra scroll at every market (his skills hit 10% softer); Mark Carney earns 8% interest on saved credits after every stage (up to 20).
@@ -49,6 +53,13 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
   | Bruce Lee | fists and kicks | **Be Water**: Jeet Kune Do, no wasted motion: his ultimate costs only 50 energy per bar, One-Inch Step holds 3 charges, and a perfect dodge makes his next 3 hits deal +50%. |
   | Confucius | melee swing, calligraphy bursts on hit | **Learning Never Ends**: "Is it not a joy to learn?": every 8 K.O.s he learns a lesson, +3% damage and +5 max HP for the rest of the run (up to 10 lessons). |
 
+- **Hero kit rework:** all 22 heroes now have their own four skills and their own ultimate, built around who they were, with a clear I / II / III upgrade on every skill. Some examples:
+  - **Musk** can press a skill again within 3 s to recall it (jetpack back to the take-off point, Falcon booster returns); he triple-jumps. Ult: **Starship** launches and lands on the arena.
+  - **Einstein** dilates time around foes (they move at 35% speed), rewinds his own position and HP, and his ult **stops time**: damage dealt in the pause lands all at once when it ends.
+  - **Newton** glides with momentum, splits light through a prism, answers hits with the third law, and bowls stunned foes into each other.
+  - **Bruce Lee** parries, steps in and out and triple-jumps; **Ronaldo** shoots knuckleballs and finishes with a bicycle kick; **Trump** builds a wall that blocks shots and a Tower for his ult.
+  - **Greta** cannot be knocked down; **Biden** gets back up once per run; **Trump's** tariffs make foes deal 15% less, **Carney** taxes them and **Picasso** turns them into cubes, so they take 20 to 30% more damage.
+- **Perfect dodge** (dash through an attack at the last moment) heals 7 to 12 HP depending on the hero.
 - **Heroes screen** (and the fighter select screen): key art on the left, story, stats, passive, skills and ultimate in the middle, and the roster on the right. Hover any skill for details.
 - **Five energy bars (500):** one bar fires an ultimate (Bruce Lee needs only 50, Lei Jun 80). More bars add effects, not just damage: ×2 Surge (all cooldowns reset), ×3 Domain (a field that hurts and slows foes and heals allies), ×4 Overdrive (8 s of +25% damage and speed, attacks fire energy slashes), ×5 Awakening (12 s of −30% damage taken and double-speed cooldowns). In co-op, 2+ bars start a QTE combo; in PvP the ultimate spends every full bar at once. In PvP lineups the next fighter inherits all the energy of the one who was K.O.'d.
 - **Monsters (sprites drawn by Codex), each with its own trick:** Litter Goblins throw cans (they stay on the street, so you can throw them back). Smog Blobs leave slowing smog puddles and split into two Smoglets. Exhaust Bots fire triple shots and vent hot exhaust when you get close. Spray Drones hover over you and drop gas bombs. Oil Brutes block frontal hits, charge down the lane and leave oil slicks. New: Sludge Shamans heal and ward other monsters (hit them mid-spell to stop it), and Fume Bombers run at you and explode, hurting monsters too, so knock them into the crowd. Every special move is telegraphed on the ground.
