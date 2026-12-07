@@ -3076,7 +3076,7 @@ function updatePlayer(p){
   }
   p.x = clamp(p.x, 30, W-30); p.y = clamp(p.y, GT+10, GB);
   const spd = Math.hypot(p.vx, p.vy);
-  if(p.state==='walk' || p.state==='carry') p.cyc += spd*0.075;
+  if(p.state==='walk' || p.state==='carry') p.cyc += spd*0.04;   // about 3 steps a second walking, 5 running
   let lt = clamp(p.vx*p.face*0.032, -0.15, 0.28);
   if(p.state==='atk'){ const a = p.atk; lt = p.t < a.a0 ? -0.12 : p.t <= a.a1+2 ? 0.2 : 0.05; if(a.slide) lt = 0; }
   if(p.state==='charge') lt = -0.18; if(p.state==='hurt') lt = -0.35; if(p.state==='dash') lt = 0.35; if(p.state==='carry') lt = -0.05;
@@ -6701,7 +6701,7 @@ function guestStep(M){
     const ox = p.x, oy = p.y;
     sm(p, 0.5); p.t++; p.anim++;
     const spd = Math.hypot(p.x-ox, p.y-oy);
-    if(p.state==='walk' || p.state==='carry') p.cyc += Math.max(spd, Math.hypot(p.vx,p.vy))*0.075;
+    if(p.state==='walk' || p.state==='carry') p.cyc += Math.max(spd, Math.hypot(p.vx,p.vy))*0.04;
     if(p.inv>0) p.inv--;
     if(p.state==='dash' && G.frame%2===0) p.ghosts.push({x:p.x,y:p.y,z:p.z,face:p.face,life:14,lean:0.35,cyc:p.cyc});
     if(G.slow>0 && G.frame%3===0 && p.state!=='idle') p.ghosts.push({x:p.x,y:p.y,z:p.z,face:p.face,life:12,lean:p.lean,cyc:p.cyc});
