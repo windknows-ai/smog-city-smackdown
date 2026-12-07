@@ -12,43 +12,45 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
   - **PvP (free-for-all or 2v2):** lineup battles. BO1, BO3 or BO5 means 1, 3 or 5 fighters each. A K.O.'d fighter is replaced by the next one in the lineup. The winner stays in with the HP they have left, and whoever runs out of fighters loses. Custom round time, fighter HP, damage, start energy, hazards and trash can. There is one trash can in the arena, and a new one appears 8 s after it breaks.
 - **Taunt:**
   - Co-op: monsters focus you for 5 s (75% of nearby monsters switch to you) and attack you 30% more often.
-  - PvP: a 1.2 s bait. If nobody hits you, you get +12 energy. If you get hit, the taunt ends and the hit does ×1.5 damage.
-- **22 fighters.** Each has a detailed story, a passive, four skills and an ultimate. Their key art was drawn with Codex; the in-game models are drawn on canvas.
+  - PvP: a 1.7 s bait. If nobody hits you, you get +12 energy. If you get hit, the taunt ends and the hit does ×1.5 damage.
+- **22 fighters.** Each has a detailed story, four skills, an ultimate, a basic attack that fits who they are, and a signature passive tied to their life story. Key art and VFX textures were drawn with Codex; the in-game models are drawn on canvas. Ultimates open with an anime-style cut-in.
 
-  | Fighter | Title | Role | Passive | Skills |
-  |---|---|---|---|---|
-  | Eco Ranger | Guardian of the Parks | All-rounder | Park Patrol | Gale, Roots, Vacuum, Lance |
-  | Elon Musk | The Rocket Builder | Engineer | First Principles | Orbital Drone, Electric Rush, Rocket Launch, Neural Pulse |
-  | MrBeast | The Big Giver | Healer | Viral | Team Trees, Giveaway Zone, Sponsor Shield, Last to Leave |
-  | Greta Thunberg | The Climate Voice | Mage | Unshakable | Solar Truth, Wind Power, Raise the Alarm, Photon Rain |
-  | Mark Carney | The Central Banker | Controller | Steady Hand | Market Cyclone, Policy Cage, Carbon Price, Rate Freeze |
-  | Lei Jun | The Value Founder | Engineer | Value for Money | Fast Charge, Smart Drone, Ecosystem Tower, Launch Event |
-  | Cristiano Ronaldo | The Machine | Warrior | Peak Athlete | Header Slam, Power Sprint, Knuckleball, Bicycle Kick |
-  | Jack Ma | The Merchant Teacher | Controller | Day After Tomorrow | Customer Magnet, Marketplace, Trust Shield, Flash Sale |
-  | Ma Huateng | Pony, the Connector | Engineer | Network Effect | Messenger Drone, Group Chat, Server Tower, Red Packet Burst |
-  | Donald Trump | The Dealmaker | Warrior | Teflon | Big Wall, Tremendous Slam, Rally, You're Fired |
-  | Joe Biden | Amtrak Joe | Healer | Comeback Kid | Build Back, Bridge Builder, Amtrak Express, Comeback |
-  | Isaac Newton | Master of Gravity | Controller | Third Law | Gravity Well, Universal Attraction, Falling Apple, Prism Rain |
-  | Albert Einstein | The Relativist | Mage | Thought Experiment | Mass-Energy Beam, Spacetime Jump, Photon Orb, Time Dilation |
-  | Charles Darwin | The Naturalist | Healer | Survival of the Fittest | Tangled Bank, Adaptation, Finch Cage, Natural Selection |
-  | Leonardo Da Vinci | The Universal Genius | Engineer | Polymath | Giant Crossbow, Flying Machine, Aerial Screw, Codex Blast |
-  | Pablo Picasso | The Cubist | Mage | Muse | Brush Strokes, Paint Bomb, Blue Period, Cubist Rain |
-  | Marie Curie | The Radiant | Mage | Two Nobel Prizes | Radium Beam, Polonium Orb, Glow Spark, X-Ray Rain |
-  | Nikola Tesla | Master of Lightning | Engineer | Alternating Current | Tesla Coil, Coil Tower, Wireless Power, Alternating Current |
-  | Wolfgang A. Mozart | The Prodigy | Controller | Encore | Allegro, Requiem Chains, Serenade, Magic Flute |
-  | William Shakespeare | The Bard | Controller | Wordsmith | The Tempest, Midsummer Vines, Exit, Pursued, To Be or Not |
-  | Bruce Lee | The Little Dragon | Assassin | Jeet Kune Do | One-Inch Step, Flying Kick, Dragon Stomp, Be Water |
-  | Confucius | The Teacher | Healer | Learning Never Ends | Benevolence, Rites Shield, Academy Grove, Golden Rule |
+  | Fighter | Basic attack | Signature passive (from their story) |
+  |---|---|---|
+  | Eco Ranger | leaf staff | **Park Patrol**: Smog City's last park ranger knows every trail: Gale holds 2 charges, and every 8th hit plants a sapling that heals allies standing near it. |
+  | Elon Musk | mini rockets | **Reusable Rockets**: SpaceX boosters land and fly again: Rocket Launch holds 3 charges, and every ultimate refunds 30% of the energy it cost. |
+  | MrBeast | cash | **Biggest Giveaway**: Gives it all away on camera: a quarter of the energy he earns is handed to every ally too, and every 10 K.O.s drops a free health pack. |
+  | Greta Thunberg | protest sign | **School Strike**: Began alone outside parliament every Friday: holding her ground for 1 s builds Strike (+6% damage each, up to 5). Getting hit halves it. |
+  | Mark Carney | coins | **Compound Interest**: Governed the Bank of Canada and the Bank of England: banked energy earns 2% interest every 2 s (up to 8 at a time). |
+  | Lei Jun | charge sparks | **Value for Money**: Built Xiaomi on honest prices: his ultimate costs only 80 energy per bar, and every skill recharges 20% faster. |
+  | Cristiano Ronaldo | kicks; finishers shoot a football | **CR7**: Number 7 and a famous leap: every 7th hit is a SIUUU strike for double damage, and he jumps 25% higher. His finishers shoot a football. |
+  | Jack Ma | 11.11 parcels | **Double Eleven**: Turned 11.11 into the world's biggest shopping day: every 11th hit refunds 11 energy and takes 1.1 s off every skill. |
+  | Ma Huateng | chat bubbles | **Network Effect**: Built an app a billion people use: Messenger Drone holds 2 charges, and he deals +8% damage for each ally alive (solo: each foe nearby, up to 4). |
+  | Donald Trump | gavel | **You're Fired!**: The Apprentice catchphrase: his hits finish off any non-boss monster under 15% HP, and deal ×1.4 to fighters under 25% HP. Takes 25% less damage. |
+  | Joe Biden | ice cream | **Comeback Kid**: Ran for president three times before he won: under 40% HP he deals +30% damage and charges energy 50% faster. |
+  | Isaac Newton | apples | **Falling Apple**: An apple fell and gravity made sense: every 5 s an apple drops on the nearest foe for a stunning bonk. |
+  | Albert Einstein | atoms | **E = mc²**: Energy and mass are the same thing: every 50 energy he holds adds +4% damage (up to +40% at full energy). |
+  | Charles Darwin | finches | **Adaptation**: Survival of the fittest: each hit he takes adapts him (−8% damage taken for 6 s, up to 5 times). |
+  | Leonardo da Vinci | crossbow bolts | **Notebooks**: Painter, engineer and anatomist: every 10 s he switches study. Engineering: skills recharge faster. Anatomy: +25% damage. Art: heals 2 HP a second. |
+  | Pablo Picasso | paint | **Blue & Rose**: Lived through his Blue and Rose periods: every 8 s he switches. Blue: his hits slow foes. Rose: his hits heal him for 12% of the damage. |
+  | Marie Curie | glowing flasks | **Radioactivity**: Discovered polonium and radium: her hits irradiate foes for 2 damage a second over 4 s, stacking 3 times. |
+  | Nikola Tesla | lightning | **Alternating Current**: Lit the world with AC: every 3rd hit arcs lightning to 2 more foes nearby for 5 damage each. |
+  | Wolfgang A. Mozart | music notes | **Perfect Pitch**: A child prodigy with perfect timing: hits that land on the beat (watch the note over his head) deal +35% damage and give 3 energy. |
+  | William Shakespeare | ink quills | **Five Acts**: Every play has five acts: each 5 K.O.s closes an act, resetting all his cooldowns and granting 25 energy. |
+  | Bruce Lee | fists and kicks | **Be Water**: Jeet Kune Do, no wasted motion: his ultimate costs only 50 energy per bar, One-Inch Step holds 3 charges, and a perfect dodge makes his next 3 hits deal +50%. |
+  | Confucius | calligraphy | **Learning Never Ends**: "Is it not a joy to learn?": every 8 K.O.s he learns a lesson, +3% damage and +5 max HP for the rest of the run (up to 10 lessons). |
 
 - **Heroes screen** (and the fighter select screen): key art on the left, story, stats, passive, skills and ultimate in the middle, and the roster on the right. Hover any skill for details.
-- **Green energy meter (500):** 100 energy fires an ultimate. 200–500 energy starts a QTE combo ultimate from ×2 to ×5.
+- **Five energy bars (500):** one bar fires an ultimate (Bruce Lee needs only 50, Lei Jun 80). More bars add effects, not just damage: ×2 Surge (all cooldowns reset), ×3 Domain (a field that hurts and slows foes and heals allies), ×4 Overdrive (8 s of +25% damage and speed, attacks fire energy slashes), ×5 Awakening (12 s of −30% damage taken and double-speed cooldowns). In co-op, 2+ bars start a QTE combo; in PvP the ultimate spends every full bar at once. In PvP lineups the next fighter inherits all the energy of the one who was K.O.'d.
+- **Traffic:** trucks only do 30% damage to monsters. From wave 2 there are also convoys that fill the whole street (jump over them) and falling trucks that track a player and lock on half a second before they land.
 - **Upgrades:** after each co-op wave, every player picks their own upgrade from 22 eco upgrades.
 - **Sound:** everything is synthesized live with the Web Audio API.
 
 ## Files
 - `index.html`: the whole game, a single file drawn on canvas with no dependencies.
 - `art/`: fighter key art (webp). If an image is missing, the game falls back to the canvas model.
-- `relay/`: the Cloudflare Worker + Durable Object relay used for online rooms. Deploy it with `npx wrangler deploy` and point `RELAY_URL` in `index.html` at it.
+- `fx/`: VFX textures (slash, impact, ring, bolt, flare, pillar, vortex …), tinted and blended in the game.
+- `relay/`: the Cloudflare Worker + Durable Object relay used for online rooms. Clients back off when it is unreachable (1 s up to 30 s, giving up after 10 tries). Deploy it with `npx wrangler deploy` and point `RELAY_URL` in `index.html` at it.
 - `vercel.json`: no-cache header for static hosting.
 
 ## Run locally
