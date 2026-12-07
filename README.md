@@ -5,8 +5,17 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
 **Play:** https://smog-city-smackdown.vercel.app
 
 ## Features
-- **Menu:** Solo, Host Online, Join Online, Heroes and Settings. One player per computer.
-- **Solo:** pick a fighter, a level and a difficulty on the fighter select screen.
+- **Menu:** Solo (roguelike run), Host Online, Join Online, Heroes and Settings. One player per computer.
+- **Solo is a roguelike run** (autosaved: refresh or leave and pick **Continue** on the solo screen):
+  - **Stages 1-1 to 3-5** across Litter Street, Rush Hour and Smokestack Row. x-1 and x-2 are fights, x-3 is a market, x-4 is an elite stage, x-5 is a boss.
+  - **Start with basic attacks only.** Q/E/R/F are locked until you buy their skill scroll at the market, and the ultimate unlocks after beating the 1-5 boss.
+  - **Credits** drop from every monster (bosses 40, mini-bosses 15, elites +3), 10 gas = 1 credit, plus a stage bonus. 1-1 and 1-2 always pay enough for the first scroll.
+  - **The market** sells your hero's skill scrolls (I 90, II 140, III 200: each level adds damage and cuts cooldown), a health pack, an energy cell and rerolls, plus a free choice: rest (30% HP) or a blessing.
+  - **Blessings** come from the market and after each boss, and last the whole run.
+  - **Monsters get tougher every stage** (about 12× HP and 2.6× damage by 3-5). After 3-5 you can loop back to 1-1: every loop multiplies their HP ×3 and damage ×1.6 again.
+  - **No wave-clear healing.** Heroes without a heal of their own recover 1% HP per K.O. and slowly regenerate out of combat up to half HP.
+  - **Money heroes:** Jack Ma gets 10% off and an extra scroll at every market (his skills hit 10% softer); Mark Carney earns 8% interest on saved credits after every stage (up to 20).
+  - Dying ends the run; your best result is shown on the solo screen.
 - **Online rooms:** 4-letter room codes. The room opens on its rules: the host picks the mode (co-op, PvP free-for-all, PvP 2v2) and the settings first, then everyone picks fighters on their own screen. Your own fighter gets a ring and an arrow.
   - **Co-op:** choose the level (Litter Town, Rush Hour, Smokestack Row; 7 waves and bosses each) and the difficulty (Easy to Nightmare).
   - **PvP (free-for-all or 2v2):** lineup battles. BO1, BO3 or BO5 means 1, 3 or 5 fighters each. A K.O.'d fighter is replaced by the next one in the lineup. The winner stays in with the HP they have left, and whoever runs out of fighters loses. Custom round time, fighter HP, damage, start energy, hazards and trash can. There is one trash can in the arena, and a new one appears 8 s after it breaks.

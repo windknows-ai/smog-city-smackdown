@@ -70,7 +70,7 @@ const LAYOUTS = {
 };
 // HUD key labels: gale, root, vac, beam, grab, taunt, ult
 const KEYLAB = {solo:['Q','E','R','F','U','T','I'], p1:['1','2','3','4','R','T','5'], p2:['7','8','9','0','U','O','I'], pad:['LB','LT','RT','BK','RB','L3','R3'], net:['Q','E','R','F','U','T','I']};
-const MENUMAP = {Enter:'start',NumpadEnter:'start',KeyP:'pause',Escape:'esc',
+const MENUMAP = {Enter:'start',NumpadEnter:'start',KeyP:'pause',Escape:'esc',KeyC:'cont',
   Digit1:'pick1',Digit2:'pick2',Digit3:'pick3',Digit4:'pick4',Digit5:'pick5',Digit6:'pick6',Digit7:'pick7',Numpad1:'pick1',Numpad2:'pick2',Numpad3:'pick3',Numpad4:'pick4',Numpad5:'pick5',KeyM:'mode',
   KeyQ:'q1',KeyE:'q2',KeyZ:'z1',KeyX:'z2',ArrowUp:'mup',KeyW:'mup',ArrowDown:'mdown',KeyS:'mdown',ArrowLeft:'mleft',KeyA:'mleft',ArrowRight:'mright',KeyD:'mright',Backspace:'back'};
 const mkDev = () => ({held:{}, pressed:{}, lastTap:{}, runReq:0, runHold:0, any:false});
@@ -719,7 +719,7 @@ function drawSelect(mode){
   if(mode!=='lobby') backBtn(); else if(NET.code) txt('ROOM ' + NET.code, 944, 34, 13, 900, UI.green, 'right');
   // ---- info (middle) ----
   const ix = 380, iw = 306;
-  txt(mode==='lobby' ? 'arrows browse · Enter add · Backspace remove · Esc room' : mode==='solo' ? 'arrows browse · Enter start · Esc back' : 'arrows browse · Esc back', ix + iw/2, 534, 9.5, 700, 'rgba(255,255,255,0.34)', 'center');
+  txt(mode==='lobby' ? 'arrows browse · Enter add · Backspace remove · Esc room' : mode==='solo' ? 'arrows browse · Enter new run · C continue · Esc back' : 'arrows browse · Esc back', ix + iw/2, 534, 9.5, 700, 'rgba(255,255,255,0.34)', 'center');
   ctx.font = `900 10px ${UIF}`; const rw = ctx.measureText(C.role).width + 16;
   ctx.fillStyle = hexA(C.col, 0.18); ctx.beginPath(); ctx.roundRect(ix, 58, rw, 18, 3); ctx.fill();
   txt(C.role, ix + rw/2, 71, 10, 900, C.col, 'center');
@@ -776,9 +776,10 @@ function drawSelect(mode){
       txt('◀', bx + 13, y + 22, 12, 900, UI.text, 'center'); txt('▶', bx + bw - 13, y + 22, 12, 900, UI.text, 'center');
       fitTxt(val, bx + bw/2, y + 22, bw - 64, 13, 900, col, 'center');
     };
-    row(432, 'LEVEL', `${LEVEL+1}. ${lv.name}`, '#fff', () => menuPress('q1'), () => menuPress('q2'), 'Q / E');
+    { const sv = runLoad(); if(sv) btn(bx, 418, bw, 28, `CONTINUE ${runTagOf(sv)} · ${shortName(sv.hero)}  (C)`, false, () => menuPress('cont'));
+      else { const b = runBest(); txt('ROGUELIKE RUN', bx, 440, 9, 900, UI.mute); fitTxt(b ? `Best: ${b.tag} · ${shortName(b.hero)}` : 'Basic attacks first · buy skills', bx, 458, bw, 12, 800, '#fff'); } }
     row(466, 'DIFFICULTY', D.id, D.col, () => menuPress('z1'), () => menuPress('z2'), 'Z / X');
-    btn(bx, 502, bw, 30, 'START  ▶', true, () => menuPress('start'));
+    btn(bx, 502, bw, 30, 'NEW RUN  ▶', true, () => menuPress('start'));
     if(inR(bx, 462, bw, 34)) TIP = {title:D.id, col:D.col, sub:'Difficulty', body:D.d};
   } else if(mode==='heroes'){
     txt('HOW TO PLAY', bx, 436, 9, 900, UI.mute);
@@ -1348,8 +1349,10 @@ function newGame(state='play', keepPlayers){
     captured:{CO2:0,CH4:0,NO2:0}, escaped:0, uid:0, diff:DIFF,
     truck:null, truckT:420, level:-1, bombT:360, perks:[], perkChoices:[], perkSel:1, menuSel:0, fx:[], fxSeq:0, zones:[], bhz:[], energy:[], killE:0, waves:null, aqPer:AQ_PER, pickT:0};
   for(const p of G.players) p.uid = ++G.uid;
+  G.run = RUNON && MODE==='solo' && !keepPlayers && !PVP && !['title','splash','select'].includes(state);
+  if(G.run) runApply();
   if(!['title','splash','select'].includes(state) && !PVP){
-    G.waves = genWaves(LEVEL); G.level = LEVEL;
+    G.waves = G.run ? runWaves() : genWaves(LEVEL); G.level = LEVEL;
     const n = players.length;
     const tot = G.waves.filter(w => !w.boss).reduce((s,w) => s + w.spawns.length + Math.round(w.spawns.length*0.3*(n-1)), 0);
     G.aqPer = 70 / Math.max(1, tot);
@@ -1391,7 +1394,7 @@ function startWave(i){
   if(!w.boss && n>1){ const ex = multi ? Math.round(w.spawns.length*0.3*(n-1)) : n-1; for(let k=0;k<ex;k++) G.queue.push(pick(w.spawns)); }
   if(multi) G.queue = G.queue.slice(0,1).concat(shuffle(G.queue.slice(1)));   // a boss stays first in line
   if(G.state==='play') sfx('wave');
-  setBanner(w.boss ? 'BOSS' : w.mini ? `WAVE ${i+1} · MINI-BOSS` : `WAVE ${i+1}`, multi ? `Level ${G.level+1} · ${w.name}` : w.name, w.hint, 190);
+  setBanner(w.boss ? 'BOSS' : w.mini ? `WAVE ${i+1} · MINI-BOSS` : `WAVE ${i+1}`, G.run ? `${runTag()} · ${RWORLD[RUN.world].name} · ${w.name}` : multi ? `Level ${G.level+1} · ${w.name}` : w.name, w.hint, 190);
   const up = hasPerk('upcycle');
   for(let k=0;k<w.props+(up?2:0) && G.props.length<(up?8:5);k++) spawnProp(pick(['can','can','tire']), rand(120, W-120), rand(GT+30, GB-20));
   for(const p of G.players) p.swUsed = false;
@@ -1406,7 +1409,7 @@ function openPerks(){
     if(p.perkChoices.length) any = true;
     for(const k in p.buf) p.buf[k] = 0;
   }
-  if(!any){ startWave(G.wave+1); return; }
+  if(!any){ if(G.run) runAfterBless(); else startWave(G.wave+1); return; }
   G.state = 'perk'; G.perkDoneT = 0; INFO = false; sfx('perk');
 }
 function pickPerk(p, i){
@@ -1425,6 +1428,7 @@ function finishPerks(){
     p.perkChoices = null; p.perkPick = null;
     for(const k in p.buf) p.buf[k] = 0;
   }
+  if(G.run){ sfx('pickup'); runAfterBless(); return; }
   G.state = 'play'; startWave(G.wave+1); sfx('pickup');
 }
 function perkInput(M){
@@ -1528,7 +1532,7 @@ function updateMols(){
     }
     m.x += m.vx; m.y += m.vy; m.x = clamp(m.x, 10, W-10);
     if(p.hp>0 && d < (m.suck?26:34)){
-      m.dead = true; G.captured[m.kind]++; const gv = (hasPerk('credit', p)?4:2) + (hasPerk('magnet', p)?1:0); gainMeter(p, gv); G.score += 60; sfx('absorb');
+      m.dead = true; G.captured[m.kind]++; if(G.run && ++RUN.gas % 10 === 0) RUN.cr++; const gv = (hasPerk('credit', p)?4:2) + (hasPerk('magnet', p)?1:0); gainMeter(p, gv); G.score += 60; sfx('absorb');
       for(const q of G.players) if(q!==p && q.hp>0) gainMeter(q, gv*0.6);   // the whole squad shares captured gas
       if(hasPerk('photo', p)){ p.hp = Math.min(p.maxHp, p.hp+2*HEAL_K); for(const k in p.cds) if(p.cds[k] > 0) p.cds[k] = Math.max(0, p.cds[k] - 24); }
       popText(m.x, m.y-10, '+'+GASES[m.kind].label, '#8ff5ff', 14, 30);
@@ -1644,7 +1648,12 @@ function spawn(type, add=false){
   if(mini){ e.mini = true; e.poise = MINI_POISE; }
   const n = nP(), wv = dIdx();
   let k = (1 + 0.5*(n-1)) * dif().hp;   // co-op: tougher monsters; difficulty scales all of them
-  if(G.waves){
+  if(G.run){
+    k *= runHpK(); const RW = G.waves[G.wave] || {};
+    if(e.T.boss) k *= RW.final ? 0.75 : 0.5;
+    else if(e.mini){ k *= 4; e.dmgK = 1.4; }
+    else if(Math.random() < (RW.elite ? 0.35 : 0.02 + 0.015*RUN.world + 0.03*RUN.loop)){ e.elite = true; k *= 2.5; e.dmgK = 1.3; }
+  } else if(G.waves){
     k *= 1.2 + 0.08*wv;    // and they keep getting tougher every wave
     if(e.T.boss) k *= G.waves[G.wave] && G.waves[G.wave].final ? 1.5 : 0.75;
     else if(e.mini){ k *= 7 + wv*0.6; e.dmgK = 1.5; }
@@ -1658,7 +1667,7 @@ function spawn(type, add=false){
 function releaseToken(e){ if(e.token){ e.token = false; G.tokens = Math.max(0, G.tokens-1); } }
 // how many monsters may attack at once; the squad faces more of them every wave
 function tokCap(b){ return Math.max(1, b + dif().tok + (G.waves ? nP() + Math.floor((dIdx()+2)/3) : 0)); }
-function eDmg(e, base){ let k = e.dmgK || 1; if(G.waves) k *= 1.25 + 0.15*(nP()-1) + 0.1*dIdx(); return base*k*dif().dmg; }
+function eDmg(e, base){ let k = e.dmgK || 1; if(G.run) k *= 1.1*runDmgK(); else if(G.waves) k *= 1.25 + 0.15*(nP()-1) + 0.1*dIdx(); return base*k*dif().dmg; }
 function startWindup(e, move){
   e.state = 'windup'; e.t = 0; e.move = move || null;
   if(!e.token){ e.token = true; G.tokens++; }
@@ -1699,6 +1708,7 @@ function hitEnemy(e, a, dir){
   if(e.ward>0) mult *= 0.6;   // a Sludge Shaman's ward
   if(by && hasPerk('momentum', by) && (a.id==='SL' || a.id==='DA' || a.toss)) mult *= 1.6;
   if(by && by.dmgK) mult *= by.dmgK;
+  if(G.run && by && by.isP){ if(by.cls==='jackma') mult *= 0.9; if(!ATK[a.id] && !a.toss && !a.noMeter && !a.ult && G.frame - (by.lastSkT||-999) < 360) mult *= 1 + 0.3*((by.lastSkLv||1) - 1); }
   if(by) mult *= sigDmg(by, e, a);
   if(by && hasPerk('sun', by) && !a.ult && Math.random() < 0.15){ mult *= 2; popText(e.x, e.y-e.z-T.h-34, 'CRIT!', '#ffb347', 18, 30); }
   const dmg = a.dmg * mult;
@@ -1753,6 +1763,7 @@ function kill(e, dir, a){
 }
 function poof(e){
   e.remove = true;
+  if(G.run) runLoot(e);
   if(e.type==='bomber' && !e.blown){ e.blown = true; bomberBoom(e, false); }
   if(e.type==='blob' && !e.mini && G.state==='play'){
     for(const d of [-1, 1]){ const b = spawn('blobling', true); b.x = clamp(e.x + d*22, 30, W-30); b.y = clamp(e.y + d*8, GT+10, GB); b.face = d; b.state = 'air'; b.vz = 5; b.vx = d*2.5; b.z = 10; }
@@ -2542,13 +2553,15 @@ function trySkills(){
       p.tauntBuff = 300; popText(p.x, p.y-p.z-120, 'OVER HERE!', '#ff8a5a', 18, 50);
       for(const e of G.enemies) if(!e.dead && Math.abs(e.x-p.x)<420 && Math.random()<0.75){ e.tgt = p; e.tauntT = 200; }
       return; }
+    if(G.run && !(RUN.sk[k] > 0)){ popText(p.x, p.y-p.z-110, 'LOCKED · BUY AT THE SHOP', '#ffe08a', 15, 40); sfx('warn'); continue; }
     const s = C.sk[SLOTS.indexOf(k)], id = s[0], cost = s[3] || 0;
     if(GROUND_ONLY.has(id) && p.z>0){ popText(p.x, p.y-p.z-110, 'GROUND ONLY', '#ffe08a', 15, 30); sfx('warn'); continue; }
     const chM = sigChg(p, k);
     if(chM ? p.chg[k]<=0 : p.cds[k]>0){ popText(p.x, p.y-p.z-110, 'RECHARGING…', '#ffe08a', 15, 30); sfx('warn'); continue; }
     if(cost && p.meter < cost){ popText(p.x, p.y-p.z-110, `NEED ${cost} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); continue; }
     p.meter -= cost;
-    const cd = Math.round(s[2] * (!cost && hasPerk('turbine', p) ? 0.65 : 1) * (sigOf(p).cdK || 1));
+    const cd = Math.round(s[2] * (!cost && hasPerk('turbine', p) ? 0.65 : 1) * (sigOf(p).cdK || 1) * (G.run ? 1 - 0.12*((RUN.sk[k]|0) - 1) : 1));
+    if(G.run){ p.lastSkT = G.frame; p.lastSkLv = RUN.sk[k]|0; }
     if(chM){ p.chg[k]--; if(p.cds[k]<=0){ p.cds[k] = cd; p.cdMax[k] = cd; } } else { p.cds[k] = cd; p.cdMax[k] = cd; }
     p.state='cast'; p.cast=id; p.t=0; p.running=false; sfx('sk_' + id);
     return;
@@ -2952,7 +2965,8 @@ function updatePlayer(p){
   if(p.ultCool>0) p.ultCool--;
   sigTick(p);
   // classes without heals slowly patch themselves up (faster after 4 s without being hit)
-  if(!G.pvp && p.hp>0 && archOf(p)!=='healer' && p.hp<p.maxHp && p.state!=='down'){
+  if(G.run && p.hp>0 && runComp(p) && p.hp < p.maxHp*0.5 && G.frame-(p.hurtF||-9999) > 240) p.hp = Math.min(p.maxHp*0.5, p.hp + p.maxHp*0.01/60);
+  if(!G.pvp && !G.run && p.hp>0 && archOf(p)!=='healer' && p.hp<p.maxHp && p.state!=='down'){
     const calm = G.frame-(p.hurtF||-9999) > 240;
     p.hp = Math.min(p.maxHp, p.hp + (calm ? 1.6 : 0.35)*HEAL_K/60);
     if(calm && (G.frame+p.idx*11)%36===0) G.parts.push({type:'spark',x:p.x+rand(-16,16),y:p.y-p.z-rand(20,70),vx:0,vy:-1.3,life:22,max:22,color:'#7dff9b',w:3});
@@ -2963,7 +2977,8 @@ function updatePlayer(p){
   if(p.hp>0 && p.state==='qte') qteTick(p);
   else if(p.hp>0 && p.buf.ult>0 && ['idle','walk','atk','jump','dash','charge','land','cast','carry'].includes(p.state)){
     take('ult');
-    if(p.meter < ultCost(1, p)){ popText(p.x, p.y-p.z-110, `NEED ${ultCost(1, p)} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); }
+    if(G.run && !RUN.ult){ popText(p.x, p.y-p.z-110, 'ULT LOCKED · BEAT 1-5', '#ffe08a', 15, 40); sfx('warn'); }
+    else if(p.meter < ultCost(1, p)){ popText(p.x, p.y-p.z-110, `NEED ${ultCost(1, p)} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); }
     else { const T = Math.min(5, Math.floor(p.meter/ultCost(1, p) + 1e-6)); if(T>=2 && !G.pvp) startQte(p, T); else startUlt(G.pvp ? T : 1); }
   }
   if(p.hp>0) trySkills();
@@ -3161,12 +3176,269 @@ function updateProj(pr){
 
 /* ---------------- MAIN STEP ---------------- */
 const MENU = [
-  ['SOLO', 'Pick a fighter, a level and a difficulty'],
+  ['SOLO', 'Roguelike run: basic attacks first, buy skills with credits'],
   ['HOST ONLINE', 'Open a room: co-op or PvP, your own rules'],
   ['JOIN ONLINE', "Type a friend's room code"],
   ['HEROES', '22 fighters: story, passive, every skill'],
   ['SETTINGS', 'Sound, screen shake, full screen'],
 ];
+/* ---------------- ROGUELIKE RUN (solo) ----------------
+   1-1 … 3-5: x-1/x-2 fights, x-3 shop + rest, x-4 elites, x-5 boss. You start with basic attacks only;
+   monsters drop credits, the shop sells your hero's skill scrolls (I → II → III). Autosaved at every stage start. */
+const RWORLD = [
+  {name:'Litter Street',  st:['Bin Day','Plastic Park','Recycling Market','Overflow Square','Dump Lane']},
+  {name:'Rush Hour',      st:['On-Ramp','Gridlock Bridge','Toll Plaza Market','Tailpipe Tunnel','Overpass']},
+  {name:'Smokestack Row', st:['Coal Yard','Furnace Gate','Slag Heap Bazaar','Oil Refinery','Chimney Top']},
+];
+// credits each monster drops, however it dies (mini-bosses 15, elites +3), × 1 / 1.3 / 1.6 by world
+const RDROP = {gob:2, blob:3, blobling:1, bot:3, drone:3, brute:4, shaman:4, bomber:2, golem:40};
+const RWK = [1, 1.3, 1.6];
+const RPRICE = [90, 140, 200];
+// heroes whose own kit heals: no recovery bonus for them
+const RHEAL = new Set(['ranger','mrbeast','biden','darwin','confucius','mozart','jackma','picasso','davinci']);
+const ROMAN = ['', 'I', 'II', 'III'];
+let RUN = null, RUNON = false;
+const runComp = p => !RHEAL.has(p.cls);
+const runN = () => RUN.world*5 + RUN.stage;
+const runHpK = () => Math.pow(1.195, runN()) * Math.pow(3, RUN.loop);
+const runDmgK = () => Math.pow(1.07, runN()) * Math.pow(1.6, RUN.loop);
+const runTagOf = r => (r.loop ? `L${r.loop+1} ` : '') + `${r.world+1}-${r.stage+1}`;
+const runTag = () => runTagOf(RUN);
+function runSave(){ try { localStorage.setItem('ssm_run', JSON.stringify(RUN)); } catch(err){} runMenu(); }
+function runLoad(){ try { const r = JSON.parse(localStorage.getItem('ssm_run') || 'null'); if(r && r.v===1 && CLASSES[r.hero]) return r; } catch(err){} return null; }
+function runClear(){ try { localStorage.removeItem('ssm_run'); } catch(err){} runMenu(); }
+function runMenu(){ const s = runLoad(); MENU[0][1] = s ? `Continue ${runTagOf(s)} · ${shortName(s.hero)}, or start a new run` : 'Roguelike run: basic attacks first, buy skills with credits'; }
+function runBest(){ try { return JSON.parse(localStorage.getItem('ssm_run_best') || 'null'); } catch(err){ return null; } }
+function runEnd(){
+  const b = runBest(), sc = RUN.loop*15 + runN();
+  if(!b || sc > b.sc) try { localStorage.setItem('ssm_run_best', JSON.stringify({sc, tag:runTag(), hero:RUN.hero})); } catch(err){}
+  runClear();
+}
+function mulberry(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function runNew(hero){
+  RUN = {v:1, hero, world:0, stage:0, loop:0, cr:0, gas:0, sk:{gale:0, root:0, vac:0, beam:0}, ult:false, perks:[], hp:1, meter:0,
+    seed:(Math.random()*1e9)|0, rr:0, diff:DIFF};
+  runEnter();
+}
+function runEnter(){
+  RUNON = true; MODE = 'solo'; PVP = null; SOLO_CLS = RUN.hero; LEVEL = RUN.world; DIFF = RUN.diff;
+  runSave();
+  if(RUN.stage===2){ newGame('shop'); runOpenShop(); }
+  else newGame('play');
+}
+// the player is rebuilt every stage from the run: HP (as a share), energy, blessings
+function runApply(){
+  const p = G.players[0]; if(!p) return;
+  p.perks = RUN.perks.slice(); G.perks = RUN.perks.slice();
+  p.maxHp += 25*RUN.perks.filter(id => id==='hedge').length;
+  p.hp = Math.max(1, Math.round(p.maxHp*RUN.hp)); p.meter = RUN.meter;
+}
+function runCapture(p){ if(!p) return; RUN.hp = clamp(p.hp/p.maxHp, 0, 1); RUN.meter = p.meter|0; RUN.perks = (p.perks || []).slice(); }
+function runWaves(){
+  const R = RUN, w = R.world, s = R.stage, LV = LEVELS[w], d = Math.min(8, Math.round(w*3 + s*0.6)), out = [];
+  const name = RWORLD[w].st[s];
+  const mk = (spawns, max, x) => Object.assign({name, spawns, max, props:LV.props, d, hint:''}, x || {});
+  const rep = (t, n) => Array(n).fill(t);
+  if(s===2) return [mk([], 1)];   // the shop: no fight
+  if(w===0 && s<2){   // fixed first two stages: 94+ credits guaranteed before the first shop
+    if(s===0){
+      out.push(mk(rep('gob',4), 3, {hint:'RUN: you start with basic attacks only. Monsters drop CREDITS. Buy skills at the 1-3 shop!'}));
+      out.push(mk(rep('gob',3).concat(rep('blob',2)), 3, {hint:'Smog Blobs split in two. The little ones drop credits too.'}));
+      out.push(mk(rep('gob',3).concat(['blob'], rep('drone',2)), 3, {hint:'Spray Drones fly: launch them with K or jump-attack.'}));
+    } else {
+      out.push(mk(rep('gob',3).concat(rep('drone',2)), 3, {hint:'Every 10 gas you capture is worth 1 more credit.'}));
+      out.push(mk(rep('blob',2).concat(['bot'], rep('gob',2)), 3, {hint:'Exhaust Bots shoot from range. Close the gap!'}));
+      out.push(mk(rep('bot',2).concat(rep('gob',2), ['brute']), 4, {hint:'Oil Brutes block from the front: hit their back or smash with hold-K.'}));
+    }
+    out.forEach(o => o.spawns = o.spawns.slice(0,1).concat(shuffle(o.spawns.slice(1))));
+    return out;
+  }
+  if(s===4){
+    const fin = w===2, esc = [];
+    for(let k=0;k<(fin ? 5 : 3);k++) esc.push(pick(LV.pool));
+    return [mk(['golem'].concat(esc), fin ? 4 : 3, {boss:true, final:fin, name: fin ? 'The Mega Golem' : 'The Landfill Golem',
+      hint: fin ? 'Final fight. It hits harder and calls for help. Use everything!' : 'Break its armor with hold-K smashes, thrown junk and passing trucks.'})];
+  }
+  const elite = s===3;
+  for(let k=0;k<3;k++){
+    const pool = LV.pool.slice(); if(k>=1 || w>=1) pool.push(...LV.late);
+    const n = 4 + w*2 + k + (elite ? 1 : 0) + R.loop, sp = [];
+    for(let j=0;j<n;j++) sp.push(pick(pool));
+    if(elite && k===2) sp.unshift('mini:' + LV.minis[(w + R.loop) % LV.minis.length]);
+    out.push(mk(sp, 3 + Math.floor((w + k)/2) + (elite ? 1 : 0), {elite, mini: elite && k===2,
+      hint: elite ? (k===2 ? 'ELITE STAGE: a mini-boss leads the last wave!' : 'ELITE STAGE: glowing monsters hit harder and drop more credits.') : k===0 ? LV.tip : ''}));
+  }
+  return out;
+}
+function runLoot(e){
+  let v = e.mini ? 15 : (RDROP[e.type] || 2); if(e.elite) v += 3;
+  v = Math.round(v * RWK[RUN.world]);
+  RUN.cr += v; G.runCr = (G.runCr || 0) + v;
+  popText(e.x, e.y - e.z - e.T.h - 64, `+${v} CR`, '#ffd84a', e.T.boss ? 26 : 15, 55);
+  const p = G.players[0];   // recovery bonus: heroes without a heal of their own get 1% max HP a K.O.
+  if(p && p.hp > 0 && runComp(p)) p.hp = Math.min(p.maxHp, p.hp + p.maxHp*0.01);
+}
+function runStageClear(){
+  const R = RUN, p = G.players[0], boss = R.stage===4;
+  const bonus = 10 + 5*R.world, interest = p.cls==='carney' ? Math.min(20, Math.round(R.cr*0.08)) : 0;
+  R.cr += bonus + interest;
+  runCapture(p);
+  G.rc = {bonus, interest, earned:G.runCr || 0, boss, ultNew:false};
+  if(boss && !R.ult){ R.ult = true; G.rc.ultNew = true; }
+  G.state = 'rclear'; sfx('win'); INFO = false;
+}
+function runNext(){
+  const R = RUN; runCapture(G.players[0]);
+  R.stage++; if(R.stage > 4){ R.stage = 0; R.world++; } if(R.world > 2){ R.world = 0; R.loop++; }
+  runEnter();
+}
+function runAfterBless(){
+  runCapture(G.players[0]);
+  if(G.blessFrom==='shop'){ G.state = 'shop'; return; }
+  if(RUN.world===2 && RUN.stage===4){ G.state = 'rfinal'; return; }
+  runNext();
+}
+/* ---- the shop (x-3) ---- */
+function runScrolls(){
+  const R = RUN, p = G.players[0], r = mulberry(R.seed + R.world*101 + R.loop*977 + R.rr*13);
+  const open = SLOTS.filter(k => (R.sk[k]|0) < 3), out = [];
+  const wf = 1 + 0.25*R.world, off = p.cls==='jackma' ? 0.9 : 1, n = p.cls==='jackma' ? 3 : 2;
+  while(open.length && out.length < n){ const k = open.splice(Math.floor(r()*open.length), 1)[0], lv = R.sk[k]|0; out.push({k:'scroll', slot:k, lv, price:Math.round(RPRICE[lv]*wf*off)}); }
+  return out;
+}
+function runOpenShop(){
+  const R = RUN, p = G.players[0], wf = 1 + 0.25*R.world, off = p.cls==='jackma' ? 0.9 : 1;
+  G.shop = {sel:0, node:false, items: runScrolls().concat([
+    {k:'heal', price:Math.round(30*wf*off)}, {k:'energy', price:Math.round(25*wf*off)},
+    {k:'rest'}, {k:'bless'}, {k:'reroll', price:Math.round(20*wf)}, {k:'leave'}])};
+  G.state = 'shop'; p.x = 200; p.y = (GT+GB)/2; p.face = 1; p.state = 'idle';
+  setBanner('', '', '', 0);
+}
+function shopInfo(it){
+  const p = G.players[0], C = classOf(p), keys = KEYLAB.solo;
+  if(it.k==='scroll'){ const i = SLOTS.indexOf(it.slot), sk = C.sk[i];
+    return [`${keys[i]} · ${sk[1]}`, it.lv ? `UPGRADE ${ROMAN[it.lv]} → ${ROMAN[it.lv+1]}` : 'UNLOCK SKILL', it.lv ? `Level ${ROMAN[it.lv+1]}: +30% skill damage and 12% shorter cooldown per level.` : (sk[4] || '')]; }
+  return {heal:['Health Pack', '+35% HP', 'Heal 35% of your max HP now.'], energy:['Energy Cell', '+60 ENERGY', 'Charge your green energy for your ultimate.'],
+    rest:['Rest', 'FREE · HEAL 30%', 'Take a break: heal 30% of your max HP. (Pick rest OR a blessing.)'],
+    bless:['Blessing', 'FREE · CHOOSE 1 OF 3', 'Pick one blessing from three, kept for the whole run. (Pick rest OR a blessing.)'],
+    reroll:['Reroll Scrolls', 'NEW SKILL SCROLLS', 'Swap the skill scrolls on offer for new ones.'],
+    leave:['Next Stage', `GO TO ${RUN.world+1}-4`, 'Leave the market. Unspent credits are kept.']}[it.k];
+}
+function shopBuy(i){
+  const S = G.shop, it = S && S.items[i], p = G.players[0], R = RUN; if(!it) return;
+  S.sel = i;
+  if(it.sold){ sfx('warn'); return; }
+  if((it.k==='rest' || it.k==='bless') && S.node){ popText(p.x, p.y-140, 'ONE OR THE OTHER', '#ffe08a', 16, 40); sfx('warn'); return; }
+  if(it.price && R.cr < it.price){ popText(p.x, p.y-140, 'NOT ENOUGH CREDITS', '#ff8a6a', 16, 40); sfx('warn'); return; }
+  if(it.price) R.cr -= it.price;
+  if(it.k==='scroll'){ R.sk[it.slot] = (R.sk[it.slot]|0) + 1; it.sold = true; sfx('perk'); popText(p.x, p.y-140, `${KEYLAB.solo[SLOTS.indexOf(it.slot)]} ${ROMAN[R.sk[it.slot]]}!`, '#ffd84a', 24, 60); }
+  else if(it.k==='heal'){ p.hp = Math.min(p.maxHp, p.hp + p.maxHp*0.35); it.sold = true; sfx('pickup'); }
+  else if(it.k==='energy'){ p.meter = Math.min(MAXM, p.meter + 60); it.sold = true; sfx('pickup'); }
+  else if(it.k==='rest'){ p.hp = Math.min(p.maxHp, p.hp + p.maxHp*0.30); it.sold = true; S.node = true; sfx('pickup'); }
+  else if(it.k==='bless'){ it.sold = true; S.node = true; G.blessFrom = 'shop'; openPerks(); }
+  else if(it.k==='reroll'){ R.rr++; S.items = runScrolls().concat(S.items.filter(o => o.k!=='scroll')); S.sel = 0; sfx('swing'); }
+  else if(it.k==='leave'){ runNext(); return; }
+  runCapture(p);
+}
+function shopStep(M){
+  const S = G.shop, n = S.items.length;
+  if(M.pause){ toTitle(); return; }
+  if(M.mup){ S.sel = (S.sel + n - 1) % n; sfx('swing'); }
+  if(M.mdown){ S.sel = (S.sel + 1) % n; sfx('swing'); }
+  for(let i=1;i<=7;i++) if(M['pick'+i]) shopBuy(i-1);
+  if(M.start) shopBuy(S.sel);
+}
+function runClearStep(M){
+  if(M.pause){ toTitle(); return; }
+  if(!M.start) return;
+  sfx('pickup');
+  if(G.rc.boss){ G.blessFrom = 'boss'; openPerks(); }
+  else runNext();
+}
+function runFinalStep(M){
+  if(M.pick1 || M.start) runNext();
+  else if(M.pick2 || M.pause){ runEnd(); toTitle(); }
+}
+/* ---- run screens ---- */
+function runSkillsPanel(x, y){
+  const p = G.players[0], C = classOf(p), keys = KEYLAB.solo;
+  txt('YOUR SKILLS', x, y, 10, 900, UI.mute);
+  C.sk.forEach((sk, i) => {
+    const lv = RUN.sk[SLOTS[i]]|0, yy = y + 12 + i*34;
+    ctx.fillStyle = lv ? hexA(C.col, 0.16) : 'rgba(255,255,255,0.04)'; ctx.fillRect(x, yy, 300, 28);
+    txt(keys[i], x + 10, yy + 19, 13, 900, lv ? C.col : 'rgba(255,255,255,0.3)');
+    fitTxt(sk[1], x + 32, yy + 19, 190, 12, 800, lv ? '#fff' : 'rgba(255,255,255,0.35)');
+    txt(lv ? 'LV ' + ROMAN[lv] : 'LOCKED', x + 290, yy + 19, 11, 900, lv ? UI.gold : 'rgba(255,255,255,0.3)', 'right');
+  });
+  const yy = y + 12 + 4*34;
+  ctx.fillStyle = RUN.ult ? 'rgba(255,216,74,0.14)' : 'rgba(255,255,255,0.04)'; ctx.fillRect(x, yy, 300, 28);
+  txt(keys[6], x + 10, yy + 19, 13, 900, RUN.ult ? UI.gold : 'rgba(255,255,255,0.3)');
+  fitTxt(C.ult, x + 32, yy + 19, 190, 12, 800, RUN.ult ? '#fff4c0' : 'rgba(255,255,255,0.35)');
+  txt(RUN.ult ? 'READY' : 'BEAT 1-5', x + 290, yy + 19, 11, 900, RUN.ult ? UI.gold : 'rgba(255,255,255,0.3)', 'right');
+  if(RUN.perks.length){ txt('BLESSINGS', x, yy + 50, 10, 900, UI.mute);
+    wrapTxt(RUN.perks.map(id => (PERKS.find(q => q.id===id) || {name:id}).name).join(' · '), x, yy + 66, 300, 14, 11, 700, '#ffe9a8', 3); }
+}
+function drawShop(){
+  const S = G.shop, p = G.players[0], C = classOf(p);
+  dim(0.7);
+  txt(`${runTag()} · ${RWORLD[RUN.world].st[2].toUpperCase()}`, 40, 52, 30, 900, UI.gold);
+  txt('Spend credits on skill scrolls. Then rest or take a blessing (one of the two). Unspent credits are kept.', 40, 76, 12, 600, UI.mute);
+  txt(`${RUN.cr} CR`, W - 40, 52, 30, 900, '#ffd84a', 'right');
+  txt('CREDITS', W - 40, 72, 10, 900, UI.mute, 'right');
+  const x = 40, w = 520, h = 44, g = 5;
+  S.items.forEach((it, i) => {
+    const y = 92 + i*(h + g), sel = i===S.sel, [nm, tag, desc] = shopInfo(it);
+    const blocked = it.sold || ((it.k==='rest' || it.k==='bless') && S.node), poor = it.price && RUN.cr < it.price;
+    const o = hot(x, y, w, h, () => shopBuy(i), {title:nm, col:UI.gold, sub:tag, body:desc});
+    ctx.globalAlpha = blocked ? 0.38 : 1;
+    ctx.fillStyle = sel || o ? 'rgba(255,216,74,0.13)' : 'rgba(255,255,255,0.05)'; ctx.beginPath(); ctx.roundRect(x, y, w, h, 8); ctx.fill();
+    if(sel){ ctx.strokeStyle = UI.gold; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 8); ctx.stroke(); }
+    ctx.fillStyle = it.k==='scroll' ? C.col : it.k==='leave' ? UI.green : it.k==='bless' ? '#c8a0ff' : '#7fd0ff'; ctx.fillRect(x, y + 6, 3, h - 12);
+    if(i < 7) txt(String(i+1), x + 16, y + 27, 13, 900, 'rgba(255,255,255,0.5)');
+    fitTxt(nm, x + 36, y + 19, 250, 14, 900, '#fff');
+    fitTxt(desc, x + 36, y + 36, 380, 10.5, 600, 'rgba(232,245,236,0.7)');
+    fitTxt(tag, x + 300, y + 19, 125, 10, 900, it.k==='scroll' ? C.col : UI.mute);
+    txt(it.sold ? 'DONE' : it.price ? it.price + ' CR' : 'FREE', x + w - 14, y + 28, 16, 900, it.sold ? UI.mute : poor ? '#ff7a6a' : UI.gold, 'right');
+    ctx.globalAlpha = 1;
+  });
+  panel(600, 92, 320, 400);
+  drawHead(p.cls, 616, 106, 54);
+  txt(C.name, 682, 126, 16, 900, '#fff'); txt(`HP ${Math.ceil(p.hp)} / ${p.maxHp}   ·   E ${Math.floor(p.meter)}`, 682, 148, 11, 700, UI.mute);
+  bar(616, 168, 288, 10, p.hp/p.maxHp, '#ff4a3a', '#ffb03a', '');
+  runSkillsPanel(610, 202);
+  hints([[['↑','↓'],'choose'], [['Enter'],'buy'], [['1-7'],'quick buy'], [['Esc'],'title (progress saved)']], 528);
+}
+function drawRunClear(){
+  const R = G.rc, p = G.players[0];
+  dim(0.66);
+  txt(R.boss ? 'BOSS DEFEATED!' : 'STAGE CLEAR', W/2, 92, 44, 900, R.boss ? UI.gold : UI.green, 'center');
+  txt(`${runTag()} · ${RWORLD[RUN.world].name} · ${RWORLD[RUN.world].st[RUN.stage]}`, W/2, 120, 15, 700, '#fff', 'center');
+  panel(W/2 - 220, 140, 440, R.interest ? 190 : 160);
+  const rows = [['Monsters & gas', `+${R.earned} CR`], ['Stage bonus', `+${R.bonus} CR`]];
+  if(R.interest) rows.push(['Interest (Compound Interest)', `+${R.interest} CR`]);
+  rows.push(['Credits now', `${RUN.cr} CR`]);
+  rows.forEach((r, i) => { const y = 174 + i*32; txt(r[0], W/2 - 196, y, 14, 600, i===rows.length-1 ? '#fff' : UI.mute); txt(r[1], W/2 + 196, y, 16, 900, i===rows.length-1 ? UI.gold : '#fff', 'right'); });
+  txt(`HP ${Math.ceil(p.hp)} / ${p.maxHp}${runComp(p) ? '   ·   recovery bonus: +1% HP a K.O.' : ''}`, W/2, R.interest ? 312 : 282, 12, 700, UI.mute, 'center');
+  let y = R.interest ? 360 : 330;
+  if(R.ultNew){ txt(`ULTIMATE UNLOCKED: ${classOf(p).ult}  (I)`, W/2, y, 20, 900, UI.gold, 'center'); y += 30; }
+  const nx = RUN.stage===4 ? (RUN.world===2 ? 'the final choice' : `${RUN.world+2}-1 · ${RWORLD[RUN.world+1].name}`) : RUN.stage===1 ? `${RUN.world+1}-3 · ${RWORLD[RUN.world].st[2]} (shop & rest)` : RUN.stage===2 ? '' : `${RUN.world+1}-${RUN.stage+2} · ${RWORLD[RUN.world].st[RUN.stage+1]}${RUN.stage===2 ? '' : RUN.stage+1===3 ? ' (elite stage)' : RUN.stage+1===4 ? ' (BOSS)' : ''}`;
+  txt(R.boss ? 'Choose a blessing, then: ' + nx : 'Next: ' + nx, W/2, y, 14, 700, '#ffe9a8', 'center');
+  hints([[['Enter'], R.boss ? 'choose a blessing' : 'continue'], [['Esc'],'title (progress saved)']]);
+}
+function drawRunFinal(){
+  dim(0.7);
+  txt('CITY RESTORED!', W/2, 100, 50, 900, UI.green, 'center');
+  txt(`You cleared 3-5${RUN.loop ? ` on loop ${RUN.loop+1}` : ''}. The skies are clear.`, W/2, 132, 16, 700, '#fff', 'center');
+  const opts = [['1', `LOOP ${RUN.loop+2}`, 'Back to 1-1 with everything you have. Monsters: ×3 HP, ×1.6 damage on top of this loop. Much harder every loop.', () => menuPress('pick1')],
+                ['2', 'END THE RUN', 'Record your result and return to the title screen.', () => menuPress('pick2')]];
+  opts.forEach((o, i) => {
+    const x = W/2 - 370 + i*380, y = 170, w = 360, h = 190, on = hot(x, y, w, h, o[3]);
+    panel(x, y, w, h, on ? UI.gold : null);
+    txt(o[0], x + 26, y + 40, 22, 900, UI.gold); txt(o[1], x + 60, y + 40, 22, 900, '#fff');
+    wrapTxt(o[2], x + 26, y + 80, w - 52, 19, 14, 600, UI.text, 5);
+  });
+  hints([[['1'], 'loop'], [['2'], 'end run']], 420);
+}
 function gatherInputs(){
   for(const p of G.players){
     const inp = p.inp; inp.held = {}; inp.runHold = 0;
@@ -3209,14 +3481,14 @@ function openSelect(mode){
 }
 function startSolo(){
   SOLO_CLS = CLASS_ORDER[SEL.i]; try { localStorage.setItem('ssm_solo', SOLO_CLS); } catch(err){}
-  MODE = 'solo'; PVP = null; G.diff = DIFF; newGame('play');
+  MODE = 'solo'; PVP = null; G.diff = DIFF; runNew(SOLO_CLS);
 }
 function selectStep(M){
   pickNav(M);
   const mode = G.selMode;
   if(M.pause || M.back){ G.state = 'title'; sfx('swing'); return; }
   if(mode==='solo'){
-    if(M.q1 || M.q2){ LEVEL = (LEVEL + (M.q2 ? 1 : -1) + LEVELS.length) % LEVELS.length; sfx('swing'); }
+    if(M.cont){ const sv = runLoad(); if(sv){ RUN = sv; runEnter(); return; } }
     if(M.z1 || M.z2){ DIFF = (DIFF + (M.z2 ? 1 : -1) + DIFFS.length) % DIFFS.length; G.diff = DIFF; sfx('swing'); try { localStorage.setItem('ssm_diff', String(DIFF)); } catch(err){} }
     if(M.start) startSolo();
   }
@@ -3232,7 +3504,7 @@ function pickNav(M){
 }
 let INFO = false;   // the in-match skill / upgrade panel (online: does not pause anyone)
 function toTitle(){
-  INFO = false; netLeave(); MODE = 'solo'; PVP = null; newGame('title');
+  RUNON = false; INFO = false; netLeave(); MODE = 'solo'; PVP = null; newGame('title');
 }
 function step(){
   pollPads(); mouseStep();
@@ -3286,9 +3558,14 @@ function simStep(M){
     if(M.start || G.pickT > 40) newGame('play', G.players);
     return;
   }
+  if(G.state==='shop'){ G.frame++; shopStep(M); updateParts(); return; }
+  if(G.state==='rclear'){ G.frame++; runClearStep(M); updateParts(); return; }
+  if(G.state==='rfinal'){ G.frame++; runFinalStep(M); updateParts(); return; }
+  if(G.state==='over' && G.run && !G.runDead){ G.runDead = true; runEnd(); }
   if(G.state==='over' || G.state==='win'){
     G.frame++;
     if(G.state==='win' && G.level>=0 && !G.lvSaved){ G.lvSaved = true; levelCleared(); }
+    if(M.start && G.run){ runNew(G.players[0].cls); return; }
     if(M.start){
       if(G.state==='win' && G.level>=0 && LEVEL < LEVELS.length-1) LEVEL++;
       newGame('play', MODE!=='solo' ? G.players : null);
@@ -3359,7 +3636,7 @@ function simStep(M){
   if(G.pvp) pvpTick();
   else if(G.between>0){
     G.between--;
-    if(G.between===0) openPerks();
+    if(G.between===0){ if(G.run) startWave(G.wave+1); else openPerks(); }
   } else if(anyAlive()){
     if(G.queue.length){
       if(G.spawnT>0) G.spawnT--;
@@ -3367,11 +3644,11 @@ function simStep(M){
     } else if(alive===0){
       if(G.wave >= waveList().length-1){ if(!G.winT) G.winT = 150; }
       else {
-        G.between = 210;
-        const heal = Math.round(((G.waves ? 15 : 25) + (hasPerk('rain') ? 20 : 0))*HEAL_K*(nP() < 2 ? 0.75 : 1));
+        G.between = G.run ? 130 : 210;
+        const heal = G.run ? 0 : Math.round(((G.waves ? 15 : 25) + (hasPerk('rain') ? 20 : 0))*HEAL_K*(nP() < 2 ? 0.75 : 1));
         addEnergy(2);
         sfx('clear');
-        setBanner('WAVE CLEAR', `+${heal} HP · Air quality ${Math.round(G.aq)}%`, 'ECO FACT: ' + FACTS[G.wave % FACTS.length], 200);
+        setBanner('WAVE CLEAR', G.run ? `${RUN.cr} credits · Air quality ${Math.round(G.aq)}%` : `+${heal} HP · Air quality ${Math.round(G.aq)}%`, 'ECO FACT: ' + FACTS[G.wave % FACTS.length], 200);
         for(const p of G.players){ if(p.hp<=0) revivePlayer(p, 30); p.hp = Math.min(p.maxHp, p.hp+heal); }
         sfx('pickup');
       }
@@ -3400,7 +3677,7 @@ function simStep(M){
       if(G.addT % 520 === 0 && alive < 2+nP()){ spawn(pick(['gob','bot','drone']), true); popText(W/2, 150, 'REINFORCEMENTS!', '#ff7070', 24); }
     }
   }
-  if(G.winT){ G.winT--; if(G.winT<=0){ G.state='win'; sfx('win'); } }
+  if(G.winT){ G.winT--; if(G.winT<=0){ if(G.run) runStageClear(); else { G.state='win'; sfx('win'); } } }
   if(G.overT){ G.overT--; if(G.overT<=0){ G.state='over'; sfx('lose'); } }
   updateParts();
 }
@@ -4842,6 +5119,9 @@ function drawSkillRow(p, x0, y, s, gap, big){
       ctx.font='900 16px '+UIF+''; ctx.fillText(k, x+s/2, y+19);
       ctx.font='600 9.5px '+UIF+''; ctx.fillStyle = ready ? '#cfe' : 'rgba(200,230,220,0.45)'; ctx.fillText(b[1], x+s/2, y+s-5);
     } else { ctx.font = `900 ${k.length>1?10:13}px ${UIF}`; ctx.fillText(k, x+s/2, y+s/2+5); }
+    if(G.run && p===G.players[0]){ const L = b[0]==='ult' ? (RUN.ult ? 1 : 0) : SLOTS.includes(b[0]) ? (RUN.sk[b[0]]|0) : -1;
+      if(L===0){ ctx.fillStyle='rgba(8,10,12,0.78)'; ctx.beginPath(); ctx.roundRect(x,y,s,s,6); ctx.fill(); ctx.fillStyle='rgba(255,255,255,0.55)'; ctx.font=`900 ${big?9:7}px ${UIF}`; ctx.textAlign='center'; ctx.fillText('LOCKED', x+s/2, y+s/2+3); }
+      else if(L>0 && b[0]!=='ult'){ ctx.fillStyle='#ffd84a'; ctx.font=`900 ${big?10:8}px ${UIF}`; ctx.textAlign='right'; ctx.fillText(ROMAN[L], x+s-3, y+(big?11:9)); } }
     const ch = p.chg && p.chg[b[0]];
     if(ch !== undefined && (sigOf(p).chg || {})[b[0]]){ ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(x+s-3, y+3, 7, 0, 7); ctx.fill(); ctx.fillStyle = '#1a1206'; ctx.font = '900 10px '+UIF; ctx.textAlign='center'; ctx.fillText(String(ch), x+s-3, y+6.5); }
   });
@@ -4915,10 +5195,11 @@ function drawHUD(){
     drawSkillRow(p, 20, 90, 38, 5, true);
     ctx.textAlign='left'; ctx.font='600 11px '+UIF+''; ctx.fillStyle='rgba(255,255,255,0.85)';
     ctx.fillText(`Captured  CO₂ ${c.CO2} · CH₄ ${c.CH4} · NO₂ ${c.NO2}    Escaped ${G.escaped}`, 20, 146);
-    if(G.perks.length){ ctx.fillStyle='#ffe9a8'; ctx.fillText('Upgrades: ' + G.perks.map(id => PERKS.find(q=>q.id===id).name).join(' · '), 20, 162); }
+    if(G.perks.length){ ctx.fillStyle='#ffe9a8'; ctx.fillText((G.run ? 'Blessings: ' : 'Upgrades: ') + G.perks.map(id => PERKS.find(q=>q.id===id).name).join(' · '), 20, 162); }
     ctx.textAlign='right'; ctx.font='900 20px '+UIF+''; ctx.fillStyle='#fff'; ctx.fillText(G.score.toLocaleString(), W-20, 30);
-    ctx.font='700 12px '+UIF+''; ctx.fillStyle='#cfe'; ctx.fillText(`${G.level>=0 ? 'LEVEL '+(G.level+1)+' · ' : ''}WAVE ${Math.max(1,G.wave+1)}/${waveTotal()} · ${waveName(G.wave)}`, W-20, 48);
+    ctx.font='700 12px '+UIF+''; ctx.fillStyle='#cfe'; ctx.fillText(`${G.run ? runTag()+' · ' : G.level>=0 ? 'LEVEL '+(G.level+1)+' · ' : ''}WAVE ${Math.max(1,G.wave+1)}/${waveTotal()} · ${waveName(G.wave)}`, W-20, 48);
     ctx.font='900 11px '+UIF+''; ctx.fillStyle=dif().col; ctx.fillText(dif().id, W-20, 64);
+    if(G.run){ ctx.font='900 16px '+UIF; ctx.fillStyle='#ffd84a'; ctx.fillText(`${RUN.cr} CR`, W-20, 86); }
   } else {
     G.players.forEach((p,i) => drawPanel(p, i%2===0 ? 20 : W-230, 12 + Math.floor(i/2)*84));
     ctx.textAlign='center'; ctx.font='900 15px '+UIF+''; ctx.fillStyle='#fff';
@@ -5209,8 +5490,8 @@ function drawPerks(){
   if(locals.length > 1){ drawPerksMulti(locals); return; }
   const me = locals[0] || G.players[0];
   dim(0.72);
-  txt(nP()>1 ? 'CHOOSE YOUR UPGRADE' : 'CHOOSE AN UPGRADE', W/2, 96, 36, 900, UI.green, 'center');
-  txt(`Next up: ${waveName(G.wave+1)}${nP()>1 ? '  ·  everyone picks their own, the wave starts when all are ready' : ''}`, W/2, 124, 14, 600, UI.mute, 'center');
+  txt(G.run ? 'CHOOSE A BLESSING' : nP()>1 ? 'CHOOSE YOUR UPGRADE' : 'CHOOSE AN UPGRADE', W/2, 96, 36, 900, UI.green, 'center');
+  if(G.run) txt('Kept for the whole run', W/2, 124, 14, 600, UI.mute, 'center'); else txt(`Next up: ${waveName(G.wave+1)}${nP()>1 ? '  ·  everyone picks their own, the wave starts when all are ready' : ''}`, W/2, 124, 14, 600, UI.mute, 'center');
   const ch = (me && me.perkChoices) || [];
   ch.forEach((pk,i) => {
     const picked = me.perkPick===pk.id, done = !!me.perkPick;
@@ -5459,8 +5740,8 @@ function drawResults(){
   dim(0.6);
   ctx.fillStyle = win ? 'rgba(40,140,80,0.18)' : 'rgba(140,40,30,0.2)'; ctx.fillRect(0,0,W,H);
   const lvl = G.level>=0, more = lvl && G.level < LEVELS.length-1;
-  txt(win ? (more ? `LEVEL ${G.level+1} CLEAR!` : 'CITY RESTORED!') : 'THE SMOG WINS…', W/2, 70, 46, 900, win ? UI.green : '#ff7a6a', 'center');
-  txt(win ? (more ? `Next up: Level ${G.level+2} · ${LEVELS[G.level+1].name}` : 'The skies are clear. The Golem is compost.') : (team ? 'The whole squad is down. Regroup, Rangers.' : 'The city chokes another day. Get back up, Ranger.'), W/2, 98, 15, 600, '#fff', 'center');
+  txt(G.run ? 'RUN OVER' : win ? (more ? `LEVEL ${G.level+1} CLEAR!` : 'CITY RESTORED!') : 'THE SMOG WINS…', W/2, 70, 46, 900, win ? UI.green : '#ff7a6a', 'center');
+  if(G.run) txt(`You fell at ${runTag()} · ${RWORLD[RUN.world].name}. Credits, skills and blessings are lost. Try again!`, W/2, 98, 15, 600, '#fff', 'center'); else txt(win ? (more ? `Next up: Level ${G.level+2} · ${LEVELS[G.level+1].name}` : 'The skies are clear. The Golem is compost.') : (team ? 'The whole squad is down. Regroup, Rangers.' : 'The city chokes another day. Get back up, Ranger.'), W/2, 98, 15, 600, '#fff', 'center');
   const secs = Math.floor(G.time/60), c = G.captured, cap = c.CO2+c.CH4+c.NO2;
   // big headline numbers
   const big = [['SCORE', G.score.toLocaleString(), UI.gold], ['AIR QUALITY', Math.round(G.aq)+'%', UI.green], ['TREES', String(G.saplings.length), '#7be07f'], ['MAX COMBO', `${G.maxCombo} ${rankOf(G.maxCombo)[1]}`, rankOf(G.maxCombo)[2]]];
@@ -5485,7 +5766,7 @@ function drawResults(){
   });
   ctx.fillStyle='rgba(255,255,255,0.1)'; ctx.fillRect(W/2, py+12, 1, rows*rh-8);
   if(NET.role==='guest') txt('Waiting for the host to play again…', W/2, 470, 15, 700, '#ffe9a8', 'center');
-  hints(NET.role==='guest' ? [[['Esc'],'leave room']] : [[['Enter'], win && more ? 'next level' : lvl ? 'retry level' : 'play again'], [['Esc'], NET.role==='host' ? 'back to room' : 'title screen']]);
+  hints(NET.role==='guest' ? [[['Esc'],'leave room']] : [[['Enter'], G.run ? 'new run' : win && more ? 'next level' : lvl ? 'retry level' : 'play again'], [['Esc'], NET.role==='host' ? 'back to room' : 'title screen']]);
 }
 function drawOverlay(){
   if(G.state==='splash') drawSplash();
@@ -5498,6 +5779,9 @@ function drawOverlay(){
   else if(G.state==='joincode') drawJoinCode();
   else if(G.state==='guestwait') drawGuestWait();
   else if(G.state==='pause') drawPause();
+  if(G.state==='shop') drawShop();
+  else if(G.state==='rclear') drawRunClear();
+  else if(G.state==='rfinal') drawRunFinal();
   if(G.state==='perk') drawPerks();
   if(INFO && NET.role && ['play','perk'].includes(G.state)) drawInfoOverlay();
   else if(G.state==='perk'){}
@@ -6743,7 +7027,7 @@ function guestStep(M){
 }
 
 /* ---------------- LOOP ---------------- */
-newGame('splash');
+newGame('splash'); runMenu();
 let last = performance.now(), acc = 0;
 const STEP = 1000/60;
 let lastRaf = performance.now();
