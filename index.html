@@ -5515,11 +5515,14 @@ function drawSplash(){
     for(let i=0;i<40;i++){ const an = hsh(i*5)*7, r0 = 180 + hsh(i)*60 + land*8; ctx.beginPath(); ctx.moveTo(W/2 + Math.cos(an)*r0, 168 + Math.sin(an)*r0*0.6); ctx.lineTo(W/2 + Math.cos(an)*(r0+90), 168 + Math.sin(an)*(r0+90)*0.6); ctx.stroke(); }
   }
   // every hero on the rooftops, rim-lit by the sunset
-  HERO_ORDER.forEach((id, i) => {
-    const n = HERO_ORDER.length, x = 110 + i*(W-220)/(n-1), rise = clamp((t - 40 - i*5)/14, 0, 1), y = 532 + (1-rise)*120 - (i%2)*8;
-    if(rise <= 0) return;
-    ctx.save(); ctx.globalAlpha = rise; drawPortrait(id, x, y, 1.08); ctx.restore();
-  });
+  // two staggered rows: the back row (odd) is drawn first, smaller and higher, so nobody is hidden
+  { const n = HERO_ORDER.length, per = Math.ceil(n/2), sp = (W - 120)/(per - 0.5);
+    for(const back of [1, 0]) HERO_ORDER.forEach((id, i) => {
+      if(i%2 !== back) return;
+      const j = i >> 1, x = 60 + j*sp + (back ? sp/2 : 0), rise = clamp((t - 40 - i*5)/14, 0, 1), y = (back ? 474 : 534) + (1-rise)*120;
+      if(rise <= 0) return;
+      ctx.save(); ctx.globalAlpha = rise*(back ? 0.92 : 1); drawPortrait(id, x, y, back ? 0.8 : 0.94); ctx.restore();
+    }); }
   const dk = ctx.createLinearGradient(0, 430, 0, H); dk.addColorStop(0, 'rgba(20,6,10,0)'); dk.addColorStop(1, 'rgba(20,6,10,0.55)');
   ctx.fillStyle = dk; ctx.fillRect(0, 430, W, H-430);
   if(k > 0){ ctx.save(); ctx.globalAlpha = k; ctx.translate(W/2, 150); ctx.scale(2.4 - 1.4*e, 2.4 - 1.4*e); ctx.translate(-W/2, -150); drawLogo(122, 62); ctx.restore(); }
