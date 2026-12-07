@@ -723,6 +723,7 @@ function drawSelect(mode){
   ctx.font = `900 10px ${UIF}`; const rw = ctx.measureText(C.role).width + 16;
   ctx.fillStyle = hexA(C.col, 0.18); ctx.beginPath(); ctx.roundRect(ix, 58, rw, 18, 3); ctx.fill();
   txt(C.role, ix + rw/2, 71, 10, 900, C.col, 'center');
+  { const el = HERO_EL[id]; if(el){ ctx.font = `900 10px ${UIF}`; const ew = ctx.measureText(ELN[el]).width + 30; ctx.fillStyle = hexA(ELC[el], 0.18); ctx.beginPath(); ctx.roundRect(ix + rw + 44, 58, ew, 18, 3); ctx.fill(); txt(ELI[el] + ' ' + ELN[el], ix + rw + 44 + ew/2, 71, 10, 900, ELC[el], 'center'); } }
   for(let j=0;j<3;j++){ ctx.fillStyle = j < C.stars ? C.col : 'rgba(255,255,255,0.15)'; ctx.fillRect(ix + rw + 10 + j*10, 64, 7, 7); }
   hot(ix + rw + 6, 58, 34, 18, null, {title:'Difficulty', col:C.col, body:['Easy to play.', 'Some timing to learn.', 'Hard to master.'][C.stars-1]});
   txt(RULES.mode && mode==='lobby' ? `PVP HP ${Math.round(PVP_HP[id]*RULES.hp/100)}` : `HP ${C.hp}`, ix + iw, 71, 11, 800, UI.mute, 'right');
@@ -740,7 +741,7 @@ function drawSelect(mode){
     wrapTxt(C.passive[1], ix + 12, y + 34, iw - 22, 12.5, 10.5, 600, 'rgba(232,245,236,0.8)', 4); }
   C.sk.forEach((sk, j) => {
     const w = (iw - 10)/2, x = ix + (j%2)*(w + 10), y = 360 + Math.floor(j/2)*58;
-    const o = hot(x, y, w, 50, null, {title:sk[1], col:C.col, sub:`Skill ${j+1} · ${sk[3] ? sk[3]+' energy · ' : ''}cooldown ${fmtCd(sk[2])}`, body:sk[4] || ''});
+    const o = hot(x, y, w, 50, null, {title:sk[1], col:C.col, sub:`Skill ${j+1} · ${sk[3] ? sk[3]+' energy · ' : ''}cooldown ${fmtCd(sk[2])}`, body:(sk[4] || '') + '\n' + skillLevels(id, j).join('\n')});
     ctx.fillStyle = o ? hexA(C.col, 0.14) : 'rgba(255,255,255,0.04)'; ctx.fillRect(x, y, w, 50);
     ctx.fillStyle = hexA(C.col, 0.85); ctx.fillRect(x, y, 2, 50);
     txt(String(j+1), x + 12, y + 18, 11, 900, C.col);
@@ -1134,7 +1135,7 @@ function hitPvP(q, a, dir){
   if(!a.keepHeld && !a.toss && !pvpHittable(q)) return;
   const air = q.z > 2 || q.state==='down';
   const decay = Math.max(0.35, 1 - (q.juggle||0)*0.15);      // long juggles do less and less
-  let dmg = a.dmg * PVP_DMG * RULES.dmg/100 * ((by && (archOf(by)==='warrior' ? 1 : by.dmgK)) || 1) * (air ? decay : 1);   // PvP HP already evens out the classes: no armor multiplier
+  let dmg = a.dmg * PVP_DMG * RULES.dmg/100 * ((by && (archOf(by)==='warrior' ? 1 : by.dmgK)) || 1) * (air ? decay : 1) * (by ? elMul(elOf(by), elOf(q)) : 1);   // PvP HP already evens out the classes: no armor multiplier
   const blocked = q.guard>0 && dir === -q.face && !a.ult && !a.toss;   // Bin Shield blocks hits from the front
   if(blocked) dmg *= 0.3;
   if(by) dmg *= sigDmg(by, q, a);
@@ -1710,6 +1711,7 @@ function hitEnemy(e, a, dir){
   if(by && by.dmgK) mult *= by.dmgK;
   if(G.run && by && by.isP){ if(by.cls==='jackma') mult *= 0.9; if(!ATK[a.id] && !a.toss && !a.noMeter && !a.ult && G.frame - (by.lastSkT||-999) < 360) mult *= 1 + 0.3*((by.lastSkLv||1) - 1); }
   if(by) mult *= sigDmg(by, e, a);
+  if(by && by.isP) mult *= elHit(by, e, a);
   if(by && hasPerk('sun', by) && !a.ult && Math.random() < 0.15){ mult *= 2; popText(e.x, e.y-e.z-T.h-34, 'CRIT!', '#ffb347', 18, 30); }
   const dmg = a.dmg * mult;
   e.hp -= dmg; e.flash = 7; e.squash = 8;
@@ -1751,7 +1753,7 @@ function hitEnemy(e, a, dir){
   else { e.state='hurt'; e.t=0; e.stun=a.stun||16; e.vx=dir*(a.kb||2)/w*(e.rooted>0?0.2:1); }
 }
 function kill(e, dir, a){
-  { const kb = a && a.by !== undefined ? a.by : ME; if(kb && !e.dead) sigKill(kb, e); }
+  { const kb = a && a.by !== undefined ? a.by : ME; if(kb && !e.dead){ sigKill(kb, e); elKill(kb, e); } }
   e.dead = true; e.state = 'air'; releaseToken(e); e.rooted = 0;
   for(const p of G.players) if(p.held===e) p.held = null;
   e.vz = Math.max(e.vz, e.T.boss?10:7.5); e.vx = dir*Math.max(7,(a.kb||7)) / Math.sqrt(e.T.weight);
@@ -1796,7 +1798,7 @@ function enemyHitCheck(e){
     if(Math.abs(p.y-e.y) > (T.boss?36:e.mini?32:22)) continue;
     if(T.fly){ if(Math.abs(p.z+40 - (e.z+17)) > 50) continue; }
     else if(p.z > 55) continue;
-    const r = hurtPlayer(p, eDmg(e, T.dmg), e.face, T.boss || e.type==='brute');
+    const r = hurtPlayer(p, eDmg(e, T.dmg), e.face, T.boss || e.type==='brute', elOf(e));
     if(r !== 'miss' && hasPerk('thorns', p) && !e.dead) hitEnemy(e, {dmg:10, kb:T.boss ? 0 : 7, hs:3, shake:2, noMeter:true, by:p}, -e.face || 1);
     if(r !== 'miss' && !T.boss) e.atkHit = true;
     if(r !== 'miss' && T.boss) e.bossHit = (e.bossHit||new Set()).add(p);
@@ -1804,7 +1806,8 @@ function enemyHitCheck(e){
   if(T.boss && e.bossHit && e.bossHit.size >= alivePlayers().length) e.atkHit = true;
 }
 function dropCarry(p){ if(p.carry){ p.carry.carried = null; p.carry.vz = 1; p.carry = null; } }
-function hurtPlayer(p, dmg, dir, knock){
+function hurtPlayer(p, dmg, dir, knock, el){
+  if(el) dmg *= elMul(el, elOf(p));
   if(p.state==='ult' || p.state==='qte' || p.state==='down' || p.hp<=0) return 'miss';
   if(p.state==='dash' && p.t<=13){ if(p.t<=11 && G.slow<=0) perfectDodge(p); return 'dodge'; }
   if(p.inv>0) return 'miss';
@@ -1839,17 +1842,19 @@ function hurtPlayer(p, dmg, dir, knock){
   return 'hit';
 }
 function releaseCast(p){ p.cast = null; p.ultBeams = null; }
+const dodgeHeal = p => clamp(Math.round(classOf(p).hp*0.08), 7, 12);   // 85 HP → 7 … 150 HP → 12
 function perfectDodge(p){
   if(sigOf(p).dodgeBuff) p.sigBuff = sigOf(p).dodgeBuff;
   G.slow = 75; G.dodges++; gainMeter(p, 15); p.inv = Math.max(p.inv, 24);
+  if(p.hp > 0 && G.frame - (p.dodgeHealT||-999) > 60){ p.dodgeHealT = G.frame; const v = dodgeHeal(p) * (G.pvp ? 0.5 : 1); p.hp = Math.min(p.maxHp, p.hp + v); }
   popText(p.x, p.y-p.z-110, 'PERFECT DODGE!', '#7fffe0', 26, 70); sfx('dodge');
   ring(p.x, p.y-p.z-40, 10, 9, 22, '#7fffe0');
   if(hasPerk('tailwind', p)){ const keep = ME; ME = p; doGale(); ME = keep; for(const k in p.cds) if(p.cds[k] > 0) p.cds[k] = Math.max(0, p.cds[k] - 90); }
 }
 function fireSmog(e){
   const sl = e.type==='shaman' ? 'sludge' : undefined;
-  G.proj.push({kind:'smog',owner:'enemy',x:e.x+e.face*34,y:e.y,z:42,vx:e.face*4.3,dmg:eDmg(e,sl ? 8 : 9),life:260,r:13,sub:sl});
-  if(e.type==='bot' && Math.random() < 0.35) for(const oy of [-26, 26]) G.proj.push({kind:'smog',owner:'enemy',x:e.x+e.face*34,y:clamp(e.y+oy, GT+6, GB),z:42,vx:e.face*3.8,dmg:eDmg(e,7),life:260,r:12});
+  G.proj.push({kind:'smog',owner:'enemy',el:elOf(e),x:e.x+e.face*34,y:e.y,z:42,vx:e.face*4.3,dmg:eDmg(e,sl ? 8 : 9),life:260,r:13,sub:sl});
+  if(e.type==='bot' && Math.random() < 0.35) for(const oy of [-26, 26]) G.proj.push({kind:'smog',owner:'enemy',el:elOf(e),x:e.x+e.face*34,y:clamp(e.y+oy, GT+6, GB),z:42,vx:e.face*3.8,dmg:eDmg(e,7),life:260,r:12});
   smogPuff(e.x+e.face*30, e.y-42, 4); emitGas(e,1);
 }
 // Boss moveset. Landfill Golem (wave 5): sweep, slam, trash rain, toxic spew (+ quake when enraged).
@@ -1890,7 +1895,7 @@ function bossMove(e, p){
     sfx('heavy'); popText(e.x, e.y-e.T.h-50, 'TOXIC SPEW!', '#b6ff3a', 22, 50); smogPuff(e.x+e.face*60, e.y-100, 10);
     for(const q of alive){
       const d = Math.sign(q.x-e.x)||e.face;
-      for(const off of (e.mega ? [-34,0,34] : [0])) G.proj.push({kind:'smog', owner:'enemy', x:e.x+d*60, y:clamp(q.y+off, GT+8, GB), z:60, vx:d*(e.enraged?5.6:4.6), dmg:eDmg(e,10), life:240, r:16});
+      for(const off of (e.mega ? [-34,0,34] : [0])) G.proj.push({kind:'smog', owner:'enemy', el:elOf(e), x:e.x+d*60, y:clamp(q.y+off, GT+8, GB), z:60, vx:d*(e.enraged?5.6:4.6), dmg:eDmg(e,10), life:240, r:16});
     }
   } else if(e.move==='quake'){
     G.shake = 20; sfx('boom'); dust(e.x, e.y, 24);
@@ -1959,7 +1964,7 @@ function monRush(e){
   if(e.t % 3 === 0) dust(e.x - e.face*30, e.y, 2);
   for(const q of G.players){
     if(q.hp <= 0 || (e.bossHit && e.bossHit.has(q)) || q.z > 50) continue;
-    if(Math.abs(q.x-e.x) < 52 && Math.abs(q.y-e.y) < 26){ (e.bossHit = e.bossHit || new Set()).add(q); hurtPlayer(q, eDmg(e, 15), e.face, true); }
+    if(Math.abs(q.x-e.x) < 52 && Math.abs(q.y-e.y) < 26){ (e.bossHit = e.bossHit || new Set()).add(q); hurtPlayer(q, eDmg(e, 15), e.face, true, elOf(e)); }
   }
   if(e.t > 30 || e.x < 40 || e.x > W-40){
     G.bhz.push({k:'oil', x:clamp(e.x, 40, W-40), y:e.y, t:0, life:420, r:58});
@@ -2161,7 +2166,7 @@ function drawHazards(top){
 }
 function bossSlam(e){
   G.shake = 16; sfx('boom'); dust(e.x, e.y, 20); emitGas(e, 2);
-  for(const d of [-1,1]) G.proj.push({kind:'wave',owner:'enemy',x:e.x+d*40,y:e.y,z:0,vx:d*6.2,dmg:eDmg(e,12),life:110,r:20});
+  for(const d of [-1,1]) G.proj.push({kind:'wave',owner:'enemy',el:elOf(e),x:e.x+d*40,y:e.y,z:0,vx:d*6.2,dmg:eDmg(e,12),life:110,r:20});
 }
 
 function updateEnemy(e){
@@ -3149,10 +3154,10 @@ function updateProj(pr){
     for(const p of G.players){
       if(p.hp<=0) continue;
       if(pr.kind==='smog' && pr.life>0 && Math.abs(pr.x-p.x)<22 && Math.abs(pr.y-p.y)<18 && Math.abs(p.z+38-pr.z)<36){
-        const r = hurtPlayer(p, pr.dmg, Math.sign(pr.vx), false); if(r==='hit') pr.life = 0;
+        const r = hurtPlayer(p, pr.dmg, Math.sign(pr.vx), false, pr.el); if(r==='hit') pr.life = 0;
       }
       if(pr.kind==='wave' && Math.abs(pr.x-p.x)<26 && Math.abs(pr.y-p.y)<42 && p.z<16 && !(pr.hitP && pr.hitP.has(p))){
-        const r = hurtPlayer(p, pr.dmg, Math.sign(pr.vx), true); if(r!=='miss') (pr.hitP = pr.hitP || new Set()).add(p);
+        const r = hurtPlayer(p, pr.dmg, Math.sign(pr.vx), true, pr.el); if(r!=='miss') (pr.hitP = pr.hitP || new Set()).add(p);
       }
     }
   } else {
@@ -3179,7 +3184,7 @@ const MENU = [
   ['SOLO', 'Roguelike run: basic attacks first, buy skills with credits'],
   ['HOST ONLINE', 'Open a room: co-op or PvP, your own rules'],
   ['JOIN ONLINE', "Type a friend's room code"],
-  ['HEROES', '22 fighters: story, passive, every skill'],
+  ['HEROES', '22 fighters: element, stats, every skill and its levels'],
   ['SETTINGS', 'Sound, screen shake, full screen'],
 ];
 /* ---------------- ROGUELIKE RUN (solo) ----------------
@@ -3194,14 +3199,21 @@ const RWORLD = [
 const RDROP = {gob:2, blob:3, blobling:1, bot:3, drone:3, brute:4, shaman:4, bomber:2, golem:40};
 const RWK = [1, 1.3, 1.6];
 const RPRICE = [90, 140, 200];
-// heroes whose own kit heals: no recovery bonus for them
+// heroes whose own kit heals: no recovery bonus for them (the others get 2% max HP a K.O.)
 const RHEAL = new Set(['ranger','mrbeast','biden','darwin','confucius','mozart','jackma','picasso','davinci']);
 const ROMAN = ['', 'I', 'II', 'III'];
 let RUN = null, RUNON = false;
+const SKLV_TXT = {};   // SKLV_TXT[skillId] = [I, II, III] (filled in by hero reworks)
+function skillLevels(cls, i){
+  const C = CLASSES[cls], sk = C.sk[i], own = SKLV_TXT[sk[0]];
+  const cd = l => fmtCd(Math.round(sk[2]*(1 - 0.12*(l-1))));
+  if(own) return own.map((t, l) => `${ROMAN[l+1]}  ${t} · CD ${cd(l+1)}`);
+  return [1, 2, 3].map(l => `${ROMAN[l]}  ${l===1 ? 'base effect' : '+' + (l-1)*30 + '% skill damage'} · CD ${cd(l)}`);
+}
 const runComp = p => !RHEAL.has(p.cls);
 const runN = () => RUN.world*5 + RUN.stage;
-const runHpK = () => Math.pow(1.195, runN()) * Math.pow(3, RUN.loop);
-const runDmgK = () => Math.pow(1.07, runN()) * Math.pow(1.6, RUN.loop);
+const runHpK = () => Math.pow(1.188, runN()) * Math.pow(3, RUN.loop);
+const runDmgK = () => Math.pow(1.0635, runN()) * Math.pow(1.6, RUN.loop);
 const runTagOf = r => (r.loop ? `L${r.loop+1} ` : '') + `${r.world+1}-${r.stage+1}`;
 const runTag = () => runTagOf(RUN);
 function runSave(){ try { localStorage.setItem('ssm_run', JSON.stringify(RUN)); } catch(err){} runMenu(); }
@@ -3216,7 +3228,7 @@ function runEnd(){
 }
 function mulberry(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function runNew(hero){
-  RUN = {v:1, hero, world:0, stage:0, loop:0, cr:0, gas:0, sk:{gale:0, root:0, vac:0, beam:0}, ult:false, perks:[], hp:1, meter:0,
+  RUN = {v:1, hero, world:0, stage:0, loop:0, cr:0, gas:0, sk:{gale:1, root:0, vac:0, beam:0}, ult:false, perks:[], hp:1, meter:0,
     seed:(Math.random()*1e9)|0, rr:0, diff:DIFF};
   runEnter();
 }
@@ -3242,7 +3254,7 @@ function runWaves(){
   if(s===2) return [mk([], 1)];   // the shop: no fight
   if(w===0 && s<2){   // fixed first two stages: 94+ credits guaranteed before the first shop
     if(s===0){
-      out.push(mk(rep('gob',4), 3, {hint:'RUN: you start with basic attacks only. Monsters drop CREDITS. Buy skills at the 1-3 shop!'}));
+      out.push(mk(rep('gob',4), 3, {hint:'RUN: you start with basic attacks and Q only. Monsters drop CREDITS. Buy skills at the 1-3 shop!'}));
       out.push(mk(rep('gob',3).concat(rep('blob',2)), 3, {hint:'Smog Blobs split in two. The little ones drop credits too.'}));
       out.push(mk(rep('gob',3).concat(['blob'], rep('drone',2)), 3, {hint:'Spray Drones fly: launch them with K or jump-attack.'}));
     } else {
@@ -3276,7 +3288,7 @@ function runLoot(e){
   RUN.cr += v; G.runCr = (G.runCr || 0) + v;
   popText(e.x, e.y - e.z - e.T.h - 64, `+${v} CR`, '#ffd84a', e.T.boss ? 26 : 15, 55);
   const p = G.players[0];   // recovery bonus: heroes without a heal of their own get 1% max HP a K.O.
-  if(p && p.hp > 0 && runComp(p)) p.hp = Math.min(p.maxHp, p.hp + p.maxHp*0.01);
+  if(p && p.hp > 0 && runComp(p)) p.hp = Math.min(p.maxHp, p.hp + p.maxHp*0.02);
 }
 function runStageClear(){
   const R = RUN, p = G.players[0], boss = R.stage===4;
@@ -3406,6 +3418,11 @@ function drawShop(){
   txt(C.name, 682, 126, 16, 900, '#fff'); txt(`HP ${Math.ceil(p.hp)} / ${p.maxHp}   ·   E ${Math.floor(p.meter)}`, 682, 148, 11, 700, UI.mute);
   bar(616, 168, 288, 10, p.hp/p.maxHp, '#ff4a3a', '#ffb03a', '');
   runSkillsPanel(610, 202);
+  { const it = S.items[S.sel]; if(it && it.k==='scroll'){ const i = SLOTS.indexOf(it.slot), L = skillLevels(p.cls, i);
+      ctx.fillStyle = 'rgba(8,12,12,0.96)'; ctx.fillRect(604, 382, 312, 106);
+      txt(`${KEYLAB.solo[i]} · ${C.sk[i][1]} · LEVELS`, 614, 400, 10, 900, C.col);
+      L.forEach((t, l) => { const on = l < (RUN.sk[it.slot]|0), nx = l === (RUN.sk[it.slot]|0);
+        fitTxt(t, 614, 422 + l*22, 292, 11.5, nx ? 900 : 700, nx ? UI.gold : on ? '#fff' : UI.mute); }); } }
   hints([[['↑','↓'],'choose'], [['Enter'],'buy'], [['1-7'],'quick buy'], [['Esc'],'title (progress saved)']], 528);
 }
 function drawRunClear(){
@@ -3418,7 +3435,7 @@ function drawRunClear(){
   if(R.interest) rows.push(['Interest (Compound Interest)', `+${R.interest} CR`]);
   rows.push(['Credits now', `${RUN.cr} CR`]);
   rows.forEach((r, i) => { const y = 174 + i*32; txt(r[0], W/2 - 196, y, 14, 600, i===rows.length-1 ? '#fff' : UI.mute); txt(r[1], W/2 + 196, y, 16, 900, i===rows.length-1 ? UI.gold : '#fff', 'right'); });
-  txt(`HP ${Math.ceil(p.hp)} / ${p.maxHp}${runComp(p) ? '   ·   recovery bonus: +1% HP a K.O.' : ''}`, W/2, R.interest ? 312 : 282, 12, 700, UI.mute, 'center');
+  txt(`HP ${Math.ceil(p.hp)} / ${p.maxHp}${runComp(p) ? '   ·   recovery bonus: +2% HP a K.O.' : ''}`, W/2, R.interest ? 312 : 282, 12, 700, UI.mute, 'center');
   let y = R.interest ? 360 : 330;
   if(R.ultNew){ txt(`ULTIMATE UNLOCKED: ${classOf(p).ult}  (I)`, W/2, y, 20, 900, UI.gold, 'center'); y += 30; }
   const nx = RUN.stage===4 ? (RUN.world===2 ? 'the final choice' : `${RUN.world+2}-1 · ${RWORLD[RUN.world+1].name}`) : RUN.stage===1 ? `${RUN.world+1}-3 · ${RWORLD[RUN.world].st[2]} (shop & rest)` : RUN.stage===2 ? '' : `${RUN.world+1}-${RUN.stage+2} · ${RWORLD[RUN.world].st[RUN.stage+1]}${RUN.stage===2 ? '' : RUN.stage+1===3 ? ' (elite stage)' : RUN.stage+1===4 ? ' (BOSS)' : ''}`;
@@ -3438,6 +3455,213 @@ function drawRunFinal(){
     wrapTxt(o[2], x + 26, y + 80, w - 52, 19, 14, 600, UI.text, 5);
   });
   hints([[['1'], 'loop'], [['2'], 'end run']], 420);
+}
+/* ---------------- ELEMENTS ----------------
+   💧 Flow > 🔥 Energy > 🌿 Nature > 💨 Smog > ⚙ Steel > 💧 Flow. Hitting what you beat ×1.3, hitting what beats you ×0.7.
+   Reactions: Energy ignites oil · Energy on a Wet foe chains · Flow washes smog puddles away and soaks foes · Nature K.O.s on Smog release extra gas. */
+const ELS = ['flow','energy','nature','smog','steel'];
+const ELI = {flow:'💧', energy:'🔥', nature:'🌿', smog:'💨', steel:'⚙'};
+const ELN = {flow:'FLOW', energy:'ENERGY', nature:'NATURE', smog:'SMOG', steel:'STEEL'};
+const ELC = {flow:'#4fc3ff', energy:'#ff8a3d', nature:'#7be07f', smog:'#b9a6c9', steel:'#c9d2da'};
+const BEATS = {flow:'energy', energy:'nature', nature:'smog', smog:'steel', steel:'flow'};
+const HERO_EL = {tesla:'energy', musk:'energy', curie:'energy', einstein:'energy', leijun:'energy',
+  ranger:'nature', greta:'nature', darwin:'nature', mrbeast:'nature', confucius:'nature', newton:'nature',
+  brucelee:'flow', mozart:'flow', shakespeare:'flow', picasso:'flow', ronaldo:'flow', carney:'flow', ponyma:'flow',
+  trump:'steel', biden:'steel', davinci:'steel', jackma:'steel'};
+const MON_EL = {gob:'steel', blob:'smog', blobling:'smog', drone:'smog', shaman:'smog', bot:'energy', bomber:'energy', brute:'flow', golem:'smog'};
+const elOf = o => !o ? null : o.isP ? (o.el || HERO_EL[o.cls] || null) : (o.el || MON_EL[o.type] || null);
+const elMul = (a, d) => !a || !d ? 1 : BEATS[a]===d ? 1.3 : BEATS[d]===a ? 0.7 : 1;
+const elWeak = el => ELS.find(k => BEATS[k]===el);   // what beats this element
+// a hero's hit on a monster: matchup, reactions
+function elHit(by, e, a){
+  const ea = a.el || elOf(by), ed = elOf(e); if(!ea) return 1;
+  const m = elMul(ea, ed);
+  if(m !== 1 && G.frame - (e.elPopT||-99) > 45){ e.elPopT = G.frame; popText(e.x + 18, e.y-e.z-e.T.h-34, m > 1 ? 'WEAK ×1.3' : 'RESIST', m > 1 ? '#ffd84a' : '#9aa7b0', m > 1 ? 15 : 12, 34); }
+  if(a.sig || a.react) return m;
+  if(ea==='flow'){
+    e.wet = 240;
+    for(const h of G.bhz) if(h.k==='puddle' && h.life - h.t > 20 && Math.hypot(h.x-e.x, (h.y-e.y)*2) < 90){ h.life = h.t + 20; popText(h.x, h.y-30, 'WASHED!', '#4fc3ff', 15, 34); }
+  }
+  if(ea==='energy'){
+    const oil = G.bhz.find(h => h.k==='oil' && !(h.fire > 0) && ((e.x-h.x)/h.r)**2 + ((e.y-h.y)/(h.r*0.42))**2 < 1.4);
+    if(oil){ oil.fire = 260; oil.fireBy = by; oil.life = Math.max(oil.life, oil.t + 270); popText(oil.x, oil.y-40, 'IGNITED!', '#ff8a3d', 20, 50); sfx('boom'); G.shake = Math.max(G.shake, 6); }
+    if(e.wet > 0 && G.frame - (e.chainT||-99) > 30){
+      e.chainT = G.frame; e.wet = 0; let n = 0;
+      popText(e.x, e.y-e.z-e.T.h-50, 'CONDUCT!', '#9ff0ff', 18, 40);
+      for(const o of G.enemies){ if(n >= 3) break; if(o===e || o.dead || Math.abs(o.x-e.x) > 220 || Math.abs(o.y-e.y) > 100) continue;
+        n++; zap(e.x, e.y-e.z-40, o.x, o.y-o.z-40, '#9ff0ff'); hitEnemy(o, {dmg:Math.max(4, a.dmg*0.6), kb:1, stun:24, hs:1, shake:2, noMeter:true, react:true, by}, Math.sign(o.x-e.x)||1); }
+    }
+  }
+  return m;
+}
+function elKill(by, e){
+  if(!by || !by.isP || elOf(by)!=='nature' || elOf(e)!=='smog') return;
+  emitGas(e, 3); if(G.run){ RUN.cr += 2; popText(e.x, e.y-e.z-e.T.h-84, '+2 CR · PURIFIED', '#7be07f', 13, 44); }
+}
+// burning oil: hurts monsters and fighters standing in it
+function elHazTick(){
+  for(const h of G.bhz){
+    if(!(h.fire > 0)) continue;
+    h.fire--;
+    const inH = o => ((o.x-h.x)/h.r)**2 + ((o.y-h.y)/(h.r*0.42))**2 < 1;
+    if(G.frame % 3 === 0) G.parts.push({type:'spark', x:h.x + rand(-h.r, h.r)*0.8, y:h.y + rand(-8, 8), vx:rand(-0.4, 0.4), vy:-rand(1.5, 3), life:24, max:24, color:pick(['#ff8a3d','#ffd84a','#ff5a2a']), w:4});
+    if(h.fire % 20 === 0){
+      for(const o of G.enemies) if(!o.dead && !o.T.fly && inH(o)) hitEnemy(o, {dmg:5, kb:0, stun:6, hs:0, shake:0, noMeter:true, react:true, el:'energy', by:h.fireBy || null}, 1);
+      for(const q of G.players) if(q.hp > 0 && q.z < 20 && inH(q)) hurtPlayer(q, 4, Math.sign(q.x-h.x)||1, false, 'energy');
+    }
+    if(h.fire === 0) h.life = Math.min(h.life, h.t + 10);
+  }
+  for(const e of G.enemies) if(e.wet > 0){ e.wet--; if(G.frame % 9 === e.id % 9) G.parts.push({type:'spark', x:e.x + rand(-12, 12), y:e.y-e.z-rand(20, e.T.h), vx:0, vy:1.6, life:16, max:16, color:'#4fc3ff', w:3}); }
+}
+function elBadge(el, x, y, s){
+  if(!el) return;
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(x, y, s*0.72, 0, 7); ctx.fill();
+  ctx.strokeStyle = ELC[el]; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, s*0.72, 0, 7); ctx.stroke();
+  ctx.font = `${s}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(ELI[el], x, y + s*0.36);
+}
+
+/* ---------------- HERO DEX (ZZZ-style) ----------------
+   left: full art · middle: tabs (Overview / Skills / Passive / Growth) · right: a scrolling column of hero cards */
+const DEX_TABS = ['OVERVIEW', 'SKILLS', 'PASSIVE', 'GROWTH'];
+const SKTYPE = {gale:'CONTROL', root:'CONTROL', vac:'CONTROL', beam:'DAMAGE', slam:'DAMAGE', guard:'SHIELD', charge:'MOVE', crush:'DAMAGE', bloom:'HEAL', garden:'HEAL · ZONE',
+  pollen:'SHIELD', regrow:'HEAL · REVIVE', sunbeam:'DAMAGE', turbine:'DAMAGE', orb:'DAMAGE', photon:'DAMAGE', cyclone:'CONTROL', cage:'CONTROL', sink:'CONTROL', freeze:'CONTROL',
+  blink:'MOVE', kunai:'DAMAGE', smoke:'CONTROL', clone:'DAMAGE', turret:'SUMMON', shock:'DAMAGE', drone:'SHIELD', emp:'CONTROL'};
+const HERO_JUMPS = {};   // extra jumps from passives (filled in by reworks); everyone else double-jumps
+const DEX = {i:0, tab:0, sk:0, y:0, t:0, last:-1};
+function openDex(){ G.state = 'dex'; DEX.i = Math.max(0, CLASS_ORDER.indexOf(SOLO_CLS)); DEX.y = DEX.i; DEX.last = -1; }
+function dexStep(M){
+  const n = CLASS_ORDER.length;
+  if(M.pause || M.back){ G.state = 'title'; sfx('swing'); return; }
+  if(M.mup){ DEX.i = (DEX.i + n - 1) % n; sfx('swing'); }
+  if(M.mdown){ DEX.i = (DEX.i + 1) % n; sfx('swing'); }
+  if(M.q1){ DEX.tab = (DEX.tab + 3) % 4; sfx('swing'); }
+  if(M.q2){ DEX.tab = (DEX.tab + 1) % 4; sfx('swing'); }
+  if(M.mleft){ if(DEX.tab===1) DEX.sk = (DEX.sk + 4) % 5; else DEX.tab = (DEX.tab + 3) % 4; sfx('swing'); }
+  if(M.mright){ if(DEX.tab===1) DEX.sk = (DEX.sk + 1) % 5; else DEX.tab = (DEX.tab + 1) % 4; sfx('swing'); }
+  for(let i=1;i<=5;i++) if(M['pick'+i]){ DEX.tab = 1; DEX.sk = i-1; sfx('swing'); }
+  if(M.start){ SEL.i = DEX.i; openSelect('solo'); return; }
+  updateParts();
+}
+cv.addEventListener('wheel', ev => { if(G && G.state==='dex'){ menuPress(ev.deltaY > 0 ? 'mdown' : 'mup'); ev.preventDefault(); } }, {passive:false});
+function pill(s, x, y, col, fill){
+  ctx.font = `900 10px ${UIF}`; const w = ctx.measureText(s).width + 16;
+  ctx.fillStyle = fill || hexA(col, 0.18); ctx.beginPath(); ctx.roundRect(x, y, w, 18, 3); ctx.fill();
+  txt(s, x + w/2, y + 13, 10, 900, col, 'center'); return w;
+}
+function drawDex(){
+  const id = CLASS_ORDER[DEX.i] || 'ranger', C = CLASSES[id], el = HERO_EL[id];
+  if(DEX.last !== DEX.i){ DEX.last = DEX.i; DEX.t = G.frame; }
+  const k = clamp((G.frame - DEX.t)/14, 0, 1), e = 1 - (1-k)**3;
+  DEX.y = lerp(DEX.y, DEX.i, 0.22);
+  ctx.fillStyle = '#0d1014'; ctx.fillRect(0, 0, W, H);
+  { const g = ctx.createRadialGradient(190, 320, 20, 190, 320, 420); g.addColorStop(0, hexA(C.col, 0.36)); g.addColorStop(1, hexA(C.col, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  ctx.fillStyle = hexA(C.col, 0.1); ctx.beginPath(); ctx.moveTo(280, 0); ctx.lineTo(360, 0); ctx.lineTo(200, H); ctx.lineTo(120, H); ctx.fill();
+  ctx.save(); ctx.globalAlpha = 0.07; ctx.font = `900 120px ${UIF}`; ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText(shortName(id), 8 - (1-e)*60, 150); ctx.restore();
+  drawArt(id, 200 - (1-e)*44, 548, 530, e);
+  { const g = ctx.createLinearGradient(0, H-120, 0, H); g.addColorStop(0, 'rgba(13,16,20,0)'); g.addColorStop(1, 'rgba(13,16,20,0.95)'); ctx.fillStyle = g; ctx.fillRect(0, H-120, 390, 120); }
+  elBadge(el, 34, H-56, 20);
+  fitTxt(C.name, 58, H-48, 320, 26, 900, '#fff');
+  txt(C.title + ' · ' + C.role, 58, H-26, 12, 700, C.col);
+  { const g = ctx.createLinearGradient(360, 0, 396, 0); g.addColorStop(0, 'rgba(13,16,20,0)'); g.addColorStop(1, 'rgba(13,16,20,0.95)'); ctx.fillStyle = g; ctx.fillRect(360, 0, 36, H); }
+  ctx.fillStyle = 'rgba(13,16,20,0.95)'; ctx.fillRect(396, 0, W-396, H);
+  backBtn();
+  // tabs
+  const mx = 410, mw = 430;
+  txt('HEROES', mx, 34, 13, 900, UI.mute); txt(`${DEX.i+1} / ${CLASS_ORDER.length}`, mx + mw, 34, 12, 800, UI.mute, 'right');
+  DEX_TABS.forEach((t, i) => {
+    const x = mx + i*(mw/4), on = i===DEX.tab, o = hot(x, 48, mw/4 - 4, 30, () => { DEX.tab = i; sfx('swing'); });
+    ctx.fillStyle = on ? hexA(C.col, 0.22) : o ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.03)'; ctx.fillRect(x, 48, mw/4 - 4, 30);
+    if(on){ ctx.fillStyle = C.col; ctx.fillRect(x, 76, mw/4 - 4, 2); }
+    txt(t, x + (mw/4 - 4)/2, 68, 11, 900, on ? '#fff' : UI.mute, 'center');
+  });
+  const y0 = 100;
+  if(DEX.tab===0) dexOverview(C, id, el, mx, y0, mw);
+  else if(DEX.tab===1) dexSkills(C, id, el, mx, y0, mw);
+  else if(DEX.tab===2) dexPassive(C, id, mx, y0, mw);
+  else dexGrowth(C, id, mx, y0, mw);
+  // roster column
+  const cx = 860, cs = 70, gap = 10, cyM = H/2 - cs/2;
+  ctx.save(); ctx.beginPath(); ctx.rect(cx - 6, 0, W - cx + 6, H); ctx.clip();
+  CLASS_ORDER.forEach((cid, j) => {
+    let d = j - DEX.y; const n = CLASS_ORDER.length; if(d > n/2) d -= n; if(d < -n/2) d += n;
+    const y = cyM + d*(cs + gap); if(y < -cs || y > H) return;
+    const sel = j===DEX.i, s = sel ? cs + 10 : cs, x = cx + (sel ? 0 : 10), D = CLASSES[cid];
+    const o = hot(x, y, s, s, () => { DEX.i = j; sfx('swing'); }, {title:D.name, col:D.col, sub:D.title + ' · ' + ELN[HERO_EL[cid]], body:D.role});
+    ctx.globalAlpha = sel ? 1 : o ? 0.95 : 0.55;
+    drawHead(cid, x, y, s);
+    ctx.strokeStyle = sel ? D.col : 'rgba(255,255,255,0.15)'; ctx.lineWidth = sel ? 3 : 1; ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+    ctx.globalAlpha = 1;
+    elBadge(HERO_EL[cid], x + s - 10, y + 11, 11);
+  });
+  ctx.restore();
+  txt('▲', cx + 45, 18, 12, 900, UI.mute, 'center'); txt('▼', cx + 45, H-8, 12, 900, UI.mute, 'center');
+  txt('↑↓ / wheel heroes · Q E tabs · ←→ / 1-5 skills · Enter play · Esc back', mx + mw/2, H-10, 9.5, 700, 'rgba(255,255,255,0.34)', 'center');
+}
+function dexOverview(C, id, el, x, y, w){
+  fitTxt(C.name, x, y + 26, w - 90, 28, 900, '#fff');
+  let px = x; px += pill(C.role, px, y + 38, C.col) + 6; px += pill(ELI[el] + ' ' + ELN[el], px, y + 38, ELC[el]) + 6;
+  for(let j=0;j<3;j++){ ctx.fillStyle = j < C.stars ? C.col : 'rgba(255,255,255,0.15)'; ctx.fillRect(px + 4 + j*10, y + 44, 7, 7); }
+  wrapTxt(C.bio, x, y + 78, w, 15, 11.5, 500, 'rgba(225,234,229,0.85)', 5);
+  const st = [['HP', C.hp, C.hp/165, '#ff7a5a'], ['ATTACK', Math.round(C.dmg*100), C.dmg/1.2, '#ffd84a'], ['DEFENSE', Math.round(100/C.armor), (1/C.armor)/1.25, '#8ff5ff'],
+    ['JUMPS', HERO_JUMPS[id] || 2, (HERO_JUMPS[id] || 2)/3, '#c8a0ff']];
+  st.forEach((s, i) => { const yy = y + 168 + i*30; txt(s[0], x, yy + 12, 11, 900, UI.mute); txt(String(s[1]), x + 120, yy + 12, 14, 900, '#fff', 'right');
+    ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fillRect(x + 134, yy + 4, w - 134, 8); ctx.fillStyle = s[3]; ctx.fillRect(x + 134, yy + 4, (w - 134)*clamp(s[2], 0, 1), 8); });
+  const yy = y + 296;
+  panel(x, yy, w, 96);
+  txt('ELEMENT', x + 14, yy + 22, 10, 900, UI.mute);
+  txt(`${ELI[el]} ${ELN[el]}`, x + 14, yy + 46, 18, 900, ELC[el]);
+  txt(`Strong vs ${ELI[BEATS[el]]} ${ELN[BEATS[el]]} (×1.3)`, x + 170, yy + 38, 12, 800, '#ffd84a');
+  txt(`Weak vs ${ELI[elWeak(el)]} ${ELN[elWeak(el)]} (×0.7)`, x + 170, yy + 58, 12, 800, '#ff8a6a');
+  txt(RHEAL.has(id) ? 'Has its own healing · no run recovery bonus' : 'No healing of its own · run recovery bonus: +2% HP a K.O.', x + 14, yy + 82, 11, 700, UI.mute);
+}
+function dexSkills(C, id, el, x, y, w){
+  const keys = KEYLAB.solo, list = C.sk.map((s, i) => ({key:keys[i], nm:s[1], cd:s[2], cost:s[3], desc:s[4] || '', type:SKTYPE[s[0]] || 'SKILL', i}))
+    .concat([{key:keys[6], nm:C.ult, ult:true, desc:C.ud || '', type:'ULTIMATE'}]);
+  const tw = (w - 4*8)/5;
+  list.forEach((s, i) => {
+    const xx = x + i*(tw + 8), on = i===DEX.sk, o = hot(xx, y, tw, 64, () => { DEX.sk = i; sfx('swing'); });
+    ctx.fillStyle = on ? hexA(s.ult ? '#ffd84a' : C.col, 0.25) : o ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.04)'; ctx.beginPath(); ctx.roundRect(xx, y, tw, 64, 8); ctx.fill();
+    if(on){ ctx.strokeStyle = s.ult ? UI.gold : C.col; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(xx + 1, y + 1, tw - 2, 62, 8); ctx.stroke(); }
+    txt(s.key, xx + tw/2, y + 30, 22, 900, s.ult ? UI.gold : on ? '#fff' : C.col, 'center');
+    fitTxt(s.nm, xx + tw/2, y + 52, tw - 10, 10, 800, on ? '#fff' : UI.mute, 'center');
+  });
+  const s = list[DEX.sk] || list[0], yy = y + 82;
+  fitTxt(s.nm, x, yy + 22, w - 120, 22, 900, '#fff');
+  txt(s.ult ? 'ULTIMATE · I' : `SKILL · ${s.key}`, x + w, yy + 20, 11, 900, s.ult ? UI.gold : C.col, 'right');
+  let px = x; px += pill(s.type, px, yy + 32, s.ult ? UI.gold : C.col) + 6; px += pill(ELI[el] + ' ' + ELN[el], px, yy + 32, ELC[el]) + 6;
+  if(!s.ult) pill(s.cost ? `${s.cost} ENERGY` : `COOLDOWN ${fmtCd(s.cd)}`, px, yy + 32, UI.mute, 'rgba(255,255,255,0.06)');
+  else pill(`${sigUnit({cls:id})} ENERGY A BAR`, px, yy + 32, UI.gold);
+  const n = wrapTxt(s.desc, x, yy + 74, w, 16, 12.5, 600, UI.text, 4);
+  const ly = yy + 84 + n*16;
+  txt(s.ult ? 'MORE BARS, MORE POWER' : 'LEVELS (BOUGHT IN THE RUN MARKET)', x, ly, 10, 900, UI.mute);
+  const rows = s.ult ? [2,3,4,5].map(t => `×${t} ${TIER_FX[t]}: ${TIER_TXT[t]}`) : skillLevels(id, s.i);
+  rows.forEach((r, i) => { const ry = ly + 10 + i*30;
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.04 + i*0.02) + ')'; ctx.fillRect(x, ry, w, 26); ctx.fillStyle = s.ult ? UI.gold : C.col; ctx.fillRect(x, ry, 2 + i, 26);
+    fitTxt(r, x + 12, ry + 18, w - 20, 12, 700, '#fff'); });
+}
+function dexPassive(C, id, x, y, w){
+  txt('PASSIVE', x, y + 16, 10, 900, UI.gold);
+  fitTxt(C.passive[0], x, y + 46, w, 24, 900, '#fff4c0');
+  const n = wrapTxt(C.passive[1], x, y + 76, w, 17, 13, 600, UI.text, 8);
+  let yy = y + 92 + n*17;
+  txt('MOVEMENT', x, yy, 10, 900, UI.mute);
+  txt(`${HERO_JUMPS[id] || 2} jumps · dash · grab (U) · taunt (T)`, x, yy + 22, 13, 800, '#fff');
+  yy += 52;
+  const inn = (C.perks || []).map(q => (PERKS.find(o => o.id===q) || {}).name).filter(Boolean);
+  if(inn.length){ txt('BUILT-IN UPGRADES', x, yy, 10, 900, UI.mute); wrapTxt(inn.join(' · '), x, yy + 22, w, 16, 12.5, 700, '#ffe9a8', 3); yy += 56; }
+  const tips = (C.tips || []).slice(0, 2);
+  if(tips.length){ txt('HOW TO PLAY', x, yy, 10, 900, UI.mute); let ty = yy + 22; for(const t of tips){ const m = wrapTxt('• ' + t, x, ty, w, 15, 12, 600, 'rgba(232,245,236,0.8)', 3); ty += m*15 + 6; } }
+}
+function dexGrowth(C, id, x, y, w){
+  txt('IN A ROGUELIKE RUN', x, y + 16, 10, 900, UI.mute);
+  wrapTxt('Start with basic attacks and Q. Buy the other skill scrolls at each x-3 market (I 90 · II 140 · III 200 credits in world 1, +25% per world). The ultimate unlocks after the 1-5 boss.', x, y + 38, w, 16, 12, 600, UI.text, 4);
+  const keys = KEYLAB.solo;
+  C.sk.forEach((s, i) => {
+    const yy = y + 118 + i*84, L = skillLevels(id, i);
+    ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(x, yy, w, 76); ctx.fillStyle = C.col; ctx.fillRect(x, yy, 2, 76);
+    txt(keys[i], x + 12, yy + 20, 14, 900, C.col); fitTxt(s[1], x + 36, yy + 20, w - 50, 13, 900, '#fff');
+    L.forEach((t, l) => fitTxt(t, x + 36, yy + 38 + l*15, w - 50, 11, 700, l ? 'rgba(232,245,236,0.8)' : UI.mute));
+  });
 }
 function gatherInputs(){
   for(const p of G.players){
@@ -3469,7 +3693,7 @@ function menuStep(M){
   if(c<0) return;
   G.menuSel = c; sfx('pickup');
   if(c===0) openSelect('solo');
-  else if(c===3) openSelect('heroes');
+  else if(c===3) openDex();
   else if(c===4){ G.state = 'settings'; G.setI = 0; }
   else if(!ROOM){ NET.status = ROOM_TRIED ? (window.claude ? 'Online play is not available in this view. Open the share link while signed in to Claude.' : 'Online play could not reach the internet. Check your connection and reload.') : 'Connecting to the room server… try again in a few seconds.'; }
   else if(c===1) netHost();
@@ -3539,6 +3763,7 @@ function simStep(M){
   if(G.state==='title'){ G.frame++; menuStep(M); updateParts(); return; }
   if(G.state==='heroes'){ G.frame++; heroesStep(M); return; }
   if(G.state==='select'){ G.frame++; selectStep(M); return; }
+  if(G.state==='dex'){ G.frame++; dexStep(M); return; }
   if(G.state==='settings'){ G.frame++; settingsStep(M); return; }
   if(G.state==='joincode'){
     G.frame++;
@@ -3616,6 +3841,7 @@ function simStep(M){
   updateRoots();
   updateZones();
   updateHazards();
+  elHazTick();
   updateMols();
 
   for(let i=0;i<G.enemies.length;i++) for(let j=i+1;j<G.enemies.length;j++){
@@ -4915,6 +5141,7 @@ function drawEnemy(e){
   if(!e.T.boss && !e.dead){
     const by = e.y-e.z-e.T.h-10;
     if(e.hp<e.maxHp){ ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(e.x-20, by, 40, 5); ctx.fillStyle='#ff5a4a'; ctx.fillRect(e.x-20, by, 40*Math.max(0,e.hp/e.maxHp), 5); }
+    if(e.hp<e.maxHp || e.elite || G.frame - (e.elPopT||-99) < 90) elBadge(elOf(e), e.x-30, by+2, 9);
     if(e.shield>0){ ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(e.x-20, by-7, 40, 4); ctx.fillStyle='#d0d0d0'; ctx.fillRect(e.x-20, by-7, 40*e.shield/e.T.shield, 4); }
   }
 }
@@ -5186,7 +5413,7 @@ function drawHUD(){
   const c = G.captured;
   if(!multi){
     const p = G.players[0];
-    ctx.font='900 14px '+UIF+''; ctx.textAlign='left'; ctx.fillStyle='#fff'; ctx.fillText('ECO RANGER', 20, 26);
+    elBadge(elOf(p), 30, 21, 11); ctx.font='900 14px '+UIF+''; ctx.textAlign='left'; ctx.fillStyle='#fff'; ctx.fillText(classOf(p).name, 46, 26);
     bar(20, 33, 230, 16, p.hp/p.maxHp, '#ff4a3a', '#ffb03a', `HP ${Math.ceil(p.hp)}`);
     const tier = Math.min(5, Math.floor(p.meter/ultCost(1, p))), ul = (KEYLAB[p.keys]||KEYLAB.solo)[6], m = Math.floor(p.meter);
     meterBar(p, 20, 56, 230, 11);
@@ -5225,6 +5452,7 @@ function drawHUD(){
     const by = multi ? 112 : 80;
     ctx.textAlign='center'; ctx.font='900 13px '+UIF+''; ctx.fillStyle='#ffcf9a'; ctx.fillText(b.mini ? (MINI_NAME[b.type]||'MINI-BOSS').toUpperCase() + ' · MINI-BOSS' : waveName(G.wave).includes('Mega') ? 'MEGA GOLEM' : 'LANDFILL GOLEM', W/2, by);
     bar(W/2-200, by+6, 400, 12, Math.max(0,b.hp/b.maxHp), '#8b2c1d', '#ff7a3a', '');
+    elBadge(elOf(b), W/2-214, by+12, 11);
     if(poiseMax(b) && b.stagger<=0 && !b.dead) bar(W/2-200, by+23, 400, 4, clamp(b.poise/poiseMax(b), 0, 1), '#888', '#ddd', '');
   }
   drawBanner();
@@ -5773,6 +6001,7 @@ function drawOverlay(){
   else if(G.state==='title') drawTitle();
   else if(G.state==='heroes') drawHeroes();
   else if(G.state==='select') drawSelect(G.selMode);
+  else if(G.state==='dex') drawDex();
   else if(G.state==='settings') drawSettings();
   else if(G.state==='lobby'){ if(LOBBY.sub==='pick') drawSelect('lobby'); else drawLobbyRoom(); }
   else if(G.state==='classpick') drawClassPick();
@@ -6054,7 +6283,7 @@ function render(){
   drawWarnings();
   drawHazards(false);
   drawTruckWarn();
-  const inGame = !['title','lobby','joincode','guestwait','classpick','heroes','settings','splash'].includes(G.state);
+  const inGame = !['title','lobby','joincode','guestwait','classpick','heroes','settings','splash','dex'].includes(G.state);
   const ents = [];
   for(const e of G.enemies){ shadow(e.x,e.y,e.z,e.T.w*(e.mini?1.5:1)); ents.push({y:e.y, d:()=>drawEnemy(e)}); }
   if(inGame) for(const p of G.players){
@@ -6187,9 +6416,8 @@ function drawTip(){
   if(!TIP || MOUSE.x<0) return;
   const T = TIP, w = 250;
   ctx.font = '600 12px '+UIF+'';
-  const words = (T.body||'').split(' '), lines = []; let ln = '';
-  for(const wd of words){ const t = ln ? ln+' '+wd : wd; if(ctx.measureText(t).width > w-24 && ln){ lines.push(ln); ln = wd; } else ln = t; }
-  if(ln) lines.push(ln);
+  const lines = [];
+  for(const para of (T.body||'').split('\n')){ let ln = ''; for(const wd of para.split(' ')){ const t = ln ? ln+' '+wd : wd; if(ctx.measureText(t).width > w-24 && ln){ lines.push(ln); ln = wd; } else ln = t; } if(ln) lines.push(ln); }
   const h = 30 + (T.sub ? 17 : 0) + lines.length*16 + 8;
   let x = MOUSE.x + 16, y = MOUSE.y + 18;
   if(x + w > W-6) x = MOUSE.x - w - 12; if(y + h > H-6) y = MOUSE.y - h - 10;

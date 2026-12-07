@@ -8,12 +8,12 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
 - **Menu:** Solo (roguelike run), Host Online, Join Online, Heroes and Settings. One player per computer.
 - **Solo is a roguelike run** (autosaved: refresh or leave and pick **Continue** on the solo screen):
   - **Stages 1-1 to 3-5** across Litter Street, Rush Hour and Smokestack Row. x-1 and x-2 are fights, x-3 is a market, x-4 is an elite stage, x-5 is a boss.
-  - **Start with basic attacks only.** Q/E/R/F are locked until you buy their skill scroll at the market, and the ultimate unlocks after beating the 1-5 boss.
+  - **Start with basic attacks and Q.** Q is unlocked from the start; E/R/F are locked until you buy their skill scroll at the market, and the ultimate unlocks after beating the 1-5 boss.
   - **Credits** drop from every monster (bosses 40, mini-bosses 15, elites +3), 10 gas = 1 credit, plus a stage bonus. 1-1 and 1-2 always pay enough for the first scroll.
   - **The market** sells your hero's skill scrolls (I 90, II 140, III 200: each level adds damage and cuts cooldown), a health pack, an energy cell and rerolls, plus a free choice: rest (30% HP) or a blessing.
   - **Blessings** come from the market and after each boss, and last the whole run.
-  - **Monsters get tougher every stage** (about 12× HP and 2.6× damage by 3-5). After 3-5 you can loop back to 1-1: every loop multiplies their HP ×3 and damage ×1.6 again.
-  - **No wave-clear healing.** Heroes without a heal of their own recover 1% HP per K.O. and slowly regenerate out of combat up to half HP.
+  - **Monsters get tougher every stage** (about 11× HP and 2.4× damage by 3-5). After 3-5 you can loop back to 1-1: every loop multiplies their HP ×3 and damage ×1.6 again.
+  - **No wave-clear healing.** Heroes without a heal of their own recover 2% HP per K.O. and slowly regenerate out of combat up to half HP.
   - **Money heroes:** Jack Ma gets 10% off and an extra scroll at every market (his skills hit 10% softer); Mark Carney earns 8% interest on saved credits after every stage (up to 20).
   - Dying ends the run; your best result is shown on the solo screen.
 - **Online rooms:** 4-letter room codes. The room opens on its rules: the host picks the mode (co-op, PvP free-for-all, PvP 2v2) and the settings first, then everyone picks fighters on their own screen. Your own fighter gets a ring and an arrow.
@@ -53,6 +53,9 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
 - **Five energy bars (500):** one bar fires an ultimate (Bruce Lee needs only 50, Lei Jun 80). More bars add effects, not just damage: ×2 Surge (all cooldowns reset), ×3 Domain (a field that hurts and slows foes and heals allies), ×4 Overdrive (8 s of +25% damage and speed, attacks fire energy slashes), ×5 Awakening (12 s of −30% damage taken and double-speed cooldowns). In co-op, 2+ bars start a QTE combo; in PvP the ultimate spends every full bar at once. In PvP lineups the next fighter inherits all the energy of the one who was K.O.'d.
 - **Monsters (sprites drawn by Codex), each with its own trick:** Litter Goblins throw cans (they stay on the street, so you can throw them back). Smog Blobs leave slowing smog puddles and split into two Smoglets. Exhaust Bots fire triple shots and vent hot exhaust when you get close. Spray Drones hover over you and drop gas bombs. Oil Brutes block frontal hits, charge down the lane and leave oil slicks. New: Sludge Shamans heal and ward other monsters (hit them mid-spell to stop it), and Fume Bombers run at you and explode, hurting monsters too, so knock them into the crowd. Every special move is telegraphed on the ground.
 - **Traffic:** trucks only do 30% damage to monsters and never hurt bosses. From wave 2 there are also convoys that fill the whole street (jump over them) and falling trucks that track a player and lock on half a second before they land.
+- **Elements:** every fighter and monster has one: 💧 Flow beats 🔥 Energy beats 🌿 Nature beats 💨 Smog beats ⚙ Steel beats 💧 Flow. Hitting what you beat deals ×1.3, hitting what beats you ×0.7 (monsters too). Reactions: Energy ignites oil puddles (they burn monsters and you), Flow soaks foes and washes smog puddles away, Energy on a soaked foe chains lightning to 3 more, and Nature K.O.s on Smog monsters release extra gas (and credits in a run).
+- **Heroes screen:** full art on the left, a scrolling column of hero cards on the right, and four tabs in the middle: Overview (stats, element matchups), Skills (each skill with type, cooldown and its I / II / III levels), Passive and Growth.
+- **Perfect dodge** heals 7 to 12 HP depending on the fighter (once a second).
 - **Upgrades:** after each co-op wave, every player picks their own upgrade from 22 eco upgrades. Weak ones were reworked (Thorns reflects damage, Air Filters fire a clean-air blast every 20 gas, EV Fleet trucks never hit you, Compost and Photosynthesis feed energy and cooldowns). Healing is a little lower overall, and a little lower again when clearing waves solo.
 - **Sound:** everything is synthesized live with the Web Audio API.
 
