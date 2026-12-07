@@ -13,7 +13,7 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
 - **Taunt:**
   - Co-op: monsters focus you for 5 s (75% of nearby monsters switch to you) and attack you 30% more often.
   - PvP: a 1.7 s bait. If nobody hits you, you get +12 energy. If you get hit, the taunt ends and the hit does ×1.5 damage.
-- **22 fighters.** Each has a detailed story, four skills, an ultimate, a basic attack that fits who they are, and a signature passive tied to their life story. Key art, in-game sprites and VFX textures were drawn with Codex. The sprites are animated like puppets (legs swing from the hip, the torso bobs and breathes, and there are lunge, dash, hurt and knock-down poses). Every skill takes on its hero's own look: Mozart casts music notes, Newton apples, Carney maple leaves, Picasso paint, and each skill shouts its own name. All skill cooldowns are 30% longer than in earlier versions. Ultimates open with an anime-style cut-in.
+- **22 fighters.** Each has a detailed story, four skills, an ultimate, a basic attack that fits who they are, and a signature passive tied to their life story. Key art, in-game sprites and VFX textures were drawn with Codex. The sprites are animated like puppets (legs swing from the hip, the torso bobs and breathes, and there are lunge, dash, hurt and knock-down poses). Every skill takes on its hero's own look with painted elements drawn by Codex: Mozart casts golden music notes, Newton apples, Carney maple leaves, Picasso paint, and each skill shouts its own name. The Heroes screen shows the full key art in HD, every hero's element on its skill emblems, the passive, and the ultimate. All skill cooldowns are 30% longer than in earlier versions. Ultimates open with an anime-style cut-in.
 
   | Fighter | Basic attack | Signature passive (from their story) |
   |---|---|---|
@@ -42,6 +42,7 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
 
 - **Heroes screen** (and the fighter select screen): key art on the left, story, stats, passive, skills and ultimate in the middle, and the roster on the right. Hover any skill for details.
 - **Five energy bars (500):** one bar fires an ultimate (Bruce Lee needs only 50, Lei Jun 80). More bars add effects, not just damage: ×2 Surge (all cooldowns reset), ×3 Domain (a field that hurts and slows foes and heals allies), ×4 Overdrive (8 s of +25% damage and speed, attacks fire energy slashes), ×5 Awakening (12 s of −30% damage taken and double-speed cooldowns). In co-op, 2+ bars start a QTE combo; in PvP the ultimate spends every full bar at once. In PvP lineups the next fighter inherits all the energy of the one who was K.O.'d.
+- **Monsters (sprites drawn by Codex), each with its own trick:** Litter Goblins throw cans (they stay on the street, so you can throw them back). Smog Blobs leave slowing smog puddles and split into two Smoglets. Exhaust Bots fire triple shots and vent hot exhaust when you get close. Spray Drones hover over you and drop gas bombs. Oil Brutes block frontal hits, charge down the lane and leave oil slicks. New: Sludge Shamans heal and ward other monsters (hit them mid-spell to stop it), and Fume Bombers run at you and explode, hurting monsters too, so knock them into the crowd. Every special move is telegraphed on the ground.
 - **Traffic:** trucks only do 30% damage to monsters. From wave 2 there are also convoys that fill the whole street (jump over them) and falling trucks that track a player and lock on half a second before they land.
 - **Upgrades:** after each co-op wave, every player picks their own upgrade from 22 eco upgrades.
 - **Sound:** everything is synthesized live with the Web Audio API.
@@ -49,6 +50,8 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
 ## Files
 - `index.html`: the whole game, a single file drawn on canvas with no dependencies.
 - `art/`: fighter key art (webp). If an image is missing, the game falls back to the canvas model.
+- `ico/`: painted skill elements and monster projectiles (webp, transparent).
+- `mon/`: monster sprites (webp, transparent).
 - `spr/`: in-game fighter sprites (webp, transparent). If a sprite is missing, the game draws the canvas model instead.
 - `fx/`: VFX textures (slash, impact, ring, bolt, flare, pillar, vortex …), tinted and blended in the game.
 - `relay/`: the Cloudflare Worker + Durable Object relay used for online rooms. Clients back off when it is unreachable (1 s up to 30 s, giving up after 10 tries). Deploy it with `npx wrangler deploy` and point `RELAY_URL` in `index.html` at it.

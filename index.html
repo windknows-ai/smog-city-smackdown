@@ -324,7 +324,7 @@ const CAST_DUR = {gale:22, root:24, vac:30, beam:48, taunt:56, slam:28, guard:18
 const MAXM = 500;          // green energy: 100 = ultimate, 200–500 = QTE combo ultimates
 const SLOTS = ['gale','root','vac','beam'];   // the four skill keys
 // The playable roster: every fighter combines skills from the 7 archetype kits below, with a passive and their own ultimate.
-const ROSTER = [{"id":"ranger","name":"ECO RANGER","title":"Guardian of the Parks","field":"City park ranger · Smog City","arch":"ranger","role":"ALL-ROUNDER","col":"#8dffb0","hp":100,"dmg":1,"armor":1,"sk":[["gale","Gale","A gust that shoves everything away"],["root","Roots","Roots burst forward and pin foes"],["vac","Vacuum","Pulls monsters and gas to you"],["beam","Lance","A lance of sunlight through the line"]],"ult":"SOLAR FLARE","ud":"Sun beams strike every foe on screen","passive":["Park Patrol","Regenerates health after 4 s without being hit.",[]],"bio":"The ranger has patrolled Riverside Park since the smog first rolled in. Wind, roots and sunlight answer the call, and that is usually enough. No special training, no famous name, just a staff and the stubborn belief that the city can breathe again. Every other fighter in the game came to Smog City for their own reasons; the ranger never left.","tips":["Gale and Vacuum control space: push crowds away, then pull stragglers in.","Lance costs energy but pierces the whole line."],"look":{"body":"#3a9a5a","trim":"#24603a","legs":"#2a3a2a","hair":"#7a4a2a","hairStyle":"ranger","chest":"hoodie","weapon":"leaf","shaft":"#c8a060","skin":"#f0c8a0","boot":"#3a2616","eye":"#2a5a3a","band":"#ff8a3a"}},{"id":"musk","name":"ELON MUSK","title":"The Rocket Builder","field":"Entrepreneur · Engineer · b. 1971","arch":"engineer","role":"ENGINEER","col":"#9fd8ff","hp":105,"dmg":1.05,"armor":0.95,"sk":[["turret","Orbital Drone","Parks a drone that fires at the nearest foe"],["charge","Electric Rush","Floors it forward and rams through the line"],["orb","Rocket Launch","A rocket that explodes on impact"],["emp","Neural Pulse","A pulse that stuns every foe nearby"]],"ult":"ORBITAL STRIKE","ud":"Lightning from orbit hits every foe and shields allies","passive":["First Principles","Ultimates cost 20% less energy and every dash attack hits 60% harder.",["grid","momentum"]],"bio":"Built online payments, electric cars and reusable rockets, and has opinions about all of them. In Smog City he treats every monster like an engineering problem: break it down to first principles, then launch something at it. He fights from range, sets up a drone and closes gaps with an electric rush. Do not stand between him and a launch window.","tips":["Drop the drone first, then fight near it.","Neural Pulse wipes enemy projectiles too."],"look":{"body":"#1c1f26","trim":"#101216","legs":"#2a3442","hair":"#3a2a20","hairStyle":"short","chest":"tee","weapon":"rocket","shaft":"#4a4a4a","skin":"#f0c39a","boot":"#1c1c1c","eye":"#3a5a7a","stubble":true}},{"id":"mrbeast","name":"MRBEAST","title":"The Big Giver","field":"Creator · Philanthropist · b. 1998","arch":"healer","role":"HEALER","col":"#5fb6f0","hp":105,"dmg":0.9,"armor":1,"sk":[["bloom","Team Trees","Plants a burst of trees: heals nearby allies"],["garden","Giveaway Zone","A zone that heals allies and slows foes"],["pollen","Sponsor Shield","Shields the weakest ally"],["regrow","Last to Leave","Revives and heals the whole squad"]],"ult":"MEGA GIVEAWAY","ud":"Heals and revives everyone, then shields them","passive":["Viral","Earns energy twice as fast from captured gas and everyone gains energy over time.",["credit","solar"]],"bio":"Turned a video channel into the biggest giveaway machine on the internet, then started planting trees by the million. In a fight he plays the generous support: as long as he is standing, nobody on his team stays down for long. He is not a heavy hitter, but he makes the whole squad hit harder by keeping them alive and charged.","tips":["Stay behind the frontline: Giveaway Zone also slows chasers.","Save Last to Leave for when two allies are down."],"look":{"body":"#4aa8ec","trim":"#2a7ac0","legs":"#2b2b33","hair":"#3b2716","hairStyle":"short","chest":"hoodie","weapon":"shovel","shaft":"#8b5a2b","skin":"#e8b892","boot":"#f2f2f2","eye":"#4a2f1a","beard":"short"}},{"id":"greta","name":"GRETA THUNBERG","title":"The Climate Voice","field":"Climate activist · Sweden · b. 2003","arch":"mage","role":"MAGE","col":"#ffd84a","hp":85,"dmg":1.12,"armor":1.1,"sk":[["sunbeam","Solar Truth","A beam of sunlight that burns a whole line"],["turbine","Wind Power","A piercing turbine that also sucks up gas"],["orb","Raise the Alarm","An orb that bursts on impact"],["photon","Photon Rain","Light pillars fall on six foes"]],"ult":"SOLAR STORM","ud":"A pillar of sunlight on every foe","passive":["Unshakable","Once per wave, a fatal hit leaves her at 1 HP instead.",["second"]],"bio":"Started a one-person school strike outside the Swedish parliament at fifteen and turned it into a global movement. She does not throw punches, she brings the sun: long beams, turbines and orbs that keep monsters at a distance. Fragile up close, but very hard to put down for good, and every gas cloud she clears counts.","tips":["Keep distance and line up Solar Truth through crowds.","Wind Power is your best tool for catching escaping gas."],"look":{"body":"#f2c230","trim":"#c99a12","legs":"#2f4f7f","hair":"#7a4a2a","hairStyle":"braids","chest":"raincoat","weapon":"sign","shaft":"#c8a165","skin":"#f6d2b4","boot":"#a8462e","eye":"#3a6a8a"}},{"id":"carney","name":"MARK CARNEY","title":"The Central Banker","field":"Economist · Canada · b. 1965","arch":"control","role":"CONTROLLER","col":"#8ff5ff","hp":100,"dmg":0.95,"armor":1,"sk":[["cyclone","Market Cyclone","A tornado that drags foes along"],["cage","Policy Cage","Vines trap foes and pull them together"],["sink","Carbon Price","A sinkhole that pulls foes in and eats gas"],["freeze","Rate Freeze","Freezes every foe nearby"]],"ult":"CARBON VORTEX","ud":"Pulls, stuns and roots every foe, and cleans the air","passive":["Steady Hand","Captured gas gives double energy and his skills recharge 35% faster.",["credit","turbine"]],"bio":"Ran two central banks through two crises before moving into politics, and has spent years arguing that carbon needs a price. On the street he never chases: he sets the conditions and lets the crowd come to him. Cyclones drag, cages hold, sinkholes swallow, and when everything is lined up, the freeze locks the whole market in place.","tips":["Cyclone then Policy Cage stacks foes for your team.","Rate Freeze is the best panic button in the game."],"look":{"body":"#24324a","trim":"#1a2436","legs":"#24324a","hair":"#bdbdbd","hairStyle":"side","chest":"suit","tie":"#c8202a","weapon":"maple","shaft":"#5a4636","skin":"#efc6a6","boot":"#2a1a10","eye":"#4a5a6a","glasses":true}},{"id":"leijun","name":"LEI JUN","title":"The Value Founder","field":"Entrepreneur · China · b. 1969","arch":"engineer","role":"ENGINEER","col":"#ff8a3a","hp":105,"dmg":1,"armor":0.95,"sk":[["shock","Fast Charge","Lightning that jumps between three foes"],["drone","Smart Drone","A drone shields you and nearby allies"],["turret","Ecosystem Tower","Builds a tower that shoots foes"],["emp","Launch Event","A shock wave that stuns everything near"]],"ult":"FULL ECOSYSTEM","ud":"Lightning on every foe while allies get shields","passive":["Value for Money","Skills recharge 35% faster and energy is gained 20% faster.",["turbine","solar"]],"bio":"Wrote software for years before founding a phone company that sold flagship hardware at near-cost prices, then built cars. He fights the way he launches products: fast, often, and always at a good price. His skills come back faster than anyone else's, so he can keep a tower, a shield and a chain of lightning running at the same time.","tips":["Your cooldowns are short: cast often.","Smart Drone before a push keeps the whole team alive."],"look":{"body":"#f5f5f5","trim":"#d0d0d0","legs":"#2a3442","hair":"#1b1b1b","hairStyle":"short","chest":"tee","weapon":"phone","shaft":"#5a5a5a","skin":"#efc8a0","boot":"#222","eye":"#2a1a0a"}},{"id":"ronaldo","name":"CRISTIANO RONALDO","title":"The Machine","field":"Footballer · Portugal · b. 1985","arch":"warrior","role":"WARRIOR","col":"#ff5a5a","hp":140,"dmg":1.12,"armor":0.85,"sk":[["slam","Header Slam","Leaps and slams down, launching foes"],["charge","Power Sprint","Sprints through the line"],["orb","Knuckleball","A shot that explodes on impact"],["crush","Bicycle Kick","A spinning kick that crushes the ground"]],"ult":"SIUUU QUAKE","ud":"A landing quake hits every foe and shields the squad","passive":["Peak Athlete","+25 max HP and 15% of hits are critical for double damage.",["hedge","sun"]],"bio":"Five Ballons d'Or, the most international goals in history, and a training routine that is its own legend. He plays the frontline like a striker: jump, header, sprint, finish. Tough enough to take hits for the team and sharp enough to punish any opening, he is the warrior for players who still want to score the goals.","tips":["Header Slam launches foes for your team to juggle.","Your crits come from any hit: fight close."],"look":{"body":"#d8202a","trim":"#0a7a3a","legs":"#0a5a2a","hair":"#1b1b1b","hairStyle":"short","chest":"jersey","num":"7","stripe":"#0a7a3a","weapon":"ball","shaft":"#3a3a3a","skin":"#d8a47a","boot":"#ffffff","eye":"#2a1a0a"}},{"id":"jackma","name":"JACK MA","title":"The Merchant Teacher","field":"Entrepreneur · Teacher · China · b. 1964","arch":"control","role":"CONTROLLER","col":"#ffb36b","hp":100,"dmg":0.95,"armor":1,"sk":[["vac","Customer Magnet","Pulls monsters and gas toward you"],["garden","Marketplace","A zone that heals allies and slows foes"],["pollen","Trust Shield","Shields the weakest ally"],["freeze","Flash Sale","Freezes every foe nearby"]],"ult":"DOUBLE ELEVEN","ud":"Pulls every foe together, stuns and roots them","passive":["Day After Tomorrow","Once per wave, survives a fatal hit at 1 HP. Captured gas gives double energy.",["second","credit"]],"bio":"An English teacher who was rejected from dozens of jobs, then built one of the largest online marketplaces in the world. His motto is that today is hard and tomorrow is worse, but the day after tomorrow is sunshine. He controls the street like a marketplace: pull everyone in, keep the team protected, then close the deal with a flash sale.","tips":["Customer Magnet before Flash Sale freezes a whole crowd.","You are hard to finish off: stay in the middle of the fight."],"look":{"body":"#2a2a30","trim":"#18181c","legs":"#2a2a30","hair":"#1b1b1b","hairStyle":"short","chest":"suit","tie":"#3a3a40","weapon":"abacus","shaft":"#6a4a2a","skin":"#efc8a0","boot":"#1a1a1a","eye":"#2a1a0a"}},{"id":"ponyma","name":"MA HUATENG","title":"Pony, the Connector","field":"Entrepreneur · China · b. 1971","arch":"engineer","role":"ENGINEER","col":"#3ad07a","hp":100,"dmg":1,"armor":1,"sk":[["drone","Messenger Drone","A drone shields you and nearby allies"],["shock","Group Chat","Lightning hops between three foes"],["turret","Server Tower","Builds a tower that shoots foes"],["emp","Red Packet Burst","A burst that stuns every foe nearby"]],"ult":"SUPER APP SURGE","ud":"Lightning on every foe while allies get shields","passive":["Network Effect","All staff attacks reach 25% further and capture gas from 3x further.",["reach","magnet"]],"bio":"Co-founded a company that started with a messaging app and grew into a whole digital life: chat, payments, games. Quiet in public and famously careful, he fights by connecting everything: lightning that jumps from foe to foe, shields that cover the whole group, and a tower that keeps the line busy. His reach is longer than it looks.","tips":["Group Chat is strongest when foes are bunched up.","Your long reach lets you poke safely."],"look":{"body":"#2a3a4a","trim":"#1a2a36","legs":"#2a3442","hair":"#1b1b1b","hairStyle":"side","chest":"suit","tie":"#3ad07a","weapon":"penguin","shaft":"#4a4a4a","skin":"#efc8a0","boot":"#1a1a1a","eye":"#2a1a0a","glasses":true}},{"id":"trump","name":"DONALD TRUMP","title":"The Dealmaker","field":"Businessman · President · b. 1946","arch":"warrior","role":"WARRIOR","col":"#ff9a3a","hp":150,"dmg":1.1,"armor":0.82,"sk":[["guard","Big Wall","Raises a wall: blocks 70% damage and taunts"],["slam","Tremendous Slam","A huge slam that launches foes"],["vac","Rally","Pulls the whole crowd to you"],["crush","You're Fired","A crushing blow that flattens a line"]],"ult":"TOWER DROP","ud":"A tower lands: quake on every foe, shield for the squad","passive":["Teflon","Takes 25% less damage from everything.",["bark"]],"bio":"Real-estate developer, television host and twice President of the United States. He fights the way he negotiates: draw the whole crowd to himself, put up a wall, then hit them with something big. The toughest frontline in the roster, he is built to soak attention and damage so his team can work behind him.","tips":["Rally into Tremendous Slam catches entire waves.","Big Wall makes monsters ignore your team."],"look":{"body":"#1f2a44","trim":"#141c30","legs":"#1f2a44","hair":"#f0d070","hairStyle":"swoop","chest":"suit","tie":"#d8202a","weapon":"gavel","shaft":"#c8a030","skin":"#f2b58a","boot":"#1a1a1a","eye":"#3a5a7a"}},{"id":"biden","name":"JOE BIDEN","title":"Amtrak Joe","field":"Statesman · President · b. 1942","arch":"healer","role":"HEALER","col":"#6fa8ff","hp":105,"dmg":0.9,"armor":0.95,"sk":[["bloom","Build Back","Heals every ally nearby"],["garden","Bridge Builder","A zone that heals allies and slows foes"],["charge","Amtrak Express","Rides straight through the line"],["regrow","Comeback","Revives and heals the whole squad"]],"ult":"BIPARTISAN BARRIER","ud":"Heals and revives everyone, then shields them","passive":["Comeback Kid","Once per wave, survives a fatal hit at 1 HP. Every wave cleared heals the squad 12 more.",["second","rain"]],"bio":"Spent half a century in Washington, commuted by train for decades, and became President at seventy-eight. His style is persistence: patch the team up, build something that lasts, and come back from setbacks. A support who can still charge through a line when it is needed, and who is very hard to count out.","tips":["Bridge Builder blocks chasers while it heals.","Amtrak Express gets you out of trouble as well as in."],"look":{"body":"#26324a","trim":"#1a2436","legs":"#26324a","hair":"#f0f0f0","hairStyle":"side","chest":"suit","tie":"#3a6ad0","weapon":"icecream","shaft":"#c8a165","skin":"#f2c8a8","boot":"#1a1a1a","eye":"#3a6a9a","aviators":true}},{"id":"newton","name":"ISAAC NEWTON","title":"Master of Gravity","field":"Physicist · England · 1643–1727","arch":"control","role":"CONTROLLER","col":"#c8a0ff","hp":100,"dmg":1,"armor":1,"sk":[["sink","Gravity Well","A well that pulls foes in and eats gas"],["vac","Universal Attraction","Every foe in range falls toward you"],["orb","Falling Apple","An apple drops and bursts on impact"],["photon","Prism Rain","Light split by a prism strikes six foes"]],"ult":"APPLE METEOR","ud":"Gravity pulls every foe together, stuns and roots them","passive":["Third Law","Dash attacks and throws hit 60% harder; thrown objects hit twice as hard.",["momentum","upcycle"]],"bio":"Worked out the laws of motion, universal gravitation and calculus, split white light with a prism, and later ran the Royal Mint. He controls the fight with gravity itself: wells that swallow crowds, attraction that drags everyone in, and every action has an equal and opposite reaction, especially throws.","tips":["Gravity Well plus Universal Attraction stacks the whole wave.","Throw monsters: your throws hit twice as hard."],"look":{"body":"#5a3a5a","trim":"#3a2440","legs":"#2a2030","hair":"#f0ece0","hairStyle":"wig","chest":"coat","weapon":"apple","shaft":"#6a4a2a","skin":"#f2d0b4","boot":"#2a1a10","eye":"#4a3a2a"}},{"id":"einstein","name":"ALBERT EINSTEIN","title":"The Relativist","field":"Physicist · Germany / USA · 1879–1955","arch":"mage","role":"MAGE","col":"#ffe08a","hp":88,"dmg":1.12,"armor":1.05,"sk":[["sunbeam","Mass-Energy Beam","A beam that burns through a whole line"],["blink","Spacetime Jump","Bends space to appear behind a foe"],["orb","Photon Orb","A ball of light that bursts on impact"],["freeze","Time Dilation","Time slows for every foe nearby"]],"ult":"RELATIVITY STORM","ud":"A pillar of light on every foe","passive":["Thought Experiment","15% of hits are critical for double damage.",["sun"]],"bio":"Explained the photoelectric effect, Brownian motion and special relativity in one year, then rewrote gravity as the curvature of spacetime. He fights like a physicist: bend space to get behind a target, convert mass into a beam of energy, then stretch time so nobody can react. Fragile, but his hits land hard and often critically.","tips":["Spacetime Jump is both your escape and your opener.","Time Dilation sets up a long beam on frozen foes."],"look":{"body":"#8a7a6a","trim":"#5a4a3a","legs":"#3a3a40","hair":"#f4f4f4","hairStyle":"wild","chest":"sweater","weapon":"atom","shaft":"#5a4636","skin":"#f2cfb0","boot":"#3a2616","eye":"#4a3a2a","mustache":"#e8e8e8"}},{"id":"darwin","name":"CHARLES DARWIN","title":"The Naturalist","field":"Naturalist · England · 1809–1882","arch":"healer","role":"HEALER","col":"#9be564","hp":105,"dmg":0.92,"armor":0.95,"sk":[["root","Tangled Bank","Roots burst forward and pin foes"],["bloom","Adaptation","Heals every ally nearby"],["cage","Finch Cage","Vines trap foes and pull them together"],["regrow","Natural Selection","Revives and heals the whole squad"]],"ult":"EVOLUTION","ud":"Heals and revives everyone, then shields them","passive":["Survival of the Fittest","Every 15 hits in a combo heals 5 HP and he heals 2.4% of damage dealt.",["compost","mycelium"]],"bio":"Sailed around the world on HMS Beagle, studied finches, barnacles and earthworms for decades, and published On the Origin of Species in 1859. He supports the team by adapting to the fight: roots and vines to hold the line, healing to keep everyone going, and a long combo heals him too. The healer who can also hold his own.","tips":["Tangled Bank into Finch Cage locks foes in place.","Stay in combos: you heal while you hit."],"look":{"body":"#4a4030","trim":"#2a241a","legs":"#3a3428","hair":"#e8e8e8","hairStyle":"bald","chest":"coat","weapon":"magnifier","shaft":"#6a4a2a","skin":"#f2d0b4","boot":"#2a1a10","eye":"#4a3a2a","beard":"long"}},{"id":"davinci","name":"LEONARDO DA VINCI","title":"The Universal Genius","field":"Painter · Inventor · Italy · 1452–1519","arch":"engineer","role":"ENGINEER","col":"#e0b060","hp":100,"dmg":1,"armor":1,"sk":[["turret","Giant Crossbow","Builds a crossbow that fires at foes"],["drone","Flying Machine","A flying machine shields nearby allies"],["turbine","Aerial Screw","A spinning screw that pierces foes"],["emp","Codex Blast","A blast that stuns every foe nearby"]],"ult":"VITRUVIAN SURGE","ud":"Lightning on every foe while allies get shields","passive":["Polymath","Skills recharge 35% faster and all staff attacks reach 25% further.",["turbine","reach"]],"bio":"Painted the Mona Lisa and The Last Supper, filled thousands of notebook pages with flying machines, anatomy and engineering, and wrote it all in mirror script. He fights with his inventions: a giant crossbow, a flying machine and an aerial screw, five centuries early. Nothing he builds stays on cooldown for long.","tips":["Build the crossbow at a choke point.","Aerial Screw pierces and drags gas with it."],"look":{"body":"#7a3a2a","trim":"#4a2418","legs":"#3a2a20","hair":"#d8d0c0","hairStyle":"cap","capCol":"#4a2418","chest":"robe","weapon":"gear","shaft":"#6a4a2a","skin":"#efc8a8","boot":"#3a2616","eye":"#4a3a2a","beard":"long"}},{"id":"picasso","name":"PABLO PICASSO","title":"The Cubist","field":"Painter · Spain · 1881–1973","arch":"mage","role":"MAGE","col":"#4a8aff","hp":90,"dmg":1.1,"armor":1.05,"sk":[["kunai","Brush Strokes","Flicks three blades of paint"],["orb","Paint Bomb","A bomb of paint that bursts on impact"],["smoke","Blue Period","A blue cloud that slows and chokes foes"],["photon","Cubist Rain","Shards of colour strike six foes"]],"ult":"MASTERPIECE","ud":"A pillar of colour on every foe","passive":["Muse","Heals 2.4% of all damage dealt; 15% of hits are critical.",["mycelium","sun"]],"bio":"Co-founded Cubism, went through blue, rose and many more periods, and made tens of thousands of works in a career of almost eighty years. He paints the battlefield: fans of brush strokes, bombs of colour and a blue cloud that slows everyone inside. A mage who heals off his own damage and keeps painting.","tips":["Blue Period then Paint Bomb hits everything slowed inside.","Brush Strokes are quick: use them between other skills."],"look":{"body":"#f2f2f2","trim":"#1a2a6a","legs":"#3a3a40","hair":"#dcdcdc","hairStyle":"bald","chest":"stripes","weapon":"brush","shaft":"#c8a165","skin":"#d8a47a","boot":"#2a1a10","eye":"#1a1a1a"}},{"id":"curie","name":"MARIE CURIE","title":"The Radiant","field":"Physicist · Chemist · Poland / France · 1867–1934","arch":"mage","role":"MAGE","col":"#7affc0","hp":88,"dmg":1.1,"armor":1.05,"sk":[["sunbeam","Radium Beam","A glowing beam that burns a whole line"],["orb","Polonium Orb","An orb that bursts on impact"],["shock","Glow Spark","Lightning that jumps between three foes"],["photon","X-Ray Rain","Pillars of light strike six foes"]],"ult":"NOBEL FLARE","ud":"A pillar of light on every foe","passive":["Two Nobel Prizes","Ultimates cost 20% less energy and every K.O. releases bees that sting a nearby foe.",["grid","bees"]],"bio":"The first person to win two Nobel Prizes, in two different sciences, for her work on radioactivity and for discovering polonium and radium. She fights with what she discovered: glowing beams, unstable orbs and chains of energy. Her ultimate comes around faster than anyone else's, so the big moments come often.","tips":["Chain Glow Spark into a beam on stunned foes.","Your ult is cheap: spend energy freely."],"look":{"body":"#2a2a30","trim":"#18181c","legs":"#2a2a30","hair":"#6a4a3a","hairStyle":"bun","chest":"labcoat","weapon":"flask","shaft":"#8a8a90","skin":"#f2d4bc","boot":"#1a1a1a","eye":"#4a5a6a"}},{"id":"tesla","name":"NIKOLA TESLA","title":"Master of Lightning","field":"Inventor · Serbia / USA · 1856–1943","arch":"engineer","role":"ENGINEER","col":"#9ff0ff","hp":100,"dmg":1.02,"armor":1,"sk":[["shock","Tesla Coil","Lightning that jumps between three foes"],["turret","Coil Tower","Builds a tower that zaps foes"],["drone","Wireless Power","Shields you and nearby allies"],["emp","Alternating Current","A wave that stuns everything near"]],"ult":"WARDENCLYFFE SURGE","ud":"Lightning on every foe while allies get shields","passive":["Alternating Current","Skills recharge 35% faster; ultimates cost 20% less.",["turbine","grid"]],"bio":"Gave the world alternating current, the induction motor and the Tesla coil, and dreamed of sending power through the air from his tower at Wardenclyffe. Lightning is his whole kit: coils that chain between foes, a tower that zaps anything close, and a wave that stuns everything at once. The purest electric fighter in the roster.","tips":["Tesla Coil chains: get foes close together.","Alternating Current also deletes enemy projectiles."],"look":{"body":"#1a1c24","trim":"#101218","legs":"#1a1c24","hair":"#1b1b1b","hairStyle":"side","chest":"suit","tie":"#9ff0ff","weapon":"coil","shaft":"#6a7480","skin":"#efd0b4","boot":"#1a1a1a","eye":"#3a4a6a","mustache":"#1b1b1b"}},{"id":"mozart","name":"WOLFGANG A. MOZART","title":"The Prodigy","field":"Composer · Austria · 1756–1791","arch":"control","role":"CONTROLLER","col":"#ff8ab0","hp":95,"dmg":1,"armor":1,"sk":[["gale","Allegro","A burst of music that shoves foes away"],["cage","Requiem Chains","Vines trap foes and pull them together"],["bloom","Serenade","Heals every ally nearby"],["freeze","Magic Flute","Every foe nearby freezes in place"]],"ult":"JUPITER SYMPHONY","ud":"Every foe is pulled together, stunned and rooted","passive":["Encore","Every 15 hits in a combo heals 5 HP; perfect dodges fire a free gust.",["compost","tailwind"]],"bio":"Composed his first pieces at five, toured the courts of Europe as a child and wrote more than six hundred works, including The Magic Flute and the Jupiter Symphony, before dying at thirty-five. He conducts a fight: shove them back, chain them up, heal the orchestra, then a single note freezes everyone in place.","tips":["Allegro keeps divers off your healer.","Magic Flute freezes everything nearby: use it when surrounded."],"look":{"body":"#c84a6a","trim":"#e8c070","legs":"#f0e8d8","hair":"#f4f0e8","hairStyle":"wig","chest":"coat","weapon":"note","shaft":"#2a2a2a","skin":"#f6d8c4","boot":"#2a1a10","eye":"#3a5a7a"}},{"id":"shakespeare","name":"WILLIAM SHAKESPEARE","title":"The Bard","field":"Playwright · Poet · England · 1564–1616","arch":"control","role":"CONTROLLER","col":"#c8b070","hp":100,"dmg":0.98,"armor":1,"sk":[["smoke","The Tempest","A storm cloud that slows and chokes foes"],["cage","Midsummer Vines","Vines trap foes and pull them together"],["blink","Exit, Pursued","Vanishes and reappears behind a foe"],["freeze","To Be or Not","Every foe nearby stops to think"]],"ult":"ALL THE WORLD'S A STAGE","ud":"Every foe is pulled onto the stage, stunned and rooted","passive":["Wordsmith","All staff attacks reach 25% further and he heals 2.4% of damage dealt.",["reach","mycelium"]],"bio":"Wrote thirty-nine plays and over one hundred and fifty sonnets, and invented or popularised hundreds of English words still used today. He stages every fight: a tempest to slow the crowd, vines to hold them, an exit behind the lead actor, and a soliloquy that leaves every foe frozen, wondering whether to be or not to be.","tips":["The Tempest plus Midsummer Vines holds a crowd for your team.","Exit, Pursued is a strong escape."],"look":{"body":"#3a2a20","trim":"#f0ece0","legs":"#2a1e16","hair":"#5a3a20","hairStyle":"bard","chest":"ruff","weapon":"quill","shaft":"#6a4a2a","skin":"#f2d0b4","boot":"#2a1a10","eye":"#4a3a2a","beard":"goatee"}},{"id":"brucelee","name":"BRUCE LEE","title":"The Little Dragon","field":"Martial artist · Actor · b. 1940 – 1973","arch":"ninja","role":"ASSASSIN","col":"#ffd84a","hp":95,"dmg":1.12,"armor":1,"sk":[["blink","One-Inch Step","Closes in behind a foe and strikes"],["charge","Flying Kick","A flying kick that rams through the line"],["slam","Dragon Stomp","A stomp that launches foes nearby"],["clone","Be Water","A flowing double charges through foes"]],"ult":"DRAGON FURY","ud":"Strikes every foe in a blur","passive":["Jeet Kune Do","15% of hits are critical; moves 15% faster.",["sun","bike"]],"bio":"Founded Jeet Kune Do, the style of no style, and brought martial arts to cinema around the world before his death at thirty-two. Fast, direct and relentless, he fights up close with nothing wasted: a step that is already behind you, a flying kick through the line, a stomp that sends you up. Be water, my friend.","tips":["One-Inch Step then a light combo is your bread and butter.","Dragon Stomp launches: follow with a juggle."],"look":{"body":"#ffd02a","trim":"#1a1a1a","legs":"#ffd02a","hair":"#1b1b1b","hairStyle":"bowl","chest":"jumpsuit","weapon":"nunchaku","shaft":"#3a2a1a","skin":"#efc8a0","boot":"#1a1a1a","eye":"#2a1a0a"}},{"id":"confucius","name":"CONFUCIUS","title":"The Teacher","field":"Philosopher · China · 551–479 BC","arch":"healer","role":"HEALER","col":"#e0c080","hp":105,"dmg":0.88,"armor":0.95,"sk":[["bloom","Benevolence","Heals every ally nearby"],["pollen","Rites Shield","Shields the weakest ally"],["garden","Academy Grove","A grove that heals allies and slows foes"],["regrow","Golden Rule","Revives and heals the whole squad"]],"ult":"GREAT HARMONY","ud":"Heals and revives everyone, then shields them","passive":["Learning Never Ends","+25 max HP and every wave cleared heals the squad 12 more.",["hedge","rain"]],"bio":"Taught that people should treat others as they would want to be treated, and his sayings, collected by his students in the Analects, shaped East Asian culture for over two thousand years. The purest healer in the roster: he never chases kills, he keeps the whole group standing, shielded and in harmony.","tips":["Rites Shield goes to whoever is lowest: watch your frontline.","Golden Rule brings back the whole squad."],"look":{"body":"#d8c8a0","trim":"#8a6a3a","legs":"#c8b890","hair":"#e8e8e8","hairStyle":"topknot","chest":"robe","weapon":"scroll","shaft":"#6a4a2a","skin":"#f0d0b0","boot":"#3a2616","eye":"#3a2a1a","beard":"long"}}];
+const ROSTER = [{"id":"ranger","name":"ECO RANGER","title":"Guardian of the Parks","field":"City park ranger · Smog City","arch":"ranger","role":"ALL-ROUNDER","col":"#8dffb0","hp":100,"dmg":1,"armor":1,"sk":[["gale","Gale","A gust that shoves everything away"],["root","Roots","Roots burst forward and pin foes"],["vac","Vacuum","Pulls monsters and gas to you"],["beam","Lance","A lance of sunlight through the line"]],"ult":"SOLAR FLARE","ud":"Sun beams strike every foe on screen","passive":["Park Patrol","Regenerates health after 4 s without being hit.",[]],"bio":"The ranger has patrolled Riverside Park since the smog first rolled in. Wind, roots and sunlight answer the call, and that is usually enough. No special training, no famous name, just a staff and the stubborn belief that the city can breathe again. Every other fighter in the game came to Smog City for their own reasons; the ranger never left.","tips":["Gale and Vacuum control space: push crowds away, then pull stragglers in.","Lance costs energy but pierces the whole line."],"look":{"body":"#3a9a5a","trim":"#24603a","legs":"#2a3a2a","hair":"#7a4a2a","hairStyle":"ranger","chest":"hoodie","weapon":"leaf","shaft":"#c8a060","skin":"#f0c8a0","boot":"#3a2616","eye":"#2a5a3a","band":"#ff8a3a"}},{"id":"musk","name":"ELON MUSK","title":"The Rocket Builder","field":"Entrepreneur · Engineer · b. 1971","arch":"engineer","role":"ENGINEER","col":"#9fd8ff","hp":105,"dmg":1.05,"armor":0.95,"sk":[["turret","Orbital Drone","Parks a drone that fires at the nearest foe"],["charge","Electric Rush","Floors it forward and rams through the line"],["orb","Rocket Launch","A rocket that explodes on impact"],["emp","Neural Pulse","A pulse that stuns every foe nearby"]],"ult":"ORBITAL STRIKE","ud":"Lightning from orbit hits every foe and shields allies","passive":["First Principles","Ultimates cost 20% less energy and every dash attack hits 60% harder.",["grid","momentum"]],"bio":"Built online payments, electric cars and reusable rockets, and has opinions about all of them. In Smog City he treats every monster like an engineering problem: break it down to first principles, then launch something at it. He fights from range, sets up a drone and closes gaps with an electric rush. Do not stand between him and a launch window.","tips":["Drop the drone first, then fight near it.","Neural Pulse wipes enemy projectiles too."],"look":{"body":"#1c1f26","trim":"#101216","legs":"#2a3442","hair":"#3a2a20","hairStyle":"short","chest":"tee","weapon":"rocket","shaft":"#4a4a4a","skin":"#f0c39a","boot":"#1c1c1c","eye":"#3a5a7a","stubble":true}},{"id":"mrbeast","name":"MRBEAST","title":"The Big Giver","field":"Creator · Philanthropist · b. 1998","arch":"healer","role":"HEALER","col":"#5fb6f0","hp":105,"dmg":0.9,"armor":1,"sk":[["bloom","Team Trees","Plants a burst of trees: heals nearby allies"],["garden","Giveaway Zone","A zone that heals allies and slows foes"],["pollen","Sponsor Shield","Shields the weakest ally"],["regrow","Last to Leave","Revives and heals the whole squad"]],"ult":"MEGA GIVEAWAY","ud":"Heals and revives everyone, then shields them","passive":["Viral","Earns energy twice as fast from captured gas and everyone gains energy over time.",["credit","solar"]],"bio":"Turned a video channel into the biggest giveaway machine on the internet, then started planting trees by the million. In a fight he plays the generous support: as long as he is standing, nobody on his team stays down for long. He is not a heavy hitter, but he makes the whole squad hit harder by keeping them alive and charged.","tips":["Stay behind the frontline: Giveaway Zone also slows chasers.","Save Last to Leave for when two allies are down."],"look":{"body":"#4aa8ec","trim":"#2a7ac0","legs":"#2b2b33","hair":"#3b2716","hairStyle":"short","chest":"hoodie","weapon":"shovel","shaft":"#8b5a2b","skin":"#e8b892","boot":"#f2f2f2","eye":"#4a2f1a","beard":"short"}},{"id":"greta","name":"GRETA THUNBERG","title":"The Climate Voice","field":"Climate activist · Sweden · b. 2003","arch":"mage","role":"MAGE","col":"#ffd84a","hp":85,"dmg":1.12,"armor":1.1,"sk":[["sunbeam","Solar Truth","A beam of sunlight that burns a whole line"],["turbine","Wind Power","A piercing turbine that also sucks up gas"],["orb","Raise the Alarm","An orb that bursts on impact"],["photon","Photon Rain","Light pillars fall on six foes"]],"ult":"SOLAR STORM","ud":"A pillar of sunlight on every foe","passive":["Unshakable","Once per wave, a fatal hit leaves her at 1 HP instead.",["second"]],"bio":"Started a one-person school strike outside the Swedish parliament at fifteen and turned it into a global movement. She does not throw punches, she brings the sun: long beams, turbines and orbs that keep monsters at a distance. Fragile up close, but very hard to put down for good, and every gas cloud she clears counts.","tips":["Keep distance and line up Solar Truth through crowds.","Wind Power is your best tool for catching escaping gas."],"look":{"body":"#f2c230","trim":"#c99a12","legs":"#2f4f7f","hair":"#7a4a2a","hairStyle":"braids","chest":"raincoat","weapon":"sign","shaft":"#c8a165","skin":"#f6d2b4","boot":"#a8462e","eye":"#3a6a8a"}},{"id":"carney","name":"MARK CARNEY","title":"The Central Banker","field":"Economist · Canada · b. 1965","arch":"control","role":"CONTROLLER","col":"#8ff5ff","hp":100,"dmg":0.95,"armor":1,"sk":[["cyclone","Market Cyclone","A tornado that drags foes along"],["cage","Policy Cage","A ring of maple-leaf red tape traps foes and pulls them together"],["sink","Carbon Price","A sinkhole that pulls foes in and eats gas"],["freeze","Rate Freeze","Freezes every foe nearby"]],"ult":"CARBON VORTEX","ud":"Pulls, stuns and roots every foe, and cleans the air","passive":["Steady Hand","Captured gas gives double energy and his skills recharge 35% faster.",["credit","turbine"]],"bio":"Ran two central banks through two crises before moving into politics, and has spent years arguing that carbon needs a price. On the street he never chases: he sets the conditions and lets the crowd come to him. Cyclones drag, cages hold, sinkholes swallow, and when everything is lined up, the freeze locks the whole market in place.","tips":["Cyclone then Policy Cage stacks foes for your team.","Rate Freeze is the best panic button in the game."],"look":{"body":"#24324a","trim":"#1a2436","legs":"#24324a","hair":"#bdbdbd","hairStyle":"side","chest":"suit","tie":"#c8202a","weapon":"maple","shaft":"#5a4636","skin":"#efc6a6","boot":"#2a1a10","eye":"#4a5a6a","glasses":true}},{"id":"leijun","name":"LEI JUN","title":"The Value Founder","field":"Entrepreneur · China · b. 1969","arch":"engineer","role":"ENGINEER","col":"#ff8a3a","hp":105,"dmg":1,"armor":0.95,"sk":[["shock","Fast Charge","Lightning that jumps between three foes"],["drone","Smart Drone","A drone shields you and nearby allies"],["turret","Ecosystem Tower","Builds a tower that shoots foes"],["emp","Launch Event","A shock wave that stuns everything near"]],"ult":"FULL ECOSYSTEM","ud":"Lightning on every foe while allies get shields","passive":["Value for Money","Skills recharge 35% faster and energy is gained 20% faster.",["turbine","solar"]],"bio":"Wrote software for years before founding a phone company that sold flagship hardware at near-cost prices, then built cars. He fights the way he launches products: fast, often, and always at a good price. His skills come back faster than anyone else's, so he can keep a tower, a shield and a chain of lightning running at the same time.","tips":["Your cooldowns are short: cast often.","Smart Drone before a push keeps the whole team alive."],"look":{"body":"#f5f5f5","trim":"#d0d0d0","legs":"#2a3442","hair":"#1b1b1b","hairStyle":"short","chest":"tee","weapon":"phone","shaft":"#5a5a5a","skin":"#efc8a0","boot":"#222","eye":"#2a1a0a"}},{"id":"ronaldo","name":"CRISTIANO RONALDO","title":"The Machine","field":"Footballer · Portugal · b. 1985","arch":"warrior","role":"WARRIOR","col":"#ff5a5a","hp":140,"dmg":1.12,"armor":0.85,"sk":[["slam","Header Slam","Leaps and slams down, launching foes"],["charge","Power Sprint","Sprints through the line"],["orb","Knuckleball","A shot that explodes on impact"],["crush","Bicycle Kick","A spinning kick that crushes the ground"]],"ult":"SIUUU QUAKE","ud":"A landing quake hits every foe and shields the squad","passive":["Peak Athlete","+25 max HP and 15% of hits are critical for double damage.",["hedge","sun"]],"bio":"Five Ballons d'Or, the most international goals in history, and a training routine that is its own legend. He plays the frontline like a striker: jump, header, sprint, finish. Tough enough to take hits for the team and sharp enough to punish any opening, he is the warrior for players who still want to score the goals.","tips":["Header Slam launches foes for your team to juggle.","Your crits come from any hit: fight close."],"look":{"body":"#d8202a","trim":"#0a7a3a","legs":"#0a5a2a","hair":"#1b1b1b","hairStyle":"short","chest":"jersey","num":"7","stripe":"#0a7a3a","weapon":"ball","shaft":"#3a3a3a","skin":"#d8a47a","boot":"#ffffff","eye":"#2a1a0a"}},{"id":"jackma","name":"JACK MA","title":"The Merchant Teacher","field":"Entrepreneur · Teacher · China · b. 1964","arch":"control","role":"CONTROLLER","col":"#ffb36b","hp":100,"dmg":0.95,"armor":1,"sk":[["vac","Customer Magnet","Pulls monsters and gas toward you"],["garden","Marketplace","A zone that heals allies and slows foes"],["pollen","Trust Shield","Shields the weakest ally"],["freeze","Flash Sale","Freezes every foe nearby"]],"ult":"DOUBLE ELEVEN","ud":"Pulls every foe together, stuns and roots them","passive":["Day After Tomorrow","Once per wave, survives a fatal hit at 1 HP. Captured gas gives double energy.",["second","credit"]],"bio":"An English teacher who was rejected from dozens of jobs, then built one of the largest online marketplaces in the world. His motto is that today is hard and tomorrow is worse, but the day after tomorrow is sunshine. He controls the street like a marketplace: pull everyone in, keep the team protected, then close the deal with a flash sale.","tips":["Customer Magnet before Flash Sale freezes a whole crowd.","You are hard to finish off: stay in the middle of the fight."],"look":{"body":"#2a2a30","trim":"#18181c","legs":"#2a2a30","hair":"#1b1b1b","hairStyle":"short","chest":"suit","tie":"#3a3a40","weapon":"abacus","shaft":"#6a4a2a","skin":"#efc8a0","boot":"#1a1a1a","eye":"#2a1a0a"}},{"id":"ponyma","name":"MA HUATENG","title":"Pony, the Connector","field":"Entrepreneur · China · b. 1971","arch":"engineer","role":"ENGINEER","col":"#3ad07a","hp":100,"dmg":1,"armor":1,"sk":[["drone","Messenger Drone","A drone shields you and nearby allies"],["shock","Group Chat","Lightning hops between three foes"],["turret","Server Tower","Builds a tower that shoots foes"],["emp","Red Packet Burst","A burst that stuns every foe nearby"]],"ult":"SUPER APP SURGE","ud":"Lightning on every foe while allies get shields","passive":["Network Effect","All staff attacks reach 25% further and capture gas from 3x further.",["reach","magnet"]],"bio":"Co-founded a company that started with a messaging app and grew into a whole digital life: chat, payments, games. Quiet in public and famously careful, he fights by connecting everything: lightning that jumps from foe to foe, shields that cover the whole group, and a tower that keeps the line busy. His reach is longer than it looks.","tips":["Group Chat is strongest when foes are bunched up.","Your long reach lets you poke safely."],"look":{"body":"#2a3a4a","trim":"#1a2a36","legs":"#2a3442","hair":"#1b1b1b","hairStyle":"side","chest":"suit","tie":"#3ad07a","weapon":"penguin","shaft":"#4a4a4a","skin":"#efc8a0","boot":"#1a1a1a","eye":"#2a1a0a","glasses":true}},{"id":"trump","name":"DONALD TRUMP","title":"The Dealmaker","field":"Businessman · President · b. 1946","arch":"warrior","role":"WARRIOR","col":"#ff9a3a","hp":150,"dmg":1.1,"armor":0.82,"sk":[["guard","Big Wall","Raises a wall: blocks 70% damage and taunts"],["slam","Tremendous Slam","A huge slam that launches foes"],["vac","Rally","Pulls the whole crowd to you"],["crush","You're Fired","A crushing blow that flattens a line"]],"ult":"TOWER DROP","ud":"A tower lands: quake on every foe, shield for the squad","passive":["Teflon","Takes 25% less damage from everything.",["bark"]],"bio":"Real-estate developer, television host and twice President of the United States. He fights the way he negotiates: draw the whole crowd to himself, put up a wall, then hit them with something big. The toughest frontline in the roster, he is built to soak attention and damage so his team can work behind him.","tips":["Rally into Tremendous Slam catches entire waves.","Big Wall makes monsters ignore your team."],"look":{"body":"#1f2a44","trim":"#141c30","legs":"#1f2a44","hair":"#f0d070","hairStyle":"swoop","chest":"suit","tie":"#d8202a","weapon":"gavel","shaft":"#c8a030","skin":"#f2b58a","boot":"#1a1a1a","eye":"#3a5a7a"}},{"id":"biden","name":"JOE BIDEN","title":"Amtrak Joe","field":"Statesman · President · b. 1942","arch":"healer","role":"HEALER","col":"#6fa8ff","hp":105,"dmg":0.9,"armor":0.95,"sk":[["bloom","Build Back","Heals every ally nearby"],["garden","Bridge Builder","A zone that heals allies and slows foes"],["charge","Amtrak Express","Rides straight through the line"],["regrow","Comeback","Revives and heals the whole squad"]],"ult":"BIPARTISAN BARRIER","ud":"Heals and revives everyone, then shields them","passive":["Comeback Kid","Once per wave, survives a fatal hit at 1 HP. Every wave cleared heals the squad 12 more.",["second","rain"]],"bio":"Spent half a century in Washington, commuted by train for decades, and became President at seventy-eight. His style is persistence: patch the team up, build something that lasts, and come back from setbacks. A support who can still charge through a line when it is needed, and who is very hard to count out.","tips":["Bridge Builder blocks chasers while it heals.","Amtrak Express gets you out of trouble as well as in."],"look":{"body":"#26324a","trim":"#1a2436","legs":"#26324a","hair":"#f0f0f0","hairStyle":"side","chest":"suit","tie":"#3a6ad0","weapon":"icecream","shaft":"#c8a165","skin":"#f2c8a8","boot":"#1a1a1a","eye":"#3a6a9a","aviators":true}},{"id":"newton","name":"ISAAC NEWTON","title":"Master of Gravity","field":"Physicist · England · 1643–1727","arch":"control","role":"CONTROLLER","col":"#c8a0ff","hp":100,"dmg":1,"armor":1,"sk":[["sink","Gravity Well","A well that pulls foes in and eats gas"],["vac","Universal Attraction","Every foe in range falls toward you"],["orb","Falling Apple","An apple drops and bursts on impact"],["photon","Prism Rain","Light split by a prism strikes six foes"]],"ult":"APPLE METEOR","ud":"Gravity pulls every foe together, stuns and roots them","passive":["Third Law","Dash attacks and throws hit 60% harder; thrown objects hit twice as hard.",["momentum","upcycle"]],"bio":"Worked out the laws of motion, universal gravitation and calculus, split white light with a prism, and later ran the Royal Mint. He controls the fight with gravity itself: wells that swallow crowds, attraction that drags everyone in, and every action has an equal and opposite reaction, especially throws.","tips":["Gravity Well plus Universal Attraction stacks the whole wave.","Throw monsters: your throws hit twice as hard."],"look":{"body":"#5a3a5a","trim":"#3a2440","legs":"#2a2030","hair":"#f0ece0","hairStyle":"wig","chest":"coat","weapon":"apple","shaft":"#6a4a2a","skin":"#f2d0b4","boot":"#2a1a10","eye":"#4a3a2a"}},{"id":"einstein","name":"ALBERT EINSTEIN","title":"The Relativist","field":"Physicist · Germany / USA · 1879–1955","arch":"mage","role":"MAGE","col":"#ffe08a","hp":88,"dmg":1.12,"armor":1.05,"sk":[["sunbeam","Mass-Energy Beam","A beam that burns through a whole line"],["blink","Spacetime Jump","Bends space to appear behind a foe"],["orb","Photon Orb","A ball of light that bursts on impact"],["freeze","Time Dilation","Time slows for every foe nearby"]],"ult":"RELATIVITY STORM","ud":"A pillar of light on every foe","passive":["Thought Experiment","15% of hits are critical for double damage.",["sun"]],"bio":"Explained the photoelectric effect, Brownian motion and special relativity in one year, then rewrote gravity as the curvature of spacetime. He fights like a physicist: bend space to get behind a target, convert mass into a beam of energy, then stretch time so nobody can react. Fragile, but his hits land hard and often critically.","tips":["Spacetime Jump is both your escape and your opener.","Time Dilation sets up a long beam on frozen foes."],"look":{"body":"#8a7a6a","trim":"#5a4a3a","legs":"#3a3a40","hair":"#f4f4f4","hairStyle":"wild","chest":"sweater","weapon":"atom","shaft":"#5a4636","skin":"#f2cfb0","boot":"#3a2616","eye":"#4a3a2a","mustache":"#e8e8e8"}},{"id":"darwin","name":"CHARLES DARWIN","title":"The Naturalist","field":"Naturalist · England · 1809–1882","arch":"healer","role":"HEALER","col":"#9be564","hp":105,"dmg":0.92,"armor":0.95,"sk":[["root","Tangled Bank","Roots burst forward and pin foes"],["bloom","Adaptation","Heals every ally nearby"],["cage","Finch Cage","A flock of finches circles foes and herds them together"],["regrow","Natural Selection","Revives and heals the whole squad"]],"ult":"EVOLUTION","ud":"Heals and revives everyone, then shields them","passive":["Survival of the Fittest","Every 15 hits in a combo heals 5 HP and he heals 2.4% of damage dealt.",["compost","mycelium"]],"bio":"Sailed around the world on HMS Beagle, studied finches, barnacles and earthworms for decades, and published On the Origin of Species in 1859. He supports the team by adapting to the fight: roots and vines to hold the line, healing to keep everyone going, and a long combo heals him too. The healer who can also hold his own.","tips":["Tangled Bank into Finch Cage locks foes in place.","Stay in combos: you heal while you hit."],"look":{"body":"#4a4030","trim":"#2a241a","legs":"#3a3428","hair":"#e8e8e8","hairStyle":"bald","chest":"coat","weapon":"magnifier","shaft":"#6a4a2a","skin":"#f2d0b4","boot":"#2a1a10","eye":"#4a3a2a","beard":"long"}},{"id":"davinci","name":"LEONARDO DA VINCI","title":"The Universal Genius","field":"Painter · Inventor · Italy · 1452–1519","arch":"engineer","role":"ENGINEER","col":"#e0b060","hp":100,"dmg":1,"armor":1,"sk":[["turret","Giant Crossbow","Builds a crossbow that fires at foes"],["drone","Flying Machine","A flying machine shields nearby allies"],["turbine","Aerial Screw","A spinning screw that pierces foes"],["emp","Codex Blast","A blast that stuns every foe nearby"]],"ult":"VITRUVIAN SURGE","ud":"Lightning on every foe while allies get shields","passive":["Polymath","Skills recharge 35% faster and all staff attacks reach 25% further.",["turbine","reach"]],"bio":"Painted the Mona Lisa and The Last Supper, filled thousands of notebook pages with flying machines, anatomy and engineering, and wrote it all in mirror script. He fights with his inventions: a giant crossbow, a flying machine and an aerial screw, five centuries early. Nothing he builds stays on cooldown for long.","tips":["Build the crossbow at a choke point.","Aerial Screw pierces and drags gas with it."],"look":{"body":"#7a3a2a","trim":"#4a2418","legs":"#3a2a20","hair":"#d8d0c0","hairStyle":"cap","capCol":"#4a2418","chest":"robe","weapon":"gear","shaft":"#6a4a2a","skin":"#efc8a8","boot":"#3a2616","eye":"#4a3a2a","beard":"long"}},{"id":"picasso","name":"PABLO PICASSO","title":"The Cubist","field":"Painter · Spain · 1881–1973","arch":"mage","role":"MAGE","col":"#4a8aff","hp":90,"dmg":1.1,"armor":1.05,"sk":[["kunai","Brush Strokes","Flicks three blades of paint"],["orb","Paint Bomb","A bomb of paint that bursts on impact"],["smoke","Blue Period","A blue cloud that slows and chokes foes"],["photon","Cubist Rain","Shards of colour strike six foes"]],"ult":"MASTERPIECE","ud":"A pillar of colour on every foe","passive":["Muse","Heals 2.4% of all damage dealt; 15% of hits are critical.",["mycelium","sun"]],"bio":"Co-founded Cubism, went through blue, rose and many more periods, and made tens of thousands of works in a career of almost eighty years. He paints the battlefield: fans of brush strokes, bombs of colour and a blue cloud that slows everyone inside. A mage who heals off his own damage and keeps painting.","tips":["Blue Period then Paint Bomb hits everything slowed inside.","Brush Strokes are quick: use them between other skills."],"look":{"body":"#f2f2f2","trim":"#1a2a6a","legs":"#3a3a40","hair":"#dcdcdc","hairStyle":"bald","chest":"stripes","weapon":"brush","shaft":"#c8a165","skin":"#d8a47a","boot":"#2a1a10","eye":"#1a1a1a"}},{"id":"curie","name":"MARIE CURIE","title":"The Radiant","field":"Physicist · Chemist · Poland / France · 1867–1934","arch":"mage","role":"MAGE","col":"#7affc0","hp":88,"dmg":1.1,"armor":1.05,"sk":[["sunbeam","Radium Beam","A glowing beam that burns a whole line"],["orb","Polonium Orb","An orb that bursts on impact"],["shock","Glow Spark","Lightning that jumps between three foes"],["photon","X-Ray Rain","Pillars of light strike six foes"]],"ult":"NOBEL FLARE","ud":"A pillar of light on every foe","passive":["Two Nobel Prizes","Ultimates cost 20% less energy and every K.O. releases bees that sting a nearby foe.",["grid","bees"]],"bio":"The first person to win two Nobel Prizes, in two different sciences, for her work on radioactivity and for discovering polonium and radium. She fights with what she discovered: glowing beams, unstable orbs and chains of energy. Her ultimate comes around faster than anyone else's, so the big moments come often.","tips":["Chain Glow Spark into a beam on stunned foes.","Your ult is cheap: spend energy freely."],"look":{"body":"#2a2a30","trim":"#18181c","legs":"#2a2a30","hair":"#6a4a3a","hairStyle":"bun","chest":"labcoat","weapon":"flask","shaft":"#8a8a90","skin":"#f2d4bc","boot":"#1a1a1a","eye":"#4a5a6a"}},{"id":"tesla","name":"NIKOLA TESLA","title":"Master of Lightning","field":"Inventor · Serbia / USA · 1856–1943","arch":"engineer","role":"ENGINEER","col":"#9ff0ff","hp":100,"dmg":1.02,"armor":1,"sk":[["shock","Tesla Coil","Lightning that jumps between three foes"],["turret","Coil Tower","Builds a tower that zaps foes"],["drone","Wireless Power","Shields you and nearby allies"],["emp","Alternating Current","A wave that stuns everything near"]],"ult":"WARDENCLYFFE SURGE","ud":"Lightning on every foe while allies get shields","passive":["Alternating Current","Skills recharge 35% faster; ultimates cost 20% less.",["turbine","grid"]],"bio":"Gave the world alternating current, the induction motor and the Tesla coil, and dreamed of sending power through the air from his tower at Wardenclyffe. Lightning is his whole kit: coils that chain between foes, a tower that zaps anything close, and a wave that stuns everything at once. The purest electric fighter in the roster.","tips":["Tesla Coil chains: get foes close together.","Alternating Current also deletes enemy projectiles."],"look":{"body":"#1a1c24","trim":"#101218","legs":"#1a1c24","hair":"#1b1b1b","hairStyle":"side","chest":"suit","tie":"#9ff0ff","weapon":"coil","shaft":"#6a7480","skin":"#efd0b4","boot":"#1a1a1a","eye":"#3a4a6a","mustache":"#1b1b1b"}},{"id":"mozart","name":"WOLFGANG A. MOZART","title":"The Prodigy","field":"Composer · Austria · 1756–1791","arch":"control","role":"CONTROLLER","col":"#ff8ab0","hp":95,"dmg":1,"armor":1,"sk":[["gale","Allegro","A burst of music that shoves foes away"],["cage","Requiem Chains","Chains of music notes bind foes and pull them together"],["bloom","Serenade","Heals every ally nearby"],["freeze","Magic Flute","Every foe nearby freezes in place"]],"ult":"JUPITER SYMPHONY","ud":"Every foe is pulled together, stunned and held in place","passive":["Encore","Every 15 hits in a combo heals 5 HP; perfect dodges fire a free gust.",["compost","tailwind"]],"bio":"Composed his first pieces at five, toured the courts of Europe as a child and wrote more than six hundred works, including The Magic Flute and the Jupiter Symphony, before dying at thirty-five. He conducts a fight: shove them back, chain them up, heal the orchestra, then a single note freezes everyone in place.","tips":["Allegro keeps divers off your healer.","Magic Flute freezes everything nearby: use it when surrounded."],"look":{"body":"#c84a6a","trim":"#e8c070","legs":"#f0e8d8","hair":"#f4f0e8","hairStyle":"wig","chest":"coat","weapon":"note","shaft":"#2a2a2a","skin":"#f6d8c4","boot":"#2a1a10","eye":"#3a5a7a"}},{"id":"shakespeare","name":"WILLIAM SHAKESPEARE","title":"The Bard","field":"Playwright · Poet · England · 1564–1616","arch":"control","role":"CONTROLLER","col":"#c8b070","hp":100,"dmg":0.98,"armor":1,"sk":[["smoke","The Tempest","A storm cloud that slows and chokes foes"],["cage","Midsummer Vines","Vines trap foes and pull them together"],["blink","Exit, Pursued","Vanishes and reappears behind a foe"],["freeze","To Be or Not","Every foe nearby stops to think"]],"ult":"ALL THE WORLD'S A STAGE","ud":"Every foe is pulled onto the stage, stunned and rooted","passive":["Wordsmith","All staff attacks reach 25% further and he heals 2.4% of damage dealt.",["reach","mycelium"]],"bio":"Wrote thirty-nine plays and over one hundred and fifty sonnets, and invented or popularised hundreds of English words still used today. He stages every fight: a tempest to slow the crowd, vines to hold them, an exit behind the lead actor, and a soliloquy that leaves every foe frozen, wondering whether to be or not to be.","tips":["The Tempest plus Midsummer Vines holds a crowd for your team.","Exit, Pursued is a strong escape."],"look":{"body":"#3a2a20","trim":"#f0ece0","legs":"#2a1e16","hair":"#5a3a20","hairStyle":"bard","chest":"ruff","weapon":"quill","shaft":"#6a4a2a","skin":"#f2d0b4","boot":"#2a1a10","eye":"#4a3a2a","beard":"goatee"}},{"id":"brucelee","name":"BRUCE LEE","title":"The Little Dragon","field":"Martial artist · Actor · b. 1940 – 1973","arch":"ninja","role":"ASSASSIN","col":"#ffd84a","hp":95,"dmg":1.12,"armor":1,"sk":[["blink","One-Inch Step","Closes in behind a foe and strikes"],["charge","Flying Kick","A flying kick that rams through the line"],["slam","Dragon Stomp","A stomp that launches foes nearby"],["clone","Be Water","A flowing double charges through foes"]],"ult":"DRAGON FURY","ud":"Strikes every foe in a blur","passive":["Jeet Kune Do","15% of hits are critical; moves 15% faster.",["sun","bike"]],"bio":"Founded Jeet Kune Do, the style of no style, and brought martial arts to cinema around the world before his death at thirty-two. Fast, direct and relentless, he fights up close with nothing wasted: a step that is already behind you, a flying kick through the line, a stomp that sends you up. Be water, my friend.","tips":["One-Inch Step then a light combo is your bread and butter.","Dragon Stomp launches: follow with a juggle."],"look":{"body":"#ffd02a","trim":"#1a1a1a","legs":"#ffd02a","hair":"#1b1b1b","hairStyle":"bowl","chest":"jumpsuit","weapon":"nunchaku","shaft":"#3a2a1a","skin":"#efc8a0","boot":"#1a1a1a","eye":"#2a1a0a"}},{"id":"confucius","name":"CONFUCIUS","title":"The Teacher","field":"Philosopher · China · 551–479 BC","arch":"healer","role":"HEALER","col":"#e0c080","hp":105,"dmg":0.88,"armor":0.95,"sk":[["bloom","Benevolence","Heals every ally nearby"],["pollen","Rites Shield","Shields the weakest ally"],["garden","Academy Grove","A grove that heals allies and slows foes"],["regrow","Golden Rule","Revives and heals the whole squad"]],"ult":"GREAT HARMONY","ud":"Heals and revives everyone, then shields them","passive":["Learning Never Ends","+25 max HP and every wave cleared heals the squad 12 more.",["hedge","rain"]],"bio":"Taught that people should treat others as they would want to be treated, and his sayings, collected by his students in the Analects, shaped East Asian culture for over two thousand years. The purest healer in the roster: he never chases kills, he keeps the whole group standing, shielded and in harmony.","tips":["Rites Shield goes to whoever is lowest: watch your frontline.","Golden Rule brings back the whole squad."],"look":{"body":"#d8c8a0","trim":"#8a6a3a","legs":"#c8b890","hair":"#e8e8e8","hairStyle":"topknot","chest":"robe","weapon":"scroll","shaft":"#6a4a2a","skin":"#f0d0b0","boot":"#3a2616","eye":"#3a2a1a","beard":"long"}}];
 // Archetype kits. Skills: [id, name, cooldown, energy cost, description]
 const BASECLS = {
   ranger:  {name:'ECO RANGER', role:'ALL-ROUNDER', col:'#8dffb0', hp:100, dmg:1, armor:1, ult:'SOLAR FLARE',
@@ -460,7 +460,24 @@ function ultTierFx(p, T){
 // basic attacks: what each fighter actually throws, kicks or punches
 const STYLE = {brucelee:'fist', ronaldo:'kick', musk:'rocket', mrbeast:'cash', carney:'coin', leijun:'spark', jackma:'parcel', ponyma:'msg', biden:'scoop',
   newton:'apple', einstein:'atom', darwin:'finch', davinci:'arrow', picasso:'paint', curie:'flask', tesla:'volt', mozart:'note', shakespeare:'ink', confucius:'char'};
-const SHOTS = ['ball','rocket','cash','coin','spark','parcel','msg','scoop','apple','atom','finch','arrow','paint','flask','volt','note','ink','char','wave'];
+const SHOTS = ['ball','rocket','cash','coin','spark','parcel','msg','scoop','apple','atom','finch','arrow','paint','flask','volt','note','ink','char','wave','sludge'];
+/* ---- painted skill elements (drawn by Codex): one image per motif, replacing the code-drawn symbols ---- */
+const ICO = {};
+for(const n of ['ball','rocket','cash','coin','spark','volt','parcel','msg','scoop','apple','atom','finch','arrow','paint','flask','note','ink','char','leaf','sun','maple','star','gear','smogball','can','gasbomb','oil','sludge']){
+  const im = new Image(); im.decoding = 'async'; im.onload = () => { ICO[n] = im; }; im.src = 'ico/' + n + '.webp';
+}
+const icoOk = n => !!ICO[n];
+const ICO_SPIN = {ball:1, cash:0.5, coin:1, parcel:0.5, apple:0.4, gear:1, maple:0.6, star:0.5, atom:0.6, sun:0.3, char:0.12, flask:0.3, paint:0.25, smogball:1, sludge:0.6, can:1, gasbomb:1, oil:0.3, leaf:1, scoop:0.15, spark:0.5, volt:0.5};
+const ICO_DIR = {rocket:1, arrow:1, ink:1, finch:1};
+const ICO_GLOW = {ball:'#ffe9a0', rocket:'#9fc8ff', cash:'#7dff9b', coin:'#ffd84a', spark:'#ff9d3d', volt:'#9ff0ff', parcel:'#ff8a1a', msg:'#5ad46a', scoop:'#ffc0e0', apple:'#ff6a5a',
+  atom:'#ffd84a', finch:'#e0c060', arrow:'#e8e8e8', paint:'#ff6ad0', flask:'#6aff7a', note:'#ff9de0', ink:'#e8c070', char:'#ffe9a8', leaf:'#7dff9b', sun:'#ffd84a', maple:'#ff5a4a', star:'#ffcf3a', gear:'#e0a040'};
+function drawIco(n, x, y, size, rot, d, alpha){
+  const im = ICO[n]; if(!im) return false;
+  const m = Math.max(im.width, im.height), w = size*im.width/m, h = size*im.height/m;
+  ctx.save(); ctx.translate(x, y); if(d < 0) ctx.scale(-1, 1); if(rot) ctx.rotate(rot);
+  if(alpha !== undefined) ctx.globalAlpha *= alpha;
+  ctx.drawImage(im, -w/2, -h/2, w, h); ctx.restore(); return true;
+}
 const styleOf = p => (p && STYLE[p.cls]) || null;
 const isShooter = p => { const st = styleOf(p); return !!st && st !== 'fist' && st !== 'kick'; };
 function fireShot(p, sub, a, heavy){
@@ -531,60 +548,100 @@ function statBar(label, val, x, y, w, col){
   for(let i=0;i<10;i++){ ctx.fillStyle = i < Math.round(val*10) ? col : 'rgba(255,255,255,0.06)'; ctx.beginPath(); ctx.roundRect(x + i*(w/10) + 1, y+6, w/10 - 2, 8, 2); ctx.fill(); }
 }
 function drawHeroes(){
-  dim(0.78);
+  const n = HERO_ORDER.length, id = HERO_ORDER[G.heroI|0], C = CLASSES[id], th = THEME[id] || ['leaf', '#7dff9b'], col = C.col;
+  if(G.heroLast !== G.heroI){ G.heroLast = G.heroI; G.heroT = G.frame; }
+  const k = clamp((G.frame - (G.heroT||0))/16, 0, 1), e = 1 - (1-k)*(1-k)*(1-k);
+  // backdrop: hero colour light, a diagonal band, the hero's element drifting up, a giant faint name
+  ctx.fillStyle = '#0b0e12'; ctx.fillRect(0, 0, W, H);
+  { const g = ctx.createRadialGradient(210, 320, 20, 210, 320, 430); g.addColorStop(0, hexA(col, 0.36)); g.addColorStop(1, hexA(col, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  { const g = ctx.createRadialGradient(760, 80, 10, 760, 80, 420); g.addColorStop(0, hexA(col, 0.10)); g.addColorStop(1, hexA(col, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  ctx.fillStyle = hexA(col, 0.07); ctx.beginPath(); ctx.moveTo(300, 0); ctx.lineTo(380, 0); ctx.lineTo(190, H); ctx.lineTo(110, H); ctx.fill();
+  ctx.fillStyle = hexA(col, 0.5); ctx.beginPath(); ctx.moveTo(398, 0); ctx.lineTo(401, 0); ctx.lineTo(211, H); ctx.lineTo(208, H); ctx.fill();
+  for(let i=0;i<11;i++){
+    const sp = 0.25 + hsh(i*3)*0.35, x = 20 + hsh(i)*380, y = H + 40 - ((G.frame*sp + hsh(i*7)*700) % (H + 90)), sz = 22 + hsh(i*5)*26;
+    ctx.save(); ctx.globalAlpha = 0.16 + 0.07*Math.sin(G.frame*0.02 + i); drawIco(th[0], x, y, sz, G.frame*0.01 + i, 1); ctx.restore();
+  }
+  ctx.save(); ctx.globalAlpha = 0.06; ctx.font = '900 118px ' + UIF; ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText(shortName(id).toUpperCase(), 14 - (1-e)*60, 168); ctx.restore();
+  // key art, large and sharp
+  drawArt(id, 214 - (1-e)*40, 548, 520, e);
+  { const g = ctx.createLinearGradient(372, 0, 430, 0); g.addColorStop(0, 'rgba(11,14,18,0)'); g.addColorStop(1, 'rgba(11,14,18,0.9)'); ctx.fillStyle = g; ctx.fillRect(372, 60, 58, H - 60); }
+  { const g = ctx.createLinearGradient(0, H - 70, 0, H); g.addColorStop(0, 'rgba(11,14,18,0)'); g.addColorStop(1, 'rgba(11,14,18,0.85)'); ctx.fillStyle = g; ctx.fillRect(0, H - 70, 420, 70); }
+  txt(C.field.toUpperCase(), 214, 516, 10, 800, 'rgba(255,255,255,0.55)', 'center');
+  txt('←  →  browse   ·   Esc  back', 214, 532, 9.5, 700, 'rgba(255,255,255,0.3)', 'center');
+  // roster: every face in one row
   backBtn();
-  txt('HEROES', W/2, 40, 26, 900, '#fff', 'center');
-  const n = HERO_ORDER.length, cw = 104, gap = 8, x0 = (W - (n*cw + (n-1)*gap))/2;
-  HERO_ORDER.forEach((id, k) => {
-    const C = CLASSES[id], x = x0 + k*(cw+gap), y = 58, sel = k===G.heroI;
-    const o = hot(x, y, cw, 58, () => { G.heroI = k; sfx('swing'); });
-    ctx.fillStyle = sel ? hexA(C.col, 0.28) : o ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.roundRect(x, y, cw, 58, 10); ctx.fill();
-    ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, cw, 58, 10); ctx.clip(); drawPortrait(id, x+26, y+100, 0.62); ctx.restore();
-    ctx.strokeStyle = sel ? C.col : 'rgba(255,255,255,0.14)'; ctx.lineWidth = sel ? 2 : 1; ctx.beginPath(); ctx.roundRect(x+0.5, y+0.5, cw-1, 57, 10); ctx.stroke();
-    fitTxt(C.name.split(' ')[0], x+cw-8, y+26, 50, 12, 900, sel ? '#fff' : UI.text, 'right');
-    txt(C.role.split('-')[0], x+cw-8, y+42, 8, 800, C.col, 'right');
+  const ts = 33, gp = 4, x0 = W - 14 - n*(ts + gp) + gp, ty = 14;
+  HERO_ORDER.forEach((cid, j) => {
+    const D = CLASSES[cid], sel = j === (G.heroI|0), x = x0 + j*(ts + gp), y = ty - (sel ? 3 : 0);
+    const o = hot(x, ty - 3, ts, ts + 6, () => { G.heroI = j; sfx('swing'); }, {title:D.name, col:D.col, sub:D.title + ' · ' + D.role, body:D.field});
+    drawHead(cid, x, y, ts);
+    if(!sel){ ctx.fillStyle = o ? 'rgba(10,12,16,0.05)' : 'rgba(10,12,16,0.45)'; ctx.fillRect(x, y, ts, ts); }
+    ctx.strokeStyle = sel ? D.col : o ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.12)'; ctx.lineWidth = sel ? 2 : 1; ctx.strokeRect(x + 0.5, y + 0.5, ts - 1, ts - 1);
+    if(sel){ ctx.fillStyle = D.col; ctx.fillRect(x, y + ts + 3, ts, 2); }
   });
-  const id = HERO_ORDER[G.heroI|0], C = CLASSES[id], L = LORE[id];
-  // stage
-  panel(30, 130, 300, 372, C.col);
-  { const g = ctx.createRadialGradient(180, 330, 10, 180, 330, 190); g.addColorStop(0, hexA(C.col, 0.35)); g.addColorStop(1, hexA(C.col, 0));
-    ctx.fillStyle = g; ctx.fillRect(32, 132, 296, 368);
-    for(let i=0;i<14;i++){ const a = G.frame*0.01 + i*0.45, r = 60 + (i*37)%90; ctx.fillStyle = hexA(C.col, 0.25 + 0.2*Math.sin(G.frame*0.05+i)); ctx.beginPath(); ctx.arc(180 + Math.cos(a)*r, 300 + Math.sin(a*1.3)*r*0.8, 2, 0, 7); ctx.fill(); }
-    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(180, 458, 80, 14, 0, 0, 7); ctx.fill();
-    ctx.strokeStyle = hexA(C.col, 0.6); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(180, 458, 86 + Math.sin(G.frame*0.06)*3, 16, 0, 0, 7); ctx.stroke();
-    drawPortrait(id, 168, 458, 1.75);
-    txt(L.from.toUpperCase(), 180, 490, 10, 800, UI.mute, 'center'); }
-  // info
-  const ix = 345, iy = 130;
-  panel(ix, iy, 585, 372);
-  txt(C.name, ix+22, iy+40, 28, 900, '#fff');
-  ctx.font = '900 11px '+UIF+''; const rw = ctx.measureText(C.role).width + 18;
-  ctx.fillStyle = hexA(C.col, 0.2); ctx.beginPath(); ctx.roundRect(ix+22, iy+50, rw, 20, 10); ctx.fill();
-  txt(C.role, ix+22+rw/2, iy+64, 11, 900, C.col, 'center');
-  txt('COMPLEXITY', ix+38+rw, iy+64, 10, 800, UI.mute);
-  for(let k=0;k<3;k++) txt('★', ix+38+rw+76+k*14, iy+65, 13, 900, k < L.stars ? UI.gold : 'rgba(255,255,255,0.2)');
-  txt(id==='ranger' ? 'SOLO HERO' : `PVP HP ${PVP_HP[id]}`, ix+563, iy+64, 11, 800, UI.mute, 'right');
-  wrapTxt(L.bio, ix+22, iy+92, 540, 17, 13, 600, 'rgba(232,245,236,0.85)', 3);
-  statBar('HEALTH', C.hp/150, ix+22, iy+148, 170, '#ff7a5a');
-  statBar('POWER', C.dmg/1.15, ix+208, iy+148, 170, '#ffd84a');
-  statBar('TOUGHNESS', (1/C.armor)/1.25, ix+394, iy+148, 170, '#8ff5ff');
-  C.sk.forEach((sk, k) => {
-    const cx = ix + 22 + (k%2)*276, cy = iy + 176 + Math.floor(k/2)*70, o = inR(cx, cy, 266, 62);
-    ctx.fillStyle = o ? hexA(C.col, 0.16) : 'rgba(255,255,255,0.05)'; ctx.beginPath(); ctx.roundRect(cx, cy, 266, 62, 10); ctx.fill();
-    ctx.strokeStyle = o ? hexA(C.col, 0.7) : 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(cx+0.5, cy+0.5, 265, 61, 10); ctx.stroke();
-    ctx.fillStyle = hexA(C.col, 0.9); ctx.beginPath(); ctx.roundRect(cx+10, cy+10, 22, 22, 6); ctx.fill();
-    txt(String(k+1), cx+21, cy+26, 13, 900, '#0b1a12', 'center');
-    txt(sk[1], cx+40, cy+26, 14, 900, '#fff');
-    txt(`${sk[3] ? sk[3]+'E · ' : ''}${fmtCd(sk[2])}`, cx+256, cy+26, 11, 800, sk[3] ? UI.green : UI.mute, 'right');
-    wrapTxt(sk[4] || '', cx+12, cy+50, 244, 14, 12, 600, 'rgba(232,245,236,0.75)', 1);
+  // ---- info ----
+  const ix = 432, iw = W - 24 - ix;
+  ctx.save(); ctx.globalAlpha = e; ctx.translate((1-e)*24, 0);
+  ctx.font = '900 10px ' + UIF; const rw = ctx.measureText(C.role).width + 18;
+  ctx.fillStyle = hexA(col, 0.2); ctx.beginPath(); ctx.roundRect(ix, 66, rw, 20, 10); ctx.fill();
+  txt(C.role, ix + rw/2, 80, 10, 900, col, 'center');
+  txt('COMPLEXITY', ix + rw + 12, 80, 9, 800, UI.mute);
+  for(let j=0;j<3;j++){ ctx.fillStyle = j < C.stars ? col : 'rgba(255,255,255,0.15)'; ctx.beginPath(); ctx.roundRect(ix + rw + 82 + j*11, 72, 8, 8, 2); ctx.fill(); }
+  txt(id==='ranger' ? 'SOLO HERO · HP ' + C.hp : 'HP ' + C.hp + '  ·  PVP HP ' + PVP_HP[id], ix + iw, 80, 10, 800, UI.mute, 'right');
+  fitTxt(C.name.toUpperCase(), ix, 122, iw, 34, 900, '#fff');
+  { ctx.font = '700 13px ' + UIF; const tw = ctx.measureText(C.title).width;
+    txt(C.title, ix, 144, 13, 700, col); fitTxt(C.field, ix + tw + 12, 144, iw - tw - 12, 11, 600, UI.mute); }
+  // story as a quote
+  { const y = 158; ctx.fillStyle = 'rgba(255,255,255,0.035)'; ctx.beginPath(); ctx.roundRect(ix, y, iw, 74, 8); ctx.fill();
+    ctx.fillStyle = hexA(col, 0.9); ctx.fillRect(ix, y + 10, 3, 54);
+    txt('“', ix + 12, y + 36, 40, 900, hexA(col, 0.45));
+    wrapTxt(C.bio, ix + 38, y + 20, iw - 50, 14, 10.8, 500, 'rgba(232,240,236,0.86)', 4); }
+  statBar('HEALTH', C.hp/165, ix, 250, 150, '#ff7a5a');
+  statBar('POWER', C.dmg/1.2, ix + 174, 250, 150, '#ffd84a');
+  statBar('TOUGHNESS', (1/C.armor)/1.25, ix + 348, 250, iw - 348, '#8ff5ff');
+  // emblem: dark disc, coloured ring, the hero's painted element inside
+  const emblem = (x, y, r, spin, ring) => {
+    const g = ctx.createRadialGradient(x, y - r*0.3, 2, x, y, r); g.addColorStop(0, hexA(ring, 0.35)); g.addColorStop(1, 'rgba(8,10,14,0.95)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = hexA(ring, 0.9); ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = hexA(ring, 0.25); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, r + 4, spin, spin + 4.2); ctx.stroke();
+    drawShot(th[0], x, y, 1, spin*3, r*1.25/34);
+  };
+  // passive
+  { const y = 280, h = 56;
+    ctx.fillStyle = 'rgba(255,216,74,0.07)'; ctx.beginPath(); ctx.roundRect(ix, y, iw, h, 8); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,216,74,0.28)'; ctx.lineWidth = 1; ctx.stroke();
+    emblem(ix + 30, y + h/2, 19, G.frame*0.01, UI.gold);
+    txt('PASSIVE', ix + 60, y + 19, 9, 900, UI.gold); fitTxt(C.passive[0], ix + 112, y + 19, iw - 122, 13, 900, '#fff4c0');
+    wrapTxt(C.passive[1], ix + 60, y + 35, iw - 72, 12.5, 10.2, 600, 'rgba(232,245,236,0.78)', 2);
+    hot(ix, y, iw, h, null, {title:C.passive[0], col:UI.gold, sub:'Signature passive', body:C.passive[1]}); }
+  // skills
+  const KEYS = ['Q', 'E', 'R', 'F'];
+  C.sk.forEach((sk, j) => {
+    const cw = (iw - 10)/2, ch = 66, x = ix + (j%2)*(cw + 10), y = 346 + Math.floor(j/2)*(ch + 8);
+    const o = hot(x, y, cw, ch, null, {title:sk[1], col, sub:`Skill ${j+1} (${KEYS[j]}) · ${sk[3] ? sk[3]+' energy · ' : ''}cooldown ${fmtCd(sk[2])}`, body:sk[4] || ''});
+    const g = ctx.createLinearGradient(x, 0, x + cw, 0); g.addColorStop(0, hexA(col, o ? 0.24 : 0.13)); g.addColorStop(1, 'rgba(255,255,255,0.025)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 8); ctx.fill();
+    ctx.strokeStyle = o ? hexA(col, 0.8) : 'rgba(255,255,255,0.07)'; ctx.lineWidth = 1; ctx.stroke();
+    emblem(x + 31, y + ch/2, 21, G.frame*0.01 + j*1.6, col);
+    ctx.fillStyle = '#e8eef0'; ctx.beginPath(); ctx.roundRect(x + 40, y + ch/2 + 8, 16, 15, 3); ctx.fill();
+    txt(KEYS[j], x + 48, y + ch/2 + 20, 10, 900, '#14181d', 'center');
+    fitTxt(sk[1], x + 62, y + 22, cw - (sk[3] ? 110 : 104), 13, 900, '#fff');
+    txt(sk[3] ? sk[3] + 'E · ' + fmtCd(sk[2]) : fmtCd(sk[2]), x + cw - 10, y + 22, 10, 800, sk[3] ? UI.green : UI.mute, 'right');
+    wrapTxt(sk[4] || '', x + 62, y + 39, cw - 72, 12.5, 10, 600, 'rgba(232,245,236,0.7)', 2);
   });
-  { const uy = iy + 318, g = ctx.createLinearGradient(ix+22, 0, ix+563, 0); g.addColorStop(0, 'rgba(255,216,74,0.22)'); g.addColorStop(1, 'rgba(255,157,46,0.04)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(ix+22, uy, 541, 44, 10); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,216,74,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(ix+22.5, uy+0.5, 540, 43, 10); ctx.stroke();
-    txt('ULTIMATE', ix+36, uy+18, 10, 900, UI.gold);
-    txt(C.ult, ix+36, uy+35, 15, 900, '#fff4c0');
-    ctx.font = '900 15px '+UIF+''; const ux = ix + 52 + Math.max(150, ctx.measureText(C.ult).width); wrapTxt((C.ud || '') + ' · 100 energy, combo ×2–×5 at 200+', ux, uy+20, ix+550-ux, 14, 12, 600, UI.text, 2); }
-  hints([[['←','→'],'browse'], [['Esc'],'back']], 528);
+  // ultimate banner
+  { const y = 494, h = 40, g = ctx.createLinearGradient(ix, 0, ix + iw, 0); g.addColorStop(0, 'rgba(255,200,60,0.28)'); g.addColorStop(1, 'rgba(255,140,40,0.03)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(ix, y, iw, h, 8); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,216,74,0.5)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.save(); ctx.beginPath(); ctx.roundRect(ix + 4, y + 4, h - 8, h - 8, 5); ctx.clip(); drawHead(id, ix + 4, y + 4, h - 8); ctx.restore();
+    txt('ULTIMATE · I', ix + h + 6, y + 15, 8.5, 900, UI.gold);
+    ctx.font = '900 14px ' + UIF; const uw = Math.min(200, ctx.measureText(C.ult).width);
+    fitTxt(C.ult, ix + h + 6, y + 32, 200, 14, 900, '#fff4c0');
+    fitTxt((C.ud || ''), ix + h + 18 + uw, y + 31, iw - h - 30 - uw - 70, 10.5, 600, 'rgba(232,245,236,0.78)');
+    txt(sigUnit({cls:id}) + ' ENERGY', ix + iw - 10, y + 25, 10, 900, UI.gold, 'right');
+    hot(ix, y, iw, h, null, {title:C.ult, col:UI.gold, sub:'Ultimate · ' + sigUnit({cls:id}) + ' energy a bar', body:(C.ud || '') + '. More bars, more power: ×2 Surge resets cooldowns, ×3 adds a Domain field, ×4 Overdrive, ×5 Awakening.'}); }
+  ctx.restore();
 }
 function artFaded(id){
   if(ARTF[id]) return ARTF[id];
@@ -877,7 +934,15 @@ const ET = {
   drone:{name:'Spray Drone',   hp:24, w:38, h:34, spd:2.1, reach:46, dmg:8,  windup:30, act:20, lunge:6.5, rec:40, weight:0.8, score:180, fly:true, gas:['NO2','NO2','CO2']},
   brute:{name:'Oil Brute',     hp:70, w:52, h:66, spd:1.1, reach:72, dmg:14, windup:40, act:14, lunge:8, rec:45, weight:1.8, score:300, shield:40, gas:['CO2','CH4','CO2']},
   golem:{name:'Landfill Golem',hp:700,w:110,h:150,spd:1.05,reach:130,dmg:16, windup:34, act:12, lunge:2, rec:48, weight:3.2, armor:true, poise:188, score:5000, boss:true, gas:['CH4','CH4','CO2']},
+  blobling:{name:'Smoglet',    hp:14, w:30, h:34, spd:2.0, reach:40, dmg:5,  windup:22, act:8,  lunge:4, rec:30, weight:0.8, score:50,  gas:['NO2','CO2']},
+  shaman:{name:'Sludge Shaman',hp:46, w:42, h:70, spd:1.4, reach:0,  dmg:8,  windup:34, act:6,  ranged:true, rec:70, weight:1.1, score:350, gas:['CH4','NO2','CO2']},
+  bomber:{name:'Fume Bomber',  hp:26, w:40, h:52, spd:2.6, reach:70, dmg:0,  windup:50, act:4,  lunge:0, rec:20, weight:0.9, score:220, special:true, gas:['CO2','NO2','NO2']},
 };
+// what each monster does besides its basic attack (shown once, the first time it appears)
+const MON_TIPS = {gob:'LITTER GOBLINS throw cans: pick them up and throw them back!', blob:'SMOG BLOBS leave slowing smog puddles and split in two when beaten.',
+  bot:'EXHAUST BOTS fire triple shots and vent smoke when you get close.', drone:'SPRAY DRONES hover over you and drop gas bombs: keep moving!',
+  brute:'OIL BRUTES charge down the lane and leave slippery oil behind.', shaman:'SLUDGE SHAMANS heal and armour other monsters. Hit them mid-spell!',
+  bomber:'FUME BOMBERS run at you and explode. Knock them into other monsters!'};
 const WAVES = [
   {name:'Litter Street',      spawns:['gob','gob','gob','gob'], max:3, props:3,
    hint:'TIP: Hit trash cans and tires, or pick them up (U), and launch them into monsters!'},
@@ -909,15 +974,15 @@ const MULTI_HINTS = [
 // Multiplayer: 3 short levels. Each is 2 waves and a boss; d is the difficulty step of a wave.
 const LEVELS = [
   {name:'Litter Town',    sub:'Daytime streets · 6 waves + Landfill Golem', d:[0,0,1,1,2,2], boss:3,
-   pool:['gob','gob','gob','blob','blob','drone'], late:['bot','brute'], props:3, truck:1,
+   pool:['gob','gob','gob','blob','blob','drone'], late:['bot','brute','bomber'], props:3, truck:1,
    waves:['Litter Street','Bin Day','Plastic Park','Takeaway Alley','Overflow Square','Dump Lane'],
    tip:'Litter Town: trash everywhere. Kick it into monsters!', minis:['gob','blob','brute']},
   {name:'Rush Hour',      sub:'Sunset highway · 6 waves + an angry Golem', d:[2,3,3,4,4,5], boss:6,
-   pool:['drone','drone','bot','bot','gob'], late:['brute','blob'], props:1, truck:0.55,
+   pool:['drone','drone','bot','bot','gob','bomber'], late:['brute','blob','shaman'], props:1, truck:0.55,
    waves:['On-Ramp','Gridlock Bridge','Tailpipe Tunnel','Toll Plaza','Exhaust Junction','Overpass'],
    tip:'Rush Hour: trucks come twice as often. Stay out of the lane!', minis:['drone','bot','brute']},
   {name:'Smokestack Row', sub:'Night factories · 6 waves + Mega Golem', d:[5,6,6,7,7,8], boss:9, mega:true,
-   pool:['brute','brute','bot','blob','blob'], late:['drone','gob'], props:2, truck:0.9,
+   pool:['brute','brute','bot','blob','blob','shaman'], late:['drone','gob','bomber','bomber'], props:2, truck:0.9,
    waves:['Coal Yard','Furnace Gate','Slag Heap','Cooling Towers','Oil Refinery','Chimney Row'],
    tip:'Smokestack Row: Oil Brutes everywhere. Hit them from behind!', minis:['brute','bot','blob']},
 ];
@@ -1548,12 +1613,14 @@ function mkEnemy(type, side){
   return {type,T,x:side<0?-60:W+60,y:rand(GT+20,GB-10),z:T.fly?90:0,vx:0,vz:0,face:-side,state:'move',t:0,hp:T.hp,maxHp:T.hp,
     flash:0,squash:0,juggle:0,bounced:false,cd:rand(40,90),token:false,acc:0,dead:false,remove:false,poise:T.poise||0,
     stagger:0,seed:Math.random(),atkHit:false,flying:false,bowled:null,spin:0,move:null,isAdd:false,stun:0,anim:rand(0,100),rooted:0,
-    shield:T.shield||0,turnT:0,id:++G.uid,lastBy:null,lastByT:-999};
+    shield:T.shield||0,turnT:0,spCd:rand(90,200),ward:0,id:++G.uid,lastBy:null,lastByT:-999};
 }
 function spawn(type, add=false){
   const mini = typeof type==='string' && type.startsWith('mini:');
   if(mini) type = type.slice(5);
   const e = mkEnemy(type); e.isAdd = add; G.enemies.push(e);
+  if(!G.seenM) G.seenM = {};
+  if(MON_TIPS[type] && !G.seenM[type] && !mini && !add){ G.seenM[type] = 1; (G.tipQ = G.tipQ || []).push(MON_TIPS[type]); }
   if(mini){ e.mini = true; e.poise = MINI_POISE; }
   const n = nP(), wv = dIdx();
   let k = (1 + 0.5*(n-1)) * dif().hp;   // co-op: tougher monsters; difficulty scales all of them
@@ -1577,7 +1644,7 @@ function startWindup(e, move){
   if(!e.token){ e.token = true; G.tokens++; }
   if(!e.T.boss) sfx('warn');
 }
-function windupLen(e){ if(e.T.boss) return Math.round((BOSS_WIND[e.move] || 34) * (e.enraged ? 0.85 : 1)); return e.T.windup; }
+function windupLen(e){ if(e.move && MSP[e.move]) return MSP[e.move]; if(e.T.boss) return Math.round((BOSS_WIND[e.move] || 34) * (e.enraged ? 0.85 : 1)); return e.T.windup; }
 
 function hitEnemy(e, a, dir){
   if(e.isP) return hitPvP(e, a, dir);
@@ -1609,6 +1676,7 @@ function hitEnemy(e, a, dir){
   if(by){ e.lastBy = by; e.lastByT = G.frame; }
   if(e.state==='windup' && !T.boss){ mult *= 1.5; G.counters++; popText(e.x, e.y-e.z-T.h-20, 'COUNTER!', '#ffd84a', 20); sfx('counter'); G.hitstop += 3; }
   if(e.rooted>0) mult *= 1.3;
+  if(e.ward>0) mult *= 0.6;   // a Sludge Shaman's ward
   if(by && hasPerk('momentum', by) && (a.id==='SL' || a.id==='DA' || a.toss)) mult *= 1.6;
   if(by && by.dmgK) mult *= by.dmgK;
   if(by) mult *= sigDmg(by, e, a);
@@ -1664,6 +1732,11 @@ function kill(e, dir, a){
 }
 function poof(e){
   e.remove = true;
+  if(e.type==='bomber' && !e.blown){ e.blown = true; bomberBoom(e, false); }
+  if(e.type==='blob' && !e.mini && G.state==='play'){
+    for(const d of [-1, 1]){ const b = spawn('blobling', true); b.x = clamp(e.x + d*22, 30, W-30); b.y = clamp(e.y + d*8, GT+10, GB); b.face = d; b.state = 'air'; b.vz = 5; b.vx = d*2.5; b.z = 10; }
+    popText(e.x, e.y-70, 'SPLIT!', '#c8a0ff', 18, 40);
+  }
   leaves(e.x, e.y-20, e.T.boss?60:20); smogPuff(e.x, e.y-20, e.T.boss?30:8); sfx('leaf');
   emitGas(e, e.T.boss ? 12 : 3);
   const n = e.T.boss ? 6 : 1;
@@ -1741,12 +1814,16 @@ function perfectDodge(p){
   if(hasPerk('tailwind', p)){ const keep = ME; ME = p; doGale(); ME = keep; }
 }
 function fireSmog(e){
-  G.proj.push({kind:'smog',owner:'enemy',x:e.x+e.face*34,y:e.y,z:42,vx:e.face*4.3,dmg:eDmg(e,9),life:260,r:13});
+  const sl = e.type==='shaman' ? 'sludge' : undefined;
+  G.proj.push({kind:'smog',owner:'enemy',x:e.x+e.face*34,y:e.y,z:42,vx:e.face*4.3,dmg:eDmg(e,sl ? 8 : 9),life:260,r:13,sub:sl});
+  if(e.type==='bot' && Math.random() < 0.35) for(const oy of [-26, 26]) G.proj.push({kind:'smog',owner:'enemy',x:e.x+e.face*34,y:clamp(e.y+oy, GT+6, GB),z:42,vx:e.face*3.8,dmg:eDmg(e,7),life:260,r:12});
   smogPuff(e.x+e.face*30, e.y-42, 4); emitGas(e,1);
 }
 // Boss moveset. Landfill Golem (wave 5): sweep, slam, trash rain, toxic spew (+ quake when enraged).
 // Mega Golem (wave 10): all of that from the start, plus bulldoze charges and backup calls when enraged.
-const BMV = ['', 'sweep', 'slam', 'rain', 'spew', 'quake', 'charge', 'summon'], BHK = ['rain','quake','bomb'];
+const BMV = ['', 'sweep', 'slam', 'rain', 'spew', 'quake', 'charge', 'summon', 'toss', 'vent', 'drop', 'rush', 'heal', 'fuse'], BHK = ['rain','quake','bomb','can','puddle','oil','vent','drop','heal','blast'];
+// windup length of each monster's special move
+const MSP = {toss:24, vent:30, drop:36, rush:44, heal:66, fuse:50};
 const BOSS_WIND = {slam:48, sweep:34, rain:40, spew:36, quake:52, charge:58, summon:44};
 function bossPickMove(e){
   let opts = ['slam','rain','spew'];
@@ -1790,10 +1867,102 @@ function bossMove(e, p){
   } else if(e.move==='summon') bossSummon(e, 2);
   else if(e.move==='charge'){ sfx('heavy'); popText(e.x, e.y-e.T.h-50, 'BULLDOZE!', '#ff7a5a', 24, 50); }
 }
+
+/* ---- every monster has a signature move on top of its basic attack ---- */
+function monAI(e, p, adx, dy, s, ok){
+  if(e.mini) return null;
+  if(e.spCd > 0) e.spCd--;
+  const ready = ok && e.spCd <= 0 && e.x > 30 && e.x < W-30;
+  switch(e.type){
+    case 'gob':      // lobs a can; it stays on the street as a prop you can throw back
+      if(ready && adx > 130 && adx < 380 && Math.random() < 0.03){ e.face = s; startWindup(e, 'toss'); e.spCd = rand(220, 340); }
+      return null;
+    case 'blob':     // leaves smog puddles that slow and sting
+      if(e.walking && G.frame % 140 === e.id % 140 && G.bhz.filter(h => h.k==='puddle').length < 6) G.bhz.push({k:'puddle', x:e.x, y:e.y, t:0, life:330, r:44});
+      return null;
+    case 'bot':      // too close: vents a ring of hot exhaust
+      if(ready && adx < 110 && Math.abs(dy) < 40){ startWindup(e, 'vent'); e.spCd = rand(260, 360); }
+      return null;
+    case 'drone':    // flies over a player and drops a gas bomb
+      if(ready && adx < 260){ startWindup(e, 'drop'); e.spCd = rand(260, 380); }
+      return null;
+    case 'brute':    // shoulder charge down the lane, oil slick where it stops
+      if(ready && adx > 150 && adx < 430 && Math.abs(dy) < 26 && e.face === s && Math.random() < 0.025){ startWindup(e, 'rush'); e.spCd = rand(300, 420); }
+      return null;
+    case 'shaman':   // heals and wards hurt monsters nearby
+      if(ready && G.enemies.some(o => o !== e && !o.dead && o.hp < o.maxHp*0.85 && Math.abs(o.x-e.x) < 220 && Math.abs(o.y-e.y) < 120)){ startWindup(e, 'heal'); e.spCd = rand(300, 420); }
+      return null;
+    case 'bomber':   // runs straight at you, lights its fuse up close
+      if(ok && adx < 70 && Math.abs(dy) < 26){ startWindup(e, 'fuse'); return null; }
+      return {tx: p.x - s*24, ty: p.y};
+  }
+  return null;
+}
+function monFire(e, p){
+  const m = e.move;
+  if(m==='toss'){
+    const tx = clamp(p.x + (p.vx||0)*20, 40, W-40), ty = clamp(p.y + (p.vy||0)*16, GT+10, GB);
+    G.bhz.push({k:'can', x:tx, y:ty, t:0, life:40, r:40, dmg:eDmg(e, 7), sx:e.x, sy:e.y-e.z-40}); e.squash = 8; sfx('whistle');
+  } else if(m==='vent'){
+    G.bhz.push({k:'vent', x:e.x, y:e.y, t:0, life:30, r:112, dmg:eDmg(e, 9)}); emitGas(e, 2); G.shake = Math.max(G.shake, 5); sfx('heavy');
+    smogPuff(e.x, e.y-30, 10);
+  } else if(m==='drop'){
+    G.bhz.push({k:'drop', x:clamp(e.x, 40, W-40), y:e.y, t:0, life:46, r:72, dmg:eDmg(e, 12), sx:e.x, sy:e.y-e.z}); sfx('whistle');
+  } else if(m==='heal'){
+    G.bhz.push({k:'heal', x:e.x, y:e.y, t:0, life:40, r:210}); sfx('pickup');
+    for(const o of G.enemies) if(!o.dead && Math.abs(o.x-e.x) < 220 && Math.abs(o.y-e.y) < 120){
+      const h = Math.round(o.maxHp*0.3); o.hp = Math.min(o.maxHp, o.hp + h); o.ward = 240;
+      popText(o.x, o.y-o.z-o.T.h-24, '+' + h, '#6aff7a', 16, 40);
+    }
+    popText(e.x, e.y-e.z-e.T.h-44, 'SLUDGE WARD!', '#6aff7a', 18, 50);
+  } else if(m==='fuse'){
+    e.blown = true; bomberBoom(e, true); e.hp = 0; kill(e, e.face, {kb:1, by:null}); return;
+  }
+  if(m !== 'rush'){ e.state = 'recover'; e.t = 0; }
+  else { e.bossHit = null; sfx('heavy'); popText(e.x, e.y-e.T.h-30, 'CHARGE!', '#ffb36b', 20, 40); }
+}
+function monRush(e){
+  e.vx = e.face*10.5; e.walking = true;
+  if(e.t % 3 === 0) dust(e.x - e.face*30, e.y, 2);
+  for(const q of G.players){
+    if(q.hp <= 0 || (e.bossHit && e.bossHit.has(q)) || q.z > 50) continue;
+    if(Math.abs(q.x-e.x) < 52 && Math.abs(q.y-e.y) < 26){ (e.bossHit = e.bossHit || new Set()).add(q); hurtPlayer(q, eDmg(e, 15), e.face, true); }
+  }
+  if(e.t > 30 || e.x < 40 || e.x > W-40){
+    G.bhz.push({k:'oil', x:clamp(e.x, 40, W-40), y:e.y, t:0, life:420, r:58});
+    e.state = 'recover'; e.t = 0; e.vx *= 0.3; e.bossHit = null;
+  }
+}
+function bomberBoom(e, self){
+  G.bhz.push({k:'blast', x:e.x, y:e.y, t:0, life:30, r:105});
+  G.shake = Math.max(G.shake, 12); G.hitstop = Math.max(G.hitstop, 6); sfx('boom'); smogPuff(e.x, e.y-20, 14); emitGas(e, 2);
+  popText(e.x, e.y-90, 'KABOOM!', '#ffb02e', 26, 50);
+  for(const q of G.players) if(q.hp > 0 && q.z < 40 && ((q.x-e.x)/105)**2 + ((q.y-e.y)/44)**2 < 1) hurtPlayer(q, eDmg(e, self ? 16 : 8), Math.sign(q.x-e.x)||1, true);
+  for(const o of G.enemies) if(o !== e && !o.dead && ((o.x-e.x)/105)**2 + ((o.y-e.y)/44)**2 < 1)
+    hitEnemy(o, {dmg: o.T.boss ? 30 : 22, knockdown: !o.T.boss, kb:9, hs:6, shake:6, unblock:true, by:e.lastBy || null}, Math.sign(o.x-e.x)||1);
+}
 function updateHazards(){
+  if(G.tipQ && G.tipQ.length && G.frame >= (G.tipT||0)){ popText(W/2, 196, G.tipQ.shift(), '#ffe9a0', 16, 190, -0.15); G.tipT = G.frame + 200; }   // one monster tip at a time
+  for(const q of G.players) if(q.slipT > 0) q.slipT--;
   for(const h of G.bhz){
     h.t++;
     if(h.t<0) continue;
+    const inH = (q, k) => ((q.x-h.x)/(h.r*(k||1)))**2 + ((q.y-h.y)/(h.r*0.42*(k||1)))**2 < 1;
+    if(h.k==='puddle' || h.k==='oil'){
+      for(const q of G.players) if(q.hp > 0 && q.z < 10 && inH(q)){ q.slipT = 3; if(h.k==='puddle' && h.t % 45 === 0){ q.hp = Math.max(1, q.hp - 2); popText(q.x, q.y-q.z-110, '2', '#c8a0ff', 14, 25, -1.4); } }
+      if(h.k==='oil') for(const o of G.enemies) if(!o.dead && !o.T.fly && inH(o)) o.slowZ = Math.max(o.slowZ||0, 3);
+    }
+    if(h.k==='can' && h.t===30){
+      dust(h.x, h.y, 5); sfx('clang');
+      for(const q of G.players) if(q.hp > 0 && q.z < 40 && inH(q)) hurtPlayer(q, h.dmg || 6, Math.sign(q.x-h.sx)||1, false);
+      if(G.props.length < 7) spawnProp('can', h.x, h.y);
+    }
+    if(h.k==='vent' && h.t===1) for(const q of G.players) if(q.hp > 0 && q.z < 40 && inH(q)) hurtPlayer(q, h.dmg || 8, Math.sign(q.x-h.x)||1, true);
+    if(h.k==='drop' && h.t===30){
+      G.shake = Math.max(G.shake, 5); sfx('bombx'); smogPuff(h.x, h.y-10, 8);
+      for(let i=0;i<12;i++) G.parts.push({type:'spark',x:h.x,y:h.y-8,vx:rand(-6,6),vy:rand(-6,-1),life:rand(12,22),max:22,color:pick(['#b9e05a','#7a8a3a','#e6f07a']),w:4});
+      for(const q of G.players) if(q.hp > 0 && q.z < 30 && inH(q)) hurtPlayer(q, h.dmg || 12, Math.sign(q.x-h.x)||1, true);
+    }
     if(h.k==='rain' && h.t===44){
       G.shake = Math.max(G.shake, 7); sfx('hit'); dust(h.x, h.y, 10);
       for(let i=0;i<10;i++) G.parts.push({type:'spark',x:h.x,y:h.y-10,vx:rand(-6,6),vy:rand(-7,-2),life:rand(14,24),max:24,color:pick(['#7a6a55','#9aa3ad','#5a4a38']),w:4});
@@ -1856,6 +2025,14 @@ function drawWarnings(){
       else if(m==='rain') for(const q of G.players) if(q.hp>0) warnRing(q.x, q.y, 34 + 26*f, f*0.6);
       continue;
     }
+    if(MSP[e.move]){
+      const m = e.move;
+      if(m==='fuse') warnRing(e.x, e.y, 105, f);
+      else if(m==='vent') warnRing(e.x, e.y, 112, f);
+      else if(m==='rush') warnZone(e.x - d*10, e.x + d*360, e.y, 28, f, true);
+      else if(m==='drop') warnRing(e.x, e.y, 72*f + 20, f);
+      continue;
+    }
     if(T.ranged){ warnLine(e.x + d*34, e.y, d > 0 ? W : 0, e.y, f); continue; }
     const len = T.reach*(e.mini ? 1.5 : 1) + (T.lunge||0)*5;
     warnZone(e.x - d*10, e.x + d*len, e.y, e.mini ? 32 : T.fly ? 18 : 22, f, !!e.mini);
@@ -1896,13 +2073,50 @@ function drawHazards(top){
       }
       if(top && h.t<40 && h.sx!==undefined){
         const f = h.t/40, x = lerp(h.sx, h.x, f), y = lerp(h.sy, h.y-16, f) - Math.sin(f*Math.PI)*140;
+        if(icoOk('gasbomb')){ drawIco('gasbomb', x, y, 30, h.t*0.3, 1); } else {
         ctx.save(); ctx.translate(x, y); ctx.rotate(h.t*0.3);
         ctx.fillStyle = '#4a5a2a'; ctx.beginPath(); ctx.ellipse(0, 0, 11, 9, 0, 0, 7); ctx.fill();
         ctx.fillStyle = '#c8e05a'; ctx.fillRect(-3, -13, 6, 5);
         ctx.fillStyle = 'rgba(200,240,90,0.55)'; ctx.beginPath(); ctx.arc(0, 0, 4, 0, 7); ctx.fill();
-        ctx.restore();
+        ctx.restore(); }
       }
       if(!top && h.t>=40){ const f = (h.t-40)/14; ctx.strokeStyle = `rgba(170,200,80,${1-f})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r*(0.6+f*0.6), h.r*0.42*(0.6+f*0.6), 0, 0, 7); ctx.stroke(); }
+    } else if(h.k==='puddle' || h.k==='oil'){
+      if(top) continue;
+      const g = Math.min(1, h.t/14), a = Math.min(1, (h.life - h.t)/40), oil = h.k==='oil';
+      ctx.save(); ctx.globalAlpha = a;
+      ctx.fillStyle = oil ? 'rgba(8,8,12,0.72)' : 'rgba(70,52,96,0.5)'; ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r*g, h.r*0.42*g, 0, 0, 7); ctx.fill();
+      if(oil){ const gr = ctx.createLinearGradient(h.x - h.r, h.y, h.x + h.r, h.y); gr.addColorStop(0, 'rgba(255,80,200,0.0)'); gr.addColorStop(0.35, 'rgba(120,200,255,0.35)'); gr.addColorStop(0.6, 'rgba(255,230,90,0.3)'); gr.addColorStop(1, 'rgba(120,255,160,0.0)');
+        ctx.strokeStyle = gr; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(h.x - 6, h.y - 2, h.r*0.62*g, h.r*0.2*g, 0.05, 3.4, 5.9); ctx.stroke(); }
+      else { fxDraw('smoke', h.x, h.y - 14, h.r*2*g, h.r*0.9*g, 0, '#7a62a0', 0.35*a);
+        ctx.fillStyle = 'rgba(190,160,230,0.5)'; for(let i=0;i<4;i++){ const k = (h.t*0.03 + i*0.25) % 1, bx = h.x + Math.cos(i*2.4)*h.r*0.5, by = h.y + Math.sin(i*2.4)*h.r*0.18; ctx.beginPath(); ctx.arc(bx, by - k*6, 2 + k*3, 0, 7); ctx.fill(); } }
+      ctx.restore();
+    } else if(h.k==='can'){
+      if(!top && h.t < 30){ const f = h.t/30; ctx.strokeStyle = 'rgba(255,200,90,' + (0.4 + 0.5*f) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r*f, h.r*0.42*f, 0, 0, 7); ctx.stroke(); }
+      if(top && h.t < 30 && h.sx !== undefined){ const f = h.t/30, x = lerp(h.sx, h.x, f), y = lerp(h.sy, h.y-12, f) - Math.sin(f*Math.PI)*110;
+        if(!drawIco('can', x, y, 26, h.t*0.4, 1)){ ctx.fillStyle = '#c0392b'; ctx.fillRect(x-5, y-8, 10, 16); } }
+    } else if(h.k==='vent'){
+      if(top) continue;
+      const f = h.t/h.life;
+      fxDraw('smoke', h.x, h.y - 30, h.r*2.4*f + 40, h.r*1.2*f + 30, f, '#5a5048', 1 - f);
+      fxDraw('ring', h.x, h.y, h.r*2.2*f, h.r*0.92*f, 0, '#ff8a3d', 1 - f);
+    } else if(h.k==='drop'){
+      if(!top && h.t < 30){ const g = h.t/30, pulse = 0.5 + 0.5*Math.sin(h.t*0.6);
+        ctx.fillStyle = 'rgba(190,230,60,' + (0.1 + 0.14*g) + ')'; ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r*g, h.r*0.42*g, 0, 0, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(230,' + (200 + 55*pulse|0) + ',70,0.95)'; ctx.lineWidth = 2.5; ctx.stroke(); }
+      if(top && h.t < 30){ const f = h.t/30, y = lerp(h.sy, h.y - 14, f*f);
+        if(!drawIco('gasbomb', h.x, y, 30, h.t*0.25, 1)){ ctx.fillStyle = '#4a5a2a'; ctx.beginPath(); ctx.arc(h.x, y, 10, 0, 7); ctx.fill(); } }
+      if(!top && h.t >= 30){ const f = (h.t-30)/16; fxDraw('ring', h.x, h.y, h.r*2.4*(0.6+f*0.6), h.r*(0.6+f*0.6), 0, '#b9e05a', 1-f); }
+    } else if(h.k==='heal'){
+      if(top) continue;
+      const f = h.t/h.life;
+      fxDraw('ring', h.x, h.y, h.r*2*f, h.r*0.84*f, 0, '#6aff7a', 1 - f);
+      fxDraw('pillar', h.x, h.y - 60, 70, 140, 0, '#6aff7a', (1 - f)*0.8);
+    } else if(h.k==='blast'){
+      if(!top) { const f = h.t/h.life; fxDraw('ring', h.x, h.y, h.r*2.4*(0.4+f), h.r*(0.4+f), 0, '#ffb02e', 1 - f); continue; }
+      const f = h.t/h.life;
+      fxDraw('fire', h.x, h.y - 50 - f*20, 190*(0.6 + f*0.5), 190*(0.6 + f*0.5), 0, '#ff8a2a', 1 - f*f);
+      fxDraw('impact', h.x, h.y - 40, 160*(0.5 + f), 160*(0.5 + f), f*2, '#ffe08a', (1 - f)*0.8);
     } else if(h.k==='quake' && !top){
       const r = h.r, a = Math.max(0, 1 - h.t/h.life);
       ctx.strokeStyle = `rgba(120,90,60,${a})`; ctx.lineWidth = 10; ctx.beginPath(); ctx.ellipse(h.x, h.y, r, r*0.42, 0, 0, 7); ctx.stroke();
@@ -1921,6 +2135,7 @@ function updateEnemy(e){
   const T = e.T;
   // pick a ranger to harass: stick with the current one for a while, else go for the closest
   if(e.tauntT>0) e.tauntT--;
+  if(e.ward>0) e.ward--;
   if(e.slowZ>0) e.slowZ--;
   if(!e.tgt || e.tgt.hp<=0 || !G.players.includes(e.tgt) || (!(e.tauntT>0) && G.frame % 90 === (e.id % 90) && e.state==='move')) e.tgt = nearestPlayer(e.x, e.y);
   const p = e.tgt;
@@ -1963,8 +2178,9 @@ function updateEnemy(e){
         const want = e.token || G.tokens<tokCap(2);
         const dist = want ? T.reach*0.75 : 170 + e.seed*90;
         tx = p.x - s*dist; ty = want ? p.y : p.y + Math.sin(G.frame*0.012 + e.seed*9)*75;
-        if(want && playerOk && e.face===s && adx<T.reach+T.w*0.2 && Math.abs(dy)<16 && e.cd<=0) startWindup(e);
+        if(want && playerOk && e.face===s && adx<T.reach+T.w*0.2 && Math.abs(dy)<16 && e.cd<=0 && !T.special) startWindup(e);
       }
+      if(!T.boss && e.state==='move'){ const ov = monAI(e, p, adx, dy, s, playerOk); if(ov){ tx = ov.tx; ty = ov.ty; } }
       if(e.state==='move'){
         const mx = tx-e.x, my = ty-e.y, d = Math.hypot(mx,my);
         const zs = e.slowZ>0 ? 0.45 : 1;
@@ -1975,20 +2191,25 @@ function updateEnemy(e){
     }
     case 'windup':
       e.vx *= 0.8;
+      if(e.move==='drop'){ e.x = lerp(e.x, p.x, 0.07); e.y = lerp(e.y, p.y, 0.07); }
+      if(e.move==='fuse'){ const dd = Math.hypot(p.x-e.x, p.y-e.y); if(dd > 8){ e.x += (p.x-e.x)/dd*0.9; e.y += (p.y-e.y)/dd*0.6; } }
+      if(e.move==='rush' && e.t < 24){ e.y = lerp(e.y, p.y, 0.06); e.face = Math.sign(p.x-e.x) || e.face; }
       if(T.boss && e.t===1) e.face = Math.sign(p.x-e.x)||1;
       if(T.boss && e.move==='charge'){ e.y = lerp(e.y, p.y, 0.08); if(e.t<30) e.face = Math.sign(p.x-e.x)||e.face; }
       if(e.t >= windupLen(e)){
         e.state='attack'; e.t=0; e.atkHit=false; e.bossHit=null; e.vx = e.face*(T.lunge||0);
-        if(T.ranged) fireSmog(e);
+        if(T.ranged && !MSP[e.move]) fireSmog(e);
         if(e.move==='slam') bossSlam(e);
         if(T.boss) bossMove(e, p);
         if(T.boss && e.move==='sweep'){ G.shake=8; sfx('heavy'); }
         if(e.type==='brute'){ G.shake = Math.max(G.shake,4); dust(e.x,e.y,4); }
+        if(MSP[e.move]) monFire(e, p);
       }
       break;
     case 'attack':
+      if(e.move==='rush'){ monRush(e); break; }
       e.vx *= T.fly ? 0.95 : (e.type==='brute' ? 0.93 : 0.86);
-      if(!T.ranged && e.t <= T.act && !e.atkHit && (!T.boss || e.move==='sweep' || e.move==='slam')) enemyHitCheck(e);
+      if(!T.ranged && !MSP[e.move] && e.t <= T.act && !e.atkHit && (!T.boss || e.move==='sweep' || e.move==='slam')) enemyHitCheck(e);
       if(T.boss && e.move==='charge'){
         e.vx = e.face*15;
         if(e.t%3===0) dust(e.x - e.face*50, e.y, 3);
@@ -2726,7 +2947,7 @@ function updatePlayer(p){
   if(p.hp>0) trySkills();
   switch(p.state){
     case 'idle': case 'walk': {
-      const sp = (p.running ? 6.4 : 3.7) * (hasPerk('bike', p) ? 1.15 : 1) * (p.odT>0 ? 1.2 : 1);
+      const sp = (p.running ? 6.4 : 3.7) * (hasPerk('bike', p) ? 1.15 : 1) * (p.odT>0 ? 1.2 : 1) * (p.slipT>0 ? 0.58 : 1);
       p.vx = lerp(p.vx, mx*sp, mx ? 0.2 : 0.28); p.vy = lerp(p.vy, my*2.5, 0.3);
       if(mx && mx!==p.face){ p.face = mx; p.sy = 0.9; if(Math.abs(p.vx)>3) dust(p.x,p.y,3); }
       p.state = (Math.abs(p.vx)>0.4 || Math.abs(p.vy)>0.4) ? 'walk' : 'idle';
@@ -4161,8 +4382,65 @@ function drawBeam(p){
   ctx.fillStyle = 'rgba(255,250,210,0.8)'; ctx.beginPath(); ctx.arc(x1, y0, w*0.8, 0, 7); ctx.fill();
 }
 
+
+/* ---- monster sprites (drawn by Codex), animated like puppets; the canvas models stay as a fallback ---- */
+const MSPR = {}, MSPRA = {"blob":0.443,"bomber":0.457,"bot":0.423,"brute":0.472,"drone":0.508,"gob":0.403,"golem":0.486,"shaman":0.408};
+for(const n of ['gob','blob','bot','drone','brute','golem','shaman','bomber']){ const im = new Image(); im.decoding = 'async'; im.onload = () => { MSPR[n] = im; }; im.src = 'mon/' + n + '.webp'; }
+const MON_H = {gob:64, blob:72, bot:80, drone:58, brute:90, golem:200, shaman:86, bomber:64, blobling:42}, MON_SRC = {blobling:'blob'};
+const monSpr = e => MSPR[MON_SRC[e.type] || e.type] || null;
+const TINTC = new Map();
+function tintOf(im, col){
+  const k = im.src + col; let c = TINTC.get(k); if(c) return c;
+  c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');
+  x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
+  TINTC.set(k, c); return c;
+}
+function drawMonSprite(e, im){
+  const T = e.T, t = e.anim, st = e.state, src = MON_SRC[e.type] || e.type;
+  const h = MON_H[e.type] || T.h*1.2, k = h/im.height, w = im.width*k, ax = (MSPRA[src] !== undefined ? MSPRA[src] : 0.5)*w;
+  ctx.save();
+  const hop = e.walking && st==='move' && !e.dead && !T.fly ? -Math.abs(Math.sin(t*0.25))*4 : 0;
+  ctx.translate(e.x, e.y - e.z + hop);
+  if(e.dead){ ctx.translate(0, -h/2); ctx.rotate(e.spin); ctx.translate(0, h/2); }
+  else if(st==='down'){ ctx.rotate(-1.4*e.face); ctx.translate(0, 8); }
+  else if(st==='getup'){ ctx.rotate(-1.4*e.face*(1 - e.t/18)); }
+  else if(st==='held'){ ctx.translate(0, -6); ctx.rotate(Math.sin(t*0.6)*0.12); }
+  ctx.scale(e.face, 1);
+  if(e.mini) ctx.scale(1.5, 1.5);
+  let rot = 0, dx = 0, sx = 1 + e.squash/8*0.16, sy = 1 - e.squash/8*0.12;
+  if(!e.dead){
+    if(st==='move'){ if(e.walking) rot = Math.sin(t*0.25)*0.06; else sy *= 1 + Math.sin(t*0.08)*0.025; }
+    if(st==='windup'){ const f = clamp(e.t/Math.max(1, windupLen(e)), 0, 1); rot = -0.14*f; dx = -6*f + ((t>>1)%2 ? 1.5 : -1.5)*f; sx *= 1 + 0.05*f; sy *= 1 - 0.04*f;
+      if(e.move==='fuse'){ const g = 1 + 0.24*f + Math.sin(t*0.9)*0.05*f; sx = g; sy = g; rot = 0; }
+      if(e.move==='heal'){ rot = 0; sy *= 1 + 0.05*Math.sin(t*0.3); } }
+    if(st==='attack'){ rot = e.move==='rush' ? 0.3 : 0.2; dx = 8; sx *= 1.08; }
+    if(st==='hurt'){ rot = -0.22; dx = -5; }
+    if(st==='recover') rot = 0.06;
+    if(T.fly) rot += Math.sin(t*0.1)*0.08 + (st==='attack' ? 0.4 : 0);
+  }
+  ctx.translate(dx, 0); ctx.rotate(rot); ctx.scale(sx, sy);
+  ctx.drawImage(im, -ax, -h, w, h);
+  const ov = (col, al) => { ctx.globalAlpha = al; ctx.drawImage(tintOf(im, col), -ax, -h, w, h); ctx.globalAlpha = 1; };
+  if(e.flash > 0) ov('#ffffff', 0.75);
+  else if(st==='windup' && (t>>2)%2===0) ov(e.move==='heal' ? '#6aff7a' : '#ff3030', e.move==='fuse' ? 0.55 : 0.3);
+  else if(e.enraged) ov('#ff2a1a', 0.18 + 0.08*Math.sin(t*0.2));
+  else if(e.mega) ov('#b6ff3a', 0.1 + 0.05*Math.sin(t*0.15));
+  else if(e.elite) ov('#ff70e0', 0.07 + 0.04*Math.sin(t*0.2));
+  if(e.ward > 0 && !e.dead) ov('#5aff7a', 0.16 + 0.1*Math.sin(t*0.3));
+  ctx.restore();
+  if(e.stagger > 0 && !e.dead){ ctx.fillStyle = '#ffd84a'; for(let i=0;i<3;i++){ const a = G.frame*0.12 + i*2.1; ctx.beginPath(); ctx.arc(e.x + Math.cos(a)*30, e.y - e.z - h*(e.mini ? 1.5 : 1) - 8 + Math.sin(a)*8, 4, 0, 7); ctx.fill(); } }
+  if(e.move==='fuse' && st==='windup' && !e.dead) fxDraw('sparkle', e.x + e.face*4, e.y - e.z - h*1.18, 34, 34, t*0.3, '#ffd84a', 1);
+}
 function drawEnemy(e){
   const T = e.T, t = e.anim;
+  if(e.type==='shaman' && e.state==='windup' && e.move==='heal' && !e.dead){   // green beams to the monsters it is about to heal
+    const f = clamp(e.t/66, 0, 1);
+    for(const o of G.enemies) if(o !== e && !o.dead && Math.abs(o.x-e.x) < 220 && Math.abs(o.y-e.y) < 120){
+      ctx.strokeStyle = 'rgba(106,255,122,' + (0.25 + 0.4*f) + ')'; ctx.lineWidth = 2 + 2*f; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -G.frame*2;
+      ctx.beginPath(); ctx.moveTo(e.x + e.face*20, e.y - e.z - 80); ctx.quadraticCurveTo((e.x + o.x)/2, Math.min(e.y, o.y) - 140, o.x, o.y - o.z - o.T.h*0.6); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(e.x - 24, e.y - e.z - 104, 48, 5); ctx.fillStyle = '#6aff7a'; ctx.fillRect(e.x - 24, e.y - e.z - 104, 48*f, 5);
+  }
   if(e.mini && !e.dead){
     const cy = e.y - e.z - T.h*1.5 - 14;
     ctx.fillStyle = `rgba(255,170,40,${0.22+0.1*Math.sin(t*0.12)})`; ctx.beginPath(); ctx.ellipse(e.x, e.y, T.w*1.3, 16, 0, 0, 7); ctx.fill();
@@ -4173,6 +4451,12 @@ function drawEnemy(e){
     ctx.fillStyle = `rgba(255,90,210,${0.24+0.1*Math.sin(t*0.15)})`; ctx.beginPath(); ctx.ellipse(e.x, e.y, T.w*0.9, 12, 0, 0, 7); ctx.fill();
     ctx.font='900 15px '+UIF+''; ctx.textAlign='center'; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.6)'; ctx.strokeText('★ ELITE', e.x, e.y-e.z-T.h-10); ctx.fillStyle='#ff9df0'; ctx.fillText('★ ELITE', e.x, e.y-e.z-T.h-10);
   }
+  const MS = monSpr(e);
+  if(MS) drawMonSprite(e, MS);
+  else if(MON_SRC[e.type] || e.type==='shaman' || e.type==='bomber'){   // simple stand-ins until the sprites load
+    ctx.fillStyle = e.flash > 0 ? '#fff' : e.type==='shaman' ? '#3a6a3a' : e.type==='bomber' ? '#e0b020' : '#6a5a8a';
+    ctx.beginPath(); ctx.ellipse(e.x, e.y - e.z - T.h*0.45, T.w*0.5, T.h*0.5, 0, 0, 7); ctx.fill();
+  } else {
   ctx.save();
   const hop = e.walking && e.state==='move' && !e.dead && !T.fly ? -Math.abs(Math.sin(t*0.25))*3 : 0;
   ctx.translate(e.x, e.y-e.z+hop);
@@ -4273,12 +4557,13 @@ function drawEnemy(e){
   }
   ctx.shadowBlur = 0;
   ctx.restore();
+  }
   if(e.rooted>0 && !e.dead && e.state!=='air'){
     ctx.strokeStyle='#2a7a33'; ctx.lineWidth=4; ctx.lineCap='round';
     for(let i=0;i<3;i++){ const ox = (i-1)*10; ctx.beginPath(); ctx.moveTo(e.x+ox, e.y); ctx.quadraticCurveTo(e.x+ox+12*Math.sin(e.anim*0.1+i), e.y-14, e.x-ox, e.y-24-i*4); ctx.stroke(); }
     ctx.fillStyle='#5ad66a'; ctx.beginPath(); ctx.ellipse(e.x+8, e.y-26, 5, 2.5, 0.4, 0, 7); ctx.fill();
   }
-  if(wind && !e.dead){
+  if(e.state==='windup' && !e.dead){
     const s = e.T.boss ? 34 : 24;
     ctx.fillStyle = (e.t>>2)%2 ? '#ff3b3b' : '#ffe04a'; ctx.font = `900 ${s}px ${UIF}`; ctx.textAlign='center';
     ctx.fillText('!', e.x, e.y-e.z-e.T.h-14);
@@ -4294,6 +4579,12 @@ function drawEnemy(e){
 
 function drawShot(sub, x, y, d, rot, sc){
   sc = sc || 1;
+  if(ICO[sub]){   // painted element with a soft glow in its own colour
+    const sz = 34*sc*(ICO_DIR[sub] ? 1.5 : 1), g = ICO_GLOW[sub];
+    if(g) fxDraw('flare', x, y, sz*1.6, sz*1.6, 0, g, 0.38);
+    drawIco(sub, x, y, sz, (ICO_SPIN[sub] || 0)*(rot || 0)*(ICO_DIR[sub] ? 0 : 1), ICO_DIR[sub] ? d : 1);
+    return;
+  }
   const o = (fill, lw) => { ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = OUTL; ctx.lineWidth = lw || 1.4; ctx.stroke(); };
   ctx.save(); ctx.translate(x, y); ctx.scale(d*sc, sc);
   switch(sub){
@@ -4330,7 +4621,12 @@ function drawShot(sub, x, y, d, rot, sc){
 }
 function drawProj(pr){
   if(pr.kind==='shot'){ const d = Math.sign(pr.vx)||1; pr.rot = (pr.rot||0) + 0.25*d; shadow(pr.x, pr.y, pr.z, 14); fxDraw('flare', pr.x, pr.y-pr.z, pr.r*3.4, pr.r*3.4, 0, pr.col||'#fff', 0.55); drawShot(pr.sub, pr.x, pr.y-pr.z, d, pr.rot, pr.r > 14 ? 1.35 : 1); return; }
-  if(pr.kind==='smog'){
+  if(pr.kind==='smog' && pr.owner==='enemy' && icoOk(pr.sub==='sludge' ? 'sludge' : 'smogball')){
+    const n = pr.sub==='sludge' ? 'sludge' : 'smogball', d = Math.sign(pr.vx) || 1;
+    shadow(pr.x, pr.y, pr.z, 20);
+    fxDraw('flare', pr.x, pr.y-pr.z, 64, 64, 0, n==='sludge' ? '#6aff7a' : '#ff6a3a', 0.35);
+    drawIco(n, pr.x, pr.y-pr.z, 36, G.frame*0.15*d, 1);
+  } else if(pr.kind==='smog'){
     shadow(pr.x, pr.y, pr.z, 22);
     ctx.fillStyle = pr.owner==='player' ? '#6fffc8' : '#4a4640';
     ctx.beginPath(); ctx.arc(pr.x, pr.y-pr.z, pr.r, 0, 7); ctx.arc(pr.x-6*Math.sign(pr.vx), pr.y-pr.z-4, pr.r*0.7, 0, 7); ctx.fill();
@@ -6057,7 +6353,7 @@ function buildSnap(){
       p.perkPick ? (p.perkPick==='none' ? -2 : PERKS.findIndex(q => q.id===p.perkPick)) : -1, (p.perks||[]).map(id => PERKS.findIndex(q => q.id===id)),
       p.line ? p.line.map(c => CLS_K.indexOf(c)) : 0, p.li|0, p.elim ? 1 : 0, [p.odT>0?1:0, p.awT>0?1:0, p.sigS|0, p.sigBuff|0], SKK.map(k => p.chg && p.chg[k]!==undefined ? p.chg[k] : -1)]),
     E: G.enemies.map(e => [e.id, ETK.indexOf(e.type), R1(e.x), R1(e.y), R1(e.z), e.face, EST.indexOf(e.state), e.t, e.flash, e.squash, e.walking?1:0, e.dead?1:0,
-      R1(e.spin*100), R1(e.hp), e.maxHp, R1(e.shield), e.stagger, Math.max(0, BMV.indexOf(e.move||'')), e.rooted, R1(e.poise), R1(e.vx), e.elite?1:0, e.enraged?1:0, e.mega?1:0, e.mini?1:0]),
+      R1(e.spin*100), R1(e.hp), e.maxHp, R1(e.shield), e.stagger, Math.max(0, BMV.indexOf(e.move||'')), e.rooted, R1(e.poise), R1(e.vx), e.elite?1:0, e.enraged?1:0, e.mega?1:0, e.mini?1:0, e.ward>0?1:0]),
     R: G.props.map(pr => [pr.id, PRK.indexOf(pr.kind), R1(pr.x), R1(pr.y), R1(pr.z), R1(pr.rot*100), pr.flying?1:0]),
     H: G.bhz.map(h => h.sx===undefined ? [BHK.indexOf(h.k), R1(h.x), R1(h.y), h.t, h.life, R1(h.r)] : [BHK.indexOf(h.k), R1(h.x), R1(h.y), h.t, h.life, R1(h.r), R1(h.sx), R1(h.sy)]),
     Z: G.zones.map(z => [R1(z.x), R1(z.y), z.r, z.t, z.life, z.kind, ownerIdx(z.by)]),
@@ -6229,7 +6525,7 @@ function applySnap(s){
     e.state = EST[num(a[6])|0] || 'move'; e.t = num(a[7])|0; e.flash = num(a[8])|0; e.squash = num(a[9])|0;
     e.walking = !!a[10]; e.dead = !!a[11]; e.spin = num(a[12])/100; e.hp = num(a[13]); e.maxHp = Math.max(1, num(a[14],1));
     e.shield = num(a[15]); e.stagger = num(a[16])|0; e.move = BMV[num(a[17])|0] || null; e.rooted = num(a[18])|0;
-    e.poise = num(a[19]); e.vx = num(a[20]); e.elite = !!a[21]; e.enraged = !!a[22]; e.mega = !!a[23]; e.mini = !!a[24];
+    e.poise = num(a[19]); e.vx = num(a[20]); e.elite = !!a[21]; e.enraged = !!a[22]; e.mega = !!a[23]; e.mini = !!a[24]; e.ward = a[25] ? 1 : 0;
   });
   G.bhz = arr(s.H).slice(0,16).map(a => { a = arr(a); return {k:BHK[num(a[0])|0] || 'rain', x:num(a[1]), y:num(a[2]), t:num(a[3])|0, life:num(a[4])|0, r:num(a[5]), sx:a[6]===undefined ? undefined : num(a[6]), sy:num(a[7])}; });
   G.zones = arr(s.Z).slice(0,12).map(a => { a = arr(a); return {x:num(a[0]), y:num(a[1]), r:clamp(num(a[2]),10,200), t:num(a[3])|0, life:num(a[4])|0, kind:num(a[5])|0, by:ownerOf(num(a[6], -1)|0)}; });
