@@ -13,7 +13,7 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
 - **Taunt:**
   - Co-op: monsters focus you for 5 s (75% of nearby monsters switch to you) and attack you 30% more often.
   - PvP: a 1.7 s bait. If nobody hits you, you get +12 energy. If you get hit, the taunt ends and the hit does ×1.5 damage.
-- **22 fighters.** Each has a detailed story, four skills, an ultimate, a basic attack that fits who they are, and a signature passive tied to their life story. Key art and VFX textures were drawn with Codex; the in-game models are drawn on canvas. Ultimates open with an anime-style cut-in.
+- **22 fighters.** Each has a detailed story, four skills, an ultimate, a basic attack that fits who they are, and a signature passive tied to their life story. Key art, in-game sprites and VFX textures were drawn with Codex. The sprites are animated like puppets (legs swing from the hip, the torso bobs and breathes, and there are lunge, dash, hurt and knock-down poses). Every skill takes on its hero's own look: Mozart casts music notes, Newton apples, Carney maple leaves, Picasso paint, and each skill shouts its own name. All skill cooldowns are 30% longer than in earlier versions. Ultimates open with an anime-style cut-in.
 
   | Fighter | Basic attack | Signature passive (from their story) |
   |---|---|---|
@@ -49,6 +49,7 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
 ## Files
 - `index.html`: the whole game, a single file drawn on canvas with no dependencies.
 - `art/`: fighter key art (webp). If an image is missing, the game falls back to the canvas model.
+- `spr/`: in-game fighter sprites (webp, transparent). If a sprite is missing, the game draws the canvas model instead.
 - `fx/`: VFX textures (slash, impact, ring, bolt, flare, pillar, vortex …), tinted and blended in the game.
 - `relay/`: the Cloudflare Worker + Durable Object relay used for online rooms. Clients back off when it is unreachable (1 s up to 30 s, giving up after 10 tries). Deploy it with `npx wrangler deploy` and point `RELAY_URL` in `index.html` at it.
 - `vercel.json`: no-cache header for static hosting.

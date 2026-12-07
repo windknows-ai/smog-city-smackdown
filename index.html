@@ -350,7 +350,8 @@ BASECLS.engineer = {name:'JUNO VOLT', role:'ENGINEER', col:'#ff8a5c', hp:105, dm
   sk:[['turret','Solar Turret',600,0,'Build a turret that shoots foes'],['shock','Chain Spark',300,0,'Lightning jumps between 3 foes'],['drone','Guard Drone',480,0,'Shield yourself and nearby allies'],['emp','EMP Blast',480,50,'Shock wave stuns everything near']],
   desc:'Builds solar tech out of city scrap.', ud:'Lightning on every foe, shields allies'};
 Object.assign(CAST_DUR, {blink:20, kunai:18, smoke:22, clone:22, turret:26, shock:22, drone:20, emp:30});
-const SKB = {}; for(const k in BASECLS) for(const sk of BASECLS[k].sk) SKB[sk[0]] = [sk[2], sk[3]];
+const CD_K = 1.3;   // every skill cooldown is 30% longer than its base value
+const SKB = {}; for(const k in BASECLS) for(const sk of BASECLS[k].sk) SKB[sk[0]] = [Math.round(sk[2]*CD_K), sk[3]];
 const ARCH_STARS = {ranger:1, warrior:1, healer:2, mage:2, control:3, ninja:3, engineer:3};
 
 /* ---- every fighter's signature: a passive drawn from their life story, plus a mechanic of their own ---- */
@@ -1371,7 +1372,25 @@ function perkInput(M){
 const NET = {role:null, room:null, lobby:null, code:'', status:'', peers:[], myPeer:null, lastSnap:0, snapT:0, guests:{}, inSeq:{}, myCounts:{}, myPid:-1, seen:0};
 function fxRec(a){ if(NET.role==='host' && G){ a.unshift(++G.fxSeq); G.fx.push(a); if(G.fx.length>40) G.fx.shift(); } }
 const R1 = v => Math.round(v);
-function popText(x,y,str,color='#fff',size=22,life=55,vy=-1.1){ G.texts.push({x,y,str,color,size,life,max:life,vy}); fxRec(['t',R1(x),R1(y),str,color,size,life,vy]); }
+
+/* ---- every hero's skills share the archetype effects, drawn in their own colour and motif ---- */
+const THEME = {musk:['rocket','#9fc8ff'], mrbeast:['cash','#4fc3ff'], greta:['sun','#ffd84a'], carney:['maple','#ff5a4a'], leijun:['spark','#ff9d3d'],
+  ronaldo:['ball','#ff5a5a'], jackma:['parcel','#ff8a1a'], ponyma:['msg','#5ad46a'], trump:['star','#ffcf3a'], biden:['scoop','#6fa8ff'], newton:['apple','#c08bff'],
+  einstein:['atom','#ffd84a'], darwin:['finch','#9bd35a'], davinci:['gear','#e0a040'], picasso:['paint','#5aa0ff'], curie:['flask','#6aff7a'], tesla:['volt','#9ff0ff'],
+  mozart:['note','#ff9de0'], shakespeare:['ink','#e8c070'], brucelee:['flame','#ffcc22'], confucius:['char','#ffe9a8']};
+let THEME_P = null;                       // the hero whose skill or ultimate is running right now
+const themeOf = p => (p && THEME[p.cls]) || null;
+const ownerIdx = p => p && p.idx !== undefined ? p.idx : -1;
+const ownerOf = i => i >= 0 ? G.players.find(q => q.idx === i) || null : null;
+function motifBurst(x, y, n, th){
+  for(let i=0;i<n;i++) G.parts.push({type:'motif', sub:th[0], col:th[1], x, y, vx:rand(-4,4), vy:rand(-7,-1), life:rand(40,64), max:64, rot:rand(0,6), vr:rand(-0.25,0.25)});
+}
+function popText(x,y,str,color='#fff',size=22,life=55,vy=-1.1){
+  // a skill's generic shout ("SEED BLOOM!") becomes the caster's own skill name
+  if(THEME_P && THEME_P.state==='cast' && THEME_P.cast && /^[A-Z][A-Z \-]+!$/.test(str) && Math.abs(x - THEME_P.x) < 1 && Math.abs(y - (THEME_P.y - THEME_P.z - 115)) < 8){
+    const sk = classOf(THEME_P).sk.find(k => k[0] === THEME_P.cast); if(sk) str = sk[1].toUpperCase() + '!';
+    const th = themeOf(THEME_P); if(th) color = th[1];
+  } G.texts.push({x,y,str,color,size,life,max:life,vy}); fxRec(['t',R1(x),R1(y),str,color,size,life,vy]); }
 
 /* ---- VFX textures (drawn by Codex): white glow on black, tinted on the fly and drawn additively ---- */
 const FXI = {}, FXT = new Map();
@@ -1392,7 +1411,7 @@ function fxDraw(n, x, y, w, h, rot, col, alpha, mode){
   ctx.restore(); return true;
 }
 function muzzle(x, y, col){ G.parts.push({type:'tex', tex:'flare', x, y, s0:18, s1:46, rot:0, life:8, max:8, color:col}); }
-function ring(x,y,r,vr,life,color,flat){ G.parts.push({type:'ring',x,y,r,vr,life,max:life,color,flat}); fxRec(['r',R1(x),R1(y),r,vr,life,color,flat?1:0]); }
+function ring(x,y,r,vr,life,color,flat){ { const th = themeOf(THEME_P); if(th && color && !/^#f{3,6}$/i.test(color)) color = th[1]; } G.parts.push({type:'ring',x,y,r,vr,life,max:life,color,flat}); fxRec(['r',R1(x),R1(y),r,vr,life,color,flat?1:0]); }
 function sparks(x,y,dir,n,big){
   fxRec(['k',R1(x),R1(y),dir,n,big?1:0]);
   for(let i=0;i<n;i++){ const a = (dir>0?0:Math.PI) + rand(-0.9,0.9), s = rand(4,big?13:9);
@@ -1402,8 +1421,8 @@ function sparks(x,y,dir,n,big){
 }
 function dust(x,y,n=8){ fxRec(['d',R1(x),R1(y),n]); for(let i=0;i<n;i++) G.parts.push({type:'smoke',x:x+rand(-20,20),y:y-rand(0,8),vx:rand(-1.5,1.5),vy:rand(-1.2,-0.2),life:rand(20,35),max:35,r:rand(6,12),color:'rgba(150,140,120,'}); }
 function smogPuff(x,y,n=10){ fxRec(['m',R1(x),R1(y),n]); for(let i=0;i<n;i++) G.parts.push({type:'smoke',x:x+rand(-24,24),y:y+rand(-30,10),vx:rand(-2,2),vy:rand(-2,0),life:rand(25,45),max:45,r:rand(8,18),color:'rgba(80,76,70,'}); }
-function pillar(x, col){ col = col || '#fffbe0'; G.parts.push({type:'pillar', x, life:24, max:24, color:col}); fxRec(['p', R1(x), col]); }
-function leaves(x,y,n=18){ fxRec(['l',R1(x),R1(y),n]); for(let i=0;i<n;i++) G.parts.push({type:'leaf',x,y,vx:rand(-4,4),vy:rand(-7,-1),life:rand(40,70),max:70,rot:rand(0,6),vr:rand(-0.3,0.3),color:['#4cd964','#2ecc71','#9be564','#1fa35a'][i%4]}); }
+function pillar(x, col){ col = col || '#fffbe0'; { const th = themeOf(THEME_P); if(th) col = th[1]; } G.parts.push({type:'pillar', x, life:24, max:24, color:col}); fxRec(['p', R1(x), col]); }
+function leaves(x,y,n=18){ const th = themeOf(THEME_P); fxRec(['l',R1(x),R1(y),n, th ? CLS_K.indexOf(THEME_P.cls) : -1]); if(th){ motifBurst(x, y, Math.ceil(n*0.6), th); return; } for(let i=0;i<n;i++) G.parts.push({type:'leaf',x,y,vx:rand(-4,4),vy:rand(-7,-1),life:rand(40,70),max:70,rot:rand(0,6),vr:rand(-0.3,0.3),color:['#4cd964','#2ecc71','#9be564','#1fa35a'][i%4]}); }
 
 /* ---------------- GREENHOUSE GASES ---------------- */
 function pushMol(kind, x, y){
@@ -2293,6 +2312,7 @@ function trySkills(){
   }
 }
 function castTick(p){
+  THEME_P = p;
   const c = p.cast, t = p.t;
   if(c!=='charge'){ p.vx *= 0.8; p.vy *= 0.8; }
   switch(c){
@@ -2387,7 +2407,7 @@ function updateZones(){
     const inZ = (x,y) => ((x-z.x)/z.r)**2 + ((y-z.y)/(z.r*0.42))**2 < 1;
     const by = z.by && z.by.hp>0 ? z.by : null;
     if(!z.kind){
-      if(z.t%30===0) for(const q of allies(z.by)) if(q.hp>0 && inZ(q.x,q.y)){ q.hp = Math.min(q.maxHp, q.hp+3*HEAL_K); G.parts.push({type:'leaf',x:q.x+rand(-14,14),y:q.y-60,vx:rand(-1,1),vy:-2,life:26,max:26,rot:0,vr:0.2,color:'#7dff9b'}); }
+      if(z.t%30===0) for(const q of allies(z.by)) if(q.hp>0 && inZ(q.x,q.y)){ q.hp = Math.min(q.maxHp, q.hp+3*HEAL_K); if(themeOf(z.by)) motifBurst(q.x, q.y-60, 1, themeOf(z.by)); else G.parts.push({type:'leaf',x:q.x+rand(-14,14),y:q.y-60,vx:rand(-1,1),vy:-2,life:26,max:26,rot:0,vr:0.2,color:'#7dff9b'}); }
       for(const e of foes(z.by)) if(!e.dead && inZ(e.x,e.y)) e.slowZ = 3;
     } else if(z.kind===9){            // Domain (3+ bar ultimate): hurts and slows foes, heals allies
       for(const e of foes(z.by)) if(!e.dead && inZ(e.x, e.y)){ e.slowZ = Math.max(e.slowZ||0, 3); if(z.t%30===0 && by) hitEnemy(e, {dmg:5, kb:0, stun:18, hs:0, shake:0, noMeter:true, by, sig:true}, Math.sign(e.x-z.x)||1); }
@@ -2529,14 +2549,14 @@ function doCage(){
   const p = ME; sfx('root'); G.shake = Math.max(G.shake, 5);
   const x = clamp(p.x+p.face*150, 70, W-70);
   G.zones.push({x, y:p.y, r:110, t:0, life:170, kind:2, by:p});
-  for(let i=0;i<10;i++) G.parts.push({type:'leaf',x:x+rand(-100,100),y:p.y-rand(10,60),vx:rand(-1,1),vy:-rand(1,3),life:30,max:30,rot:0,vr:0.2,color:'#5fd068'});
-  popText(x, p.y-120, 'VINE CAGE!', '#7dff9b', 20, 40);
+  if(themeOf(p)) motifBurst(x, p.y-40, 8, themeOf(p)); else for(let i=0;i<10;i++) G.parts.push({type:'leaf',x:x+rand(-100,100),y:p.y-rand(10,60),vx:rand(-1,1),vy:-rand(1,3),life:30,max:30,rot:0,vr:0.2,color:'#5fd068'});
+  popText(p.x, p.y-p.z-120, 'VINE CAGE!', '#7dff9b', 20, 40);
 }
 function doSink(){
   const p = ME; sfx('vac');
   const x = clamp(p.x+p.face*120, 70, W-70);
   G.zones.push({x, y:p.y, r:90, t:0, life:200, kind:1, by:p});
-  popText(x, p.y-110, 'CARBON SINK!', '#5ee6a8', 20, 40);
+  popText(p.x, p.y-p.z-120, 'CARBON SINK!', '#5ee6a8', 20, 40);
 }
 function doPollen(){
   const p = ME; let best = p, bf = p.hp/p.maxHp;
@@ -3060,7 +3080,8 @@ function simStep(M){
     for(const k in p.cds) if(p.cds[k]>0) p.cds[k]--;
     if(p.tauntBuff>0) p.tauntBuff--;
   }
-  for(const p of G.players) updatePlayer(p);
+  for(const p of G.players){ THEME_P = p.state==='ult' || p.state==='cast' ? p : null; updatePlayer(p); }
+  THEME_P = null;
   ME = G.players[0];
   const ts = G.slow>0 ? 0.3 : 1; if(G.slow>0) G.slow--;
   for(const e of G.enemies){ e.acc += ts; while(e.acc>=1){ e.acc -= 1; updateEnemy(e); } }
@@ -3150,6 +3171,7 @@ function updateParts(){
     else if(q.type==='wind'){ q.x+=q.vx; q.y+=q.vy; q.vx*=0.96; }
     else if(q.type==='swirl'){ q.x=lerp(q.x,q.tx,0.12); q.y=lerp(q.y,q.ty,0.12); }
     else if(q.type==='drop'){ q.y+=q.vy; }
+    else if(q.type==='motif'){ q.x+=q.vx; q.y+=q.vy; q.vy=Math.min(q.vy+0.2,2.2); q.vx*=0.97; q.rot+=q.vr; }
   }
   G.parts = G.parts.filter(q => q.life>0);
   for(const t of G.texts){ t.life--; t.y += t.vy; t.vy *= 0.95; }
@@ -3344,6 +3366,7 @@ function drawRoots(){
     const age = r.t - r.delay; if(age<0) continue;
     const h = Math.min(1, age/7) * (age > r.life-20 ? (r.life-age)/20 : 1) * 38;
     if(h<=0) continue;
+    { const th = themeOf(r.by); if(th){ fxDraw('pillar', r.x, r.y - h*0.6, 40, h*1.6, 0, th[1], 0.9); drawShot(th[0], r.x, r.y - h - 6, 1, age*0.1, 1.1); continue; } }
     ctx.lineCap='round';
     for(const k of [-13,0,13]){
       const tipX = r.x+k*0.5+Math.sin(age*0.08+k)*6, tipY = r.y-h*(k===0?1:0.75);
@@ -3853,6 +3876,7 @@ function drawPortrait(cls, x, y, sc){
 }
 function drawPlayer(p, ghost){
   if(!ghost) drawAura(p);
+  const SPI = sprOf(p); if(SPI){ drawSpritePlayer(p, ghost, SPI); } else {
   const LK0 = CLASSES[p.cls] ? CLASSES[p.cls].look : null, L = LK0 || rangerLook(p);
   const st = ghost ? 'ghost' : p.state;
   if(!ghost && !LK0) drawScarf(p);
@@ -3979,6 +4003,7 @@ function drawPlayer(p, ghost){
   }
   ctx.restore();
   drawPlayerFx(p, ghost);
+  }
   if(!ghost && p.state==='charge'){
     const k = clamp(p.t/26,0,1);
     ctx.strokeStyle = `rgba(140,255,170,${0.25+0.5*k})`; ctx.lineWidth = 3;
@@ -3993,6 +4018,70 @@ function drawPlayer(p, ghost){
   }
 }
 
+
+/* ---- in-game sprites (drawn by Codex from the key art), animated like puppets ---- */
+const SPR = {}, SPRA = {"biden":0.492,"brucelee":0.499,"carney":0.376,"confucius":0.47,"curie":0.467,"darwin":0.402,"davinci":0.445,"einstein":0.394,"greta":0.402,"jackma":0.415,"leijun":0.417,"mozart":0.498,"mrbeast":0.408,"musk":0.377,"newton":0.463,"picasso":0.409,"ponyma":0.499,"ranger":0.417,"ronaldo":0.482,"shakespeare":0.426,"tesla":0.452,"trump":0.397}, SPRF = {darwin:1, ronaldo:1};   // SPRF: drawn facing left, mirror them
+for(const c of ROSTER){ const im = new Image(); im.decoding = 'async'; im.onload = () => { SPR[c.id] = im; }; im.src = 'spr/' + c.id + '.webp'; }
+const SPR_H = 122, HIP = 0.54;
+const sprOf = p => (p && SPR[p.cls]) || null;
+function drawSpritePlayer(p, ghost, im){
+  const st = ghost ? 'ghost' : p.state, C = classOf(p);
+  const h = SPR_H, k = h/im.height, w = im.width*k, fl = SPRF[p.cls] ? -1 : 1, ax0 = (SPRA[p.cls] !== undefined ? SPRA[p.cls] : 0.5)*w, ax = fl < 0 ? w - ax0 : ax0;
+  const legH = h*(1-HIP), srcHip = im.height*HIP, ov = 22;
+  ctx.save();
+  ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
+  if(ghost) ctx.globalAlpha = ghost*0.35;
+  else if(p.inv>0 && p.state!=='dash' && p.state!=='ult' && (p.inv>>2)%2) ctx.globalAlpha = 0.45;
+  const sy = ghost ? 1 : (p.sy || 1), sx = clamp(2 - sy, 0.78, 1.25);
+  let rot = 0, dx = 0, sk = 0, bob = 0, br = 1;
+  const moving = Math.hypot(p.vx||0, p.vy||0) > 0.4;
+  if(st==='walk' || st==='ghost' || (st==='carry' && moving)){
+    const c = p.cyc || G.frame*0.3; sk = Math.sin(c)*(p.running ? 0.34 : 0.22); bob = -Math.abs(Math.sin(c))*(p.running ? 5 : 3); rot = p.running ? 0.13 : 0.04;
+  } else if(st==='idle' || st==='land'){ br = 1 + Math.sin((p.anim||0)*0.08)*0.016; if(st==='land'){ br = 0.94; } }
+  if(st==='atk' && p.atk){
+    const a = p.atk;
+    if(p.t < a.a0){ rot = -0.12; dx = -4; }
+    else if(p.t <= a.a1 + 3){ rot = 0.17; dx = 8 + (a.dmg >= 10 ? 6 : 0); sk = -0.14; }
+    else rot = 0.05;
+    if(a.slide) rot = -0.55; if(a.id === 'AS') rot = 0.45;
+  }
+  if(st==='dash'){ rot = 0.3; sk = -0.22; }
+  if(st==='charge'){ rot = -0.1 + Math.sin(p.t*0.9)*0.02; br = 0.97; }
+  if(st==='cast' || st==='ult'){ rot = -0.06; }
+  if(st==='hurt' || st==='grabbed'){ rot = -0.22; dx = -5; }
+  if(st==='jump'){ rot = clamp(-(p.vz||0)*0.02, -0.2, 0.25); sk = 0.12; }
+  if(st==='down'){ ctx.translate(-12, -4); ctx.rotate(-1.42); }
+  if(!ghost && p.spinA>0){ ctx.translate(0, -h*0.5); ctx.rotate(p.spinA); ctx.translate(0, h*0.5); }
+  ctx.translate(dx, 0); ctx.rotate(rot); ctx.scale(sx, sy);
+  const body = () => {
+    ctx.save(); ctx.scale(fl, 1);
+    ctx.save(); ctx.translate(0, -legH); ctx.transform(1, 0, sk, 1, 0, 0);
+    ctx.drawImage(im, 0, srcHip, im.width, im.height - srcHip, -ax, 0, w, legH); ctx.restore();
+    ctx.save(); ctx.translate(0, -legH + bob); ctx.scale(1, br);
+    ctx.drawImage(im, 0, 0, im.width, srcHip + ov, -ax, -h*HIP, w, h*HIP + ov*k); ctx.restore();
+    ctx.restore();
+  };
+  body();
+  if(!ghost && G.frame - (p.hurtF || -99) < 5){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55; body(); }
+  else if(!ghost && (p.awT > 0 || p.state === 'ult')){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.12 + 0.08*Math.sin(G.frame*0.3); body(); }
+  ctx.restore();
+  // attack trails: textured slash for weapons, impact bursts for fists and kicks
+  if(!ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
+    const a = p.atk, sty = styleOf(p), big = a.id==='HC' ? 1.35 : 1, al = p.t <= a.a1 ? 0.95 : 0.4;
+    ctx.save(); ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
+    if(!sty){
+      const S = ARCS[a.arc] || ARCS[1], r = a.arc===4 || a.arc===7 ? 0 : a.arc===5 ? 1.57 : (S[0]+S[1])/2 + (S[1] < S[0] ? Math.PI : 0);
+      fxDraw('slash', 34*big, -60, 140*big, 140*big, r, C.col, al);
+      fxDraw('slash', 34*big, -60, 120*big, 120*big, r, '#ffffff', al*0.5);
+    } else if(sty==='fist' || sty==='kick'){
+      const low = sty==='kick' || ['L3','H','HC','A3'].includes(a.id);
+      fxDraw('impact', 46, low ? -40 : -74, 52*big, 52*big, p.t*0.4, C.col, al);
+      fxDraw('slash', 26, low ? -40 : -74, 80, 50, 0, '#ffffff', al*0.5);
+    }
+    ctx.restore();
+  }
+  drawPlayerFx(p, ghost);
+}
 function drawAura(p){
   const C = classOf(p), y0 = p.y - p.z;
   if(p.hp <= 0) return;
@@ -4009,8 +4098,8 @@ function drawPlayerFx(p, ghost){
   const S = sigOf(p), y0 = p.y - p.z;
   if(p.awT > 0 && G.frame%3===0) G.parts.push({type:'spark', x:p.x+rand(-20,20), y:y0-rand(10,90), vx:0, vy:-2.4, life:16, max:16, color:classOf(p).col, w:2.5});
   if(p.odT > 0 && G.frame%4===0) G.parts.push({type:'spark', x:p.x+rand(-18,18), y:y0-rand(20,80), vx:-p.face*2, vy:-0.6, life:12, max:12, color:'#fff3a0', w:2});
-  if(S.pips && p.sigS > 0) for(let i=0;i<S.pips;i++){ ctx.fillStyle = i < p.sigS ? classOf(p).col : 'rgba(0,0,0,0.45)'; ctx.fillRect(p.x - S.pips*4 + i*8, y0 - 128, 6, 4); }
-  if(S.beat && p.state!=='down'){ const b = onBeat(); ctx.save(); ctx.globalAlpha = b ? 1 : 0.35; drawShot('note', p.x + 18, y0 - 122, 1, 0, b ? 1.2 : 0.9); ctx.restore(); }
+  if(S.pips && p.sigS > 0) for(let i=0;i<S.pips;i++){ ctx.fillStyle = i < p.sigS ? classOf(p).col : 'rgba(0,0,0,0.45)'; ctx.fillRect(p.x - S.pips*4 + i*8, y0 - (sprOf(p) ? 150 : 128), 6, 4); }
+  if(S.beat && p.state!=='down'){ const b = onBeat(); ctx.save(); ctx.globalAlpha = b ? 1 : 0.35; drawShot('note', p.x + 22, y0 - (sprOf(p) ? 140 : 122), 1, 0, b ? 1.2 : 0.9); ctx.restore(); }
   if(p.sigBuff > 0){ ctx.save(); ctx.globalAlpha = 0.5 + 0.3*Math.sin(G.frame*0.4); fxDraw('sparkle', p.x, y0 - 60, 60, 60, G.frame*0.1, '#ffd84a', 0.9); ctx.restore(); }
 }
 function drawCutins(){
@@ -4044,6 +4133,7 @@ function drawDomain(z, a){
 }
 function drawBeam(p){
   if(p.state!=='cast' || (p.cast!=='beam' && p.cast!=='sunbeam')) return;
+  { const th = themeOf(p); if(th && p.t>=16 && p.t<=40){ const y0 = p.y - p.z - 48, x0 = p.x + p.face*30; fxDraw('flare', x0, y0, 90, 90, 0, th[1], 0.8); for(let i=1;i<7;i++) drawShot(th[0], x0 + p.face*(i*BEAM_LEN/7 + (p.t*9)%40), y0 + Math.sin(p.t*0.5 + i)*10, p.face, p.t*0.3 + i, 1); } }
   const x0 = p.x + p.face*30, y0 = p.y - p.z - 48;
   if(p.cast==='sunbeam'){
     const sr = 6 + Math.min(p.t,16)*0.9;
@@ -4227,6 +4317,12 @@ function drawShot(sub, x, y, d, rot, sc){
     case 'note': ctx.fillStyle='#ffb0e0'; ctx.strokeStyle=OUTL; ctx.lineWidth=1.2; ctx.beginPath(); ctx.ellipse(-4,6,5,3.6,-0.4,0,7); ctx.fill(); ctx.stroke(); ctx.fillRect(0,-12,2.4,18); ctx.beginPath(); ctx.moveTo(2,-12); ctx.quadraticCurveTo(10,-8,7,-2); ctx.lineTo(2,-6); ctx.fill(); break;
     case 'ink': ctx.fillStyle='#1a1430'; ctx.beginPath(); ctx.moveTo(14,0); ctx.quadraticCurveTo(0,-7,-16,0); ctx.quadraticCurveTo(0,7,14,0); ctx.fill(); ctx.strokeStyle='#ffe9b0'; ctx.lineWidth=1.4; ctx.beginPath(); ctx.moveTo(-16,0); ctx.lineTo(10,0); ctx.stroke(); break;
     case 'char': ctx.rotate(rot*0.2); ctx.fillStyle='#fff4d0'; ctx.strokeStyle='#5a3a10'; ctx.lineWidth=3; ctx.font='900 20px serif'; ctx.textAlign='center'; ctx.strokeText('仁', 0, 7); ctx.fillText('仁', 0, 7); break;
+    case 'leaf': ctx.rotate(rot); ctx.fillStyle = '#5ad66a'; ctx.beginPath(); ctx.ellipse(0,0,8,4,0,0,7); ctx.fill(); break;
+    case 'sun': ctx.rotate(rot*0.3); ctx.strokeStyle='#ffb02e'; ctx.lineWidth=2.4; for(let k=0;k<8;k++){ const a = k*0.785; ctx.beginPath(); ctx.moveTo(Math.cos(a)*8, Math.sin(a)*8); ctx.lineTo(Math.cos(a)*13, Math.sin(a)*13); ctx.stroke(); } ctx.beginPath(); ctx.arc(0,0,6.5,0,7); o('#ffd84a'); break;
+    case 'maple': ctx.rotate(rot*0.5); ctx.fillStyle='#e8302a'; ctx.strokeStyle=OUTL; ctx.lineWidth=1; ctx.beginPath(); const mp = [[0,-12],[3,-6],[8,-8],[6,-2],[11,0],[5,3],[6,8],[1,5],[0,11],[-1,5],[-6,8],[-5,3],[-11,0],[-6,-2],[-8,-8],[-3,-6]]; mp.forEach((v,i) => i ? ctx.lineTo(v[0],v[1]) : ctx.moveTo(v[0],v[1])); ctx.closePath(); ctx.fill(); ctx.stroke(); break;
+    case 'star': ctx.rotate(rot*0.4); ctx.beginPath(); for(let k=0;k<10;k++){ const r = k%2 ? 4.5 : 11, a = k*0.628 - 1.57; ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r); } ctx.closePath(); o('#ffcf3a'); break;
+    case 'gear': ctx.rotate(rot); ctx.beginPath(); for(let k=0;k<16;k++){ const r = k%2 ? 7 : 10.5, a = k*0.3927; ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r); } ctx.closePath(); o('#d8a040'); ctx.fillStyle='#5a3a10'; ctx.beginPath(); ctx.arc(0,0,3,0,7); ctx.fill(); break;
+    case 'flame': ctx.scale(1/sc, 1/sc); fxDraw('fire', 0, -6, 34*sc, 40*sc, 0, '#ffcc44', 0.95); break;
     case 'wave': ctx.scale(1/sc, 1/sc); if(!fxDraw('slash', 0, 0, 70, 70, 0, '#ffe9a0', 0.9)){ ctx.strokeStyle='#fff3a0'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(-10,0,22,-1.2,1.2); ctx.stroke(); } break;
     default: ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(0,0,6,0,7); ctx.fill();
   }
@@ -4247,6 +4343,8 @@ function drawProj(pr){
     for(let i=0;i<3;i++){ ctx.save(); ctx.translate(x,y); ctx.rotate(a0 + i*2.094); ctx.beginPath(); ctx.ellipse(0,-15,4.5,15,0,0,7); ctx.fill(); ctx.restore(); }
     ctx.fillStyle='#8ff5ff'; ctx.beginPath(); ctx.arc(x,y,4.5,0,7); ctx.fill();
     ctx.strokeStyle='rgba(200,246,255,0.55)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,26,a0,a0+2); ctx.stroke(); ctx.beginPath(); ctx.arc(x,y,26,a0+3.14,a0+5.1); ctx.stroke();
+  } else if((pr.kind==='kunai' || pr.kind==='bolt') && themeOf(pr.by)){
+    const th = themeOf(pr.by); fxDraw('flare', pr.x, pr.y-pr.z, 34, 34, 0, th[1], 0.6); drawShot(th[0], pr.x, pr.y-pr.z, Math.sign(pr.vx)||1, G.frame*0.3, 1.1);
   } else if(pr.kind==='kunai' || pr.kind==='bolt'){
     const x = pr.x, y = pr.y-pr.z, d = Math.sign(pr.vx)||1;
     shadow(pr.x, pr.y, pr.z, 12);
@@ -4260,6 +4358,9 @@ function drawProj(pr){
     }
   } else if(pr.kind==='clone'){
     drawPlayer({x:pr.x, y:pr.y, z:0, face:Math.sign(pr.vx)||1, cyc:G.frame*0.45, lean:0.35, vx:pr.vx, vy:0, cls:'ninja', ghostCol:'#c08bff', running:true, sy:1}, 2.4);
+  } else if(pr.kind==='orb' && themeOf(pr.by)){
+    const th = themeOf(pr.by), x = pr.x, y = pr.y-pr.z; shadow(pr.x, pr.y, pr.z, 22);
+    fxDraw('flare', x, y, pr.r*5, pr.r*5, G.frame*0.05, th[1], 0.85); drawShot(th[0], x, y, Math.sign(pr.vx)||1, G.frame*0.2, Math.max(1.6, pr.r/7));
   } else if(pr.kind==='orb'){
     const x = pr.x, y = pr.y-pr.z;
     shadow(pr.x, pr.y, pr.z, 22);
@@ -4290,6 +4391,7 @@ function drawParts(){
     else if(q.type==='swirl'){ ctx.fillStyle='#8ff5ff'; ctx.globalAlpha=a; ctx.beginPath(); ctx.arc(q.x,q.y,3,0,7); ctx.fill(); }
     else if(q.type==='tex'){ const k = 1 - a, sz = lerp(q.s0, q.s1, 1 - (1-k)*(1-k)); fxDraw(q.tex, q.x, q.y, sz, sz, q.rot, q.color, Math.min(1, a*1.6)); }
     else if(q.type==='drop'){ ctx.globalAlpha = 1; drawShot(q.sub, q.x, q.y, 1, G.frame*0.3, 1.4); }
+    else if(q.type==='motif'){ fxDraw('flare', q.x, q.y, 30, 30, 0, q.col, a*0.5); ctx.globalAlpha = Math.min(1, a*2); drawShot(q.sub, q.x, q.y, 1, q.rot, 0.85); }
     else if(q.type==='zap'){
       { const L = Math.hypot(q.x2-q.x, q.y2-q.y); fxDraw('bolt', (q.x+q.x2)/2, (q.y+q.y2)/2, L*1.15, Math.max(40, L*0.35), Math.atan2(q.y2-q.y, q.x2-q.x), q.color, a); }
       ctx.globalAlpha = a; ctx.lineJoin = 'round';
@@ -5040,7 +5142,7 @@ function drawOverlay(){
 }
 function drawPlayerTag(p){
   if(nP()<2 && !NET.role) return;
-  const y = p.y - p.z - (p.state==='down' ? 50 : G.pvp ? 136 : 104);
+  const y = p.y - p.z - (p.state==='down' ? 50 : (sprOf(p) ? 28 : 0) + (G.pvp ? 136 : 104));
   ctx.textAlign='center'; ctx.font='900 12px '+UIF+''; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.7)';
   const label = `P${p.idx+1} ${shortName(p.cls)}${isMe(p)?' · YOU':''}`;
   if(NET.role && isMe(p) && p.hp>0){   // online: your own fighter gets a ring and a bouncing arrow
@@ -5075,6 +5177,7 @@ function drawZones(){
   for(const z of G.zones){
     const a = clamp(Math.min((z.life - z.t)/30, z.t/10), 0, 1);
     if(z.kind===9){ drawDomain(z, a); continue; }
+    { const th = themeOf(z.by); if(th && (z.kind===0 || z.kind===2)){ drawThemedZone(z, a, th); continue; } if(th && (z.kind===1 || z.kind===3)){ drawZoneKind(z, a); drawThemedZone(z, a*0.8, th); continue; } }
     if(z.kind){ drawZoneKind(z, a); continue; }
     ctx.globalAlpha = 0.6*a;
     ctx.fillStyle = 'rgba(80,170,255,0.32)'; ctx.beginPath(); ctx.ellipse(z.x, z.y, z.r, z.r*0.42, 0, 0, 7); ctx.fill();
@@ -5084,6 +5187,30 @@ function drawZones(){
     for(let i=0;i<12;i++){ const rx = z.x - z.r*0.9 + ((i*53 + G.frame*2) % (1.8*z.r)), ry = z.y - 130 + ((i*37 + G.frame*7) % 120); ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx-2, ry+10); ctx.stroke(); }
     ctx.globalAlpha = 1;
   }
+}
+
+function drawThemedZone(z, a, th){
+  const t = z.t, col = th[1];
+  ctx.save(); ctx.globalAlpha = 0.45*a; ctx.fillStyle = hexA(col, 0.35); ctx.beginPath(); ctx.ellipse(z.x, z.y, z.r, z.r*0.42, 0, 0, 7); ctx.fill(); ctx.restore();
+  fxDraw('ring', z.x, z.y, z.r*2.3, z.r*0.95, 0, col, a);
+  if(z.kind===2){                     // a cage of light bars crowned with the hero's motif
+    const grow = Math.min(1, t/10), h = 86*grow;
+    for(let i=0;i<12;i++){
+      const an = i*Math.PI*2/12 + t*0.01, bx = z.x + Math.cos(an)*z.r, by = z.y + Math.sin(an)*z.r*0.42;
+      ctx.globalAlpha = a; ctx.strokeStyle = hexA(col, 0.85); ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - Math.cos(an)*z.r*0.22, by - h); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.4; ctx.stroke(); ctx.lineCap = 'butt';
+      drawShot(th[0], bx - Math.cos(an)*z.r*0.22, by - h - 6 + Math.sin(t*0.15 + i)*3, 1, t*0.08 + i, 0.9);
+    }
+    ctx.globalAlpha = a; ctx.strokeStyle = hexA(col, 0.8); ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(z.x, z.y - h, z.r*0.78, z.r*0.3, 0, 0, 7); ctx.stroke();
+  } else {
+    const n = z.kind ? 10 : 8;
+    for(let i=0;i<n;i++){
+      const an = i*Math.PI*2/n + t*(z.kind ? 0.06 : 0.02), rr = z.kind===1 ? z.r*(1 - ((t*0.01 + i/n) % 1)) : z.r*0.72;
+      const fy = z.kind===3 ? z.y - 20 - (i*13 + t*2) % 120 : z.y + Math.sin(an)*rr*0.42 - 10 - Math.abs(Math.sin(t*0.08 + i))*10;
+      ctx.globalAlpha = a; drawShot(th[0], z.x + Math.cos(an)*rr, fy, 1, t*0.05 + i, 0.9);
+    }
+  }
+  ctx.globalAlpha = 1;
 }
 function drawZoneKind(z, a){
   const t = z.t;
@@ -5930,12 +6057,12 @@ function buildSnap(){
       R1(e.spin*100), R1(e.hp), e.maxHp, R1(e.shield), e.stagger, Math.max(0, BMV.indexOf(e.move||'')), e.rooted, R1(e.poise), R1(e.vx), e.elite?1:0, e.enraged?1:0, e.mega?1:0, e.mini?1:0]),
     R: G.props.map(pr => [pr.id, PRK.indexOf(pr.kind), R1(pr.x), R1(pr.y), R1(pr.z), R1(pr.rot*100), pr.flying?1:0]),
     H: G.bhz.map(h => h.sx===undefined ? [BHK.indexOf(h.k), R1(h.x), R1(h.y), h.t, h.life, R1(h.r)] : [BHK.indexOf(h.k), R1(h.x), R1(h.y), h.t, h.life, R1(h.r), R1(h.sx), R1(h.sy)]),
-    Z: G.zones.map(z => [R1(z.x), R1(z.y), z.r, z.t, z.life, z.kind]),
+    Z: G.zones.map(z => [R1(z.x), R1(z.y), z.r, z.t, z.life, z.kind, ownerIdx(z.by)]),
     wn: waveName(G.wave), wx: waveName(G.wave+1), wt: waveTotal(),
-    J: G.proj.map(pr => [Math.max(0, PJK.indexOf(pr.kind)), pr.owner==='enemy'?0:1, R1(pr.x), R1(pr.y), R1(pr.z), Math.round(pr.vx*10)/10, pr.r||13, Math.max(0, SHOTS.indexOf(pr.sub)), pr.col||0]),
+    J: G.proj.map(pr => [Math.max(0, PJK.indexOf(pr.kind)), pr.owner==='enemy'?0:1, R1(pr.x), R1(pr.y), R1(pr.z), Math.round(pr.vx*10)/10, pr.r||13, Math.max(0, SHOTS.indexOf(pr.sub)), pr.col||0, ownerIdx(pr.by)]),
     K: G.pickups.map(k => [R1(k.x), R1(k.y), R1(k.z), k.t]),
     T: G.truck ? [['warn','drive','crash'].indexOf(G.truck.state), G.truck.t, R1(G.truck.x), R1(G.truck.y), G.truck.dir, G.truck.electric?1:0, G.truck.kind|0] : 0,
-    O: G.roots.map(r => [R1(r.x), R1(r.y), r.t, r.delay, r.life]),
+    O: G.roots.map(r => [R1(r.x), R1(r.y), r.t, r.delay, r.life, ownerIdx(r.by)]),
     M: G.mols.map(m => [m.id, GSK.indexOf(m.kind), R1(m.x), R1(m.y)]),
     X: G.fx.filter(ev => ev[0] > NET.fxMark[0]),
   };
@@ -6102,18 +6229,18 @@ function applySnap(s){
     e.poise = num(a[19]); e.vx = num(a[20]); e.elite = !!a[21]; e.enraged = !!a[22]; e.mega = !!a[23]; e.mini = !!a[24];
   });
   G.bhz = arr(s.H).slice(0,16).map(a => { a = arr(a); return {k:BHK[num(a[0])|0] || 'rain', x:num(a[1]), y:num(a[2]), t:num(a[3])|0, life:num(a[4])|0, r:num(a[5]), sx:a[6]===undefined ? undefined : num(a[6]), sy:num(a[7])}; });
-  G.zones = arr(s.Z).slice(0,12).map(a => { a = arr(a); return {x:num(a[0]), y:num(a[1]), r:clamp(num(a[2]),10,200), t:num(a[3])|0, life:num(a[4])|0, kind:num(a[5])|0}; });
+  G.zones = arr(s.Z).slice(0,12).map(a => { a = arr(a); return {x:num(a[0]), y:num(a[1]), r:clamp(num(a[2]),10,200), t:num(a[3])|0, life:num(a[4])|0, kind:num(a[5])|0, by:ownerOf(num(a[6], -1)|0)}; });
   G.netWN = str(s.wn, 40); G.netWX = str(s.wx, 40); G.netWT = clamp(num(s.wt)|0, 0, 30);
   const bid = num(s.b)|0; G.boss = bid ? G.enemies.find(e => e.id===bid) || null : null;
   G.props = syncList(G.props, s.R, a => { const kind = PRK[num(a[1])|0]; if(!kind) return null; return {kind, x:num(a[2]), y:num(a[3]), z:num(a[4]), rot:0}; }, (pr, a) => {
     pr.nx = num(a[2]); pr.ny = num(a[3]); pr.nz = num(a[4]); pr.rot = num(a[5])/100; pr.flying = !!a[6];
   });
   G.mols = syncList(G.mols, s.M, a => { const kind = GSK[num(a[1])|0]; if(!kind) return null; return {kind, x:num(a[2]), y:num(a[3]), rot:rand(0,6), vr:rand(-0.05,0.05), t:0}; }, (m, a) => { m.nx = num(a[2]); m.ny = num(a[3]); });
-  G.proj = arr(s.J).slice(0,30).map(a => { a = arr(a); return {kind:PJK[num(a[0])|0] || 'smog', owner:num(a[1]) ? 'player' : 'enemy', x:num(a[2]), y:num(a[3]), z:num(a[4]), vx:num(a[5]), r:clamp(num(a[6],13),4,30), life:1, sub:SHOTS[num(a[7])|0] || 'wave', col:str(a[8], 9) || '#fff', rot:0}; });
+  G.proj = arr(s.J).slice(0,30).map(a => { a = arr(a); return {kind:PJK[num(a[0])|0] || 'smog', owner:num(a[1]) ? 'player' : 'enemy', x:num(a[2]), y:num(a[3]), z:num(a[4]), vx:num(a[5]), r:clamp(num(a[6],13),4,30), life:1, sub:SHOTS[num(a[7])|0] || 'wave', col:str(a[8], 9) || '#fff', rot:0, by:ownerOf(num(a[9], -1)|0)}; });
   G.pickups = arr(s.K).slice(0,10).map(a => { a = arr(a); return {x:num(a[0]), y:num(a[1]), z:num(a[2]), t:num(a[3])|0}; });
   if(Array.isArray(s.T)){ const a = s.T; G.truck = {kind:clamp(num(a[6])|0, 0, 2), state: ['warn','drive','crash'][clamp(num(a[0])|0, 0, 2)], t:num(a[1])|0, x:num(a[2]), y:num(a[3]), dir:num(a[4])<0?-1:1, electric:!!a[5]}; }
   else G.truck = null;
-  G.roots = arr(s.O).slice(0,30).map(a => { a = arr(a); return {x:num(a[0]), y:num(a[1]), t:num(a[2])|0, delay:num(a[3])|0, life:num(a[4])|0}; });
+  G.roots = arr(s.O).slice(0,30).map(a => { a = arr(a); return {x:num(a[0]), y:num(a[1]), t:num(a[2])|0, delay:num(a[3])|0, life:num(a[4])|0, by:ownerOf(num(a[5], -1)|0)}; });
   // Smooth motion under network jitter: snapshots carry the host's step counter (tf). Guests keep a clock in
   // host steps and draw everything a few steps in the past, between two real samples, whenever packets arrive.
   const hf = num(s.tf, -1);
@@ -6148,7 +6275,7 @@ function replayFx(q){
     case 'f': muzzle(n(2), n(3), str(q[4], 9) || '#fff'); break;
     case 'd': dust(n(2), n(3), clamp(n(4),0,24)|0); break;
     case 'm': smogPuff(n(2), n(3), clamp(n(4),0,30)|0); break;
-    case 'l': leaves(n(2), n(3), clamp(n(4),0,60)|0); break;
+    case 'l': { const k = num(q[5], -1)|0, keep = THEME_P; THEME_P = k >= 0 && CLS_K[k] ? {cls:CLS_K[k]} : null; leaves(n(2), n(3), clamp(n(4),0,60)|0); THEME_P = keep; break; }
     case 's': sfx(str(q[2], 12), clamp(num(q[3],1),0,1.5)); break;
     case 'g': { const x = n(2), y = n(3), f = n(4)<0?-1:1;
       for(let i=0;i<28;i++) G.parts.push({type:'wind',x:x+f*rand(10,60),y:y-rand(5,90),vx:f*rand(10,17),vy:rand(-0.4,0.4),life:rand(18,30),max:30,len:rand(20,50)}); break; }
