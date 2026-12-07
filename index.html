@@ -2246,8 +2246,12 @@ function bossSlam(e){
   for(const d of [-1,1]) G.proj.push({kind:'wave',owner:'enemy',el:elOf(e),x:e.x+d*40,y:e.y,z:0,vx:d*6.2,dmg:eDmg(e,12),life:110,r:20});
 }
 
+const bossM = e => Math.max(60, e.T.w*0.5 + 16);   // how close a boss may get to the screen edge
 function updateEnemy(e){
   const T = e.T;
+  if(!Number.isFinite(e.x) || !Number.isFinite(e.y) || !Number.isFinite(e.z)){   // safety net: never lose a body to NaN
+    e.x = Number.isFinite(e.okX) ? e.okX : W/2; e.y = Number.isFinite(e.okY) ? e.okY : (GT+GB)/2; e.z = 0; e.vx = 0; e.vy = 0; e.vz = 0;
+  } else { e.okX = e.x; e.okY = e.y; }
   // pick a ranger to harass: stick with the current one for a while, else go for the closest
   if(e.tauntT>0) e.tauntT--;
   if(e.ward>0) e.ward--;
@@ -2278,7 +2282,8 @@ function updateEnemy(e){
       let tx, ty;
       const playerOk = p.hp>0 && p.state!=='down' && p.state!=='ult';
       if(T.boss){
-        tx = p.x - s*95; ty = p.y;
+        { const m = bossM(e); tx = clamp(p.x - s*95, m, W-m); if(Math.abs(tx - p.x) < 60) tx = clamp(p.x + s*95, m, W-m); }   // never aim past the wall
+        ty = p.y;
         if(!e.enraged && e.hp < e.maxHp*0.5) bossEnrage(e);
         if(e.spCd>0) e.spCd--;
         const close = adx<150 && Math.abs(dy)<34;
@@ -2390,7 +2395,7 @@ function updateEnemy(e){
   } else {
     e.x += e.vx; e.vx *= 0.85;
     if(e.x>20 && e.x<W-20) e.x = clamp(e.x, 24, W-24);
-    if(e.T.boss && e.state!=='move') e.x = clamp(e.x, 60, W-60);
+    if(e.T.boss){ const m = bossM(e); if(e.x >= m && e.x <= W-m) e.inArena = true; if(e.inArena || e.state!=='move') e.x = clamp(e.x, m, W-m); }
     if(T.fly && e.state!=='down' && e.state!=='getup'){
       const target = e.state==='attack' ? 14 : 88 + Math.sin(e.anim*0.08)*6;
       e.z = lerp(e.z, target, e.state==='attack' ? 0.25 : 0.06);
@@ -3042,6 +3047,9 @@ function updateRevive(p){
   if(p.revive >= REV_NEED) revivePlayer(p, 30);
 }
 function updatePlayer(p){
+  if(!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)){   // safety net: never lose a body to NaN
+    p.x = Number.isFinite(p.okX) ? p.okX : W/2; p.y = Number.isFinite(p.okY) ? p.okY : (GT+GB)/2; p.z = 0; p.vx = 0; p.vy = 0; p.vz = 0;
+  } else { p.okX = p.x; p.okY = p.y; }
   ME = p;
   p.t++; p.anim++; if(p.inv>0) p.inv--; if(p.kneeT>0) p.kneeT--;
   if(p.hp<=0 && nP()>1 && !G.pvp) updateRevive(p);
@@ -4021,7 +4029,7 @@ const BOSSDEF = {
     tick:e => {
       if(!e.tentInit){ e.tentInit = true; e.float = true; jellyTents(e); }
       const tents = G.enemies.filter(o => o.type==='tent' && !o.dead && o.host===e);
-      tents.forEach((o, i) => { o.x = e.x + (i - 1)*38; o.y = e.y + 6; o.face = e.face; o.state = 'move'; });
+      tents.forEach((o, i) => { o.x = clamp(e.x + (i - 1)*38, 30, W-30); o.y = e.y + 6; o.face = e.face; o.state = 'move'; });
       if(e.float && !tents.length){ e.float = false; e.fallT = 380; bossPop(e, 'IT FELL! HIT IT NOW!', '#ffd84a'); G.shake = 14; sfx('boom'); }
       if(!e.float && e.fallT > 0 && --e.fallT === 0){ e.float = true; jellyTents(e); bossPop(e, 'NEW TENTACLES!', '#c8a0ff'); }
       e.z = lerp(e.z, e.float ? 120 : 0, 0.06);
@@ -4192,7 +4200,7 @@ function hkHeroNow(id, K){
   if(K.heal) RHEAL.add(id);
 }
 const hkPop = (p, s, col) => popText(p.x, p.y-p.z-112, s, col, 20, 36);
-function hkDash(p, x, y){ p.ghosts.push({x:p.x, y:p.y, z:p.z, face:p.face, life:14, lean:0.35, cyc:p.cyc}); p.x = clamp(x, 30, W-30); p.y = clamp(y, GT, GB); }
+function hkDash(p, x, y){ if(!Number.isFinite(x) || !Number.isFinite(y)) return; p.ghosts.push({x:p.x, y:p.y, z:p.z, face:p.face, life:14, lean:0.35, cyc:p.cyc}); p.x = clamp(x, 30, W-30); p.y = clamp(y, GT, GB); }
 // shared drawings
 function hkBolt(x1, y1, x2, y2, col, w, seed){
   ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x1, y1);
@@ -5888,7 +5896,7 @@ hkHero('jensen', {ult:'SUPERCOMPUTER', ud:'A wall of server racks rises behind h
     ['jhray','Ray Tracing',420,50,'A ray of light bouncing between foes and walls','DAMAGE',
       ['bounces 6 times, 10 damage each','8 bounces, 11 damage','10 bounces, 13 damage']]],
   tips:['Line up crowds: Parallel Computing pays for every extra foe.','Roll, then hit: the crit is guaranteed.','Ray Tracing loves the edge of the screen: it bounces off the walls.']});
-HK.jhroll = {at:1, dur:16, move:true, fn:(p, lv) => { p.inv = Math.max(p.inv, 18); p.critNext = lv >= 3 ? 2 : 1; p.jhv = p.face*(lv >= 2 ? 220 : 180)/12; sfx('swing'); hkPop(p, 'JACKET ROLL', '#76ff3a'); }, tick:(p, t) => { if(t <= 12) hkDash(p, p.x + p.jhv, p.y); p.sy = 0.7; }};
+HK.jhroll = {at:1, dur:16, move:true, fn:(p, lv) => { p.inv = Math.max(p.inv, 18); p.critNext = lv >= 3 ? 2 : 1; p.jhv = p.face*(lv >= 2 ? 220 : 180)/12; sfx('swing'); hkPop(p, 'JACKET ROLL', '#76ff3a'); }, tick:(p, t) => { if(t >= 1 && t <= 12 && p.jhv) hkDash(p, p.x + p.jhv, p.y); p.sy = 0.7; }};
 HK.jhgpu = {at:6, dur:16, fn:(p, lv) => { const n = lv >= 2 ? 7 : 5;
   for(let i = 0; i < n; i++){ const k = i - (n - 1)/2; hkShot(p, 'pixel', {x:p.x + p.face*30, y:clamp(p.y + k*14, GT, GB), z:60, vx:p.face*12, vy:k*0.9, a:i, life:50, pierce:lv >= 3, onHit:(q, e) => hkHit(q.by, e, {dmg:9, kb:3, stun:16, el:'energy', hs:1, shake:1}, Math.sign(q.vx))}); }
   sfx('beam'); hkPop(p, 'GPU ARRAY!', '#76ff3a'); }};
@@ -8892,6 +8900,15 @@ let ROOM = null, ROOM_TRIED = false;
    Cloudflare. It speaks plain wss on port 443, so school and office firewalls treat it as web
    traffic. Same calls the game uses: join → presence / onPeers / peers / leave. */
 const RELAY_URL = 'wss://smog-city-relay.smogcity.workers.dev';
+/* keep-alive jobs, run about once a second off the Worker clock (not throttled in hidden tabs) */
+const NETKA = new Set(); let netKAt = 0, netUnlock = null, netLocking = false;
+function netKA(){
+  const now = performance.now(); if(now - netKAt < 1000) return; netKAt = now;
+  // online: hold a Web Lock so the browser doesn't freeze this tab in the background
+  if(NET.role && !netLocking && navigator.locks){ netLocking = true; navigator.locks.request('ssm-online', () => new Promise(res => { netUnlock = res; })).catch(() => {}); }
+  else if(!NET.role && netUnlock){ netUnlock(); netUnlock = null; netLocking = false; }
+  for(const f of [...NETKA]) try { f(now); } catch(err){}
+}
 function relayRoom(){
   NET.snapBudget = 6400;   // the relay accepts 8 KiB messages (trees + energy ride along)
   const myId = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join('');
@@ -8926,6 +8943,7 @@ function relayRoom(){
       dc.onclose = () => {
         if(rtc.get(id) !== r) return;
         rtcClose(id);
+        if(relayGone.has(id)){ relayGone.delete(id); const p = dropPeer(id); if(p) fire([p]); return; }   // gone from both paths
         if(!closed && peers.has(id)){ sendPres(); if((r.tries||0) < 2) setTimeout(() => { if(!closed && peers.has(id) && !rtc.has(id)) rtcStart(id, (r.tries||0)+1); }, 1500); }
       };
     }
@@ -8978,7 +8996,16 @@ function relayRoom(){
     const newPeer = id => { sendPres(); rtcStart(id); };   // someone new: give them our state now, then try a direct link
 
     const timer = setTimeout(() => { if(!done){ done = true; closed = true; try { ws && ws.close(); } catch(err){} reject({code:'upstream_error', message:'relay timeout'}); } }, 12000);
-    const ping = setInterval(() => sendRaw('{"t":"k"}'), 25000);   // answered by the relay without waking the room
+    // keep-alive ping (answered by the relay without waking the room) and scheduled reconnects, on the Worker clock
+    let pingAt = performance.now(), reconAt = 0; const ping = 0, relayGone = new Set();
+    const ka = now => {
+      if(closed){ NETKA.delete(ka); return; }
+      if(ws && ws.readyState === 1 && now - pingAt > 20000){ pingAt = now; sendRaw('{"t":"k"}'); }
+      if(reconAt && now >= reconAt){ reconAt = 0; open(); }
+    };
+    NETKA.add(ka);
+    const wake = () => { if(closed || !done) return; if(!ws || ws.readyState > 1){ retry = 0; reconAt = performance.now(); } else { pingAt = performance.now(); sendRaw('{"t":"k"}'); } };
+    document.addEventListener('visibilitychange', wake); window.addEventListener('online', wake);
     setPeer(me, myPres); refresh();
     const api = {
       name,
@@ -9023,7 +9050,7 @@ function relayRoom(){
           else {
             // reconnected: anyone the relay doesn't report again within a moment has gone
             seen = new Set();
-            setTimeout(() => { const s = seen; seen = null; const left = []; for(const id of [...peers.keys()]) if(id !== me && !s.has(id)){ const p = dropPeer(id); if(p) left.push(p); } if(left.length) fire(left); }, 1500);
+            setTimeout(() => { const s = seen; seen = null; const left = []; for(const id of [...peers.keys()]) if(id !== me && !s.has(id)){ if(dcOpen(id)){ relayGone.add(id); continue; } const p = dropPeer(id); if(p) left.push(p); } if(left.length) fire(left); }, 1500);
           }
           return;
         }
@@ -9031,21 +9058,20 @@ function relayRoom(){
         if(typeof m.peer !== 'string' || m.peer === me || m.peer.length > 40) return;
         if(m.t === 'p' && okPres(m.p)){
           const fresh = !peers.has(m.peer);
-          if(seen) seen.add(m.peer);
+          if(seen) seen.add(m.peer); relayGone.delete(m.peer);
           // a direct link is newer than anything the relay replays
           if(!dcOpen(m.peer) || fresh){ setPeer(m.peer, m.p); fire(); }
           if(fresh) newPeer(m.peer);
         }
         if(m.t === 's') onSig(m.peer, m.d);
-        if(m.t === 'l'){ const p = dropPeer(m.peer); if(p) fire([p]); }
+        if(m.t === 'l'){ if(dcOpen(m.peer)){ relayGone.add(m.peer); return; } const p = dropPeer(m.peer); if(p) fire([p]); }
       };
       sock.onclose = () => {
         if(sock !== ws || closed) return;
         if(!done && ++retry >= 2){ done = true; closed = true; clearTimeout(timer); clearInterval(ping); reject({code:'upstream_error', message:'relay refused'}); return; }
         // back off: 1 s, 2 s, 4 s … up to 30 s (slower while the tab is hidden); give up after 10 tries
-        if(done && ++retry > 10){ closed = true; clearInterval(ping); console.warn('relay: gave up reconnecting'); return; }
-        const wait = Math.min(30000, 1000 * 2 ** Math.min(5, retry));
-        setTimeout(open, document.hidden ? Math.max(wait, 20000) : wait);
+        // keep trying (1 s, 2 s, 4 s … then every 30 s) until the game leaves the room
+        retry++; reconAt = performance.now() + Math.min(30000, 1000 * 2 ** Math.min(5, retry));
       };
       sock.onerror = () => { try { sock.close(); } catch(err){} };
     };
@@ -9235,7 +9261,7 @@ function peerRoom(){
         let m; try { m = JSON.parse(ev.data); } catch(err){ return; }
         if(!m || typeof m.type !== 'string') return;
         if(m.type === 'OPEN'){
-          clearInterval(hb); hb = setInterval(() => { if(ws && ws.readyState === 1) try { ws.send('{"type":"HEARTBEAT"}'); } catch(err){} }, 5000);
+          clearInterval(hb);
           if(done && isHub) return;   // the hub got its room back after a dropped connection
           me = id; isHub = id === hubId; setPeer(me, myPres); refresh();
           if(isHub){ done = true; clearTimeout(timer); resolve(api); } else joinHub();
@@ -9261,6 +9287,8 @@ function peerRoom(){
     }
     if(!window.RTCPeerConnection){ fail('WebRTC unavailable'); return; }
     document.addEventListener('visibilitychange', () => { if(!closed && ws && ws.readyState === 1) try { ws.send('{"type":"HEARTBEAT"}'); } catch(err){} });
+    let hbAt = 0; const kaP = now => { if(closed){ NETKA.delete(kaP); return; } if(ws && ws.readyState === 1 && now - hbAt > 5000){ hbAt = now; try { ws.send('{"type":"HEARTBEAT"}'); } catch(err){} } };
+    NETKA.add(kaP);
     open(hubId);
   }) };
 }
@@ -9305,13 +9333,21 @@ function hostPeers(peers, left){
     const d = DEV[dn] || (DEV[dn] = mkDev());
     applyNetInput(d, pr, pe.peer);
     let p = G.players.find(q => q.peer===pe.peer);
+    if(p && p.netGone){ p.netGone = 0; if(G.state==='play') popText(W/2, 180, `P${p.idx+1} IS BACK`, p.col.tag, 20, 70); }
     if(!p && ['lobby','play','pause','perk'].includes(G.state)){
       p = addPlayer([dn], 'net', pe.peer);
       if(p && G.state!=='lobby' && !G.pvp) G.queue.push(pick(['gob','blob']));
     }
     if(p) p.pkRaw = arr(pr.pk).slice(0, 5).map(i => CLS_K[num(i, -1)|0]).filter(Boolean);
   }
-  for(const pe of arr(left)) removeNetPlayer(pe.peer);
+  for(const pe of arr(left)){
+    const p = G.players.find(q => q.peer===pe.peer);
+    if(!p || G.state==='lobby'){ removeNetPlayer(pe.peer); continue; }
+    if(!p.netGone){ p.netGone = performance.now(); DEV['net:'+pe.peer] = mkDev(); if(G.state==='play') popText(W/2, 180, `P${p.idx+1} RECONNECTING…`, p.col.tag, 20, 70); }
+  }
+}
+function netGoneSweep(){   // drop guests who have not come back within 60 s
+  for(const p of G.players.slice()) if(p.netGone && performance.now() - p.netGone > 60000) removeNetPlayer(p.peer);
 }
 function removeNetPlayer(peer){
   const p = G.players.find(q => q.peer===peer); if(!p) return;
@@ -9400,7 +9436,7 @@ function cleanJson(v, d){
 function netHostTick(){
   if(!NET.room) return;
   NET.snapT++;
-  if(NET.snapT % 30 === 0) hostPeers(NET.room.peers(), []);
+  if(NET.snapT % 30 === 0){ hostPeers(NET.room.peers(), []); netGoneSweep(); }
   if(NET.snapT % 2) return;   // 30 snapshots a second, locked to game time (smooth on 120/144 Hz screens too)
   NET.sendT = performance.now(); NET.sends = (NET.sends||0) + 1;
   const full = NET.sends % 90 === 0;   // every ~3 s, for anyone who just joined
@@ -9752,8 +9788,8 @@ function bgTick(){
 }
 (() => {
   let wk = null;
-  try { wk = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},16)'], {type:'text/javascript'}))); wk.onmessage = bgTick; wk.onerror = () => { wk = null; }; } catch(err){ wk = null; }
-  setInterval(() => { if(!wk) bgTick(); }, 100);   // without a worker: the old 100 ms ticks
+  try { wk = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},16)'], {type:'text/javascript'}))); wk.onmessage = () => { bgTick(); netKA(); }; wk.onerror = () => { wk = null; }; } catch(err){ wk = null; }
+  setInterval(() => { if(!wk) bgTick(); netKA(); }, 100);   // without a worker: the old 100 ms ticks
 })();
 window.__G = () => G;
 window.__NET = NET;
