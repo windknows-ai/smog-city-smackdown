@@ -167,6 +167,18 @@ function initAudio(){
     const d = noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
   }catch(err){ AC = null; }
 }
+// watchdog (called every frame): resume a suspended context; a clock that stopped while "running" means a dead context, so build a new one
+let AUD_T = -1, AUD_R = 0, AUD_BAD = 0;
+function audioWatch(){
+  if(!AC) return;
+  if(AC.state === 'suspended' || AC.state === 'interrupted'){ try { AC.resume(); } catch(err){} }
+  const now = performance.now(); if(now - AUD_R < 1500) return;
+  const t = AC.currentTime, stuck = AC.state === 'running' && AUD_T >= 0 && t - AUD_T < 0.05;
+  AUD_BAD = stuck && !document.hidden ? AUD_BAD + 1 : 0;
+  if(AUD_BAD >= 2){ try { AC.close(); } catch(err){} AC = null; master = null; verbIn = null; initAudio(); resetSfx(); AUD_BAD = 0; }
+  AUD_R = now; AUD_T = AC ? AC.currentTime : -1;
+}
+function resetSfx(){ for(const k in SFX_LAST) delete SFX_LAST[k]; SFX_WIN = 0; SFX_N = 0; }
 function tone(type,f0,f1,dur,vol,delay=0,wet=0,att=0){
   const t = AC.currentTime+delay, o = AC.createOscillator(), g = AC.createGain();
   o.type = type; o.frequency.setValueAtTime(f0*PV,t); o.frequency.exponentialRampToValueAtTime(Math.max(1,f1*PV),t+dur);
@@ -260,6 +272,7 @@ function sfx(n,pow=1){
   if(!AC) return;
   const now = AC.currentTime, big = n.startsWith('ult') || BIG_SFX.has(n);
   if(!big){
+    if(now < (SFX_LAST[n]||0) || now < SFX_WIN) resetSfx();
     if(now - (SFX_LAST[n]||-1) < 0.035) return;
     if(now - SFX_WIN > 0.1){ SFX_WIN = now; SFX_N = 0; }
     if(++SFX_N > 20) return;
@@ -1038,27 +1051,27 @@ function genWaves(lv){
   return out;
 }
 const PERKS = [
-  {id:'compost', name:'Compost Combo',  desc:'Every 15 hits in one combo heals 5 HP.', col:'#9bd35a'},
-  {id:'turbine', name:'Turbine Lungs',  desc:'Gale, Roots and Vacuum recharge 35% faster.', col:'#7fd0ff'},
-  {id:'photo',   name:'Photosynthesis', desc:'Each gas molecule you capture heals 0.9 HP.', col:'#4cd964'},
+  {id:'compost', name:'Compost Combo',  desc:'Every 10 hits in one combo: everyone heals 3 HP and gains 12 energy.', col:'#9bd35a'},
+  {id:'turbine', name:'Turbine Lungs',  desc:'Your Q, E, R and F skills recharge 35% faster.', col:'#7fd0ff'},
+  {id:'photo',   name:'Photosynthesis', desc:'Each gas molecule you capture heals 1 HP and takes 0.4 s off all your skills.', col:'#4cd964'},
   {id:'reach',   name:'Bamboo Reach',   desc:'All staff attacks reach 25% further.', col:'#e0c050'},
-  {id:'thorns',  name:'Thorny Roots',   desc:'Rooted monsters take 3 damage every half second.', col:'#5ad66a'},
+  {id:'thorns',  name:'Thorns',         desc:'Monsters that hit you up close take 10 damage and are knocked back. Rooted monsters also take 3 damage every half second.', col:'#5ad66a'},
   {id:'credit',  name:'Carbon Credits', desc:'Captured gas gives double Green Energy.', col:'#8ff5ff'},
   {id:'bark',    name:'Bark Skin',      desc:'Take 25% less damage from everything.', col:'#c8955f'},
-  {id:'tailwind',name:'Tailwind',       desc:'Every Perfect Dodge unleashes a free Gale Burst.', col:'#c8f6ff'},
-  {id:'magnet',  name:'Static Leaves',  desc:'Gas molecules drift to you from 3× further away.', col:'#b6ffcf'},
+  {id:'tailwind',name:'Tailwind',       desc:'Every Perfect Dodge unleashes a wind burst and takes 1.5 s off all your skills.', col:'#c8f6ff'},
+  {id:'magnet',  name:'Static Leaves',  desc:'Gas drifts to you from 3× further away, and every gas you capture gives 1 extra energy.', col:'#b6ffcf'},
   {id:'momentum',name:'Momentum',       desc:'Slides, dash attacks and anything you throw deal +60% damage.', col:'#ffb36b'},
   {id:'solar',   name:'Rooftop Solar',  desc:'Everyone slowly generates Green Energy, even while resting.', col:'#ffd84a'},
   {id:'bike',    name:'Bike Lanes',     desc:'Move and sprint 15% faster.', col:'#7fe0ff'},
   {id:'rain',    name:'Rain Barrels',   desc:'Clearing a wave heals everyone 12 more HP.', col:'#6fb8ff'},
-  {id:'ev',      name:'EV Fleet',       desc:'Trucks are always electric and hit monsters 50% harder.', col:'#9dffea'},
+  {id:'ev',      name:'EV Fleet',       desc:'Trucks are always electric, never hit you, and hit monsters twice as hard.', col:'#9dffea'},
   {id:'hedge',   name:'Hedge Armor',    desc:'+25 max HP for every ranger.', col:'#5fbf5f'},
   {id:'grid',    name:'Smart Grid',     desc:'Ultimates and combo ultimates cost 20% less energy.', col:'#c8a0ff'},
   {id:'bees',    name:'Pollinators',    desc:'Every K.O. releases bees that sting a nearby monster.', col:'#ffe066'},
-  {id:'upcycle', name:'Upcycling',      desc:'More trash spawns each wave, and thrown trash hits twice as hard.', col:'#d9b38c'},
+  {id:'upcycle', name:'Upcycling',      desc:'More trash spawns each wave, and thrown trash hits 3× as hard and stuns.', col:'#d9b38c'},
   {id:'mycelium',name:'Mycelium Network',desc:'Heal 2.4% of all the damage you deal.', col:'#c9a27e'},
   {id:'sun',     name:'Peak Sun',       desc:'15% of your hits are critical hits for double damage.', col:'#ffb347'},
-  {id:'filter',  name:'Air Filters',    desc:'Escaped gas rises slower and no longer hurts air quality.', col:'#b0f0ff'},
+  {id:'filter',  name:'Air Filters',    desc:'Escaped gas no longer hurts air quality, and every 20 gas you capture fires a clean-air blast at every monster (20 damage).', col:'#b0f0ff'},
   {id:'second',  name:'Second Wind',    desc:'Once per wave, a fatal hit leaves you at 1 HP instead.', col:'#ff9db0'},
 ];
 const GASES = {CO2:{label:'CO₂',glow:'rgba(200,200,200,'}, CH4:{label:'CH₄',glow:'rgba(255,170,70,'}, NO2:{label:'NO₂',glow:'rgba(190,120,60,'}};
@@ -1325,6 +1338,7 @@ function basePlayers(){
   return [mkPlayer(0,['solo','pad0','pad1','pad2','pad3'],'solo',null,SOLO_CLS)];
 }
 function newGame(state='play', keepPlayers){
+  if(AC){ if(AC.state !== 'running') try { AC.resume(); } catch(err){} resetSfx(); }
   const players = keepPlayers ? keepPlayers.map(o => { const p = mkPlayer(o.idx, o.devs, o.keys, o.peer, o.line && o.line[0] || o.cls); p.locked = o.locked; p.line = o.line ? o.line.slice() : null; p.pkRaw = o.pkRaw; return p; }) : basePlayers();
   const multi = MODE!=='solo' || players.length>1;
   G = {state, frame:0, players, enemies:[], proj:[], parts:[], texts:[], pickups:[], saplings:[], mols:[], roots:[], props:[],
@@ -1393,7 +1407,7 @@ function openPerks(){
     for(const k in p.buf) p.buf[k] = 0;
   }
   if(!any){ startWave(G.wave+1); return; }
-  G.state = 'perk'; G.perkDoneT = 0; sfx('perk');
+  G.state = 'perk'; G.perkDoneT = 0; INFO = false; sfx('perk');
 }
 function pickPerk(p, i){
   const pk = p.perkChoices && p.perkChoices[i]; if(!pk || p.perkPick) return;
@@ -1514,10 +1528,12 @@ function updateMols(){
     }
     m.x += m.vx; m.y += m.vy; m.x = clamp(m.x, 10, W-10);
     if(p.hp>0 && d < (m.suck?26:34)){
-      m.dead = true; G.captured[m.kind]++; const gv = hasPerk('credit', p)?4:2; gainMeter(p, gv); G.score += 60; sfx('absorb');
+      m.dead = true; G.captured[m.kind]++; const gv = (hasPerk('credit', p)?4:2) + (hasPerk('magnet', p)?1:0); gainMeter(p, gv); G.score += 60; sfx('absorb');
       for(const q of G.players) if(q!==p && q.hp>0) gainMeter(q, gv*0.6);   // the whole squad shares captured gas
-      if(hasPerk('photo', p)) p.hp = Math.min(p.maxHp, p.hp+1.5*HEAL_K);
+      if(hasPerk('photo', p)){ p.hp = Math.min(p.maxHp, p.hp+2*HEAL_K); for(const k in p.cds) if(p.cds[k] > 0) p.cds[k] = Math.max(0, p.cds[k] - 24); }
       popText(m.x, m.y-10, '+'+GASES[m.kind].label, '#8ff5ff', 14, 30);
+      if(hasPerk('filter', p) && (p.filterN = (p.filterN|0) + 1) % 20 === 0){ G.flash = Math.max(G.flash, 0.35); sfx('wave'); popText(p.x, p.y-p.z-130, 'CLEAN-AIR BLAST!', '#b0f0ff', 22, 60);
+        for(const e of G.enemies) if(!e.dead) hitEnemy(e, {dmg:20, kb:3, hs:3, shake:4, noMeter:true, by:p}, Math.sign(e.x-p.x)||1); }
       ring(m.x, m.y, 4, 2.5, 10, '#8ff5ff');
     } else if(m.y < 62){
       m.dead = true; G.escaped++; if(!hasPerk('filter')) G.aq = Math.max(G.aqFloor||0, G.aq - Math.min(0.35, (G.aqPer||AQ_PER)*0.12)); sfx('escape');
@@ -1546,7 +1562,7 @@ function updateProps(){
         if(e.dead || e.state==='held' || pr.bowled.has(e)) continue;
         if(Math.abs(e.x-pr.x) < e.T.w*0.5+16 && Math.abs(e.y-pr.y) < 30 && Math.abs(e.z+e.T.h*0.5-(pr.z+15)) < e.T.h*0.6+18){
           pr.bowled.add(e);
-          hitEnemy(e, {dmg:PROP_DMG[pr.kind]*(hasPerk('upcycle')?2:1), knockdown:true, kb:11, hs:7, shake:7, toss:true, by:pr.by}, Math.sign(pr.vx)||1);
+          hitEnemy(e, {dmg:PROP_DMG[pr.kind]*(hasPerk('upcycle')?3:1), stun:hasPerk('upcycle')?40:0, knockdown:true, kb:11, hs:7, shake:7, toss:true, by:pr.by}, Math.sign(pr.vx)||1);
           if(pr.kind!=='tire'){ breakProp(pr); break; } else pr.vx *= 0.75;
         }
       }
@@ -1562,7 +1578,7 @@ function updateProps(){
 function updateTruck(){
   const T = G.truck;
   const tk = Math.min(3, 1 + G.time/3600*0.35);   // +35% every minute, up to ×3
-  const ev = hasPerk('ev') ? 1.5 : 1, MOB = 0.3;   // traffic only does 30% to monsters
+  const ev = hasPerk('ev') ? 2 : 1, MOB = 0.3;   // traffic only does 30% to monsters
   if(!T){
     if(G.pvp ? (!G.pvp.chaos || G.pvp.st!=='fight' || G.pvp.wait) : (G.wave<1 || G.between>0 || !anyAlive() || !(G.queue.length || G.enemies.length))) return;
     if(--G.truckT > 0) return;
@@ -1583,8 +1599,8 @@ function updateTruck(){
       if(T.t>=122){
         T.state='crash'; T.t=0; G.shake = Math.max(G.shake, 18); sfx('boom'); dust(T.x, T.y, 20); smogPuff(T.x, T.y-30, 12); ring(T.x, T.y, 20, 9, 22, '#ffb36b', true);
         const inR = (x, y) => ((x-T.x)/110)**2 + ((y-T.y)/48)**2 < 1;
-        for(const e of G.enemies) if(!e.dead && e.state!=='held' && e.z<60 && inR(e.x, e.y)){ G.truckHits++; hitEnemy(e, {dmg:(e.T.boss?36:30)*tk*ev*MOB, knockdown:true, kb:14, hs:6, shake:10, unblock:true, noMeter:true, by:null}, Math.sign(e.x-T.x)||1); }
-        for(const p of G.players) if(p.hp>0 && p.z<50 && inR(p.x, p.y)) hurtPlayer(p, 22*tk, Math.sign(p.x-T.x)||1, true);
+        for(const e of G.enemies) if(!e.dead && !e.T.boss && e.state!=='held' && e.z<60 && inR(e.x, e.y)){ G.truckHits++; hitEnemy(e, {dmg:(e.T.boss?36:30)*tk*ev*MOB, knockdown:true, kb:14, hs:6, shake:10, unblock:true, noMeter:true, by:null}, Math.sign(e.x-T.x)||1); }
+        for(const p of G.players) if(p.hp>0 && p.z<50 && inR(p.x, p.y) && !hasPerk('ev', p)) hurtPlayer(p, 22*tk, Math.sign(p.x-T.x)||1, true);
       }
     } else if(T.t>=50){ G.truck = null; G.truckT = rand(780, 1150) / Math.min(1.6, tk) * (G.level>=0 ? LEVELS[G.level].truck : 1); }
     return;
@@ -1597,14 +1613,14 @@ function updateTruck(){
   }
   const inLane = y => T.kind===1 || Math.abs(y-T.y)<32;
   for(const e of G.enemies){
-    if(e.dead || e.state==='held' || T.hit.has(e)) continue;
+    if(e.dead || e.T.boss || e.state==='held' || T.hit.has(e)) continue;   // bosses shrug traffic off
     if(inLane(e.y) && e.z<60 && Math.abs(e.x-T.x)<95){
       T.hit.add(e); G.truckHits++;
       popText(e.x, e.y-e.z-e.T.h-20, 'TRAFFIC JAM!', '#ffb36b', 22, 45);
       hitEnemy(e, {dmg:(e.T.boss?30:24)*tk*ev*MOB, knockdown:true, kb:18, hs:6, shake:10, unblock:true, noMeter:true, by:null}, T.dir);
     }
   }
-  for(const p of G.players) if(!T.hit.has(p) && inLane(p.y) && p.z<(T.kind===1 ? 40 : 45) && Math.abs(p.x-T.x)<95){ T.hit.add(p); hurtPlayer(p, 16*tk, T.dir, true); }
+  for(const p of G.players) if(!T.hit.has(p) && !hasPerk('ev', p) && inLane(p.y) && p.z<(T.kind===1 ? 40 : 45) && Math.abs(p.x-T.x)<95){ T.hit.add(p); hurtPlayer(p, 16*tk, T.dir, true); }
   for(const pr of G.props){
     if(!pr.carried && inLane(pr.y) && Math.abs(pr.x-T.x)<95 && !pr.flying){ pr.vx = T.dir*14; pr.vz = 6; pr.flying = true; pr.bowled = new Set(); }
   }
@@ -1692,7 +1708,7 @@ function hitEnemy(e, a, dir){
   releaseToken(e);
   G.combo++; G.comboT = 120; G.comboPop = 8; G.maxCombo = Math.max(G.maxCombo, G.combo);
   if(G.combo===10 || G.combo===25 || G.combo===50 || G.combo===100) sfx('combo');
-  if(hasPerk('compost') && G.combo%15===0){ for(const p of alivePlayers()){ p.hp = Math.min(p.maxHp, p.hp+5); popText(p.x, p.y-p.z-120, 'COMPOST +5 HP', '#9bd35a', 18); } }
+  if(hasPerk('compost') && G.combo%10===0){ for(const p of alivePlayers()){ p.hp = Math.min(p.maxHp, p.hp+3); gainMeter(p, 12, true); popText(p.x, p.y-p.z-120, 'COMPOST +3 HP +12 ⚡', '#9bd35a', 18); } }
   if(!a.noMeter && by) gainMeter(by, a.dmg*0.26);
   if(by && by.hp>0 && hasPerk('mycelium', by)) by.hp = Math.min(by.maxHp, by.hp + dmg*0.04*HEAL_K);
   G.score += Math.round(dmg*10*(1+G.combo*0.1));
@@ -1770,6 +1786,7 @@ function enemyHitCheck(e){
     if(T.fly){ if(Math.abs(p.z+40 - (e.z+17)) > 50) continue; }
     else if(p.z > 55) continue;
     const r = hurtPlayer(p, eDmg(e, T.dmg), e.face, T.boss || e.type==='brute');
+    if(r !== 'miss' && hasPerk('thorns', p) && !e.dead) hitEnemy(e, {dmg:10, kb:T.boss ? 0 : 7, hs:3, shake:2, noMeter:true, by:p}, -e.face || 1);
     if(r !== 'miss' && !T.boss) e.atkHit = true;
     if(r !== 'miss' && T.boss) e.bossHit = (e.bossHit||new Set()).add(p);
   }
@@ -1816,7 +1833,7 @@ function perfectDodge(p){
   G.slow = 75; G.dodges++; gainMeter(p, 15); p.inv = Math.max(p.inv, 24);
   popText(p.x, p.y-p.z-110, 'PERFECT DODGE!', '#7fffe0', 26, 70); sfx('dodge');
   ring(p.x, p.y-p.z-40, 10, 9, 22, '#7fffe0');
-  if(hasPerk('tailwind', p)){ const keep = ME; ME = p; doGale(); ME = keep; }
+  if(hasPerk('tailwind', p)){ const keep = ME; ME = p; doGale(); ME = keep; for(const k in p.cds) if(p.cds[k] > 0) p.cds[k] = Math.max(0, p.cds[k] - 90); }
 }
 function fireSmog(e){
   const sl = e.type==='shaman' ? 'sludge' : undefined;
@@ -2574,7 +2591,7 @@ function castTick(p){
   }
   if(p.state==='cast' && p.t>=(c==='taunt' && G.pvp ? 102 : CAST_DUR[c]||24)){ p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; }
 }
-const HEAL_K = 0.6;   // every heal in the game is scaled by this (revives are not)
+const HEAL_K = 0.5;   // every heal in the game is scaled by this (revives are not)
 function healP(q, v){
   if(q.hp<=0) return; v *= HEAL_K * (G.pvp ? 0.5 : 1); const before = q.hp; q.hp = Math.min(q.maxHp, q.hp+v);
 
@@ -3239,6 +3256,7 @@ function hpPops(){
   }
 }
 function simStep(M){
+  audioWatch();
   if(M.esc) M.pause = true;
   if(G.state==='splash'){
     G.frame++;
@@ -3282,6 +3300,8 @@ function simStep(M){
   }
   if(G.state==='perk'){
     G.frame++;
+    if(NET.role==='host' && M.pause) INFO = !INFO;
+    if(INFO && M.back){ INFO = false; toTitle(); return; }
     padDropIn(); gatherInputs(); perkInput(M);
     updateParts();
     return;
@@ -3348,7 +3368,7 @@ function simStep(M){
       if(G.wave >= waveList().length-1){ if(!G.winT) G.winT = 150; }
       else {
         G.between = 210;
-        const heal = Math.round(((G.waves ? 15 : 25) + (hasPerk('rain') ? 20 : 0))*HEAL_K);
+        const heal = Math.round(((G.waves ? 15 : 25) + (hasPerk('rain') ? 20 : 0))*HEAL_K*(nP() < 2 ? 0.75 : 1));
         addEnergy(2);
         sfx('clear');
         setBanner('WAVE CLEAR', `+${heal} HP · Air quality ${Math.round(G.aq)}%`, 'ECO FACT: ' + FACTS[G.wave % FACTS.length], 200);
@@ -5478,8 +5498,9 @@ function drawOverlay(){
   else if(G.state==='joincode') drawJoinCode();
   else if(G.state==='guestwait') drawGuestWait();
   else if(G.state==='pause') drawPause();
+  if(G.state==='perk') drawPerks();
   if(INFO && NET.role && ['play','perk'].includes(G.state)) drawInfoOverlay();
-  else if(G.state==='perk') drawPerks();
+  else if(G.state==='perk'){}
   else if(G.state==='over' || G.state==='win') drawResults();
 }
 function drawPlayerTag(p){
