@@ -4246,9 +4246,13 @@ function drawPlayer(p, ghost){
 
 
 /* ---- in-game sprites (drawn by Codex from the key art), animated like puppets ---- */
-const SPR = {}, SPRA = {"biden":0.499,"brucelee":0.474,"carney":0.412,"confucius":0.486,"curie":0.481,"darwin":0.402,"davinci":0.445,"einstein":0.394,"greta":0.402,"jackma":0.415,"leijun":0.417,"mozart":0.501,"mrbeast":0.408,"musk":0.377,"newton":0.463,"picasso":0.409,"ponyma":0.499,"ranger":0.417,"ronaldo":0.482,"shakespeare":0.426,"tesla":0.452,"trump":0.397}, SPRF = {};
+const SPR = {}, SPRA = {"biden":0.499,"brucelee":0.474,"carney":0.412,"confucius":0.486,"curie":0.481,"darwin":0.418,"davinci":0.45,"einstein":0.412,"greta":0.408,"jackma":0.423,"leijun":0.462,"mozart":0.501,"mrbeast":0.406,"musk":0.384,"newton":0.468,"picasso":0.428,"ponyma":0.499,"ranger":0.45,"ronaldo":0.476,"shakespeare":0.437,"tesla":0.439,"trump":0.41}, SPRF = {};
 // attack keyframes drawn by Codex at the stance's scale: [foot anchor x, height vs stance, baseline offset]
-const SPRM = {"biden":[[0.499,1,0],[0.539,0.98,0],[0.339,0.884,0]],"brucelee":[[0.474,1,0],[0.504,0.974,0],[0.488,0.988,0]],"carney":[[0.412,1,0],[0.512,1,0],[0.362,0.95,0]],"confucius":[[0.486,1,0],[0.466,1.119,0],[0.319,0.89,0]],"curie":[[0.481,1,0],[0.523,0.96,0],[0.33,0.923,0]],"mozart":[[0.501,1,0],[0.526,1.079,0],[0.333,0.897,0]]}, SPRK = {};
+// walk cycle drawn by Codex: four frames (contact, passing, contact, passing) [foot anchor x, height vs frame 0, baseline offset]
+const SPRWM = {"biden":[[0.481,1,0],[0.263,1.01,0],[0.519,0.996,0],[0.214,1.013,0]],"brucelee":[[0.523,1,0],[0.368,1.03,0],[0.528,0.997,0],[0.495,1.031,0.002]],"carney":[[0.494,1,0],[0.22,1.043,0.005],[0.494,1,0],[0.219,1.043,0.005]],"confucius":[[0.481,1,0],[0.288,1.004,0],[0.463,1,0],[0.327,1,0]],"curie":[[0.487,1,0],[0.376,1.019,0.002],[0.497,0.998,0.002],[0.395,1.015,0]],"darwin":[[0.465,1,0],[0.343,1.015,0.005],[0.492,1.007,0.007],[0.416,1.002,0.002]],"davinci":[[0.496,1,0],[0.319,1.005,0],[0.487,1.003,0.002],[0.318,1.005,0]],"einstein":[[0.459,1,0],[0.301,1.013,0],[0.473,0.998,0],[0.299,1.014,0]],"greta":[[0.441,1,0],[0.277,1.026,0.005],[0.437,0.998,0.003],[0.26,1.02,0.005]],"jackma":[[0.442,1,0],[0.301,1.033,0],[0.439,0.997,0],[0.3,1.033,0]],"leijun":[[0.481,1,0],[0.279,1.012,0],[0.487,1,0.001],[0.328,1.013,0.001]],"mozart":[[0.492,1,0],[0.334,1.042,0.004],[0.507,1,0],[0.39,1.042,0.004]],"mrbeast":[[0.464,1,0],[0.285,1.034,-0.007],[0.476,0.998,0],[0.294,1.028,-0.007]],"musk":[[0.43,1,0],[0.235,1.013,0],[0.461,0.995,0],[0.284,1.01,0]],"newton":[[0.492,1,0],[0.407,1.035,0.007],[0.548,1.002,0.004],[0.405,1.035,0.007]],"picasso":[[0.488,1,0],[0.295,1.028,0],[0.466,1,0.002],[0.295,1.029,0]],"ponyma":[[0.495,1,0],[0.223,1.021,-0.001],[0.5,1,0],[0.274,1.018,-0.001]],"ranger":[[0.47,1,0],[0.308,1.004,0],[0.482,1.005,0.007],[0.373,1.002,0.002]],"ronaldo":[[0.484,1,0],[0.193,1.023,0.003],[0.499,1,0],[0.197,1.023,0.003]],"shakespeare":[[0.48,1,0],[0.317,1.006,0],[0.471,0.985,0],[0.34,0.994,0]],"tesla":[[0.48,1,0],[0.331,1.034,0.002],[0.488,0.998,0.002],[0.344,1.029,0.002]],"trump":[[0.465,1,0],[0.294,1.038,0.002],[0.441,1.002,0],[0.345,1.038,0.002]]}, SPRW = {};
+function loadWalk(){ for(const id in SPRWM) for(let j = 0; j < 4; j++){ const im = new Image(); im.decoding = 'async'; im.onload = () => { (SPRW[id] = SPRW[id] || [])[j] = im; }; im.src = 'spr/' + id + '_k' + j + '.webp'; } }
+loadWalk();
+const SPRM = {"biden":[[0.499,1,0],[0.539,0.98,0],[0.339,0.884,0]],"brucelee":[[0.474,1,0],[0.504,0.974,0],[0.488,0.988,0]],"carney":[[0.412,1,0],[0.512,1,0],[0.362,0.95,0]],"confucius":[[0.486,1,0],[0.466,1.119,0],[0.319,0.89,0]],"curie":[[0.481,1,0],[0.523,0.96,0],[0.33,0.923,0]],"mozart":[[0.501,1,0],[0.526,1.079,0],[0.333,0.897,0]],"darwin":[[0.418,1,0],[0.452,1.119,-0.003],[0.33,0.931,-0.003]],"davinci":[[0.45,1,0],[0.392,0.932,0],[0.313,0.872,0]],"einstein":[[0.412,1,0],[0.456,1.026,0],[0.32,0.93,0]],"greta":[[0.408,1,0],[0.499,1.325,0],[0.432,0.812,0.001]],"leijun":[[0.462,1,0],[0.453,1.045,0],[0.334,0.933,-0.001]],"mrbeast":[[0.406,1,0],[0.514,0.982,-0.002],[0.341,0.936,-0.002]],"musk":[[0.384,1,0],[0.357,0.951,0.002],[0.306,0.908,0.002]],"newton":[[0.468,1,0],[0.549,1.09,-0.002],[0.341,0.863,-0.002]],"picasso":[[0.428,1,0],[0.493,0.982,0.004],[0.299,0.888,0.004]],"ponyma":[[0.499,1,0],[0.519,1.165,0],[0.347,0.921,0]],"ranger":[[0.45,1,0],[0.478,1.071,0],[0.319,0.897,0]],"ronaldo":[[0.476,1,0],[0.723,0.998,-0.002],[0.368,0.998,-0.002]],"shakespeare":[[0.437,1,0],[0.556,1.122,0],[0.31,0.897,0]],"tesla":[[0.439,1,0],[0.499,1.177,-0.002],[0.319,0.91,-0.002]],"trump":[[0.41,1,0],[0.457,1.424,0],[0.485,0.868,0]],"jackma":[[0.423,1,0],[0.548,0.996,0.002],[0.356,0.929,0]]}, SPRK = {};
 for(const c of ROSTER) for(const [j, suf] of [[1, '_w'], [2, '_h']]){ const im = new Image(); im.decoding = 'async'; im.onload = () => { (SPRK[c.id] = SPRK[c.id] || [])[j] = im; }; im.src = 'spr/' + c.id + suf + '.webp'; }   // SPRF: any sprite drawn facing left gets mirrored (none right now)
 for(const c of ROSTER){ const im = new Image(); im.decoding = 'async'; im.onload = () => { SPR[c.id] = im; }; im.src = 'spr/' + c.id + '.webp'; }
 const SPR_H = 122, HIP = 0.54;
@@ -4265,7 +4269,8 @@ function drawSpritePlayer(p, ghost, im){
   let rot = 0, dx = 0, sk = 0, bob = 0, br = 1;
   const moving = Math.hypot(p.vx||0, p.vy||0) > 0.4;
   if(st==='walk' || st==='ghost' || (st==='carry' && moving)){
-    const c = p.cyc || G.frame*0.3; sk = Math.sin(c)*(p.running ? 0.34 : 0.22); bob = -Math.abs(Math.sin(c))*(p.running ? 5 : 3); rot = p.running ? 0.13 : 0.04;
+    const c = p.cyc || G.frame*0.3; bob = -Math.abs(Math.sin(c))*(p.running ? 4 : 2.2); rot = (p.running ? 0.1 : 0.03) + Math.sin(c*2)*0.012;
+    if(!(SPRW[p.cls] && SPRW[p.cls].length === 4 && SPRW[p.cls].every(Boolean))) br = 1 - Math.abs(Math.cos(c))*0.025;
   } else if(st==='idle' || st==='land'){ br = 1 + Math.sin((p.anim||0)*0.08)*0.016; if(st==='land'){ br = 0.94; } }
   if(st==='atk' && p.atk){
     const a = p.atk;
@@ -4297,17 +4302,30 @@ function drawSpritePlayer(p, ghost, im){
     else if(st==='dash'){ rot = 0.12; }
     else rot = fr===1 ? -0.03 : 0.03;
   }
+  // walk frame (fractional: blends into the next frame)
+  const WF = SPRW[p.cls], WM = SPRWM[p.cls];
+  let wf = -1;
+  if(!fr && WF && WM && WF.length === 4 && WF.every(Boolean) && (st==='walk' || st==='ghost' || (st==='carry' && moving))){
+    const c = (p.cyc || G.frame*0.3) / (Math.PI*2) * 4; wf = ((c % 4) + 4) % 4;
+  }
+  // swing keyframes crossfade over 3 frames instead of snapping
+  let xf = null;
+  if(!ghost){
+    const key = wf >= 0 ? 'w' : fr;
+    if(p.kfKey !== key){ p.kfFrom = p.kfKey; p.kfAt = G.frame; p.kfKey = key; }
+    const age = G.frame - (p.kfAt || -99);
+    if(age < 3 && p.kfFrom !== undefined && p.kfFrom !== 'w' && key !== 'w' && (p.kfFrom === 0 || (KF && KF[p.kfFrom]))) xf = {f:p.kfFrom, a:1 - (age + 1)/4};
+  }
   ctx.translate(dx, 0); ctx.rotate(rot); ctx.scale(sx, sy);
+  const bodyW = (j, al) => { const M = WM[j], im2 = WF[j], h2 = SPR_H*1.0*M[1], w2 = im2.width*h2/im2.height; if(al < 1){ ctx.save(); ctx.globalAlpha *= al; } ctx.drawImage(im2, -M[0]*w2, -h2 + M[2]*SPR_H + bob*0.6, w2, h2); if(al < 1) ctx.restore(); };
+  const bodyS = () => { ctx.save(); ctx.scale(fl, 1); ctx.translate(0, bob); ctx.scale(1, br); ctx.drawImage(im, -ax, -h, w, h); ctx.restore(); };
   const bodyK = f => { const M = KM[f], im2 = KF[f], h2 = SPR_H*M[1], w2 = im2.width*h2/im2.height; ctx.drawImage(im2, -M[0]*w2, -h2 + M[2]*SPR_H, w2, h2); };
   const body = () => {
     if(fr){ bodyK(fr); return; }
-    ctx.save(); ctx.scale(fl, 1);
-    ctx.save(); ctx.translate(0, -legH); ctx.transform(1, 0, sk, 1, 0, 0);
-    ctx.drawImage(im, 0, srcHip, im.width, im.height - srcHip, -ax, 0, w, legH); ctx.restore();
-    ctx.save(); ctx.translate(0, -legH + bob); ctx.scale(1, br);
-    ctx.drawImage(im, 0, 0, im.width, srcHip + ov, -ax, -h*HIP, w, h*HIP + ov*k); ctx.restore();
-    ctx.restore();
+    if(wf >= 0){ const j = wf|0, t = wf - j; bodyW(j, 1); if(t > 0.55) bodyW((j + 1) % 4, (t - 0.55)/0.45); return; }
+    bodyS();
   };
+  if(xf){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
   if(fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1]){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   body();
