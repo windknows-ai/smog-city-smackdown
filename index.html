@@ -458,8 +458,11 @@ function ultTierFx(p, T){
   if(T >= 2) popText(W/2, 420, `×${T} · ${TIER_FX.slice(2, T+1).join(' + ')}`, '#ffd84a', 22, 90);
 }
 // basic attacks: what each fighter actually throws, kicks or punches
-const STYLE = {brucelee:'fist', ronaldo:'kick', musk:'rocket', mrbeast:'cash', carney:'coin', leijun:'spark', jackma:'parcel', ponyma:'msg', biden:'scoop',
-  newton:'apple', einstein:'atom', darwin:'finch', davinci:'arrow', picasso:'paint', curie:'flask', tesla:'volt', mozart:'note', shakespeare:'ink', confucius:'char'};
+// Only the inventors fight at range: Musk's rockets, Tesla's lightning, da Vinci's crossbow. Bruce Lee punches, Ronaldo kicks.
+// Everyone else swings what they carry; their element bursts out where the hit lands.
+const STYLE = {brucelee:'fist', ronaldo:'kick', musk:'rocket', davinci:'arrow', tesla:'volt'};
+// scientists close a combo by throwing their discovery
+const FIN = {newton:'apple', einstein:'atom', curie:'flask'};
 const SHOTS = ['ball','rocket','cash','coin','spark','parcel','msg','scoop','apple','atom','finch','arrow','paint','flask','volt','note','ink','char','wave','sludge'];
 /* ---- painted skill elements (drawn by Codex): one image per motif, replacing the code-drawn symbols ---- */
 const ICO = {};
@@ -490,6 +493,7 @@ function fireShot(p, sub, a, heavy){
 function fireBasic(p, a){
   const st = styleOf(p);
   if(p.odT > 0 && !a.air) fireShot(p, 'wave', a, true);
+  if(FIN[p.cls] && (a.id === 'L3' || a.id === 'HC')) fireShot(p, FIN[p.cls], a, a.id === 'HC');
   if(!st || st === 'fist') return;
   if(st === 'kick'){ if(['L3','H','HC','A3'].includes(a.id)) fireShot(p, 'ball', a, a.id === 'HC'); return; }
   if(a.id === 'SL' || a.id === 'DA' || a.id === 'AS') return;
@@ -1696,6 +1700,7 @@ function hitEnemy(e, a, dir){
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
   sfx(big?'heavy':'hit');
   sparks(e.x, e.y-e.z-T.h*0.5, dir, big?16:8, big);
+  if(by && by.cls && THEME[by.cls] && !a.ult && !a.toss && G.frame - (by.mpopT||-99) > 5){ by.mpopT = G.frame; motifBurst(e.x, e.y-e.z-T.h*0.55, big ? 3 : 1, THEME[by.cls]); }
   popText(e.x+rand(-10,10), e.y-e.z-T.h-6, Math.round(dmg)+'', big?'#ffd84a':(by && nP()>1 ? by.col.tag : '#ffffff'), big?24:17, 35, -1.6);
   emitGas(e, big ? 2 : (Math.random()<0.45 ? 1 : 0));
   if((T.armor || e.mini) && e.stagger<=0 && !a.ult){
@@ -4241,7 +4246,10 @@ function drawPlayer(p, ghost){
 
 
 /* ---- in-game sprites (drawn by Codex from the key art), animated like puppets ---- */
-const SPR = {}, SPRA = {"biden":0.492,"brucelee":0.499,"carney":0.376,"confucius":0.47,"curie":0.467,"darwin":0.402,"davinci":0.445,"einstein":0.394,"greta":0.402,"jackma":0.415,"leijun":0.417,"mozart":0.498,"mrbeast":0.408,"musk":0.377,"newton":0.463,"picasso":0.409,"ponyma":0.499,"ranger":0.417,"ronaldo":0.482,"shakespeare":0.426,"tesla":0.452,"trump":0.397}, SPRF = {};   // SPRF: any sprite drawn facing left gets mirrored (none right now)
+const SPR = {}, SPRA = {"biden":0.499,"brucelee":0.474,"carney":0.412,"confucius":0.486,"curie":0.481,"darwin":0.402,"davinci":0.445,"einstein":0.394,"greta":0.402,"jackma":0.415,"leijun":0.417,"mozart":0.501,"mrbeast":0.408,"musk":0.377,"newton":0.463,"picasso":0.409,"ponyma":0.499,"ranger":0.417,"ronaldo":0.482,"shakespeare":0.426,"tesla":0.452,"trump":0.397}, SPRF = {};
+// attack keyframes drawn by Codex at the stance's scale: [foot anchor x, height vs stance, baseline offset]
+const SPRM = {"biden":[[0.499,1,0],[0.539,0.98,0],[0.339,0.884,0]],"brucelee":[[0.474,1,0],[0.504,0.974,0],[0.488,0.988,0]],"carney":[[0.412,1,0],[0.512,1,0],[0.362,0.95,0]],"confucius":[[0.486,1,0],[0.466,1.119,0],[0.319,0.89,0]],"curie":[[0.481,1,0],[0.523,0.96,0],[0.33,0.923,0]],"mozart":[[0.501,1,0],[0.526,1.079,0],[0.333,0.897,0]]}, SPRK = {};
+for(const c of ROSTER) for(const [j, suf] of [[1, '_w'], [2, '_h']]){ const im = new Image(); im.decoding = 'async'; im.onload = () => { (SPRK[c.id] = SPRK[c.id] || [])[j] = im; }; im.src = 'spr/' + c.id + suf + '.webp'; }   // SPRF: any sprite drawn facing left gets mirrored (none right now)
 for(const c of ROSTER){ const im = new Image(); im.decoding = 'async'; im.onload = () => { SPR[c.id] = im; }; im.src = 'spr/' + c.id + '.webp'; }
 const SPR_H = 122, HIP = 0.54;
 const sprOf = p => (p && SPR[p.cls]) || null;
@@ -4273,8 +4281,26 @@ function drawSpritePlayer(p, ghost, im){
   if(st==='jump'){ rot = clamp(-(p.vz||0)*0.02, -0.2, 0.25); sk = 0.12; }
   if(st==='down'){ ctx.translate(-12, -4); ctx.rotate(-1.42); }
   if(!ghost && p.spinA>0){ ctx.translate(0, -h*0.5); ctx.rotate(p.spinA); ctx.translate(0, h*0.5); }
+  // keyframe: 1 wind-up, 2 strike (0 = the animated stance)
+  const KF = SPRK[p.cls], KM = SPRM[p.cls]; let fr = 0;
+  if(KF && KM && !ghost){
+    if(st==='atk' && p.atk){ const a = p.atk; fr = a.slide ? 2 : p.t < a.a0 ? 1 : p.t <= a.a1 + 8 ? 2 : 0; }
+    else if(st==='charge') fr = 1;
+    else if(st==='cast' || st==='ult') fr = (p.t|0) < 8 ? 1 : 2;
+    else if(st==='dash') fr = 2;
+    if(fr && !KF[fr]) fr = 0;
+  }
+  if(fr){
+    sk = 0; bob = 0; br = 1;
+    if(st==='atk'){ const a = p.atk; rot = fr===1 ? -0.05 : a.id==='L2' ? -0.05 : (a.id==='L3' || a.id==='HC') ? 0.1 : 0.04; dx = fr===1 ? -4 : 5 + (a.dmg >= 10 ? 7 : 0); if(a.slide) rot = -0.3; if(a.id==='AS') rot = 0.35; }
+    else if(st==='charge'){ rot = -0.03 + Math.sin(p.t*0.9)*0.015; dx = -2 + Math.sin(p.t*1.7); }
+    else if(st==='dash'){ rot = 0.12; }
+    else rot = fr===1 ? -0.03 : 0.03;
+  }
   ctx.translate(dx, 0); ctx.rotate(rot); ctx.scale(sx, sy);
+  const bodyK = f => { const M = KM[f], im2 = KF[f], h2 = SPR_H*M[1], w2 = im2.width*h2/im2.height; ctx.drawImage(im2, -M[0]*w2, -h2 + M[2]*SPR_H, w2, h2); };
   const body = () => {
+    if(fr){ bodyK(fr); return; }
     ctx.save(); ctx.scale(fl, 1);
     ctx.save(); ctx.translate(0, -legH); ctx.transform(1, 0, sk, 1, 0, 0);
     ctx.drawImage(im, 0, srcHip, im.width, im.height - srcHip, -ax, 0, w, legH); ctx.restore();
@@ -4282,6 +4308,8 @@ function drawSpritePlayer(p, ghost, im){
     ctx.drawImage(im, 0, 0, im.width, srcHip + ov, -ax, -h*HIP, w, h*HIP + ov*k); ctx.restore();
     ctx.restore();
   };
+  // the swing leaves an afterimage of the wind-up for a few frames
+  if(fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1]){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   body();
   if(!ghost && G.frame - (p.hurtF || -99) < 5){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55; body(); }
   else if(!ghost && (p.awT > 0 || p.state === 'ult')){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.12 + 0.08*Math.sin(G.frame*0.3); body(); }
