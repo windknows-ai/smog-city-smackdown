@@ -6051,6 +6051,23 @@ function tstopEnd(){
 }
 
 /* ===================== NEWTON · force, gravity, inertia ===================== */
+const NW_ART=['newton-sprung-car','newton-glass-prism','newton-lever','newton-bob','newton-orchard','newton-fruit',
+  'newton-pose-sled','newton-pose-optic','newton-pose-brace','newton-pose-pull','newton-pose-plant'];
+for(const key of NW_ART){const im=new Image();im.decoding='async';im.src='fx/'+key+'.webp';FXI[key]=im;}
+const NW_RAY_COLORS=['#ff6055','#ff9a4f','#ffe477','#84efa2','#64d5fa','#8094ff','#c49cff'];
+const nwDamageState=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0);
+function nwPresentImpact(p,e,mode,dir){
+  hkFx({kind:'nwNewtonImpact',by:p,x:e.x,y:e.y,z:(e.z||0)+fh(e)*(mode===4?.74:.51),a:mode,b:dir||1,life:19});
+}
+function nwFruitDestination(o){
+  // The continued target lock is an existing combat rule. Follow the live hit target,
+  // not the initial encounter coordinate. No hit/hurt or target selection lives here.
+  const e=o.tg;
+  return e&&Number.isFinite(e.x+e.y)&&live(e)
+    ?{x:e.x,y:e.y,z:(e.z||0)+fh(e)*.74,live:true}
+    :{x:o.a||o.x,y:o.y,z:42,live:false};
+}
+
 hkHero('newton', {ult:'THE APPLE TREE', ud:'A giant apple tree drops apples on every foe',
   sig:{name:'Momentum', desc:'Inspired by Newton’s laws and the apple story. In PvE, launched monsters can collide with other monsters. Every 5 s, an apple strikes the nearest foe within 420.',
     descPvp:'Inspired by Newton’s apple story. Every 5 s, an apple strikes the nearest targetable opponent within 420 for 8 base damage.',
@@ -6063,10 +6080,10 @@ hkHero('newton', {ult:'THE APPLE TREE', ud:'A giant apple tree drops apples on e
       const e=by;
       if(live(e) && e!==p && (!e.isP || (!sameSide(p,e)&&pvpHittable(e)))){
         hkHit(p,e,{dmg:d*(p.reflLv>=3?3:2),reflected:true,sig:true,noMeter:true,kb:6,stun:14,el:el||'none',hs:2,shake:2},Math.sign(e.x-p.x)||-dir||1);
-        zap(p.x,p.y-p.z-50,e.x,e.y-e.z-40,'#9be564');
+        hkFx({kind:'nwReaction',by:p,x:p.x,y:p.y,z:p.z,a:-dir||p.face,b:p.reflN,r:1,tg:e,life:19});
         popText(p.x,p.y-p.z-120,'EQUAL AND OPPOSITE!','#9be564',18,36);
-      } else shieldHitFx(p,dir);
-      sfx('reflect');return 'reflected';
+      } else hkFx({kind:'nwReaction',by:p,x:p.x,y:p.y,z:p.z,a:-dir||p.face,b:p.reflN,life:17});
+      sfx('nw-ricochet');return 'reflected';
     }},
   sk:[
     ['nwglide','Inertia',300,0,'Slide forward and keep going, bouncing off walls and bowling foes over','MOVE',
@@ -6079,41 +6096,60 @@ hkHero('newton', {ult:'THE APPLE TREE', ud:'A giant apple tree drops apples on e
       ['drag all foes together, then 20 damage and a launch','26 damage','they stay stunned for 1.5 s']]],
   tips:['Knock foes into each other: the passive makes collisions hurt.','Third Law: pop it right before a boss swings.','Gravitation then Prism: everyone is lined up.']});
 HK.nwglide = {at:1, dur:70, move:true, fn:() => {}, tick:(p, t, lv) => {
-  const L = lv >= 2 ? 52 : 40; if(t === 1 || !p.glHit){ p.glDir = p.face; p.glB = lv >= 3 ? 2 : 1; p.glHit = new Set(); p.glField = {}; hkPop(p, 'INERTIA!', '#9be564'); }
+  const L = lv >= 2 ? 52 : 40; if(t === 1 || !p.glHit){ p.glDir = p.face; p.glB = lv >= 3 ? 2 : 1; p.glHit = new Set(); p.glField = {}; hkPop(p, 'INERTIA!', '#9be564');
+    hkFx({kind:'nwInertia',by:p,x:p.x,y:p.y,z:p.z,a:p.glDir,b:L,life:L+8,tick:o=>{
+      const q=o.by;if(q.state!=='cast'||q.cast!=='nwglide'){o.dead=true;return;}
+      o.x=q.x;o.y=q.y;o.z=q.z;o.a=q.glDir;
+    }}); sfx('nw-spring-start'); }
   if(t > L){ p.vx *= 0.7; if(t > L + 6){ p.state = 'idle'; p.t = 0; p.glHit = null; } return; }
   p.vx = p.glDir*13; p.inv = Math.max(p.inv, 2); if(t % 2 === 0) dust(p.x, p.y, 1);
-  if((p.x <= 32 && p.glDir < 0) || (p.x >= W - 32 && p.glDir > 0)){ if(p.glB > 0){ p.glB--; p.glDir = -p.glDir; p.face = p.glDir; p.glHit.clear(); ring(p.x, p.y-50, 10, 5, 12, '#9be564', false); sfx('clang'); } }
-  for(const e of foes(p)) if(live(e) && !p.glHit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 26 && Math.abs(e.y - p.y) < 36){ p.glHit.add(e); hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:11, knockdown:lv >= 3, stun:30, pin:p.glField, el:'nature'}, p.glDir); }
+  if((p.x <= 32 && p.glDir < 0) || (p.x >= W - 32 && p.glDir > 0)){ if(p.glB > 0){ p.glB--; p.glDir = -p.glDir; p.face = p.glDir; p.glHit.clear(); hkFx({kind:'nwNewtonImpact',by:p,x:p.x,y:p.y,z:p.z+12,a:0,b:p.glDir,life:18}); sfx('nw-spring-wall'); } }
+  for(const e of foes(p)) if(live(e) && !p.glHit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 26 && Math.abs(e.y - p.y) < 36){ p.glHit.add(e); const before=nwDamageState(e); hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:11, knockdown:lv >= 3, stun:30, pin:p.glField, el:'nature'}, p.glDir); if(nwDamageState(e)<before)nwPresentImpact(p,e,1,p.glDir); }
 }};
-HK.nwprism = {at:8, dur:26, fn:(p, lv) => { nwRays(p, lv); if(lv >= 3) hkFx({kind:'none', by:p, life:14, end:o => nwRays(o.by, 3)}); hkPop(p, 'PRISM!', '#9be564'); }};
+HK.nwprism = {at:8, dur:26,
+  tick:(p,t,lv)=>{if(t===1){hkFx({kind:'nwPrismHead',by:p,x:p.x,y:p.y,z:p.z,a:p.face,b:0,r:lv>=2?520:400,life:13});sfx('nw-prism-ready');}},
+  fn:(p, lv) => { nwRays(p, lv); if(lv >= 3) hkFx({kind:'none', by:p, life:14, end:o => nwRays(o.by, 3)}); hkPop(p, 'PRISM!', '#9be564'); }};
 hkKind('none', () => {});
 function nwRays(p, lv){
-  const R = lv >= 2 ? 520 : 400, cols = ['#ff4a4a','#ff9d3d','#ffd84a','#7be07f','#4fc3ff','#5a6aff','#c08bff'];
-  cols.forEach((c, i) => { const ang = (i - 3)*0.06, hit = new Set();
-    for(const e of foes(p)) if(live(e)){ const dx = (e.x - p.x)*p.face, dy = e.y - p.y; if(dx > 0 && dx < R && Math.abs(dy - dx*ang*1.6) < 22 && !hit.has(e)){ hit.add(e); hkHit(p, e, {dmg:lv >= 2 ? 6 : 5, kb:2, stun:14, el:'nature', hs:1, shake:1}); } }
-    hkFx({kind:'prism', by:p, x:p.x + p.face*24, y:p.y, z:p.z, a:p.face, b:ang, r:R, life:14, col:i}); });
-  sfx('beam');
+  const R = lv >= 2 ? 520 : 400, damaged=new Map();
+  NW_RAY_COLORS.forEach((_, i) => { const ang = (i - 3)*0.06, hit = new Set();
+    for(const e of foes(p)) if(live(e)){ const dx = (e.x - p.x)*p.face, dy = e.y - p.y; if(dx > 0 && dx < R && Math.abs(dy - dx*ang*1.6) < 22 && !hit.has(e)){ hit.add(e); const before=nwDamageState(e);
+      hkHit(p, e, {dmg:lv >= 2 ? 6 : 5, kb:2, stun:14, el:'nature', hs:1, shake:1}); if(nwDamageState(e)<before)damaged.set(e,i); } }
+    hkFx({kind:'prism', by:p, x:p.x + p.face*24, y:p.y, z:p.z, a:p.face, b:ang, r:R, life:14}); });
+  hkFx({kind:'nwPrismHead',by:p,x:p.x,y:p.y,z:p.z,a:p.face,b:1,r:R,life:15});
+  for(const [e,i] of damaged) hkFx({kind:'nwNewtonImpact',by:p,x:e.x,y:e.y,z:e.z+fh(e)*.53,a:2,b:p.face,r:i,life:18});
+  sfx('nw-prism-fire');
 }
-hkKind('prism', o => { const y=o.y-(o.z||0)-50, direction=o.a||1, f=1-o.t/o.life;
-  const dx=direction*Math.max(0,(o.r||260)-24), dy=o.b*1.6*(o.r||260), len=Math.hypot(dx,dy), col=['#ff4a4a','#ff9d3d','#ffd84a','#7be07f','#4fc3ff','#5a6aff','#c08bff'][clamp(Math.round(o.b/.06)+3,0,6)];
-  fxDraw('beam',o.x+dx/2,y+dy/2,len,15,Math.atan2(dy,dx),col,f*.55);
-  if(Math.abs(o.b)<.025) drawWidePaint('newton-prism',o.x+dx*.46,y,Math.abs(dx),148,f,0,direction); }, true);
-HK.nwthird = {at:4, dur:14, fn:(p, lv) => { p.reflN = lv >= 2 ? 4 : 3; p.reflT = 360; p.reflLv = lv; p.counterSrc = SRC; ring(p.x, p.y-p.z-50, 30, 4, 18, '#9be564', true); sfx('perk'); hkPop(p, 'THIRD LAW · ×' + p.reflN, '#9be564');
+hkKind('prism', o=>{
+  const d=o.a||1,ray=clamp(Math.round(o.b/.06)+3,0,6),r=o.r,alpha=artFade(o,1,9),u=clamp((o.t+2)/4,0,1);
+  // Draw seven optical paths from the glass. Their endpoints are the same lane vectors as the hit loop.
+  const x=o.x,y=o.y-o.z-100,dx=(r-24)*d*u,dy=o.b*1.6*r*u;
+  nwOpticalStroke(x,y,x+dx,y+dy,NW_RAY_COLORS[ray],alpha,ray===3?6:4);
+},true);
+HK.nwthird = {at:4, dur:14, fn:(p, lv) => { p.reflN = lv >= 2 ? 4 : 3; p.reflT = 360; p.reflLv = lv; p.counterSrc = SRC; sfx('nw-balance-open'); hkPop(p, 'THIRD LAW · ×' + p.reflN, '#9be564');
   hkFx({kind:'third', by:p, x:p.x, y:p.y, life:360, tick:o => { if(!(o.by.reflN > 0)) o.dead = true; }}); }};
 hkKind('third', () => {});  // Reflections are displayed from remaining charges in the player snapshot.
-HK.nwgrav = {at:20, dur:44, tick:(p, t) => { if(t < 20){ const cx = clamp(p.x + p.face*160, 60, W-60);
-    for(const e of autoFoes(p)){ const k = hugeE(e) ? 0.02 : e.isP ? 0.08 : 0.12; e.x = lerp(e.x, cx, k); e.y = lerp(e.y, p.y, k); }
-    if(t % 3 === 0) G.parts.push({type:'swirl', x:cx + rand(-200, 200), y:p.y - 60 + rand(-60, 60), life:20, max:20, tx:cx, ty:p.y - 40}); } },
-  fn:(p, lv) => { const cx = clamp(p.x + p.face*160, 60, W-60);
-    for(const e of autoFoes(p)) hkHit(p, e, {dmg:lv >= 2 ? 26 : 20, launch:8, kb:2, stun:lv >= 3 ? 90 : 30, el:'nature', hs:5, shake:8});
-    ring(cx, p.y, 20, 12, 22, '#9be564', true); G.shake = 14; sfx('heavy'); hkPop(p, 'UNIVERSAL GRAVITATION!', '#9be564'); }};
+HK.nwgrav = {at:20, dur:44, tick:(p, t) => { if(t < 20){ const cx = clamp(p.x + p.face*160, 60, W-60), targets=autoFoes(p);
+    if(t===1){p.nwPendulum=hkFx({kind:'nwGravityPull',by:p,x:cx,y:p.y,life:42,tgs:targets,tick:o=>{
+      if(o.a===0 && (o.by.cast!=='nwgrav'||o.by.state!=='cast'))o.dead=true;
+    }});sfx('nw-gravity-windup');}
+    if(p.nwPendulum){p.nwPendulum.x=cx;p.nwPendulum.y=p.y;p.nwPendulum.tgs=targets;}
+    for(const e of targets){ const k = hugeE(e) ? 0.02 : e.isP ? 0.08 : 0.12; e.x = lerp(e.x, cx, k); e.y = lerp(e.y, p.y, k); } } },
+  fn:(p, lv) => { const cx = clamp(p.x + p.face*160, 60, W-60), targets=autoFoes(p);
+    if(p.nwPendulum){Object.assign(p.nwPendulum,{a:1,x:cx,y:p.y,tgs:[]});p.nwPendulum=null;}
+    for(const e of targets){const before=nwDamageState(e);hkHit(p, e, {dmg:lv >= 2 ? 26 : 20, launch:8, kb:2, stun:lv >= 3 ? 90 : 30, el:'nature', hs:5, shake:8});if(nwDamageState(e)<before)nwPresentImpact(p,e,3,e.x>=cx?1:-1);}
+    G.shake = 14; sfx('nw-gravity-slam'); hkPop(p, 'UNIVERSAL GRAVITATION!', '#9be564'); }};
 HULT.newton = {tick:(p, T, fire) => {
-  if(fire) hkFx({kind:'tree', by:p, x:p.x, y:p.y, a:T, life:220, tick:o => {
+  if(fire){sfx('nw-orchard-rise');hkFx({kind:'tree', by:p, x:p.x, y:p.y, a:T, life:220, tick:o => {
     if(o.t < 20 || o.t % 6) return; const e = autoPick(autoFoes(o.by, o.x, o.y)); if(!e) return;
-    hkFx({kind:'apple', by:o.by, x:o.x + rand(-80, 80), y:e.y, z:300, a:e.x, b:o.x, life:30, tg:e, end:q => { const t = q.tg; if(live(t) && inAutoRange(t, o.x, o.y)) hkHit(q.by, t, {dmg:6 + 2*o.a, stun:40, kb:2, ult:true, noMeter:true, el:'nature', hs:1, shake:2}); }}); }});
+    hkFx({kind:'apple', by:o.by, x:o.x + rand(-80, 80), y:e.y, z:300, a:e.x, b:o.x, py:o.y, px:o.x, life:30, tg:e,
+      end:q => { const t = q.tg; if(live(t) && inAutoRange(t, o.x, o.y)){
+        const before=nwDamageState(t);hkHit(q.by, t, {dmg:6 + 2*o.a, stun:40, kb:2, ult:true, noMeter:true, el:'nature', hs:1, shake:2});
+        if(nwDamageState(t)<before){nwPresentImpact(q.by,t,4,Math.sign(t.x-o.x));if((o.t-30)%18===0)sfx('nw-fruit-hit');}
+      } }}); }});}
 }};
-hkKind('tree', o => { const h=138*Math.min(1,(o.t+2)/20); skillArt('apple-tree',o.x,o.y-h/2,133,h,artFade(o,10,30)); });
-hkKind('apple', o => { const p=o.t/o.life; drawIco('apple',lerp(o.x,o.a||o.x,p),o.y-280*(1-p),31,o.t*.07,1); }, true);
+hkKind('tree',nwDrawOrchard);
+hkKind('apple',nwDrawFruit,true);
 
 /* ===================== MOZART · rhythm: everything is better on the beat ===================== */
 const mzK = p => p.castBeat ? 1.4 : 1;
@@ -8157,6 +8193,197 @@ HERO_SFX['wu-cross']=()=>{noise(.12,.45,1850,1.15,'bandpass',0,.13,4100);tone('t
 HERO_SFX['wu-heaven-ready']=()=>{tone('sine',112,215,.56,.34);tone('triangle',252,462,.40,.14,.075,.28);};
 HERO_SFX['wu-heaven-sweep']=()=>{noise(.16,.44,1190,1.1,'bandpass',0,.07,2400);tone('triangle',141,71,.20,.45);};
 HERO_SFX['wu-heaven-slam']=()=>{tone('sine',99,28,.31,.64);noise(.25,.49,450,1.1,'lowpass',0,.05,880);};
+// Newton's appended presentation tracks. Every travel/target comes from the combat objects above.
+function nwOpticalStroke(x,y,tx,ty,c,a,w){
+  if(a<=0)return;
+  ctx.save();ctx.globalAlpha*=a;ctx.lineCap='round';
+  const g=ctx.createLinearGradient(x,y,tx,ty);g.addColorStop(0,'#fff5dc');g.addColorStop(.19,c);g.addColorStop(1,c+'a0');
+  ctx.strokeStyle=g;ctx.lineWidth=w*2.45;ctx.globalAlpha*=.28;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(tx,ty);ctx.stroke();
+  ctx.globalAlpha*=2.45;ctx.lineWidth=w;ctx.stroke();
+  ctx.lineWidth=1;ctx.strokeStyle='#fffbe4';ctx.globalAlpha*=.60;ctx.stroke();ctx.restore();
+}
+function nwDrawInertia(o){
+  const p=o.by;if(!p||p.hp<=0)return;
+  const d=o.a||p.face||1,x=p.x,y=p.y-p.z,t=o.t;
+  const rest=clamp((t-o.b)/7,0,1);
+  const a=Math.min(1,t/3+.28)*(1-rest),drift=rest*15;
+  ctx.save();ctx.globalAlpha*=a;
+  const streaks=FXQ<.7?2:5;
+  for(let j=0;j<streaks;j++){
+    const q=(t*2.3+j*11)%57,xx=x-d*(26+q),alpha=(1-q/57)*.48;
+    ctx.strokeStyle=hexA(j%2?'#ebbb76':'#b2b8a9',alpha);
+    ctx.lineWidth=j%3===0?2.6:1.1;ctx.beginPath();ctx.moveTo(xx,y-2+j*3);ctx.lineTo(xx-d*(10+j*4),y+3+j*3);ctx.stroke();
+  }
+  drawWidePaint('newton-sprung-car',x-d*drift,y+3,134,47,.98,Math.sin(t*.96)*.035,d);
+  ctx.restore();
+}
+function nwDrawPrismHead(o){
+  const d=o.a||1,y=o.y-o.z-100,x=o.x+d*26,a=artFade(o,2,7);
+  if(!o.b){
+    const tx=o.x+d*o.r,depth=o.r*.288;
+    ctx.save();ctx.globalAlpha*=a*.50;ctx.strokeStyle='#e4d1f4';
+    ctx.lineWidth=1.3;ctx.setLineDash([4,5]);ctx.beginPath();
+    for(const sign of [-1,1]){ctx.moveTo(o.x,o.y+sign*22);ctx.lineTo(tx,o.y+sign*(depth+22));}
+    ctx.stroke();ctx.restore();
+  }
+  const u=clamp(o.t/o.life,0,1),shine=o.b?.91:.42+.4*u;
+  nwOpticalStroke(x-d*(29+17*u),y+3,x-d*6,y,'#fff4bd',a*shine,o.b?4:2);
+  drawWidePaint('newton-glass-prism',x,y,35+10*u,43+5*u,a,.13-.18*u,d);
+  if(o.b&&o.t<6){
+    ctx.save();ctx.globalAlpha*=a*.83;ctx.fillStyle='#fff5d6';ctx.fillRect(x+3*d-2,y-1,4,2);ctx.restore();
+  }
+}
+function nwDrawBalance(e,x,y,h,n,phase){
+  const d=e.face||1;
+  drawWidePaint('newton-lever',x+d*21,y-h*.54,98,62,.79+.13*Math.sin(phase),Math.sin(phase*.45)*.06,d);
+  // Counterweights are discrete real remaining charges; no white absorption bar.
+  const sx=x-(n-1)*9;
+  for(let j=0;j<n;j++) drawWidePaint('newton-bob',sx+j*18,y-h*.82+Math.sin(phase+j)*2,13,17,.96,0,d);
+}
+function nwDrawReaction(o){
+  const d=o.a||1,u=clamp(o.t/o.life,0,1),a=artFade(o,1,10),
+    x=o.x+d*21,y=o.y-o.z-61;
+  const e=o.tg,tx=e&&live(e)?e.x:x+d*42,ty=e&&live(e)?e.y-e.z-fh(e)*.52:y+11;
+  const tr=o.r?Math.min(1,o.t/6):u;
+  const cx=lerp(x,tx,tr),cy=lerp(y,ty,tr);
+  drawWidePaint('newton-lever',x,y,115,82,a*.94,-d*u*.5,d);
+  if(o.r){
+    ctx.save();ctx.globalAlpha*=a;
+    const c=ctx.createLinearGradient(x,y,tx,ty);c.addColorStop(0,'#e6a04533');c.addColorStop(1,'#ffeead');
+    ctx.strokeStyle=c;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo((x+cx)/2,y-12-tr*17,cx,cy);ctx.stroke();ctx.restore();
+    drawWidePaint('newton-bob',cx,cy,25,29,a*.94,d*u);
+    if(o.t>=6) for(let i=0;i<(FXQ<.7?2:5);i++)nwChip(cx,cy,(i-2)*6,(i%3-2)*8,u,i,'#f4c46e',a);
+  }else drawWidePaint('newton-bob',x+d*(21*u),y+u*u*49,23,25,a,d*u);
+}
+function nwChip(x,y,vx,vy,u,i,c,a){
+  if(a<.02)return;
+  ctx.save();ctx.globalAlpha*=a;ctx.fillStyle=c;
+  ctx.translate(x+vx*u*2.7,y+vy*u*2.2+33*u*u);ctx.rotate((i-2)*.6+2.5*u);
+  ctx.beginPath();ctx.moveTo(-2,-1);ctx.lineTo(2,-3);ctx.lineTo(4,1);ctx.lineTo(0,2.5);ctx.closePath();ctx.fill();ctx.restore();
+}
+function nwDrawGravity(o){
+  const p=o.by;if(!p)return;
+  const a=artFade(o,3,12),x=o.x,y=o.y;
+  const charge=o.a?1:clamp(o.t/20,0,1),post=o.a?clamp((o.t-19)/22,0,1):0;
+  const h=lerp(91,43,charge);
+  const bobY=o.a?y-9-33*Math.sin(post*Math.PI):y-h;
+  // Thread from the staff to the suspended measuring weight; vectors begin exactly at live targets.
+  ctx.save();ctx.globalAlpha*=a;ctx.strokeStyle='#efd09a';ctx.lineWidth=1.7;
+  ctx.beginPath();ctx.moveTo(p.x+(p.face||1)*48,p.y-p.z-27);
+  ctx.quadraticCurveTo((p.x+x)*.5,y-120,x,bobY);ctx.stroke();
+  if(!o.a){
+    for(const e of o.tgs||[])if(e&&live(e)){
+      const ex=e.x,ey=e.y-e.z+1,xd=x-ex,yd=y-ey,len=Math.hypot(xd,yd);
+      if(len<6)continue;
+      const dx=xd/len,dy=yd/len,travel=12+(o.t*6)%Math.max(12,len-10);
+      ctx.strokeStyle=hexA('#ffd385',.26+.5*charge);ctx.lineWidth=2.1;
+      ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(x,y);ctx.stroke();
+      for(let j=0;j<(FXQ<.7?1:3);j++){
+        const i=(travel+j*24)%len,cx=ex+dx*i,cy=ey+dy*i;
+        ctx.beginPath();ctx.moveTo(cx-dx*7-dy*4,cy-dy*7+dx*4);ctx.lineTo(cx,cy);ctx.lineTo(cx-dx*7+dy*4,cy-dy*7-dx*4);ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+  drawWidePaint('newton-bob',x,bobY,58+(o.a?7:0),77,a,0,1);
+  if(o.a){
+    const n=FXQ<.7?4:9;for(let i=0;i<n;i++){
+      const v=i%2?1:-1;
+      nwChip(x,y-2,v*(20+i*7),-8-i*3,post,i,i%3?'#c79656':'#e8cd9c',a);
+    }
+  }
+}
+function nwDrawOrchard(o){
+  const u=clamp((o.t+1)/22,0,1),a=artFade(o,3,28),h=207*u,dy=6*Math.sin(o.t*.37)*Math.max(0,.95-u);
+  if(h<1)return;
+  drawWidePaint('newton-orchard',o.x,o.y-h/2+3,260*u,h,a,dy*.012,1);
+  if(o.t<21||o.t>188){
+    const post=o.t>188, drift=post?(o.t-188)/32:u,alpha=a*(post?.52:.77);
+    for(let i=0;i<(FXQ<.7?4:9);i++){
+      const d=i%2?1:-1,px=o.x+d*9,py=o.y-(post?105+i*8:6);
+      nwChip(px,py,d*(10+i*7),post?-7:-17-i*2,drift,i,post?'#e0a84f':'#b58153',alpha);
+    }
+  }
+}
+function nwDrawFruit(o){
+  const u=clamp(o.t/o.life,0,1),a=artFade(o,1,3),e=nwFruitDestination(o);
+  const t=u*u,worldY=lerp(o.py??o.y,e.y,u),altitude=lerp(190,e.z,t)+Math.sin(Math.PI*u)*38;
+  const x=lerp(o.x,e.x,u),y=worldY-altitude;
+  if(e.live&&u>.29&&u<.95){
+    const k=clamp((u-.27)*4,0,1),regionOK=inAutoRange(o.tg,o.px??o.b,o.py??o.y);
+    if(regionOK){
+      // A small following target lock, not a misleading stationary hitbox.
+      ctx.save();ctx.globalAlpha*=a*.73*k;ctx.strokeStyle='#ffc976';ctx.lineWidth=1.6;
+      const foot=e.y-(o.tg.z||0),len=13-4*k;
+      for(const d of [-1,1]){const px=e.x+d*len;ctx.beginPath();ctx.moveTo(px+d*5,foot-10);ctx.lineTo(px,foot-10);ctx.lineTo(px,foot-3);ctx.stroke();}
+      ctx.restore();
+    }
+  }
+  if(FXQ>=.7&&u>.28){
+    const d=e.x>=o.x?1:-1;
+    for(let i=3;i>=1;i--)drawWidePaint('newton-fruit',x-d*i*2,y-8-i*7,27-i*3,28-i*4,a*(.37-i*.08),o.t*.065,1);
+  }
+  drawWidePaint('newton-fruit',x,y,30+8*u,33+8*u,a,o.t*.065,1);
+  if(u<.16)nwChip(x,y,9,-18,u*5,1,'#bfcd64',a);
+}
+function nwDrawImpact(o){
+  const u=clamp(o.t/o.life,0,1),a=artFade(o,1,13),x=o.x,y=o.y-o.z,d=o.b||1;
+  if(o.a===2){
+    const col=NW_RAY_COLORS[clamp(o.r|0,0,6)];
+    for(let i=0;i<(FXQ<.7?3:6);i++){
+      const angle=i*Math.PI/3,distance=(13+i*3)*u;
+      nwChip(x+Math.cos(angle)*distance,y+Math.sin(angle)*distance,Math.cos(angle)*19,Math.sin(angle)*14,u,i,col,a);
+    }
+  }else if(o.a===4){
+    // Separate halves of the same painted apple with distinct peel-colored chips.
+    ctx.save();ctx.globalAlpha*=a;
+    const im=FXI['newton-fruit'];
+    if(fxOk('newton-fruit'))for(const s of [-1,1]){
+      const ax=x+s*(7+42*u),ay=y+u*u*18-u*19,iw=im.naturalWidth,ih=im.naturalHeight;
+      ctx.save();ctx.translate(ax,ay);ctx.rotate(s*u*1.9);
+      ctx.drawImage(im,s<0?0:iw/2,0,iw/2,ih,-7,-13,14,26);ctx.restore();
+    }
+    ctx.restore();
+    for(let i=0;i<5;i++)nwChip(x,y,(i-2)*9,-17+i*2,u,i,i%2?'#ec5245':'#ffdd76',a);
+  }else{
+    const n=FXQ<.7?3:o.a===3?8:5;
+    const col=o.a===3?'#f1d39a':o.a===1?'#f3bc6f':'#f5da96';
+    for(let i=0;i<n;i++)nwChip(x,y,d*(9+i*5),-(4+i*4),u,i,col,a);
+    if(o.t<=5){
+      ctx.save();ctx.globalAlpha*=a;ctx.strokeStyle=col;ctx.lineWidth=o.a===3?3:2;
+      ctx.beginPath();ctx.moveTo(x-d*12,y-4);ctx.lineTo(x+d*6,y+3);ctx.lineTo(x+d*(10+u*40),y+5+16*u);ctx.stroke();ctx.restore();
+    }
+  }
+}
+hkKind('nwInertia',nwDrawInertia);
+hkKind('nwPrismHead',nwDrawPrismHead,true);
+hkKind('nwReaction',nwDrawReaction,true);
+hkKind('nwGravityPull',nwDrawGravity);
+hkKind('nwNewtonImpact',nwDrawImpact,true);
+HERO_ACT_POSE.newton=p=>{
+  const t=p.t||0;let key,ax=.5,heightK=1,lift=0;
+  if(p.state==='ult'&&t<49){key='newton-pose-plant';ax=.55;}
+  else if(p.cast==='nwglide'){key='newton-pose-sled';ax=.46;heightK=.82;lift=9;}
+  else if(p.cast==='nwprism'&&t<20){key='newton-pose-optic';ax=.53;}
+  else if(p.cast==='nwthird'){key='newton-pose-brace';ax=.41;}
+  else if(p.cast==='nwgrav'&&t<36){key='newton-pose-pull';ax=.42;}
+  else return false;
+  if(!fxOk(key))return false;
+  const im=FXI[key],h=SPR_H*heightK,w=im.naturalWidth*h/im.naturalHeight;
+  ctx.drawImage(im,-w*ax,-h-lift,w,h);return true;
+};
+HERO_SFX['nw-spring-start']=()=>{tone('triangle',250,121,.14,.29);noise(.16,.24,930,1,'bandpass',.03,.06,590);};
+HERO_SFX['nw-spring-wall']=()=>{noise(.12,.23,1900,1.8,'bandpass',0,.05,1470);tone('triangle',370,150,.24,.26,.01);};
+HERO_SFX['nw-prism-ready']=()=>{arp([630,888],.055,.1,.087,'sine');};
+HERO_SFX['nw-prism-fire']=()=>{arp([784,930,1175,1568],.026,.13,.17,'sine');noise(.11,.14,2450,2,'bandpass',0,.04,3400);};
+HERO_SFX['nw-balance-open']=()=>{tone('triangle',240,360,.19,.22);tone('sine',530,575,.15,.14,.04);};
+HERO_SFX['nw-ricochet']=()=>{tone('triangle',600,330,.17,.36);tone('sine',390,230,.17,.20,.073);noise(.10,.19,1470,1.3,'bandpass',0,.05,940);};
+HERO_SFX['nw-gravity-windup']=()=>{tone('sine',91,158,.34,.24);tone('triangle',142,236,.30,.13,.015);};
+HERO_SFX['nw-gravity-slam']=()=>{tone('sine',103,36,.23,.46);noise(.18,.28,410,1,'lowpass',0,.06,660);};
+HERO_SFX['nw-orchard-rise']=()=>{noise(.31,.15,670,1,'bandpass',0,.09,850);arp([293,392,523],.088,.18,.13,'triangle');};
+HERO_SFX['nw-fruit-hit']=()=>{noise(.08,.15,1050,1.8,'bandpass',0,.06,1500);tone('triangle',156,84,.09,.20);};
+
 for(const c of DEBUT_ROSTER){
   const el=c.el||(c.id==='mbappe'?'flow':null), style=c.style||(c.id==='mbappe'?'kick':null), motif=c.motif||(c.id==='mbappe'?'ball':null);
   HERO_EL[c.id] = Object.hasOwn(ELC, el) ? el : 'flow';
@@ -9733,10 +9960,7 @@ function drawStatusFx(e){
   }
   if(palette) drawPaletteForm(e,palette,x,y,h,w,phase);
   if(adaptation) drawAdaptation(adaptation,x,y,h,w,phase);
-  if(reflections){
-    drawWidePaint('newton-reflection',x,y-h*.51,w*4.15,h*1.22,.88+pulse*.10);
-    for(let i=0;i<reflections;i++) drawWidePaint('newton-reflection',x+(i-(reflections-1)*.5)*17,y-h*.91,15,20,.98);
-  }
+  if(reflections)nwDrawBalance(e,x,y,h,reflections,phase);
   if(mask & S.apron) paintFx('status-protection', 3, x+e.face*4, y-h*0.47, w*1.44, h*0.56, 0.89, (e.lean||0)*0.35, e.face, 'projection');
   if(mask & S.boost) paintFx('status-control', 3, x, y-h*(0.25+pulse*0.07), w*2.62, h*0.72, 0.65+pulse*0.23);
   const bob = Math.sin(phase*0.8)*3;
@@ -11906,6 +12130,8 @@ for(const c of DEBUT_ROSTER) for(const [id] of CLASSES[c.id].sk) if(!CST.include
 CST.push('crstep','crknuckle','crsiu','crbicycle');
 // Append only: stable indices for all legacy/debut casts; Confucius uses its own guest pose timelines.
 for(const [id] of CLASSES.confucius.sk) if(!CST.includes(id)) CST.push(id);
+// Append the original Newton cast ids so a guest can see the same author pose as the host.
+for(const id of ['nwglide','nwprism','nwthird','nwgrav'])if(!CST.includes(id))CST.push(id);
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
