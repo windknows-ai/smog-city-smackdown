@@ -113,6 +113,20 @@ const puppeteer = require('puppeteer-core');
 
     await press('1', () => !G.training.sparring);
     await click(655, 207, () => G.training.ally?.hp===50);
+    const labels = await page.evaluate(() => {
+      const player = G.players[0], ally = G.training.ally, hp = player.hp, allyHp = ally.hp;
+      const fill = ctx.fillText, drawn = [];
+      ctx.fillText = function(label, ...args){ drawn.push(String(label)); return fill.call(this, label, ...args); };
+      try {
+        player.hp = 53.44; ally.hp = 0.04;
+        drawTrainingHud();
+        return drawn;
+      } finally {
+        delete ctx.fillText;
+        player.hp = hp; ally.hp = allyHp;
+      }
+    });
+    assert.ok(labels.includes('HP 53.4') && labels.includes('0.1 / 100 HP'), 'player and ally bars display one decimal');
     await click(343, 169, () => G.training.ally.hp===40);
     await press('r', () => G.training.ally.hp>40 && G.players[0].barkT>G.frame);
     await click(843, 178, () => G.pvp?.st==='fight' && G.training.target.isP);

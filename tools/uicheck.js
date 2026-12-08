@@ -85,6 +85,21 @@ const puppeteer = require('puppeteer-core'), fs = require('fs');
   await check('guestwait', () => { G.state = 'guestwait'; NET.status = 'The host stopped responding…'; }, 300);
     await check('lobbypick', () => { G.state = 'lobby'; LOBBY.sub = 'pick'; }, 300);
   await check('lobbyroom', () => { G.state = 'lobby'; LOBBY.sub = 'room'; }, 300);
+  await check('pvp_results_2v2', () => {
+    MODE = 'pvp'; PVP = {teams:true};
+    const format = RULES.fmt;
+    RULES.fmt = 5;
+    const lineup = ['shakespeare','mendeleev','washington','vangogh','mrbeast'];
+    newGame('play', [0,1,2,3].map(i => {
+      const p = mkPlayer(i, [], 'solo', null, lineup[i]);
+      p.line = lineup.slice();
+      return p;
+    }));
+    RULES.fmt = format;
+    G.pvp.champ = 0; G.pvp.score = [3,2,0,0];
+    G.players.forEach(p => Object.assign(pst(p), {dmg:320.6+p.idx,taken:184.2+p.idx,ko:2,combo:16,casts:[12,17,8,11,4]}));
+    G.state = 'win';
+  }, 300);
   for(const id of ['ranger', 'earhart', 'jensen', 'shakespeare', 'mendeleev', 'washington', ids[ids.length-1]]){
     await check('play_' + id, id => { G.state = 'title'; NET.role = null; openSelect('solo'); SEL.i = CLASS_ORDER.indexOf(id); startSolo(); }, 2200, id);
     await check('pause_' + id, () => { G.state = 'pause'; }, 300);

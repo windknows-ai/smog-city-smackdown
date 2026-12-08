@@ -1,3 +1,4 @@
+const assert = require('node:assert/strict');
 const puppeteer = require('puppeteer-core');
 const URL = process.argv[2];
 (async () => {
@@ -12,12 +13,26 @@ const URL = process.argv[2];
   await guest.evaluate(c => netJoin(c), code);
   for (let i = 0; i < 60; i++) { if (await guest.evaluate(() => !!NET.hostPeer)) break; await new Promise(r => setTimeout(r, 200)); }
   // host presses M in the lobby: co-op -> PvP
-  await guest.evaluate(() => { MYLINE = ['musk']; sendLine(); }); await new Promise(r => setTimeout(r, 600)); await host.evaluate(() => { MYLINE = ['brucelee']; sendLine(); RULES.mode = 1; syncPVP(); });
+  await guest.evaluate(() => { MYLINE = ['musk']; sendLine(); }); await new Promise(r => setTimeout(r, 600)); await host.evaluate(() => { MYLINE = ['brucelee']; sendLine(); RULES.mode = 1; RULES.fmt = 1; syncPVP(); });
   await new Promise(r => setTimeout(r, 600));
   const lobby = await guest.evaluate(() => ({ st: G.state, pm: NET.pm, n: G.players.length }));
   await guest.screenshot({ path: 'shots/' + (process.env.ZH ? 'zh_' : '') + 'net_lobby.png' });
   await host.evaluate(() => startRoom()); await new Promise(r => setTimeout(r, 1500));
   await host.waitForFunction(() => G.pvp?.st === 'fight');
+  const savedHealth = await host.evaluate(() => {
+    G.pvp.chaos = false;
+    G.truck = null;
+    const hp = G.players.map(p => p.hp);
+    G.players[0].hp = 53.44;
+    G.players[1].hp = 0.04;
+    return hp;
+  });
+  await guest.waitForFunction(() => G.players[0]?.hp===53.4 && G.players[1]?.hp===0.1, {timeout:8000});
+  await host.evaluate(hp => {
+    if(G.players[0].hp!==53.44 || G.players[1].hp!==0.04) throw new Error('The host lost simulation precision');
+    G.players.forEach((p,i) => { p.hp = hp[i]; });
+  }, savedHealth);
+  console.log('PASS guest health snapshots keep one decimal without rounding living players to zero');
   const affected = await host.evaluate(() => {
     const p = G.players.find(p => p.peer);
     if(!pinE(p, null, 110)) throw new Error('Could not root the guest fighter');
@@ -52,9 +67,22 @@ const URL = process.argv[2];
   const h1 = await host.evaluate(() => ({ st: G.state, pvp: G.pvp && { round: G.pvp.round, st: G.pvp.st, score: G.pvp.score, stats: G.pvp.stats }, hp: G.players.map(p => Math.round(p.hp)) }));
   await guest.screenshot({ path: 'shots/' + (process.env.ZH ? 'zh_' : '') + 'net_guest.png' });
   // fast-forward: host ends the match
-  await host.evaluate(() => { G.pvp.score[0] = 2; const a = G.players[0]; for (const p of G.players) if (p.idx !== 0){ p.x = a.x + 40; p.y = a.y; p.inv = 0; p.state = 'idle'; hitPvP(p, {dmg:999, kb:5, by:a}, 1); } });
-  await new Promise(r => setTimeout(r, 9000));
+  await host.evaluate(() => {
+    const [a,p] = G.players;
+    a.state = 'idle'; a.cds.gale = 0; a.meter = MAXM; a.buf.gale = 5;
+    ME = a; trySkills();
+    Object.assign(p, {x:a.x+40, y:a.y, inv:0, brk:false, state:'idle'});
+    hitPvP(p, {dmg:999, kb:5, by:a}, 1);
+  });
+  await host.waitForFunction(() => G.state==='win', {timeout:12000});
+  await guest.waitForFunction(() => G.state==='win' && G.pvp.stats[0]?.casts[0]>0 && G.pvp.stats[1]?.taken>0, {timeout:8000});
+  const hostResults = await host.evaluate(() => Object.fromEntries(Object.entries(G.pvp.stats).map(([id, row]) => [
+    id, {...row,dmg:Number(row.dmg.toFixed(1)),taken:Number(row.taken.toFixed(1))},
+  ])));
   const g2 = await guest.evaluate(() => ({ st: G.state, champ: G.pvp && G.pvp.champ, stats: G.pvp && G.pvp.stats }));
+  assert.deepEqual(g2.stats, hostResults);
+  assert.deepEqual(errs, []);
+  console.log('PASS the guest receives the same match totals and skill casts as the host');
   await guest.screenshot({ path: 'shots/' + (process.env.ZH ? 'zh_' : '') + 'net_end.png' });
   console.log(JSON.stringify({ errs, lobby, g1, h1, g2 }, null, 1));
   await browser.close();

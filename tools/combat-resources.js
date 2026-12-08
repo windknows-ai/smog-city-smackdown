@@ -127,7 +127,31 @@ const puppeteer = require('puppeteer-core');
         shopBuy(index, shopper);
         return {amount:(shopper.hp-before)/shopper.maxHp, text:shopInfo(items[index], shopper).join(' ')};
       });
-      return {trainingDash, pvpDash, jump, triple, ultTraining, ultBattle, ultDirect, ultBlocked, pveQte, roster, recovery, shopHealing};
+      const fighter = battle('ranger'), opponent = G.players[1];
+      G.pvp.time = -1;
+      ME = fighter;
+      for(const slot of SLOTS){
+        fighter.state = 'idle'; fighter.meter = MAXM; fighter.buf[slot] = 5;
+        trySkills();
+      }
+      fighter.state = 'idle'; fighter.meter = 0; fighter.cds.beam = 0; fighter.buf.beam = 5;
+      trySkills();
+      startUlt(1);
+      fighter.meter = ultCost(1,fighter); startUlt(1);
+      fighter.state = 'idle';
+      opponent.barrier = 3;
+      let before = opponent.hp + opponent.barrier;
+      hitPvP(opponent, {by:fighter,dmg:12}, 1);
+      const first = before - opponent.hp - opponent.barrier;
+      Object.assign(opponent, {hp:1.2, state:'idle', inv:0, brk:false});
+      hitPvP(opponent, {by:fighter,dmg:99}, 1);
+      fighter.barrier = 11;
+      before = fighter.hp + fighter.barrier;
+      hurtPlayer(fighter, 3, 1, false);
+      const hazard = before - fighter.hp - fighter.barrier;
+      pvpRound();
+      const results = {first,hazard,fighter:pst(fighter),opponent:pst(opponent)};
+      return {trainingDash, pvpDash, jump, triple, ultTraining, ultBattle, ultDirect, ultBlocked, pveQte, roster, recovery, shopHealing, results};
     });
 
     assert.deepEqual(result.trainingDash, [true, true, true, true], 'training allows two consecutive dashes then restores them');
@@ -153,11 +177,18 @@ const puppeteer = require('puppeteer-core');
     assert.match(result.shopHealing[0].text, /45.5%/);
     assert.ok(Math.abs(result.shopHealing[1].amount - 0.39)<0.001);
     assert.match(result.shopHealing[1].text, /39%/);
+    const {first,hazard,fighter,opponent} = result.results;
+    assert.ok(first>3 && hazard>0);
+    assert.ok(Math.abs(fighter.dmg - (first + 1.2))<0.001);
+    assert.ok(Math.abs(opponent.taken - fighter.dmg)<0.001);
+    assert.ok(Math.abs(fighter.taken - hazard)<0.001);
+    assert.deepEqual([fighter.casts,fighter.combo,fighter.ko], [[1,1,1,1,1],2,1]);
     assert.deepEqual(errors, []);
     console.log('PASS training and PvP movement recovery, hero jump chains, and tier-I PvP ultimates');
     console.log('PASS all 37 PvP costs match the preview and HUD, reject one point below cost, and cast at the threshold');
     console.log('PASS boosted ally healing and perfect dodges in both modes, with max HP and downed states respected');
     console.log('PASS Solo health pack and rest match the new shop descriptions');
+    console.log('PASS PvP statistics count successful casts, damage to HP and shields, hazard damage, and longest combo across rounds');
   } finally {
     await browser.close();
   }
