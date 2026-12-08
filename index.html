@@ -791,14 +791,14 @@ function drawArt(id, cx, by, h, a){   // full-body art, centred on cx, standing 
   ctx.restore();
 }
 // where each portrait's face is (fraction of width, height), measured on the art
-const FACE = {biden:[0.48,0.22], brucelee:[0.50,0.13], carney:[0.47,0.145], confucius:[0.52,0.20], curie:[0.48,0.17], darwin:[0.45,0.13], davinci:[0.47,0.23], einstein:[0.50,0.20],
+const FACE = {qin:[.50,.14],yuanzhang:[.46,.155],lubu:[.52,.18],guanyu:[.50,.17],hawking:[.40,.175],wright:[.515,.13],altman:[.407,.135],oppenheimer:[.45,.13],naruto:[.49,.146],gojo:[.47,.154],wukong:[.48,.145],zeus:[.45,.14],odin:[.48,.18],mbappe:[.59,.18],biden:[0.48,0.22], brucelee:[0.50,0.13], carney:[0.47,0.145], confucius:[0.52,0.20], curie:[0.48,0.17], darwin:[0.45,0.13], davinci:[0.47,0.23], einstein:[0.50,0.20],
   greta:[0.57,0.24], jackma:[0.55,0.17], leijun:[0.53,0.155], mozart:[0.47,0.17], mrbeast:[0.48,0.12], musk:[0.53,0.13], newton:[0.55,0.155], picasso:[0.47,0.20],
   ponyma:[0.48,0.155], ranger:[0.52,0.20], ronaldo:[0.52,0.145], shakespeare:[0.47,0.22], tesla:[0.50,0.155], trump:[0.53,0.165], buffett:[0.47,0.15], naiwa:[0.50,0.26]};
 function drawHead(id, x, y, s){       // square head-and-shoulders crop for roster tiles
   const im = ART[id];
   ctx.save(); ctx.beginPath(); ctx.rect(x, y, s, s); ctx.clip();
   ctx.fillStyle = '#1a1d22'; ctx.fillRect(x, y, s, s);
-  if(im){ const debut=DEBUT_BY_ID[id], f = FACE[id] || (debut ? [0.5, 0.45] : [0.5, 0.17]), S = im.width*(debut ? (id==='wright'?.88:.64) : .4), sx = clamp(im.width*f[0] - S/2, 0, im.width - S), sy = clamp(im.height*f[1] - S*0.42, 0, im.height - S); ctx.drawImage(im, sx, sy, S, S, x, y, s, s); }
+  if(im){ const debut=DEBUT_BY_ID[id], f = FACE[id] || (debut ? [0.5, 0.45] : [0.5, 0.17]), S = im.width*(debut ? (id==='wright'?.70:.47) : .4), sx = clamp(im.width*f[0] - S/2, 0, im.width - S), sy = clamp(im.height*f[1] - S*0.42, 0, im.height - S); ctx.drawImage(im, sx, sy, S, S, x, y, s, s); }
   else { const sc = s/40; drawPortrait(id, x + s/2 - 2*sc, y + s*0.5 + 80*sc, sc); }
   ctx.restore();
 }
@@ -1595,7 +1595,7 @@ try { const v = localStorage.getItem('ssm_solo'); if(v && CLASSES[v]) SOLO_CLS =
 let PVP = null;   // PvP battle settings ({teams}) or null for co-op
 // fighter art (Codex key art, art/<id>.webp); a fighter without art falls back to the in-game model
 const ART = {}, ARTF = {};
-for(const c of ROSTER){ const im = new Image(); im.decoding = 'async'; im.onload = () => { ART[c.id] = im; }; im.src = DEBUT_BY_ID[c.id] ? 'art/debut/'+c.id+'.svg' : 'art/' + c.id + '.webp'; }
+for(const c of ROSTER){ const im = new Image(); im.decoding = 'async'; im.onload = () => { ART[c.id] = im; }; im.src = 'art/' + c.id + '.webp'; }
 const SEL = {i:0, last:-1, t:0};             // highlighted fighter on the select screens
 function selectPreviewPvP(mode){
   if(SEL.previewContext!==mode){
