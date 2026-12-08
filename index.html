@@ -5047,6 +5047,7 @@ function hkDraw(top){
   if(!top) for(const o of G.hk||[])if(o.kind==='confucius-act'&&o.a===CONF_ACT.gate)confGateArt(o.x-53*o.b,o.y-o.z,1,artFade(o,3,9)*.84);
   if(!G.hk) return;
   for(const o of G.hk){
+    if(o.kind==='boat'&&top){gwBoatFront(o);continue;}
     const D = HKD[o.kind], above = o.kind==='sweep' ? o.by?.cls==='musk' : D?.top;
     if(D && above===!!top){ ctx.save(); if(!drawDebutCombatPaint(o))D.draw(o); ctx.restore(); }
   }
@@ -7820,10 +7821,123 @@ HULT.yuan = {tick:(p, T, fire) => { if(!fire) return;
 hkKind('fields', o => { for(let i=0;i<4;i++) skillArt('rice-paddy',W/8+i*W/4,(GT+GB)/2,W/4+24,GB-GT+12,artFade(o)*.73); });
 
 /* ===================== WASHINGTON · the first general ===================== */
+
+const GW_ASSETS=['boat','wake','saber','forge','cannon','impact',
+  ...['scout','support'].flatMap(rank=>['idle','march','ready','strike'].map(phase=>'army-'+rank+'-'+phase))];
+const GW_ART={};
+for(const key of GW_ASSETS){
+  const im=new Image();im.decoding='async';im.src='fx/washington-'+key+'.webp';GW_ART[key]=im;
+}
+function gwPaint(key,x,y,w,h,a=1,facing=1,tilt=0){
+  const src=GW_ART[key];
+  if(!src?.complete||!src.naturalWidth||a<=0)return false;
+  const k=Math.min(w/src.naturalWidth,h/src.naturalHeight);
+  const dw=k*src.naturalWidth, dh=k*src.naturalHeight;
+  ctx.save();ctx.globalAlpha*=a;ctx.translate(x,y);ctx.scale(facing<0?-1:1,1);
+  if(tilt)ctx.rotate(tilt);
+  ctx.drawImage(src,-dw/2,-dh/2,dw,dh);ctx.restore();return true;
+}
+function gwGuide(x,y,w,d,face,strength){
+  if(!Number.isFinite(x+y+w+d)||w<8||strength<=0)return;
+  ctx.save();ctx.translate(x,y);ctx.scale(face,1);ctx.globalAlpha*=strength;
+  ctx.strokeStyle='#bbdef4';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(0,-d);ctx.lineTo(w,-d);ctx.moveTo(0,d);ctx.lineTo(w,d);
+  ctx.moveTo(w-8,-d*.33);ctx.lineTo(w,0);ctx.lineTo(w-8,d*.33);ctx.stroke();ctx.restore();
+}
+function gwCastTell(p){
+  if(p.cls!=='washington'||p.state!=='cast')return;
+  const x=p.x,y=p.y,d=p.face||1,key=p.cast, lv=p.chLv||1,t=p.t||0;
+  if(key==='gwboat'&&t<4){
+    const f=clamp(p.x+d*(lv>=2?380:300),40,W-40);
+    gwGuide(x,y,Math.abs(f-x),50,d,.55*(t+1)/4);
+    gwPaint('wake',x-d*7,y+4,120,38,.27*(t+1)/4,d);
+  }else if(key==='gwsword'&&t<8){
+    const start=x+40*d, end=clamp(start+45*14*d,-40,W+40);
+    gwGuide(start,y,Math.abs(end-start),36,d,.25+.28*t/8);
+    gwPaint('saber',x+d*41,y-p.z-63,47+t*5,17,.45+.3*t/8,d);
+  }else if(key==='gwforge'&&t<4){
+    gwPaint('forge',x,y-p.z-69,102,66,.25+t*.09,d);
+  }else if(key==='gwcannon'&&t<10){
+    // Early signal shows that the row is being deployed, not that it has fired.
+    ctx.save();ctx.globalAlpha*=.45+t*.04;ctx.strokeStyle='#deb76a';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(x+d*21,y-p.z-78);ctx.lineTo(x+d*(23+t),y-p.z-104-t*.5);ctx.stroke();ctx.restore();
+  }
+}
+function gwBoatRock(o){
+  return Math.sin(o.t*.59)*.055*Math.sin(Math.PI*clamp((o.t+1)/25,0,1));
+}
+function gwBoatBack(o){
+  const d=o.a||1, f=artFade(o,3,5), y=o.y;
+  if(!f||!Number.isFinite(o.x+y))return;
+  for(let i=0;i<3;i++){
+    const q=(o.t+i*5)%14, a=f*(1-q/14)*.67;
+    gwPaint('wake',o.x-d*(42+q*5+i*8),y+7+i*3,128+q*3,34+q,a,d);
+  }
+  if(!gwPaint('boat',o.x,y-27,169,60,f,d,gwBoatRock(o)))skillProp(o,'navy-boat',169,75,32,f,gwBoatRock(o),d);
+}
+function gwBoatFront(o){
+  const d=o.a||1, f=artFade(o,3,5);
+  if(!f||!Number.isFinite(o.x+o.y))return;
+  ctx.save();ctx.beginPath();ctx.rect(o.x-90,o.y-24,180,34);ctx.clip();
+  gwPaint('boat',o.x,o.y-27,169,60,f,d,gwBoatRock(o));
+  ctx.restore();
+  if(o.t<21){
+    ctx.save();ctx.globalAlpha*=f*.98;ctx.translate(o.x+d*10,o.y-40);ctx.scale(d,1);ctx.rotate(-.72+Math.sin(o.t*.67)*.37);
+    ctx.strokeStyle='#262a36';ctx.lineWidth=6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-66,0);ctx.stroke();
+    ctx.strokeStyle='#c2a778';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(0,-1);ctx.lineTo(-66,-1);ctx.stroke();
+    ctx.fillStyle='#584c41';ctx.strokeStyle='#a68a5b';ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(-63,-2.5);ctx.lineTo(-75,-6);ctx.quadraticCurveTo(-93,-7,-92,1);ctx.lineTo(-75,5);ctx.lineTo(-63,2.5);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+  }
+}
+function gwHealthMass(e){ return (e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0)+(e.ward||0); }
+function gwContact(by,x,y,z,face,size=0){
+  hkFx({kind:'washington-contact',by,x,y,z,a:face,b:size,life:20});
+}
+function gwArmyFlag(x,y,dir,rear,strength,big=false){
+  ctx.save();ctx.globalAlpha*=strength;ctx.translate(x,y);ctx.scale(dir,1);
+  const k=big?1.3:1;
+  ctx.strokeStyle=rear?'#83d4f6':'#e6b76b';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=2*k;
+  ctx.beginPath();ctx.moveTo(0,8*k);ctx.lineTo(0,-5*k);
+  ctx.moveTo(0,-5*k);ctx.lineTo(10*k,-3*k);ctx.lineTo((rear?6:10)*k,0);ctx.lineTo(0,2*k);
+  ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+}
+
+function gwSoldierArt(rear,phase,x,y,face,a){
+  const im=GW_ART['army-'+(rear?'support':'scout')+'-'+phase];
+  if(!im?.complete||!im.naturalWidth)return false;
+  const k=rear?.38:.44, w=im.naturalWidth*k,h=im.naturalHeight*k;
+  ctx.save();ctx.globalAlpha*=a;ctx.translate(x,y);ctx.scale(face,1);
+  ctx.drawImage(im,-w/2,-h,w,h);ctx.restore();return true;
+}
+HERO_ACT_POSE.washington=p=>{
+  const frames=SPRK.washington, spacing=SPRM.washington, t=p.t||0;
+  if(!frames||!spacing)return false;
+  let phase=0,z=0;
+  if(p.state==='ult'){if(t<12)return false; phase=t<42?1:2;}
+  else if(p.cast==='gwboat'&&t>=4&&t<28){
+    phase=t%12<7?1:2;
+    z=19*Math.max(0,Math.min(1,(t-3)/3,(28-t)/4));
+  }else if(['gwsword','gwforge','gwcannon'].includes(p.cast)){
+    phase=t<HK[p.cast].at?1:2;
+    if(p.cast==='gwforge')phase=1;
+  }else return false;
+  const im=frames[phase], anchor=spacing[phase];if(!im?.complete||!im.naturalWidth||!anchor)return false;
+  const h=122*anchor[1],w=im.width*h/im.height;
+  ctx.drawImage(im,-w*anchor[0],-h+anchor[2]*122-z,w,h);return true;
+};
+HERO_SFX['gw-keel']=()=>{tone('sine',205,63,.21,.19);tone('triangle',310,146,.12,.13,.07);};
+HERO_SFX['gw-cut']=()=>{tone('triangle',832,1880,.08,.10);tone('sine',1150,460,.11,.14,.048);};
+HERO_SFX['gw-frost']=()=>{arp([1167,988,831],.03,.08,.052,'triangle',0,.46);};
+HERO_SFX['gw-thaw']=()=>{arp([441,659,880],.041,.091,.081,'sine',0,.55);};
+HERO_SFX['gw-volley']=()=>{tone('sine',123,44,.19,.17);tone('triangle',380,205,.09,.07,.03);};
+HERO_SFX['gw-command']=()=>{arp([293,392,493],.052,.18,.096,'triangle',0,.42);};
+HERO_SFX['gw-guard']=()=>{tone('triangle',573,320,.075,.095);};
+HERO_SFX['gw-support']=()=>{tone('sine',750,284,.115,.072);};
+
 hkHero('washington', {ult:'CONTINENTAL ARMY', ud:'For 8 s, three scouts close in and three ranged allies pressure marked spots. Founding Sword directs the squad to a foe it damages.',
   sig:{name:'The Cherry Tree', desc:'Inspired by the cherry-tree legend. Every third hit is an Honest Strike that deals double damage.', every:3, dmgEvery:2,
     proc:(p, e) => { popText(e.x, e.y-e.z-fh(e)-30, 'HONEST STRIKE!', '#6fa8ff', 16, 30); },
-    hurt:(p, d) => { if(p.vfT > G.frame){ const r = d*(p.vfLv >= 2 ? 0.5 : 0.5); p.vfTaken = (p.vfTaken||0) + r; return r; } return d; }},
+    hurt:(p, d) => { if(p.vfT > G.frame){ const r = d*(p.vfLv >= 2 ? 0.5 : 0.5); p.vfTaken = (p.vfTaken||0) + r; if(r>0&&!(G.hk||[]).some(o=>o.by===p&&o.kind==='washington-contact'&&o.b===2&&o.t<7))gwContact(p,p.x,p.y,p.z+58,p.face,2); return r; } return d; }},
   sk:[
     ['gwboat','Crossing the Delaware',300,0,'Ride a rowing boat across the street, ramming through foes','MOVE',
       ['ride 300, 10 damage and foes shoved aside','380 and 13 damage','foes rammed are knocked down']],
@@ -7834,26 +7948,30 @@ hkHero('washington', {ult:'CONTINENTAL ARMY', ud:'For 8 s, three scouts close in
     ['gwcannon','Artillery Volley',420,50,'A row of colonial cannons behind you fire down the street','DAMAGE',
       ['4 cannonballs, 14-damage blasts','5 cannons','6 cannons; the blasts knock down']]],
   tips:['Count to three: the third hit is double.','Valley Forge before a boss slam, heal it back after.','Use Founding Sword to focus the army. Move with the squad to keep enemies in reach.']});
-HK.gwboat = {at:4, dur:30, move:true, fn:(p, lv) => { p.gwb = {hit:new Set(), to:clamp(p.x + p.face*(lv >= 2 ? 380 : 300), 40, W-40), from:p.x}; if(!G.pvp) p.inv = Math.max(p.inv, 20); sfx('wave'); hkPop(p, 'CROSSING THE DELAWARE!', '#6fa8ff');
+HK.gwboat = {at:4, dur:30, move:true, fn:(p, lv) => { p.gwb = {hit:new Set(), to:clamp(p.x + p.face*(lv >= 2 ? 380 : 300), 40, W-40), from:p.x}; if(!G.pvp) p.inv = Math.max(p.inv, 20); sfx('wave');sfx('gw-keel'); hkPop(p, 'CROSSING THE DELAWARE!', '#6fa8ff');
   hkFx({kind:'boat', by:p, life:24, tick:o => { o.x = o.by.x; o.y = o.by.y; o.a = o.by.face; }}); }, tick:(p, t, lv) => {
   const s = p.gwb; if(!s || t < 4 || t > 24) return; p.x = lerp(s.from, s.to, (t - 4)/20); if(!G.pvp) p.inv = Math.max(p.inv, 4);
-  for(const e of foes(p)) if(live(e) && !s.hit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 40 && Math.abs(e.y - p.y) < 50){ s.hit.add(e); hkHit(p, e, {dmg:lv >= 2 ? 13 : 10, kb:8, knockdown:!G.pvp && lv >= 3, stun:24, el:'steel'}, p.face); if(!e.isP && !bossy(e)) e.y = clamp(e.y + (e.y >= p.y ? 50 : -50), GT, GB); } }};
-hkKind('boat', o => skillProp(o,'navy-boat',240,112,55,artFade(o),0,o.a||1), true);
-HK.gwsword = {at:8, dur:18, fn:(p, lv) => { hkShot(p, 'swave', {x:p.x + p.face*40, y:p.y, z:60, vx:p.face*14, a:p.face, life:45, rad:20, pierce:lv >= 3, onHit:(q, e) => { const hp=e.hp;
+  for(const e of foes(p)) if(live(e) && !s.hit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 40 && Math.abs(e.y - p.y) < 50){ s.hit.add(e); const mass=gwHealthMass(e); hkHit(p, e, {dmg:lv >= 2 ? 13 : 10, kb:8, knockdown:!G.pvp && lv >= 3, stun:24, el:'steel'}, p.face); if(gwHealthMass(e)<mass)gwContact(p,e.x,e.y,e.z+20,p.face); if(!e.isP && !bossy(e)) e.y = clamp(e.y + (e.y >= p.y ? 50 : -50), GT, GB); } }};
+hkKind('boat',gwBoatBack);
+HK.gwsword = {at:8, dur:18, fn:(p, lv) => { hkShot(p, 'swave', {x:p.x + p.face*40, y:p.y, z:60, vx:p.face*14, a:p.face, life:45, rad:20, pierce:lv >= 3, onHit:(q, e) => { const hp=e.hp, mass=gwHealthMass(e);
     hkHit(q.by, e, {dmg:lv >= 2 ? 20 : 16, kb:7, stun:24, el:'steel', hs:3, shake:3}, Math.sign(q.vx));
+    if(gwHealthMass(e)<mass)gwContact(q.by,e.x,e.y,e.z+56,q.a,1);
     if(e.hp<hp && live(e))gwFocus(q.by,e); }});
-  sfx('swing'); hkPop(p, 'FOUNDING SWORD!', '#6fa8ff'); }};
-hkKind('swave', o => skillProp(o,'wind-streak',84,82,0,artFade(o),0,o.a||1));
+  sfx('swing');sfx('gw-cut'); hkPop(p, 'FOUNDING SWORD!', '#6fa8ff'); }};
+hkKind('swave',o=>{const d=o.a||1,f=artFade(o,2,5);if(!gwPaint('saber',o.x,o.y-o.z,116,32,f,d))skillProp(o,'wind-streak',84,82,0,f,0,d);});
 HK.gwforge = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 360 : 300; p.vfT = G.frame + T; p.vfLv = lv; p.vfTaken = 0;
-  hkFx({kind:'forge', by:p, life:T, end:o => { const q = o.by, h = healP(q, (q.vfTaken||0)*(q.vfLv >= 3 ? 0.5 : 0.3)); popText(q.x, q.y-q.z-130, `SPRING COMES +${previewNumber(h)}`, '#7dff9b', 16, 50); }});
-  sfx('perk'); hkPop(p, 'VALLEY FORGE', '#6fa8ff'); }};
-hkKind('forge', o => { const p = o.by; if(p) skillArt('winter-shield',p.x,p.y-p.z-50,122,126,artFade(o)); });
+  hkFx({kind:'forge', by:p, life:T, end:o => { const q = o.by, h = healP(q, (q.vfTaken||0)*(q.vfLv >= 3 ? 0.5 : 0.3)); if(h>0){gwContact(q,q.x,q.y,q.z+42,q.face,3);sfx('gw-thaw');} popText(q.x, q.y-q.z-130, `SPRING COMES +${previewNumber(h)}`, '#7dff9b', 16, 50); }});
+  sfx('perk');sfx('gw-frost'); hkPop(p, 'VALLEY FORGE', '#6fa8ff'); }};
+hkKind('forge',o=>{const p=o.by;if(!p||p.hp<=0)return;const f=artFade(o,9,15);gwPaint('impact',p.x,p.y+1,78,20,f*.66,p.face);if(!gwPaint('forge',p.x,p.y-p.z-72,112,86,f*.92,p.face))skillArt('winter-shield',p.x,p.y-p.z-50,122,126,f);},true);
 HK.gwcannon = {at:10, dur:40, fn:(p, lv) => { const n = lv >= 3 ? 6 : lv >= 2 ? 5 : 4;
   for(let i = 0; i < n; i++){ const y = clamp(p.y + (i - (n - 1)/2)*26, GT, GB), x = p.x - p.face*60;
-    hkFx({kind:'cannon', by:p, x, y, a:p.face, life:40 + i*4, b:i, end:o => hkShot(o.by, 'ball', {x:o.x + o.a*30, y:o.y, z:30, vx:o.a*16, a:o.a, life:50, onHit:(q, e) => hkBlast(q.by, e.x, e.y, 70, {dmg:14, el:'steel', knockdown:lv >= 3, kb:lv >= 3 ? 9 : 4}, '#c9d2da')})}); }
+    hkFx({kind:'cannon', by:p, x, y, a:p.face, life:40 + i*4, b:i, end:o => {gwContact(o.by,o.x+o.a*37,o.y,34,o.a,5);sfx('gw-volley');return hkShot(o.by, 'ball', {x:o.x + o.a*30, y:o.y, z:30, vx:o.a*16, a:o.a, life:50, onHit:(q,e)=>{hkBlast(q.by,e.x,e.y,70,{dmg:14,el:'steel',knockdown:lv>=3,kb:lv>=3?9:4},'#c9d2da');gwContact(q.by,e.x,e.y,12,q.a,4);}});}}); }
   sfx('clang'); hkPop(p, 'ARTILLERY!', '#6fa8ff'); }};
-hkKind('cannon', o => skillProp(o,'toy-cannon',85,55,27,artFade(o),0,o.a||1));
-hkKind('ball', o => skillProp(o,'debris-trail',37,24,0));
+hkKind('cannon',o=>{const d=o.a||1,a=artFade(o,7,2),ready=o.t>=o.life-12;
+  if(ready){const sx=o.x+d*30, end=clamp(sx+d*800,-40,W+40);gwGuide(sx,o.y,Math.abs(end-sx),36,d,.20+.30*(o.t-o.life+12)/12);gwPaint('saber',o.x+d*36,o.y-35,63,18,.40*a,d);}
+  if(!gwPaint('cannon',o.x,o.y-26,77,53,a,d,-(1-a)*.08))skillProp(o,'toy-cannon',85,55,27,a,0,d);
+});
+hkKind('ball',o=>{if(o.by?.cls!=='washington'){skillProp(o,'debris-trail',37,24,0);return;}const d=o.a||1,a=artFade(o,2,6);gwPaint('wake',o.x-d*21,o.y-o.z+3,53,17,a*.77,d);const g=ctx.createRadialGradient(o.x-d*2,o.y-o.z-2,1,o.x,o.y-o.z,8.3);g.addColorStop(0,'#e9eddb');g.addColorStop(.31,'#89b7d8');g.addColorStop(1,'#253441');ctx.fillStyle=g;ctx.beginPath();ctx.arc(o.x,o.y-o.z,8.3,0,Math.PI*2);ctx.fill();});
 const ARMY_SECONDS=480, ARMY_LEASH=370;
 function gwFocus(p,e){
   p.gwOrder=e;p.gwOrderUntil=G.frame+180;
@@ -7867,12 +7985,14 @@ function gwFocus(p,e){
 function armyMove(o, x, y, speed){
   const dx=x-o.x,dy=y-o.y,d=Math.hypot(dx,dy*1.5);
   if(d<1)return;
+  if(o.z!==2)o.z=1; // Visual march bit; existing HKK snapshot altitude is unused for ground units.
   const step=Math.min(1,speed/d);
   o.x=clamp(o.x+dx*step,22,W-22);o.y=clamp(o.y+dy*step,GT,GB);
 }
 function armyTick(o){
   const p=o.by,A=o.army, rear=o.b>=3, w=rear?18:16;
   if(!live(p)||p.cls!=='washington'){o.dead=true;return;}
+  o.z=o.poseUntil>o.t?2:0;
   const k=o.b%3, homeY=clamp(p.y+(k-1)*35,GT,GB), homeX=p.x+p.face*(rear?-55:63);
   if(o.r>0){
     if(--o.r>0 || !o.tg) return;
@@ -7882,11 +8002,16 @@ function armyTick(o){
       targetDistance(p,q)<ARMY_LEASH+28 &&
       (rear ? Math.abs(q.x-x)<56 && Math.abs(q.y-y)<32
         : Math.abs(q.x-o.x)<fw(q)*.5+60 && Math.abs(q.y-o.y)<30));
+    let landed=false;
     if(hit && (A.lastHit.get(hit)||-1000)+24<=G.frame){
+      const mass=gwHealthMass(hit);
       A.lastHit.set(hit,G.frame);
       hkHit(p,hit,{dmg:(G.pvp?(rear?4.1:5):rear?4:5)+A.tier-1,kb:0,stun:10,chip:!!G.pvp,el:'steel',ult:true,noMeter:true,hs:1,shake:1},o.a);
+      landed=gwHealthMass(hit)<mass;
     }
-    hkFx({kind:'army-strike',by:p,x:o.x,y:o.y,a:rear?1:0,b:o.a,px:x,py:y,life:16});
+    o.poseUntil=o.t+10;o.z=2;
+    hkFx({kind:'army-strike',by:p,x:o.x,y:o.y,z:landed?1:0,a:rear?1:0,b:o.a,px:x,py:y,life:16});
+    sfx(rear?'gw-support':'gw-guard');
     o.tg=null;o.px=undefined;o.py=undefined;return;
   }
   const foesHere=autoFoes(p).filter(e=>targetDistance(p,e)<ARMY_LEASH &&
@@ -7915,20 +8040,27 @@ HULT.washington = {tick:(p,T,fire)=>{
   for(let i=0;i<6;i++) hkFx({kind:'soldier',by:p,army,a:p.face,b:i,life:ARMY_SECONDS,
     pvpRound:G.pvp?.round,x:clamp(p.x+((i%3)-1)*40-p.face*(i<3?8:53),22,W-22),
     y:clamp(p.y+(i<3?-28:33)+(i%3-1)*12,GT,GB),tick:armyTick});
+  sfx('gw-command');
   popText(W/2,220,'THE CONTINENTAL ARMY','#6fa8ff',26,70);
 }};
 hkKind('soldier',o=>{
-  const rear=o.b>=3, a=artFade(o,12,20), dir=o.a||1, ready=o.r>0;
-  if(!a)return;
-  if(ready && o.px!==undefined){
-    if(rear){vfxRangeRect(o.px-56,o.px+56,o.py-32,o.py+32,'#89d7ff',.68);skillLine('light-pillar',o.x,o.y-48,o.px,o.py-6,11,.24);}
-    else skillArt('arc-cut',o.x+dir*30,o.y-42,55,37,.43,0,dir);
+  const rear=o.b>=3, f=artFade(o,10,20),d=o.a||1, ready=o.r>0&&o.px!==undefined;
+  if(!f)return;
+  if(ready){
+    if(rear){
+      vfxRangeRect(o.px-56,o.px+56,o.py-32,o.py+32,'#89d7ff',.64);
+      ctx.save();ctx.strokeStyle='rgba(136,215,255,.45)';ctx.lineWidth=1.35;ctx.setLineDash([4,5]);ctx.beginPath();ctx.moveTo(o.x+d*19,o.y-49);ctx.lineTo(o.px,o.py-10);ctx.stroke();ctx.restore();
+    }else{
+      const half=fw(o.tg||{})*.5+60;
+      vfxRangeRect(o.x-half,o.x+half,o.y-30,o.y+30,'#efd09a',.52);
+    }
   }
-  const offset=ready?0:Math.sin(o.t*.23+o.b)*1.6;
-  skillArt('colonial-soldier',o.x,o.y-49+offset,rear?62:76,rear?89:103,a,ready?(rear?-.04:.10)*dir:0,dir);
-  // A short blue lane mark means ranged; a gold wedge marks the advancing unit.
-  if(rear) skillArt('time-dial',o.x,o.y,44,18,a*.62);
-  else skillArt('arc-cut',o.x+dir*9,o.y-2,34,15,a*.55,0,dir);
+  const phase=ready?'ready':o.z===2?'strike':o.z===1?'march':'idle';
+  const step=phase==='march'?Math.abs(Math.sin(o.t*.29+o.b))*2.5:0;
+  if(!gwSoldierArt(rear,phase,o.x,o.y-step,d,f)){
+    skillArt('colonial-soldier',o.x,o.y-45-step,rear?61:72,rear?85:96,f,0,d);
+  }
+  gwArmyFlag(o.x-d*14,o.y+3,d,rear,f*.82);
 });
 /* ---- batch 9: Warren Buffett and the Milk Frog ---- */
 
@@ -8092,17 +8224,29 @@ hkKind('picasso-period', o => {
   else { const p=o.by; if(p && p.hp>0){ const [sheet,i]=HERO_PAINT.picasso;
     paintFx(sheet,i,p.x+25,p.y-p.z-67-o.t,37,37,f,-.3); } }
 }, true);
+
 hkKind('army-order',o=>{
-  const a=artFade(o,5,14), y=o.y-(o.z||0)-19;
-  skillArt('reticle',o.x,y,43,32,a*.96);
-  drawIco('star',o.x,y,19,0,1,a*.95);
+  const a=artFade(o,5,14), y=o.y-(o.z||0)-20;
+  if(!a)return;
+  gwArmyFlag(o.x-6,y,1,true,a,true);
+  ctx.save();ctx.globalAlpha*=a;ctx.strokeStyle='#e4bc78';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(o.x-11,y+10);ctx.lineTo(o.x,y+15);ctx.lineTo(o.x+11,y+10);ctx.stroke();ctx.restore();
 },true);
 hkKind('army-strike',o=>{
-  const a=artFade(o,2,12),dir=o.b||1;
-  if(o.a===1 && o.px!==undefined){
-    skillLine('light-pillar',o.x+dir*22,o.y-50,o.px,o.py-10,18,a*.73);
-    skillArt('shield-hit',o.px,o.py-17,58,42,a*.84);
-  } else skillArt('arc-cut',o.x+dir*39,o.y-38,101,71,a,dir*.19,dir);
+  const a=artFade(o,2,12),d=o.b||1;
+  if(!a)return;
+  if(o.a===1&&o.px!==undefined){
+    const x=o.x+d*19,y=o.y-46,ex=o.px,ey=o.py-13;
+    const angle=Math.atan2(ey-y,ex-x),len=Math.hypot(ex-x,ey-y);
+    for(let i=0;i<3;i++){
+      const k=clamp((o.t-i*1.2)/7,0,1);
+      gwPaint('saber',lerp(x,ex,k),lerp(y,ey,k),Math.min(54,Math.max(24,len*.30)),13,a*(1-i*.21),1,angle);
+    }
+    if(o.z>0&&o.t<8)gwPaint('impact',ex,ey,61,38,a*.82,d);
+  }else{
+    gwPaint('saber',o.x+d*42,o.y-35,120,35,a,d,.18);
+    if(o.z>0&&o.px!==undefined)gwPaint('impact',o.px,o.py-14,68,44,a*.84,d);
+  }
 },true);
 hkKind('reboot',o=>{
   const active=o.t>=REBOOT_FIRE,q=clamp(o.t/REBOOT_FIRE,0,1), a=artFade(o,7,18),r=o.r+(G.pvp?PT.w*.4:0);
@@ -8408,6 +8552,20 @@ HERO_SFX['nw-gravity-windup']=()=>{tone('sine',91,158,.34,.24);tone('triangle',1
 HERO_SFX['nw-gravity-slam']=()=>{tone('sine',103,36,.23,.46);noise(.18,.28,410,1,'lowpass',0,.06,660);};
 HERO_SFX['nw-orchard-rise']=()=>{noise(.31,.15,670,1,'bandpass',0,.09,850);arp([293,392,523],.088,.18,.13,'triangle');};
 HERO_SFX['nw-fruit-hit']=()=>{noise(.08,.15,1050,1.8,'bandpass',0,.06,1500);tone('triangle',156,84,.09,.20);};
+
+// Appended Washington visuals; historical play-message IDs stay in their original order.
+hkKind('washington-contact',o=>{
+  const d=o.a||1,f=artFade(o,2,13),k=clamp(o.t/o.life,0,1),size=o.b|0;
+  if(size===1){gwPaint('saber',o.x+d*6,o.y-o.z+4,78+20*k,27,f*.91,d,.38);return;}
+  if(size===3){
+    gwPaint('wake',o.x,o.y-o.z-27*k,80,29,f*.72,-d,-.17);
+    for(let i=0;i<4;i++)gwPaint('saber',o.x+(i-1.5)*(8+8*k),o.y-o.z-36*k+i*3,19,6,f*.72,i%2===0?1:-1,-.76);
+    return;
+  }
+  if(size===5){gwPaint('saber',o.x+d*11,o.y-o.z,95,22,f,d);gwPaint('impact',o.x,o.y-o.z+4,68+22*k,48,f*.76,d);return;}
+  const w=size===4?110+31*k:size===2?50+24*k:87+38*k;
+  gwPaint('impact',o.x+d*(size===0?19*k:0),o.y-o.z+(size===2?2:0),w,w*.64,f*(size===2?.80:.97),d);
+},true);
 
 for(const c of DEBUT_ROSTER){
   const el=c.el||(c.id==='mbappe'?'flow':null), style=c.style||(c.id==='mbappe'?'kick':null), motif=c.motif||(c.id==='mbappe'?'ball':null);
@@ -9893,6 +10051,7 @@ function drawChargeArt(p){
 }
 function drawPlayerFx(p, ghost){
   if(ghost || p.hp <= 0) return;
+  if(p.cls==='washington')gwCastTell(p);
   const S = sigOf(p), y0 = p.y - p.z;
   if(p.state==='cast' && p.cast==='parry') skillArt('shield-hit',p.x+p.face*29,y0-56,62,108,parryOn(p) ? .92 : .29,0,p.face);
   if(p.awT > 0 && G.frame%3===0) G.parts.push({type:'spark', x:p.x+rand(-20,20), y:y0-rand(10,90), vx:0, vy:-2.4, life:16, max:16, color:classOf(p).col, w:2.5});
