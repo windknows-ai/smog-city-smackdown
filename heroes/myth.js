@@ -10,7 +10,7 @@
   ].map(([id,name,zh,roleIndex,arch,hp,dmg,armor,title])=>({
     id,name,zh,roleIndex,arch,hp,dmg,armor,title,el:themes[id][0],motif:themes[id][1],style:themes[id][2],utility:themes[id][3],field:'Legends of Smog City',
     bio:title+' joins the Smog City tournament in this fictional crossover.',
-    col:colors[id],look:{body:colors[id],trim:'#273451',hair:themes[id][4],hairStyle:'short',chest:'robe',weapon:'gear',shaft:'#77533a',skin:'#efbd93',boot:'#233445',eye:'#79cae8'}
+    col:colors[id],look:{body:colors[id],trim:'#273451',legs:'#253345',hair:themes[id][4],hairStyle:'short',chest:'robe',weapon:'gear',shaft:'#77533a',skin:'#efbd93',boot:'#233445',eye:'#79cae8'}
   }));
   const copy={
     debutNarClone:'A clone lunges forward, and for 4 s your next landed basic hit calls a second strike. Each target shares the Q damage cap.',
@@ -107,6 +107,11 @@
         else {ctx.arc(x,y,4,0,Math.PI*2);}
         ctx.stroke();
       }
+      if(active&&style===1){
+        ctx.globalAlpha=alpha;ctx.lineCap='round';ctx.lineWidth=4;
+        ctx.beginPath();ctx.moveTo(0,-106);ctx.lineTo(-17,-75);ctx.lineTo(13,-60);ctx.lineTo(-9,-33);ctx.lineTo(6,-23);ctx.lineTo(0,0);ctx.stroke();
+        ctx.strokeStyle='#f0fbff';ctx.lineWidth=1.4;ctx.stroke();
+      }
       ctx.restore();
     };
     const dashLine=(o,col,style)=>{
@@ -127,6 +132,11 @@
       ['zeusStorm',colors.zeus,1],['odinGlyph',colors.odin,2],
     ])hkKind(kind,o=>circle(o,col,style),false);
     for(const [kind,col,style] of [['narutoRush',colors.naruto,1],['gojoPurple','#c681ff',1],['wuPole',colors.wukong,0],['odinSpear',colors.odin,0]])hkKind(kind,o=>dashLine(o,col,style),false);
+    hkKind('narutoEcho',o=>{
+      const u=Math.min(1,o.t/o.b), d=o.a||1, x=o.x+d*u*o.r;
+      ctx.save();ctx.globalAlpha=Math.min(.72,(o.life-o.t)/8);ctx.translate(x,o.y-7);ctx.scale(d,1);ctx.lineWidth=3;ctx.strokeStyle='#ffd683';ctx.fillStyle='#743934';
+      ctx.beginPath();ctx.arc(0,-31,9,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(-8,-33);ctx.lineTo(9,-33);ctx.moveTo(-1,-22);ctx.lineTo(-5,-11);ctx.lineTo(5,-2);ctx.moveTo(-5,-11);ctx.lineTo(-16,-4);ctx.moveTo(0,-18);ctx.lineTo(15,-22);ctx.stroke();ctx.restore();
+    },true);
     hkKind('narutoDisc',o=>{
       ctx.save();ctx.translate(o.x,o.y-22);ctx.rotate(o.t*.28);ctx.strokeStyle='#d8f4ff';ctx.fillStyle='#65c6e6';ctx.lineWidth=2;
       for(let i=0;i<4;i++){ctx.rotate(Math.PI/2);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(13,-12);ctx.lineTo(27,-2);ctx.closePath();ctx.fill();ctx.stroke();}ctx.restore();
@@ -152,6 +162,7 @@
       srcRun(after.src,()=>area('narutoBurst',p,e.x,e.y,46,30,9,after.dmg,colors.naruto,{attack:{myth:true}}));
     }},sk:sk('naruto')});
     HK.debutNarClone={at:4,dur:18,fn:(p,l)=>{
+      fx('narutoEcho',p,p.x,p.y,170,p.face,14,0,24);
       lane('narutoRush',p,p.x,p.y,p.face,215,30,14,tier(l,9,2),colors.naruto,'energy',{attack:{myth:true}});
       p.narEcho={until:G.frame+240,src:SRC,dmg:tier(l,8,2)};
     }};
@@ -161,6 +172,7 @@
     }};
     HK.debutNarSwap={at:4,dur:19,move:true,fn:(p,l)=>{
       const x=p.x,y=p.y;hkDash(p,at(p,-107),y);
+      fx('narutoEcho',p,x,y,20,p.face,23,0,38);
       area('narutoBurst',p,x,y,75,47,26,tier(l,12,2),colors.naruto,{attack:{myth:true,pin:{}}});
     }};
     HK.debutNarWind={at:12,dur:30,fn:(p,l)=>hkShot(p,'narutoDisc',{x:at(p,28),y:p.y,z:20,vx:p.face*11,life:40,rad:23,
