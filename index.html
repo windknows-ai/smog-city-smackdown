@@ -1752,7 +1752,8 @@ for(const key of Object.keys(PAINTED_FX)){
   const art = new Image(); art.src = 'fx/' + key + '.webp'; FXI[key] = art;
 }
 // Full-size paintings keep their native proportions; atlases remain for compact effects.
-const WIDE_PAINT = ['periodic-table-wide','market-chart-wide','economic-moat-wide','glass-screen-wide'];
+const WIDE_PAINT = ['periodic-table-wide','market-chart-wide','economic-moat-wide','glass-screen-wide',
+  'turing-tape-wide','jupiter-score-wide','express-rail-wide','bamboo-slips-wide'];
 for(const key of WIDE_PAINT){ const im = new Image(); im.src='fx/'+key+'.webp'; FXI[key]=im; }
 function drawWidePaint(key, x, y, maxW, maxH, opacity=1, angle=0, facing=1){
   if(!fxOk(key) || opacity<=0) return;
@@ -1766,6 +1767,26 @@ function drawWidePaint(key, x, y, maxW, maxH, opacity=1, angle=0, facing=1){
   if(facing<0) ctx.scale(-1,1);
   ctx.drawImage(im,0,0,im.naturalWidth,im.naturalHeight,-w/2,-h/2,w,h);
   ctx.restore();
+}
+// These unobtrusive ground guides represent collision space, separately from the art.
+function vfxRangeRect(left,right,top,bottom,color,alpha){
+  left=clamp(left,0,W); right=clamp(right,0,W); top=clamp(top,GT,GB); bottom=clamp(bottom,GT,GB);
+  if(right-left<=0.5||bottom-top<=0.5||alpha<=0) return;
+  ctx.save();ctx.globalAlpha*=Math.min(1,alpha);
+  ctx.fillStyle=hexA(color,.13);ctx.fillRect(left,top,right-left,bottom-top);
+  ctx.strokeStyle=hexA(color,.82);ctx.lineWidth=1.5;ctx.setLineDash([8,5]);ctx.strokeRect(left,top,right-left,bottom-top);
+  ctx.restore();
+}
+function vfxRangeOval(x,y,rx,ry,color,alpha){
+  if(alpha<=0) return;
+  ctx.save();ctx.globalAlpha*=Math.min(1,alpha);ctx.beginPath();ctx.rect(0,GT,W,GB-GT);ctx.clip();
+  ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+  ctx.fillStyle=hexA(color,.07);ctx.fill();ctx.strokeStyle=hexA(color,.9);ctx.lineWidth=1.5;
+  ctx.setLineDash([8,5]);ctx.stroke();ctx.restore();
+}
+function upperBattlePaint(key,w,h,alpha){
+  const t=G.training, side=!!(t && (!t.collapsed||t.ally)), maxH=side?Math.min(78,h):h;
+  drawWidePaint(key,side?162:W/2,(t?105:G.pvp?114:102)+maxH/2+5,side?278:w,maxH,alpha);
 }
 function paintFx(key, frame, x, y, w, h, opacity=1, angle=0, facing=1){
   if(!fxOk(key) || opacity<=0) return;
@@ -5496,7 +5517,11 @@ HULT.mozart = {tick:(p, T, fire) => {
     ultHitAll(q, {dmg:(6 + 2*(o.a - 1))*(dbl ? 2 : 1), stun:24, kb:3, el:'flow'}); G.flash = dbl ? 0.5 : 0.25; sfx(dbl ? 'combo' : 'beam');
     popText(W/2, 180, dbl ? 'FORTISSIMO ×2!' : 'BAR ' + ((o.t + 1)/40), dbl ? '#ffd84a' : '#ff9de0', dbl ? 30 : 20, 30); }});
 }};
-hkKind('jupiter', o => skillArt('music-score',W/2,140,W*.89,100,artFade(o)*(.56+.2*Math.sin(o.t*.2))), true);
+hkKind('jupiter', o => {
+  const a=artFade(o), beat=o.t%40;
+  upperBattlePaint('jupiter-score-wide',W*.89,104,a*(.67+.23*Math.sin(o.t*.2)));
+  if(o.by) vfxRangeOval(o.by.x,o.by.y,AUTO_TARGET_RANGE,AUTO_TARGET_RANGE/1.6,'#ffd2ec',a*(beat>=33?.86:.34));
+}, true);
 
 /* ===================== SHAKESPEARE · drama and fate ===================== */
 hkHero('shakespeare', {ult:'ALL THE WORLD\'S A STAGE', ud:'The curtain rises; a spotlight finds every foe for a tragic ending',
@@ -5956,7 +5981,11 @@ hkKind('girder', o => { const f=Math.min(1,o.t/Math.max(1,o.life-2)); skillArt('
 HULT.biden = {tick:(p, T, fire) => { if(!fire) return;
   hkFx({kind:'hsr', by:p, x:-300, y:(GT + GB)/2, a:1, life:Math.round((W + 600)*2/30), tick:o => { o.x += o.a*30; o.hit = o.hit || new Set(); if(o.a > 0 && o.x > W + 300){ o.a = -1; o.hit.clear(); }
     for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < 120){ o.hit.add(e); hkHit(o.by, e, {dmg:25 + 10*(T-1), kb:14*o.a, knockdown:true, stagger:60, ult:true, noMeter:true, el:'steel'}, o.a); } }}); }};
-hkKind('hsr', o => skillArt('blue-train',o.x,GB-62,642,124,artFade(o),0,o.a||1), true);
+hkKind('hsr', o => {
+  const a=artFade(o);
+  vfxRangeRect(o.x-120,o.x+120,GT,GB,'#ffdc91',a*.95);
+  drawWidePaint('express-rail-wide',o.x,o.y+22,240,62,a,0,o.a||1);
+}, true);
 
 /* ===================== DA VINCI · inventions from the notebooks ===================== */
 hkHero('davinci', {heal:true, ult:'THE LAST SUPPER', ud:'A giant painting; thirteen figures step out one by one to strike',
@@ -6056,7 +6085,16 @@ HK.cfslips = {at:8, dur:24, fn:(p, lv) => { const L = lv >= 3 ? 460 : G.pvp ? 41
   hkFx({kind:'slips', by:p, x:p.x + p.face*30, y:p.y, a:p.face, r:L, b:lv, life:40, tick:o => { o.hit = o.hit || new Set(); const reach = o.r*Math.min(1, o.t/24);
     for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && (e.x - o.x)*o.a > 0 && Math.abs(e.x - o.x) < reach && Math.abs(e.y - o.y) < (G.pvp ? 44 : 34)){ o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 13 : 10, launch:9, kb:2, stun:o.b >= 3 ? 70 : 20, el:'nature'}, o.a); } }});
   sfx('swing'); hkPop(p, 'BAMBOO SLIPS!', '#ffe9a8'); }};
-hkKind('slips', o => skillZone(o,'bamboo-scroll',o.r||106,.49));
+hkKind('slips', o => {
+  const full=o.r||0, reach=full*Math.min(1,o.t/24), d=o.a||1, depth=G.pvp?44:34;
+  const end=o.x+d*reach, left=Math.min(o.x,end), right=Math.max(o.x,end), a=artFade(o,4,12);
+  vfxRangeRect(left,right,o.y-depth,o.y+depth,'#ffc977',a);
+  if(reach<1) return;
+  ctx.save();ctx.beginPath();ctx.rect(left,o.y-depth,reach,depth*2);ctx.clip();
+  // Reveal from the caster toward the same front edge that applies hits.
+  drawWidePaint('bamboo-slips-wide',o.x+d*full/2,o.y,full,depth*2,a*.64,0,d);
+  ctx.restore();
+});
 HK.cfren = {at:6, dur:16, fn:(p, lv) => { healP(p, lv >= 2 ? 20 : 15); p.renT = G.frame + 180; if(lv >= 3) for(const q of allies(p)) if(q !== p && q.hp > 0 && Math.abs(q.x - p.x) < 220) healP(q, 12);
   ring(p.x, p.y-p.z-44, 30, 5, 20, '#ffe9a8', true); leaves(p.x, p.y - 40, 8); sfx('perk'); hkPop(p, '仁 · BENEVOLENCE', '#ffe9a8'); }};
 HK.cfteach = {at:10, dur:22, fn:(p, lv) => { const R = lv >= 2 ? 300 : 220, T = lv >= 3 ? 240 : 180; let n = 0;
@@ -6166,7 +6204,7 @@ HULT.mendeleev = {tick:(p, T, fire) => { if(!fire) return;
     if(beat<0 || beat%23 || beat/23>=MD_EL.length) return;
     const target = hkNear(o.by,o.by.x,o.by.y);
     if(!target) return;
-    hkFx({kind:'ptable-cell', by:o.by, x:target.x, y:target.y, r:62, a:beat/23, b:o.a, life:32, tick:cell => {
+    hkFx({kind:'ptable-cell', by:o.by, tg:target, x:target.x, y:target.y, r:62, a:beat/23, b:o.a, life:32, tick:cell => {
       if(cell.t!==18) return;
       hkArea(cell.by,cell.x,cell.y,cell.r,{dmg:mdPulseDamage(cell.b),kb:0,stun:18,chip:!!G.pvp,
         el:MD_EL[cell.a],ult:true,noMeter:true,hs:1,shake:3},null,36);
@@ -6184,11 +6222,13 @@ hkKind('ptable', o => {
 function drawPeriodicCell(o){
   if(o.t<18){
     const progress = o.t/18;
-    paintFx('mendeleev-ultimate',1,o.x,o.y,o.r*2,72,0.52+progress*0.45);
+    const radius=o.r+(o.tg?fw(o.tg)*.4:G.pvp?16:0);
+    vfxRangeOval(o.x,o.y,radius,36,'#ffecad',.62+progress*.36);
+    paintFx('mendeleev-ultimate',1,o.x,o.y,69,69,.55+progress*.39);
     drawIco(MD_TILE_ICONS[o.a|0]||'volt',o.x,o.y-12,24+progress*7,0,1);
   } else {
     const tail = Math.max(0,(o.life-o.t)/(o.life-18));
-    paintFx('mendeleev-ultimate',2,o.x,o.y-23,o.r*2.35,92,tail);
+    paintFx('mendeleev-ultimate',2,o.x,o.y-21,110,110,tail);
   }
 }
 
@@ -6507,7 +6547,15 @@ HULT.turing = {tick:(p, T, fire) => { if(!fire) return;
     const x = c*cw + cw/2, bit = (c*7 + 3) % 3 === 0 ? 0 : 1; o.b = c;
     for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - x) < cw*0.6){ if(bit){ hkHit(o.by, e, {dmg:18 + 8*(o.a - 1), kb:6, knockdown:true, el:'energy', ult:true, noMeter:true, hs:2, shake:4}); ring(e.x, e.y - 40, 10, 6, 14, '#7affc8', false); } else if(e.isP) stunP(e, 120); else { e.stun = Math.max(e.stun|0, 120); e.rooted = Math.max(e.rooted|0, 120); e.state = 'hurt'; e.t = 0; } }
     if(c % 3 === 0) sfx(bit ? 'boom' : 'clang'); }}); }};
-hkKind('tape', o => { skillArt('paper-tape',W/2,75,W,42,artFade(o)); for(let i=0;i<=Math.min(19,o.b|0);i++){ const v=(i*7+3)%3===0?'0':'1'; txt(v,24+i*48,81,15,900,v==='0'?'#216042':'#772222','center'); } }, true);
+hkKind('tape', o => {
+  const a=artFade(o), col=Math.floor((o.t-20)/4), n=Math.ceil(W/48);
+  upperBattlePaint('turing-tape-wide',W*.83,104,a*.95);
+  for(let c=Math.max(0,col);c<=Math.min(n-1,Math.max(0,col+3));c++){
+    const bit=(c*7+3)%3!==0, center=c*48+24, strength=c<=col?1:c===col+1?.62:.32;
+    vfxRangeRect(center-28.8,center+28.8,GT,GB,bit?'#72ffd8':'#ffdf85',a*strength);
+    txt(bit?'1':'0',center,GT+16,11,900,bit?'#baffee':'#ffe4a0','center');
+  }
+}, true);
 /* ---- batch 8: new heroes · Jobs, Gates, Jensen Huang, Churchill, Yuan Longping, Washington ---- */
 const inPaddy = q => (G.hk||[]).some(o => o.kind === 'paddy' && !o.dead && sameSideOk(o.by, q) && Math.hypot(q.x - o.x, (q.y - o.y)*1.8) < o.r);
 
@@ -6835,14 +6883,22 @@ HK.bfmoat = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 300 : 240; p.moat
     if(o.t % 10 === 0) for(const e of foes(q)) if(live(e) && Math.hypot(e.x - q.x, (e.y - q.y)*2) < 170) pinE(e, o);
     if(o.a >= 3 && o.t % 60 === 0) healP(q, 2); }});
   sfx('perk'); hkPop(p, 'ECONOMIC MOAT', '#5ab4ff'); }};
-hkKind('moat', o => { const p=o.by; if(p) drawWidePaint('economic-moat-wide',p.x,p.y,340,164,artFade(o,10,20)*.78); });
+hkKind('moat', o => { const p=o.by,a=artFade(o,10,20); if(!p) return;
+  vfxRangeOval(p.x,p.y,170,85,'#ffdb87',a*.88);
+  drawWidePaint('economic-moat-wide',p.x,p.y,340,164,a*.69);
+});
 HK.bfmarket = {at:16, dur:40, fn:(p, lv) => { const d = p.face, x0 = p.x, y0 = p.y;
   for(const e of foes(p)) if(live(e) && Math.sign(e.x - x0) === d && Math.abs(e.y - y0) < 60) hkHit(p, e, {dmg:lv >= 2 ? 30 : 24, kb:6, knockdown:true, el:'steel', hs:5, shake:6}, d);
   hkFx({kind:'chart', by:p, x:x0, y:y0, a:d, life:40});
   if(lv >= 3) hkFx({kind:'chartup', by:p, x:x0, y:y0, a:d, life:30, end:o => { for(const e of foes(o.by)) if(live(e) && Math.sign(e.x - o.x) === o.a && Math.abs(e.y - o.y) < 60) hkHit(o.by, e, {dmg:8, launch:9, el:'steel', hs:3, shake:3}, o.a); popText(o.x + o.a*200, o.y - 150, 'REBOUND!', '#7dff9b', 18, 40); }});
   G.shake = Math.max(G.shake, 8); sfx('boom'); hkPop(p, 'MR. MARKET!', '#ff5a5a'); }};
-hkKind('chart', o => drawWidePaint('market-chart-wide',o.x+(o.a||1)*265,o.y-78,515,150,artFade(o),0,o.a||1), true);
-hkKind('chartup', o => drawWidePaint('market-chart-wide',o.x+(o.a||1)*265,o.y-103,515,150,artFade(o),-.2*(o.a||1),o.a||1), true);
+function drawMarketLane(o,rebound){
+  const d=o.a||1, end=d>0?W:0,left=Math.min(o.x,end),right=Math.max(o.x,end),a=artFade(o);
+  vfxRangeRect(left,right,o.y-60,o.y+60,rebound?'#91ffc2':'#ff9a74',a*(rebound?.75:.92));
+  drawWidePaint('market-chart-wide',(left+right)/2,o.y-(rebound?103:78),right-left,122,a,0,d);
+}
+hkKind('chart', o => drawMarketLane(o,false), true);
+hkKind('chartup', o => drawMarketLane(o,true), true);
 HULT.buffett = {tick:(p, T, fire) => { if(!fire) return;
   ultHitAll(p, {dmg:22 + 8*(T-1), kb:5, stun:40, el:'steel'});
   healP(p, p.maxHp*0.15);
