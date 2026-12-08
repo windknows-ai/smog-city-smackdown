@@ -6,6 +6,7 @@ A city-sustainability beat-'em-up made for a hackathon. Pollution monsters leak 
 
 ## Features
 - **Menu:** Solo (roguelike run), Host Online, Join Online, Heroes, Settings and the Seed Vault. One player per computer.
+- **Training Camp** lets you practice with any fighter and skill level. Choose a stationary dummy or a sparring monster, refill one ultimate bar, clear cooldowns, and track damage and combos. Training does not affect your Solo save.
 - **Solo is a roguelike run** (autosaved: refresh or leave and pick **Continue** on the solo screen):
   - **Stages 1-1 to 3-5** across Litter Street, Rush Hour and Smokestack Row. x-1 and x-2 are fights, x-3 is a market, x-4 is an elite stage, x-5 is a boss.
   - **Start with basic attacks and Q.** Q is unlocked from the start; E/R/F are locked until you buy their skill scroll at the market, and the ultimate unlocks after beating the 1-5 boss.

@@ -55,10 +55,11 @@ Chrome 路径默认 `C:/Program Files/Google/Chrome/Application/chrome.exe`，�
 | `node tools/parry.js <url>` | PvE 截拳道、PvP 格挡和反击、使用受击前钩子的英雄 | 每项 `PASS` |
 | `node tools/roles-batch1.js <url>` | 疫苗和掩护的队友保护、首枚样机、碳定价区域 | 每项 `PASS` |
 | `node tools/traits-range.js <url>` | 37 个英雄被动代表性条件，PvE/PvP 自动索敌距离边界 | 每项 `PASS` |
+| `node tools/training.js <url>` | 主菜单进训练营、等级、伤害统计、补能、换靶、重置、换英雄和单人存档隔离 | 每项 `PASS` |
 | `node tools/roles-solo.js <url>` | PvP 职业伤害和禁锢、PvE/PvP 队友技能、换轮清场、Solo x-4 存档奖励 | 每项 `PASS` |
 | `node tools/coopnet.js <url>` | 联机合作 | `errs: []` |
 | `node tools/fxnet95.js <url>` | 联机时客机在下一关/再来一局后还能收到音效特效 | 客机 `rx` 跟着主机 `fxSeq` 一起涨 |
-| `node tools/uicheck.js <url> en` 和 `... zh` | 281 个界面的文字溢出/重叠/漏翻译 | `0 problems`；截图在 `shots/` |
+| `node tools/uicheck.js <url> en` 和 `... zh` | 287 个界面的文字溢出/重叠/漏翻译 | `0 problems`；截图在 `shots/` |
 | `node tools/soak.js <url>` | 长时间跑有没有报错/卡死 | 无报错 |
 
 `uicheck` 只查文字，**不查图片之间的重叠**。改了界面布局一定要自己截图看（puppeteer `page.screenshot`，视口 1280×720；游戏逻辑画布是 960×540）。
