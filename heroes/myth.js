@@ -73,7 +73,39 @@
     odin:['debutOdinRaven','debutOdinGate','debutOdinWard','debutOdinSpear'],
   };
   const titles={naruto:['Shadow Team','Rasengan','Substitution Feint','Wind Shuriken'],gojo:['Lapse: Blue','Reversal: Red','Infinity','Hollow Purple'],wukong:['Cloud Vault','Golden Staff','Stone Skin','Seventy-Two Changes'],zeus:['Thunderbolt','Rolling Thunder','Cloud Step','Storm Circuit'],odin:['Huginn and Muninn','Runic Gate','All-Father’s Aegis','Gungnir']};
-  const decks=Object.fromEntries(Object.keys(rows).map(id=>[id,rows[id].map(([en,zh,type,cd,cost],i)=>[ids[id][i],titles[id][i],cd,cost,tr(en,zh),type,null])]));
+  const upgrades={
+    naruto:[
+      [['Both clone strikes become stronger.','分身的两次攻击都会增强。'],['Clone strikes gain another damage increase.','分身的攻击伤害再次提高。']],
+      [['Chakra burst damage rises to 19 base.','查克拉爆发提高到 19 点基础伤害。'],['Chakra burst damage rises to 22 base.','查克拉爆发提高到 22 点基础伤害。']],
+      [['Decoy strike rises to 14 base damage.','替身攻击提高到 14 点基础伤害。'],['Decoy strike rises to 16 base damage.','替身攻击提高到 16 点基础伤害。']],
+      [['The wind burst deals 43 base damage.','风刃爆发造成 43 点基础伤害。'],['The wind burst deals 50 base damage.','风刃爆发造成 50 点基础伤害。']],
+    ],
+    gojo:[
+      [['Blue deals 17 base damage.','「苍」造成 17 点基础伤害。'],['Blue deals 20 base damage.','「苍」造成 20 点基础伤害。']],
+      [['Red deals 24 base damage.','「赫」造成 24 点基础伤害。'],['Red deals 28 base damage.','「赫」造成 28 点基础伤害。']],
+      [['Infinity keeps its 55% reduction and 2.2 s duration.','无下限维持 55% 减伤和 2.2 秒。'],['Infinity keeps its existing protection and duration.','无下限的保护和持续时间不变。']],
+      [['Purple deals 48 base damage.','「茈」造成 48 点基础伤害。'],['Purple deals 56 base damage.','「茈」造成 56 点基础伤害。']],
+    ],
+    wukong:[
+      [['The landing deals 23 base damage.','落地攻击造成 23 点基础伤害。'],['The landing deals 27 base damage.','落地攻击造成 27 点基础伤害。']],
+      [['The staff deals 22 base damage.','金箍棒造成 22 点基础伤害。'],['The staff deals 25 base damage.','金箍棒造成 25 点基础伤害。']],
+      [['Stone Skin absorbs up to 30 HP.','石猴之躯最多吸收 30 点伤害。'],['Stone Skin absorbs up to 36 HP.','石猴之躯最多吸收 36 点伤害。']],
+      [['The pincer attack deals 40 base damage.','夹击造成 40 点基础伤害。'],['The pincer attack deals 47 base damage.','夹击造成 47 点基础伤害。']],
+    ],
+    zeus:[
+      [['The bolt deals 22 base damage.','闪电造成 22 点基础伤害。'],['The bolt deals 26 base damage.','闪电造成 26 点基础伤害。']],
+      [['Each rolling strike deals 14 base damage.','每道滚雷造成 14 点基础伤害。'],['Each rolling strike deals 16 base damage.','每道滚雷造成 16 点基础伤害。']],
+      [['The cloud deals 16 base damage.','雷云造成 16 点基础伤害。'],['The cloud deals 19 base damage.','雷云造成 19 点基础伤害。']],
+      [['Each bolt deals 20 base damage plus 3 per charge.','每道雷电造成 20 点基础伤害，每层雷电再加 3 点。'],['Each bolt deals 24 base damage plus 3 per charge.','每道雷电造成 24 点基础伤害，每层雷电再加 3 点。']],
+    ],
+    odin:[
+      [['Each raven deals 12 base damage when it strikes.','每只渡鸦命中可造成 12 点基础伤害。'],['Each raven deals 14 base damage when it strikes.','每只渡鸦命中可造成 14 点基础伤害。']],
+      [['The gate deals 16 base damage on entry.','入阵时受到 16 点基础伤害。'],['The gate deals 19 base damage on entry.','入阵时受到 19 点基础伤害。']],
+      [['Absorb up to 31 HP yourself and 18 HP for nearby allies.','自身护盾最多吸收 31 点，为附近队友提供 18 点护盾。'],['Absorb up to 37 HP yourself and 22 HP for nearby allies.','自身护盾最多吸收 37 点，为附近队友提供 22 点护盾。']],
+      [['The spear deals 40 base damage plus 5 against marked foes.','长矛造成 40 点基础伤害，对标记目标再加 5 点。'],['The spear deals 46 base damage plus 5 against marked foes.','长矛造成 46 点基础伤害，对标记目标再加 5 点。']],
+    ],
+  };
+  const decks=Object.fromEntries(Object.keys(rows).map(id=>[id,rows[id].map(([en,zh,type,cd,cost],i)=>[ids[id][i],titles[id][i],cd,cost,tr(en,zh),type,[en,...upgrades[id][i].map(([a,b])=>tr(a,b))]])]));
   const sk=id=>decks[id];
   (globalThis.SMOG_DEBUT ||= []).push({roster,copy,zhPairs,install(){
     const attack=(dmg,el='energy',more)=>({dmg,el,kb:2,stun:18,hs:2,shake:3,...more});
