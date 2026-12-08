@@ -52,6 +52,7 @@ Chrome 路径默认 `C:/Program Files/Google/Chrome/Application/chrome.exe`，�
 | `node tools/pvpsk.js <url>` | PvP 里每个技能都能打到对手 | 无报错 |
 | `node tools/cap87.js <url>` | PvP 每次施法对同一对手的伤害上限 | Q/E/R ≤10，F ≤20，大招 25–35 |
 | `node tools/pvpnet.js <url>` | 两个浏览器开房间+加入，联机 PvP 打一会儿 | `errs: []`，双方状态一致 |
+| `node tools/parry.js <url>` | PvE 截拳道、PvP 格挡和反击、使用受击前钩子的英雄 | 每项 `PASS` |
 | `node tools/coopnet.js <url>` | 联机合作 | `errs: []` |
 | `node tools/fxnet95.js <url>` | 联机时客机在下一关/再来一局后还能收到音效特效 | 客机 `rx` 跟着主机 `fxSeq` 一起涨 |
 | `node tools/uicheck.js <url> en` 和 `... zh` | 281 个界面的文字溢出/重叠/漏翻译 | `0 problems`；截图在 `shots/` |
@@ -159,12 +160,8 @@ hkKind('特效名', o => { /* 画 */ }, 画在上层?);
 
 ## 7. 正在做 / 没做完
 
-1. **李小龙"截拳道"（`blparry`，R 技能）格挡不生效** —— 用户最新报告，还没修。
-   线索：格挡判定写在被动钩子 `SIG.brucelee.preHurt` 里（看 `p.parryT`）。`hurtPlayer`（PvE 被怪打）会调用 `preHurt`，但 **`hitPvP` 不调用任何 `preHurt`**，只认通用的 `parryOn(q)`。所以 PvP 里李小龙的格挡肯定无效；同理所有靠 `preHurt` 的被动/技能在 PvP 里都失效（马云、达芬奇、博尔特、林肯、埃尔哈特、图灵、丘吉尔等，搜 `preHurt:` 和 `.preHurt =`）。
-   PvE 里是否也失效还没验证（可能的另一个原因：`parryT` 在 `sig.tick` 里每帧减，36 帧 = 0.6 秒，窗口内被打才算）。
-   修法建议：在 `hitPvP` 里和 `hurtPlayer` 相同的位置调用 `sigOf(q).preHurt(q, dmg, dir, el)`，返回 `'miss'` 就不扣血；注意反击 `blCounter` 用的是 `hkHit`，PvP 下打的是攻击者。修完写测试：PvE 怪打过来、PvP 对手打过来，各验证一次格挡+反击，并把其他 `preHurt` 英雄在 PvP 里过一遍。
-2. PvP 技能等级规则：待用户决定（见上）。
-3. BUGS #4 联机卡顿：本地测量已经不卡，等用户两台真机确认。
+1. PvP 技能等级规则：待用户决定（见上）。
+2. BUGS #4 联机卡顿：本地测量已经不卡，等用户两台真机确认。
 
 ## 8. 历史经验（别再踩）
 
