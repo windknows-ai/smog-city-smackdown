@@ -22,6 +22,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/sport.js"></script>
 <script src="heroes/newton-cinema.js"></script>
 <script src="heroes/ronaldo-cinematic.js"></script>
+<script src="heroes/mendeleev-art.js"></script>
 <script>
 try{ for(const key of ['ssm_run','ssm_run_best','ssm_solo','ssm_meta']){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
@@ -7107,13 +7108,26 @@ const MD_TILE_ICONS = ['volt', 'atom', 'leaf', 'gear', 'smogball'];
 const mdPulseDamage = tier => 9 + 4*(tier-1);
 const MD_SYM = 'H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re'.split(' ');
 const mdNext = p => MD_EL[((p.mdI|0) + 1) % 5];
+const MD_POSES=['gas','vial','valve','react','table'];
+for(const name of MD_POSES){const im=new Image();im.decoding='async';im.src='fx/mendeleev-pose-'+name+'.webp';FXI['mendeleev-pose-'+name]=im;}
+const mdImpactState=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0);
+function mdElements(p){
+  const set=new Set([p.el]);for(const e of autoFoes(p)){const el=elOf(e);if(el)set.add(el);}
+  for(const k in p.mdMix||{})if(G.frame-p.mdMix[k]<600)set.add(k);
+  return set;
+}
+const mdMask=set=>MD_EL.reduce((m,e,i)=>m|(set.has(e)?1<<i:0),0);
+const mdElAt=e=>Math.max(0,MD_EL.indexOf(e));
+function mdContact(p,e,element,kind=0){
+  hkFx({kind:'md-reaction-hit',by:p,x:e.x,y:e.y,z:(e.z||0)+fh(e)*.56,a:element,b:p.face,r:kind,life:18});
+}
 hkHero('mendeleev', {ult:'THE PERIODIC TABLE', ud:'The table drops and five marked cells burst, aiming each blast at the nearest enemy in range.',
   sig:{name:'Periodic Law', desc:'Inspired by the periodic table. Every 8 s his element changes, cycling through Energy, Flow, Nature, Steel and Smog. The badge shows the current and next elements.',
     tick:p => {
       if(p.mdI === undefined){ p.mdI = 0; p.mdT = 0; }
       p.el = MD_EL[p.mdI];
-      if(p.hp > 0 && ++p.mdT >= 480){ p.mdT = 0; p.mdI = (p.mdI + 1) % 5; p.el = MD_EL[p.mdI]; popText(p.x, p.y-p.z-128, ELN[p.el] + '!', ELC[p.el], 16, 34); sfx('perk'); }
-      hkBadge(p, 'mdbadge', (o, q) => { o.a = q.mdI|0; o.b = q.mdT|0; });
+      if(p.hp > 0 && ++p.mdT >= 480){ p.mdT = 0; p.mdI = (p.mdI + 1) % 5; p.el = MD_EL[p.mdI]; popText(p.x, p.y-p.z-128, ELN[p.el] + '!', ELC[p.el], 16, 34); sfx('md-ratchet'); }
+      hkBadge(p, 'mdbadge', (o, q) => { o.a=q.mdI|0;o.b=q.mdT|0;o.r=Math.max(0,(q.catT||0)-G.frame); });
     },
     dmg:(p, e, a) => p.catT > G.frame && isSkill(a) ? (p.catLv >= 3 ? 2 : 1.5) : 1},
   sk:[
@@ -7126,45 +7140,55 @@ hkHero('mendeleev', {ult:'THE PERIODIC TABLE', ud:'The table drops and five mark
     ['mdreact','Chemical Reaction',420,50,'Set off every element on the field at once: the more different elements, the bigger the blast','DAMAGE',
       ['12 + 8 per element present (foes, your vials, you) to every foe nearby','15 + 10 per element','the reaction also stuns for 1 s']]],
   tips:['Watch the badge: wait for the element that beats your target.','Throw different vials before Chemical Reaction: every new element adds damage.','Catalyst right after your big skills gets them back.']});
-hkKind('mdbadge',o=>{
-  const i=clamp(o.a|0,0,4), next=(i+1)%MD_EL.length;
-  const x=clamp(o.x,36,W-48), y=o.y-(o.z||0)-7;
-  paintFx('mendeleev-ultimate',3,x-12,y,34,34,.96);
-  drawIco(MD_TILE_ICONS[i],x-12,y,23,0,1);
-  paintFx('mendeleev-ultimate',3,x+28,y,25,25,.77);
-  drawIco(MD_TILE_ICONS[next],x+28,y,16,0,1,.96);
-  ctx.strokeStyle='#f7f3e6';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(x+7,y-4);ctx.lineTo(x+11,y);ctx.lineTo(x+7,y+4);ctx.stroke();
-},true);
+hkKind('mdbadge',o=>MEND_ART.badge(ctx,o),true);
 HK.mdgas = {at:1, dur:16, move:true, fn:(p, lv) => {
   const ox = p.x, d = lv >= 2 ? 300 : 220; if(!G.pvp) p.inv = Math.max(p.inv, 20); hkDash(p, p.x + p.face*d, p.y);
   if(lv >= 3) for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - p.y) < 50){ hkHit(p, e, {dmg:8, kb:2, stun:20, el:p.el}); blind(p, e, 90); }
-  hkFx({kind:'gas', by:p, x:(ox + p.x)/2, y:p.y, r:Math.max(40, Math.abs(p.x - ox)/2), life:lv >= 2 ? 120 : 40, tick:o => { if(G.pvp || o.t % 15) return; for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < o.r && Math.abs(e.y - o.y) < 50) pinE(e, o, 16, 28); }});
-  sfx('vac'); hkPop(p, 'NOBLE GAS!', '#c08bff'); }};
-hkKind('gas', o => { const span=o.r||80; paintCombatFootprint('noble-gas-trail',o.x,o.y,2*span,100,artFade(o)*.60); });
+  hkFx({kind:'gas', by:p, x:(ox + p.x)/2, y:p.y, r:Math.max(40,Math.abs(p.x-ox)/2),a:ox,b:p.x,z:p.z,px:G.pvp?0:1,py:lv,life:lv>=2?120:40, tick:o => { if(G.pvp || o.t % 15) return; for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < o.r && Math.abs(e.y - o.y) < 50) pinE(e, o, 16, 28); }});
+  sfx('md-gas'); hkPop(p,'NOBLE GAS!','#c08bff'); }};
+hkKind('gas',o=>MEND_ART.gas(ctx,o));
 function mdVial(p, el, x, y, lv){
   const form=MD_EL.indexOf(el);
-  hkFx({kind:'reagent-impact',by:p,x,y,a:Math.max(0,form),life:el==='nature'?150:27});
+  const impact=hkFx({kind:'reagent-impact',by:p,x,y,a:Math.max(0,form),life:el==='nature'?150:27});
+  sfx('md-el-'+form);
   const k = lv >= 2 ? 1.25 : 1;
-  if(el === 'energy') hkBlast(p, x, y, 100, {dmg:22*k, el}, ELC.energy);
-  else if(el === 'flow'){ for(const e of foes(p)) if(live(e) && Math.abs(e.y - y) < 60 && Math.abs(e.x - x) < 200) hkHit(p, e, {dmg:16*k, kb:14, knockdown:true, el}, e.x >= x ? 1 : -1); ring(x, y - 20, 20, 12, 18, ELC.flow, true); sfx('wave'); }
+  if(el === 'energy'){dust(x,y,8);hkArea(p,x,y,100,{dmg:22*k,el,kb:9,knockdown:true,hs:4,shake:6});G.shake=Math.max(G.shake,7);}
+  else if(el === 'flow'){ for(const e of foes(p)) if(live(e) && Math.abs(e.y - y) < 60 && Math.abs(e.x - x) < 200) hkHit(p, e, {dmg:16*k, kb:14, knockdown:true, el}, e.x >= x ? 1 : -1); }
   else if(el === 'nature') hkFx({kind:'thorns', by:p, x, y, r:90, life:150, tick:q => { if(q.t % 30 !== 1) return; for(const e of foes(q.by)) if(live(e) && Math.hypot(e.x - q.x, (e.y - q.y)*2) < q.r + fw(e)*0.3){ e.rooted = Math.max(e.rooted|0, 60); hkHit(q.by, e, {dmg:5*k, kb:0, stun:16, el:'nature', hs:0, shake:0}); } }});
-  else if(el === 'steel'){ const e = hkNear(p, x, y, 130); if(e) hkHit(p, e, {dmg:30*k, kb:12, knockdown:true, breaker:true, stagger:60, el, hs:8, shake:8}); dust(x, y, 8); sfx('heavy'); }
+  else if(el === 'steel'){const e=hkNear(p,x,y,130);if(e){
+    impact.tg=e;impact.px=e.x;impact.py=e.y;impact.z=(e.z||0)+fh(e)*.54;
+    hkHit(p,e,{dmg:30*k,kb:12,knockdown:true,breaker:true,stagger:60,el,hs:8,shake:8});} dust(x,y,8);sfx('heavy');}
   else { for(const e of foes(p)) if(live(e) && Math.hypot(e.x - x, (e.y - y)*1.8) < 130){ hkHit(p, e, {dmg:10*k, kb:2, stun:20, el:'smog'}); blind(p, e, 180); } smogPuff(x, y - 30, 14); }
   (p.mdMix = p.mdMix || {})[el] = G.frame;
 }
 HK.mdvial = {at:8, dur:18, fn:(p, lv) => {
   const tx = clamp(p.x + p.face*220, 40, W-40), els = lv >= 3 ? [p.el, mdNext(p)] : [p.el];
   els.forEach((el, i) => { const lob=hkLob(p, 'reagent-lob', clamp(tx + i*p.face*70, 40, W-40), p.y, 22 + i*6, o => mdVial(o.by, el, o.a, o.y, lv), 'flask'); lob.r=MD_EL.indexOf(el)+1; });
-  sfx('throw'); hkPop(p, 'REAGENT: ' + els.map(el => ELN[el]).join(' + '), ELC[p.el]); }};
+  sfx('md-vial'); hkPop(p, 'REAGENT: ' + els.map(el => ELN[el]).join(' + '), ELC[p.el]); }};
 HK.mdcat = {at:4, dur:14, fn:(p, lv) => {
-  const mine = classOf(p).sk.findIndex(s => s[0] === 'mdcat'); SLOTS.forEach((k, i) => { if(i !== mine) p.cds[k] = G.pvp ? Math.ceil(p.cds[k]/2) : 0; }); if(!G.pvp) p.chg = {};
+  const mine=classOf(p).sk.findIndex(s=>s[0]==='mdcat');let changed=0;SLOTS.forEach((k,i)=>{if(i!==mine){if(p.cds[k]>0)changed|=1<<i;p.cds[k]=G.pvp?Math.ceil(p.cds[k]/2):0;}}); if(!G.pvp) p.chg = {};
   p.catT = G.frame + 180; p.catLv = lv; if(lv >= 2) gainMeter(p, 20, true);
-  ring(p.x, p.y-p.z-50, 20, 6, 20, '#c08bff', false); sfx('perk'); hkPop(p, 'CATALYST!', '#c08bff'); }};
-HK.mdreact = {at:12, dur:26, fn:(p, lv) => {
-  const S = new Set([p.el]); for(const e of autoFoes(p)){ const el = elOf(e); if(el) S.add(el); } for(const k in p.mdMix||{}) if(G.frame - p.mdMix[k] < 600) S.add(k);
-  const n = S.size, d = (lv >= 2 ? 15 : 12) + (lv >= 2 ? 10 : 8)*n, L = [...S];
-  for(const e of foes(p).slice()) if(live(e) && Math.abs(e.x - p.x) < 440 && Math.abs(e.y - p.y) < 160){ hkHit(p, e, {dmg:d, kb:6, stun:lv >= 3 ? 60 : 20, el:p.el, hs:4, shake:6}); ring(e.x, e.y - fh(e)*0.5, 10, 6, 16, ELC[pick(L)], false); }
-  G.flash = Math.max(G.flash, 0.25); sfx('boom'); hkPop(p, `CHEMICAL REACTION ×${n}`, '#c08bff'); }};
+  hkFx({kind:'md-catalyst',by:p,x:p.x,y:p.y,z:p.z,a:changed,b:G.pvp?1:0,life:27});
+  sfx('md-ratchet');hkPop(p,'CATALYST!','#c08bff'); }};
+HK.mdreact = {at:12,dur:26,tick:(p,t)=>{
+  if(t===1){
+    p.mdRxArt=hkFx({kind:'md-reaction',by:p,x:p.x,y:p.y,z:p.z,r:440,px:p.x,py:160,a:mdMask(mdElements(p)),b:0,life:35,tick:o=>{
+      if(o.b)return;
+      if(o.by.cast!=='mdreact'||o.by.state!=='cast'){o.dead=true;return;}
+      o.x=o.by.x;o.y=o.by.y;o.z=o.by.z;
+    }});
+    sfx('md-reaction-pre');
+  }
+},fn:(p,lv)=>{
+  const S=mdElements(p),n=S.size,d=(lv>=2?15:12)+(lv>=2?10:8)*n,L=[...S];
+  const o=p.mdRxArt;
+  if(o&&!o.dead)Object.assign(o,{a:mdMask(S),b:1,x:p.x,y:p.y,z:p.z});
+  for(const e of foes(p).slice())if(live(e)&&Math.abs(e.x-p.x)<440&&Math.abs(e.y-p.y)<160){
+    const before=mdImpactState(e);hkHit(p,e,{dmg:d,kb:6,stun:lv>=3?60:20,el:p.el,hs:4,shake:6});
+    const el=pick(L);if(mdImpactState(e)<before)mdContact(p,e,mdElAt(el),0);
+  }
+  G.flash=Math.max(G.flash,.25);sfx('md-reaction');hkPop(p, `CHEMICAL REACTION ×${n}`, '#c08bff');
+}};
 HULT.mendeleev = {tick:(p, T, fire) => { if(!fire) return;
   hkFx({kind:'ptable', by:p, x:W/2, y:GB, a:T, life:170, tick:o => {
     const beat = o.t-30;
@@ -7175,31 +7199,12 @@ HULT.mendeleev = {tick:(p, T, fire) => { if(!fire) return;
       if(cell.t!==18) return;
       hkArea(cell.by,cell.x,cell.y,cell.r,{dmg:mdPulseDamage(cell.b),kb:0,stun:18,chip:!!G.pvp,
         el:MD_EL[cell.a],ult:true,noMeter:true,hs:1,shake:3},null,36);
-      sfx('boom');
+      sfx('md-el-'+cell.a);
     }});
   }});
 }};
-hkKind('ptable', o => {
-  const t=G.training, side=!!(t && (!t.collapsed || t.ally));
-  const safeTop=t?105:G.pvp?114:102, maxH=side?100:116, fall=1-Math.min(1,o.t/30);
-  // The training settings and ally cards occupy the top-right and top-centre.
-  // Use the left alcove in that layout rather than lowering the table over fighters.
-  drawWidePaint('periodic-table-wide',side?162:W/2,safeTop+maxH/2+9-9*fall,side?278:585,maxH,artFade(o,12,20)*.9);
-}, true);
-function drawPeriodicCell(o){
-  if(o.t<18){
-    const progress = o.t/18;
-    const radius=o.r+(o.tg?fw(o.tg)*.4:G.pvp?16:0);
-    paintCombatFootprint('mendeleev-reaction',o.x,o.y,radius*2,72,.30+progress*.27,1,true,[0,68,-62,180,230][o.a|0]||0);
-    vfxRangeOval(o.x,o.y,radius,36,'#ffecad',.62+progress*.36);
-    paintFx('mendeleev-ultimate',1,o.x,o.y,69,69,.55+progress*.39);
-    drawIco(MD_TILE_ICONS[o.a|0]||'volt',o.x,o.y-12,24+progress*7,0,1);
-  } else {
-    const tail = Math.max(0,(o.life-o.t)/(o.life-18));
-    const key='reagent-'+MD_EL[o.a|0];
-    drawWidePaint(key,o.x,o.y-33,136,124,tail);
-  }
-}
+hkKind('ptable',o=>MEND_ART.table(ctx,o),true);
+function drawPeriodicCell(o){MEND_ART.cell(ctx,o);}
 
 /* ===================== EDISON · invention by trial and error ===================== */
 hkHero('edison', {ult:'LIGHT UP THE CITY', ud:'Every light in the city comes on: foes are blinded and burned, and for 8 s his attacks fire beams of light',
@@ -8215,18 +8220,8 @@ hkKind('skmask', o => {
 }, true);
 hkKind('ptable-cell', drawPeriodicCell, true);
 hkKind('palette-return', o => drawWidePaint('palette-red',o.x,o.y-(o.z||0)-51,125,105,artFade(o,2,14),o.a*.22,o.a), true);
-hkKind('reagent-lob', o => {
-  const i=clamp((o.r|0)-1,0,4), y=o.y-(o.z||0), f=artFade(o,2,3);
-  drawIco('flask',o.x,y,42,o.t*.18,1,f);
-  drawWidePaint('reagent-'+MD_EL[i],o.x+16,y-11,27,29,f);
-}, true);
-hkKind('reagent-impact', o => {
-  const i=clamp(o.a|0,0,4), key='reagent-'+MD_EL[i], f=artFade(o,4,14);
-  if(i===1) paintCombatFootprint(key,o.x,o.y,400,120,.70*f);
-  if(i===2) paintCombatFootprint(key,o.x,o.y,180,90,.88*f,1,true);
-  if(i===4) paintCombatFootprint(key,o.x,o.y,260,260/1.8,.80*f,1,true);
-  drawWidePaint(key,o.x,o.y-[54,29,32,66,40][i],[200,360,172,184,236][i],[144,77,86,155,115][i],f);
-}, true);
+hkKind('reagent-lob',o=>MEND_ART.lob(ctx,o),true);
+hkKind('reagent-impact',o=>MEND_ART.impact(ctx,o),true);
 hkKind('picasso-period', o => {
   const f=artFade(o,3,12);
   if(o.a===0) drawWidePaint('palette-blue',o.x,o.y-(o.z||0)-13,78,35,f*.88);
@@ -8343,6 +8338,11 @@ hkKind('wuHeavenSweep',drawWuHeavenSweep,true);
 hkKind('wuHeavenCrater',drawWuHeavenCrater);
 HKK.push(...HK_LATE);
 HERO_ACT_POSE.wukong=p=>{const key=wuCapstonePose(p);return key ? wuPoseAsset(key,0,0,122) : false;};
+HERO_ACT_POSE.mendeleev=p=>MEND_ART.pose(ctx,p);
+Object.assign(HERO_SFX,MEND_ART.fxSounds);
+CINE_PROFILE.mendeleev=MEND_ART.profile;
+CINE_ART.mendeleev=MEND_ART.cinema;
+
 HERO_SFX['wu-hair']=()=>{noise(.17,.17,2320,1.5,'bandpass',0,.06,1900);arp([784,1175,1568],.035,.10,.13,'triangle',0,.38);};
 HERO_SFX['wu-cross']=()=>{noise(.12,.45,1850,1.15,'bandpass',0,.13,4100);tone('triangle',310,118,.13,.25,.045);};
 HERO_SFX['wu-heaven-ready']=()=>{tone('sine',112,215,.56,.34);tone('triangle',252,462,.40,.14,.075,.28);};
@@ -12322,6 +12322,9 @@ function peerRoom(){
 const PST = ['idle','walk','carry','charge','atk','jump','land','dash','grab','grabwhiff','throw','cast','hurt','down','ult','qte','held'];
 const PJK = ['smog','wave','turbine','orb','kunai','bolt','clone','shot'];
 const EST = ['move','windup','attack','recover','hurt','down','getup','held','air'];
+hkKind('md-catalyst',o=>MEND_ART.catalyst(ctx,o),true);
+hkKind('md-reaction',o=>MEND_ART.reaction(ctx,o));
+hkKind('md-reaction-hit',o=>MEND_ART.hit(ctx,o),true);
 const ETK = Object.keys(ET), PRK = ['can','tire','barrel'], GSK = ['CO2','CH4','NO2'], CST = ['gale','root','vac','beam','taunt','slam','guard','charge','crush','bloom','garden','pollen','regrow','sunbeam','turbine','orb','photon','freeze','cyclone','cage','sink','blink','kunai','smoke','clone','turret','shock','drone','emp'], SKK = ['gale','root','vac','beam'];
 for(const c of DEBUT_ROSTER) for(const [id] of CLASSES[c.id].sk) if(!CST.includes(id)) CST.push(id);
 // Append legacy Ronaldo poses without renumbering any previously published cast ID.
@@ -12331,6 +12334,7 @@ for(const [id] of CLASSES.confucius.sk) if(!CST.includes(id)) CST.push(id);
 // Append the original Newton cast ids so a guest can see the same author pose as the host.
 for(const id of ['nwglide','nwprism','nwthird','nwgrav'])if(!CST.includes(id))CST.push(id);
 for(const [id] of CLASSES.washington.sk) if(!CST.includes(id)) CST.push(id);
+for(const id of ['mdgas','mdvial','mdcat','mdreact'])if(!CST.includes(id))CST.push(id);
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
