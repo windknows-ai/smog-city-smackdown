@@ -1982,6 +1982,7 @@ function skillZone(o, name, radius, depth=0.42, alpha=artFade(o)){
   skillArt(name, o.x, o.y, radius*2, radius*2*depth, alpha, 0, 1, 'projection');
 }
 function heroFxPulse(p, ult=false){
+  if(p.cls==='mbappe'&&(ult||p.cast==='mbappFinish')&&typeof MB_CINE!=='undefined')return;
   const signature=sigOf(p);
   if(signature.authoredCastPulse?.(p,ult)||signature.authoredCast?.(p,ult))return;
   if(p.cls==='wukong'&&(ult||['debutWuVault','debutWuStaff','debutWuStone','debutWuChange'].includes(p.cast)))return;
@@ -5036,6 +5037,7 @@ function hkTick(){
   G.hk = G.hk.filter(o => o.t < o.life && !o.dead);
 }
 function hkDraw(top){
+  if(!top&&typeof MB_CINE!=='undefined')MB_CINE.world();
   if(top && G.tstop>0){
     ctx.fillStyle='rgba(90,90,140,0.24)'; ctx.fillRect(-20,-20,W+40,H+40);
     skillArt('time-dial',W/2,255,250,172,.6,Math.sin(G.frame*.05)*.07);
@@ -9995,6 +9997,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const bodyS = () => { ctx.save(); ctx.scale(fl, 1); ctx.translate(0, bob); ctx.scale(1, br); drawWuPose(wuWard,im, -ax, -h, w, h); ctx.restore(); };
   const bodyK = f => { const M = KM[f], im2 = KF[f], h2 = SPR_H*M[1], w2 = im2.width*h2/im2.height; drawWuPose(wuWard,im2, -M[0]*w2, -h2 + M[2]*SPR_H, w2, h2); };
   const bodyBase = () => {
+    if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
     if(!ghost&&!wuWard&&(st==='cast'||st==='ult')&&HERO_ACT_POSE[p.cls]?.(p))return;
     if(fr){ bodyK(fr); return; }
     if(wf >= 0){ const j = wf|0, t = wf - j; bodyW(j, 1); if(t > 0.55) bodyW((j + 1) % 4, (t - 0.55)/0.45); return; }
@@ -10040,7 +10043,7 @@ function drawAura(p){
   }
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
   else if(p.odT > 0){ fxDraw('flare', p.x, y0 - 46, 110, 110, G.frame*0.04, C.col, 0.35 + 0.15*Math.sin(G.frame*0.4)); }
-  if(p.state==='ult'&&p.cls!=='confucius'){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
+  if(p.state==='ult' && p.cls!=='confucius' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
 }
 function drawChargeArt(p){
   const combo = p.state==='qte', q = p.qte, tick = combo ? G.frame : p.t;
@@ -10156,7 +10159,7 @@ function drawStatusFx(e){
 }
 function drawCutins(){
   for(const p of G.players){
-    if(p.state!=='ult' || p.t > 38 || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
+    if(p.state!=='ult' || p.t > 38 || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
     ctx.save(); ctx.globalAlpha = al;
@@ -11629,6 +11632,7 @@ function drawQte(p){
 function hsh(i){ const s = Math.sin(i*127.1 + 311.7)*43758.5453; return s - Math.floor(s); }
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
 function drawUltFx(p, lead=true){
+  if(p.cls==='mbappe'&&typeof MB_CINE!=='undefined')return;
   const k=p.t, tier=clamp(p.ultTier||1,1,5), color=classOf(p).col;
   const pre=Math.min(1,k/42), tail=Math.max(0,1-(k-42)/Math.max(1,ultDur(p)-42));
   const x=p.x, y=p.y-p.z-108;
@@ -12911,5 +12915,6 @@ window.__NET = NET;
 <script src="heroes/qin-cinematic.js"></script>
 <script src="heroes/confucius-cinematic.js"></script>
 <script src="heroes/washington-cinematic.js"></script>
+<script src="heroes/mbappe-cinematic.js"></script>
 </body>
 </html>
