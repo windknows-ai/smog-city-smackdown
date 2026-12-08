@@ -5802,7 +5802,7 @@ HK.trfired = {at:6, dur:20, fn:(p, lv) => { const L = foes(p).filter(e => live(e
       else { t.hp = 0; hkHit(o.by, t, {dmg:1, kb:30, knockdown:true, el:'steel', hs:8, shake:10}, Math.sign(t.x - o.by.x) || 1); }
       popText(t.x, t.y-t.z-fh(t)-40, 'YOU\'RE FIRED!', '#ff5a3a', 24, 50); sfx('heavy'); }});
   hkPop(p, 'YOU\'RE FIRED…', '#ffcf3a'); }};
-hkKind('stamp', o => skillProp(o,'lion-standard',60,63,100,artFade(o),o.t*.04), true);
+hkKind('stamp',o=>queueTargetMark(o.tg,'lion-standard','#ffd27a',o),true);
 HULT.trump = {tick:(p, T, fire) => {
   if(!fire) return; const L = autoFoes(p); let bx = p.x + p.face*260, best = -1;
   for(const e of L){ const n = L.filter(o => Math.abs(o.x - e.x) < 200).length; if(n > best){ best = n; bx = e.x; } }
@@ -6091,13 +6091,13 @@ function everyoneBaseDamage(lv, n){ return Math.min(30, 8 + (lv >= 2 ? 3 : 2)*n)
 HK.pmall = {at:8, dur:20, fn:(p, lv) => { const L = autoFoes(p), n = L.length, d = everyoneBaseDamage(lv, n);
   for(const e of L) hkFx({kind:'bubble', by:p, x:e.x, y:e.y, life:60, tg:e, tick:o => { if(live(o.tg) && inAutoRange(o.tg, o.by.x, o.by.y)){ o.x = o.tg.x; o.y = o.tg.y; } }, end:o => { if(live(o.tg) && inAutoRange(o.tg, o.by.x, o.by.y)){ hkHit(o.by, o.tg, {dmg:d, kb:4, stun:lv >= 3 ? 60 : 16, pin:o, el:'flow'}); ring(o.x, o.y - fh(o.tg) - 20, 10, 5, 14, '#5ad46a', false); } }});
   sfx('perk'); hkPop(p, `@EVERYONE (${n})`, '#5ad46a'); }};
-hkKind('bubble', o => { skillProp(o,'jade-orbs',69,54,o.tg ? fh(o.tg)+29 : 116); txt('@ALL',o.x,o.y-(o.tg ? fh(o.tg)+29 : 116)+4,10,900,'#fff','center'); }, true);
+hkKind('bubble',o=>{if(o.by&&live(o.tg)&&inAutoRange(o.tg,o.by.x,o.by.y))queueTargetMark(o.tg,'jade-orbs','#86ffb1',o);},true);
 HULT.ponyma = {tick:(p, T, fire) => { if(!fire) return; p.dealt0 = p.dealt || 0; const L = autoFoes(p);
   for(const e of L){ e.stun = Math.max(e.stun|0, 180); e.rooted = Math.max(e.rooted|0, 180); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } releaseToken(e); }
   hkFx({kind:'read', by:p, x:W/2, y:0, life:180, tgs:L, a:T, end:o => { const q = o.by, d = Math.min(150, ((q.dealt||0) - (q.dealt0||0))*0.6 + 20 + 8*(o.a - 1));
     for(const e of o.tgs) if(live(e)) hkHit(q, e, {dmg:d, kb:8, knockdown:true, stagger:80, ult:true, noMeter:true, el:'flow'}); G.flash = 0.4; sfx('boom'); popText(W/2, 220, `REPLIED: ${Math.round(d)} EACH`, '#5ad46a', 26, 60); }});
   p.state = 'idle'; p.t = 0; }};
-hkKind('read', o => { for(const e of o.tgs||[]) if(!e.dead){ skillArt('jade-orbs',e.x,e.y-e.z-fh(e)-22,50,42,artFade(o)); txt('✓✓ READ',e.x,e.y-e.z-fh(e)-19,10,900,'#fff','center'); } }, true);
+hkKind('read',o=>{for(const e of o.tgs||[])queueTargetMark(e,'jade-orbs','#7cdbf0',o);},true);
 
 /* ===================== BIDEN · rail, infrastructure, comebacks ===================== */
 hkHero('biden', {heal:true, ult:'HIGH-SPEED RAIL', ud:'A bullet train screams down the street and back',
@@ -6788,9 +6788,17 @@ HK.jbslide = {at:1, dur:22, move:true, fn:(p, lv) => { p.jbs = {vx:p.face*13, vy
 HK.jbkeynote = {at:8, dur:18, fn:(p, lv) => {
   const e = hkNear(p, p.x + p.face*120, p.y, 420); if(!e){ hkPop(p, 'NO TARGET', '#e8e8e8'); return; }
   const L = [e].concat(lv >= 3 ? hkPick(p, e.x, e.y, 3).filter(o => o !== e).slice(0, 2) : []);
-  for(const t of L){ t.keynoteK = lv >= 2 ? 1.4 : 1.3; t.keynoteBy = p; t.keynoteUntil = G.frame + 360; hkTag(p, t, 4, 360); hkFx({kind:'screen', by:p, tg:t, x:t.x, y:t.y, life:360, tick:o => { const q = o.tg; if(!live(q)){ o.dead = true; return; } o.x = q.x; o.y = q.y; o.z = fh(q); }}); }
+  for(const t of L){
+    t.keynoteK=lv>=2?1.4:1.3;t.keynoteBy=p;t.keynoteUntil=G.frame+360;
+    G.hk=(G.hk||[]).filter(o=>!(o.kind==='screen' && o.tg===t));
+    hkFx({kind:'screen',by:p,tg:t,x:t.x,y:t.y,life:360,tick:o=>{
+      const q=o.tg;
+      if(!live(q)||q.keynoteBy!==o.by||q.keynoteUntil<=G.frame){o.dead=true;return;}
+      o.x=q.x;o.y=q.y;o.z=q.z;
+    }});
+  }
   sfx('perk'); hkPop(p, 'THE KEYNOTE', '#e8e8e8'); }};
-hkKind('screen', o => skillProp(o,'glass-panel',125,107,55), true);
+hkKind('screen',o=>queueTargetMark(o.tg,'glass-panel','#d6efff',o),true);
 HK.jbfield = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 300 : 240;
   hkFx({kind:'rdf', by:p, x:p.x, y:p.y, a:lv, life:T, block:[150, 80], tick:o => { const q = o.by; o.x = q.x; o.y = q.y; if(o.a >= 3) for(const e of foes(q)) if(live(e) && Math.hypot(e.x - q.x, (e.y - q.y)*1.8) < 160) pinE(e, o); },
     onBlock:(o, pr) => { G.parts.push({type:'spark', x:pr.x, y:(pr.y||o.y) - (pr.z||40), vx:0, vy:-3, life:14, max:14, color:'#e8e8e8', w:3}); }});
@@ -8764,7 +8772,7 @@ function statusFxMask(e){
   return (ice ? S.ice : 0) | (!ice && (pinned(e) || e.rooted>0) ? S.root : 0) |
     (!ice && stunned ? S.stun : 0) | (shield ? S.shield : 0) | (reduced ? S.reduce : 0) |
     (immune ? S.immune : 0) | (apron ? S.apron : 0) |
-    (e.keynoteUntil>f || e.paddyStrike>f || e.odT>0 ? S.boost : 0) |
+    (e.paddyStrike>f || e.odT>0 ? S.boost : 0) |
     (hkTaken(e)>1 || e.dilateUntil>f ? S.weak : 0) |
     (e.tariffT>f ? S.damageDown : 0) |
     (e.radT>0 && e.rad>0 ? S.radiation : 0) |
@@ -10145,6 +10153,30 @@ function drawFightMarker(p, target){
   ctx.beginPath(); ctx.ellipse(p.x, p.y+2, target ? 31 : 39, target ? 9 : 12, 0, 0, 7);
   ctx.fill(); ctx.stroke(); ctx.restore();
 }
+const TARGET_MARKS=[];
+function queueTargetMark(target,art,color,o){
+  if(live(target) && target.hp>0 && o.t<o.life)TARGET_MARKS.push({target,art,color,o});
+}
+function drawQueuedTargetMarks(){
+  const counts=new Map();
+  for(const {target:p,art,color,o} of TARGET_MARKS){
+    const slot=counts.get(p)||0;if(slot>=4)continue;counts.set(p,slot+1);
+    const cx=p.isP?(p.tagX??p.x):p.x;
+    const d=p.isP?46:Math.max(27,fw(p)*.51+10);
+    const side=(cx+d>W-14?-1:1)*(slot%2===0?1:-1);
+    let x=cx+d*side;
+    if(x<13||x>W-13)x=cx-d*side;
+    x=clamp(x,13,W-13);
+    const y=clamp((p.isP?(p.tagY??tagBaseY(p))+15:p.y-p.z-fh(p)+3)+Math.floor(slot/2)*21,28,H-15);
+    const a=artFade(o,2,7), confirmed=Math.max(0,1-o.t/12);
+    if(a<=0)continue;
+    ctx.save();ctx.globalAlpha=a;
+    ctx.fillStyle='rgba(9,18,27,0.87)';ctx.strokeStyle=hexA(color,.59+confirmed*.40);ctx.lineWidth=1.35;
+    ctx.beginPath();ctx.roundRect(x-9.5,y-9.5,19,19,4);ctx.fill();ctx.stroke();
+    skillArt(art,x,y,15,15,.93);
+    ctx.restore();
+  }
+}
 function drawOverheadResources(p,x,y){
   const w=64, left=x-w/2, f=clamp(p.hp/p.maxHp,0,1), u=ultCost(1,p);
   const capacity=G.pvp ? u : MAXM;
@@ -10276,6 +10308,7 @@ function drawUltFx(p, lead=true){
   if(hero?.draw){ ctx.save(); hero.draw(p,tier,k); ctx.restore(); }
 }
 function render(){
+  TARGET_MARKS.length=0;
   ctx.setTransform(RS,0,0,RS,0,0);
   ctx.save();
   UIR = []; TIP = null;
@@ -10332,6 +10365,7 @@ function render(){
     for(const p of G.players) drawStatusFx(p);
     layoutTags(G.players);
     for(const p of G.players) drawPlayerTag(p, targets.has(p));
+    drawQueuedTargetMarks();
   }
   drawTexts();
   if(inGame) for(const p of G.players) drawQte(p);
