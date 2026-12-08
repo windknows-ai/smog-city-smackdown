@@ -63,6 +63,7 @@ const puppeteer = require('puppeteer-core'), fs = require('fs');
   await check('training_select', () => { openSelect('training'); SEL.i = CLASS_ORDER.indexOf('brucelee'); }, 300);
   await check('training_dummy', () => { startTraining(); }, 400);
   await check('training_sparring', () => { trainingInput({pick1:true,pick2:true}); }, 400);
+  await check('training_toggles_on', () => { trainingInput({pick6:true,pick7:true}); }, 400);
   await check('training_pause', () => { G.state = 'pause'; }, 300);
   await p.evaluate(() => toTitle());
   await check('heroes', () => { G.state = 'heroes'; }, 300);

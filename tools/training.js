@@ -28,6 +28,7 @@ const puppeteer = require('puppeteer-core');
     await page.evaluate(() => selectHero(CLASS_ORDER.indexOf('ranger')));
     await press('Enter', () => G.state==='play' && G.training?.target?.trainingDummy);
     assert.ok(await page.evaluate(() => !G.run && !G.pvp && !G.waves && !G.queue.length &&
+      !G.training.noCooldown && !G.training.invincible &&
       G.players[0].cls==='ranger' && G.players[0].meter===ultCost(1, G.players[0])));
     const targetX = await page.evaluate(() => G.training.target.x);
     await wait(() => G.frame >= 90);
@@ -47,13 +48,51 @@ const puppeteer = require('puppeteer-core');
     await press('i', () => G.players[0].state==='ult' && G.players[0].ultTier===1);
     console.log('PASS skill levels change real cooldowns, damage is tracked, and refill enables an ultimate');
 
+    await wait(() => G.players[0].state==='idle');
+    await press('q', () => G.players[0].cds.gale>0);
+    const beforeToggle = await page.evaluate(() => G.frame);
+    await page.keyboard.press('6');
+    await wait(frame => G.frame>frame+1, beforeToggle);
+    assert.equal(await page.evaluate(() => G.training.noCooldown===true), true,
+      '6 enables no cooldown in the training HUD');
+    await wait(() => G.players[0].state==='idle');
+    for(let i=0; i<3; i++){
+      const lastCast = await page.evaluate(() => G.players[0].castF);
+      await press('q', frame => G.players[0].cast===CLASSES.ranger.sk[0][0] && G.players[0].castF>frame, lastCast);
+      assert.equal(await page.evaluate(() => G.players[0].cds.gale), 0);
+      await wait(() => G.players[0].state==='idle');
+    }
+    await page.evaluate(() => { G.players[0].meter = ultCost(1, G.players[0]); });
+    await press('i', () => G.players[0].state==='ult');
+    assert.equal(await page.evaluate(() => G.players[0].ultCool), 0);
+    assert.equal(await page.evaluate(() => G.players[0].meter), 0);
+    const noCooldown = await page.evaluate(() => {
+      const c = document.querySelector('canvas').getBoundingClientRect();
+      return [c.x+843*c.width/W,c.y+100*c.height/H];
+    });
+    await page.mouse.click(...noCooldown);
+    await wait(() => G.training.noCooldown===false);
+    await wait(() => G.players[0].state==='idle');
+    await press('q', () => G.players[0].cds.gale>0);
+    console.log('PASS no cooldown allows consecutive skill casts and switching it off restores cooldowns');
+
     await press('1', () => G.training.sparring && !G.training.target.trainingDummy);
+    await press('7', () => G.training.invincible);
+    const protectedHit = await page.evaluate(() => {
+      const t = G.training.target, p = G.players[0], damage = G.training.damage;
+      hitEnemy(t, {dmg:5000,kb:4,by:p}, 1);
+      return {id:t.id, damage, living:!t.dead && t.hp===t.maxHp, reacted:t.state==='hurt'};
+    });
+    assert.ok(protectedHit.living && protectedHit.reacted);
+    await wait(({id, damage}) => G.training.target.id===id && G.training.damage>damage && G.maxCombo>0,
+      protectedHit);
     const hp = await page.evaluate(() => {
       const p = G.players[0];
       p.x = G.training.target.x-42;
       return p.hp;
     });
     await wait(hp => G.players[0].hp < hp, hp);
+    await press('7', () => !G.training.invincible);
     const targetId = await page.evaluate(() => {
       const p = G.players[0], t = G.training.target;
       Object.assign(p,{state:'idle',inv:0,z:0});
@@ -62,8 +101,10 @@ const puppeteer = require('puppeteer-core');
       return t.id;
     });
     await wait(id => G.training.target.id!==id && G.players[0].hp===G.players[0].maxHp && G.overT===0, targetId);
-    console.log('PASS sparring monster attacks and both sides can recover from K.O. without leaving training');
+    console.log('PASS invincible targets keep hit reactions and damage stats, and K.O. recovery works when disabled');
 
+    await press('6', () => G.training.noCooldown);
+    await press('7', () => G.training.invincible);
     const reset = await page.evaluate(() => {
       const c = document.querySelector('canvas').getBoundingClientRect();
       return [c.x+843*c.width/W,c.y+66*c.height/H];
@@ -74,7 +115,8 @@ const puppeteer = require('puppeteer-core');
     await press('5', () => G.state==='select' && G.selMode==='training');
     await page.evaluate(() => selectHero(CLASS_ORDER.indexOf('brucelee')));
     await press('Enter', () => G.state==='play' && G.players[0].cls==='brucelee');
-    assert.ok(await page.evaluate(() => G.training.level===3 && G.training.sparring));
+    assert.ok(await page.evaluate(() => G.training.level===3 && G.training.sparring &&
+      G.training.noCooldown && G.training.invincible));
     await press('Escape', () => G.state==='pause');
     await press('Backspace', () => G.state==='title' && !G.training);
     assert.equal(await page.evaluate(() => localStorage.getItem('ssm_run')), save);
