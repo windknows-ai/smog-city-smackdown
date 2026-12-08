@@ -18,6 +18,16 @@ for(const pvp of [false,true]){
     const energy=me.meter;me.buf[k]=5;let seen=new Set(),h=[],deduct,cd,rendered=new Set;
     for(let j=0;j<160;j++){
       foe.x=x+dir*dx;foe.y=y+dy;const before=foe.hp;step();
+      const authored=expect&&typeof CINE_PROFILE!=='undefined'&&CINE_PROFILE.wukong;
+      if(authored&&j===0)check(!!G.cine===pvp, pvp?'PvP cut-in did not start':'PvE entered PvP cut-in');
+      if(G.cine){
+        const frozen={frame:G.frame,hp:foe.hp,meter:me.meter,cd:me.cds[k]||0};
+        const n=G.cine.duration;
+        for(let fr=1;fr<n;fr++){
+          step();check(G.cine&&G.frame===frozen.frame&&foe.hp===frozen.hp&&me.meter===frozen.meter&&(me.cds[k]||0)===frozen.cd,'battle progressed before cut-in ended');
+        }
+        step();check(!G.cine,'cut-in did not resume');
+      }
       if(j===0){me.buf[k]=0;deduct=+(energy-me.meter).toFixed(2);cd=me.cds[k]||0;}
       if(foe.hp<before)h.push([j,+(before-foe.hp).toFixed(4)]);
       for(const o of G.hk){if(/^(wuDouble|wuHeaven|wuImages|wuPole|wuCloud)/.test(o.kind)){

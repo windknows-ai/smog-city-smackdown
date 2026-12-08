@@ -12,6 +12,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 </head>
 <body>
 <div id="wrap"><canvas id="c" width="960" height="540"></canvas></div>
+<script src="pvp-cinematic.js"></script>
 <script src="heroes/imperial.js"></script>
 <script src="heroes/science.js"></script>
 <script src="heroes/myth.js"></script>
@@ -3139,12 +3140,12 @@ function throwProp(){
 }
 
 /* ---- skills ---- */
-function canCast(){
-  const p = ME;
+function canCast(p=ME, t=p.t){
   if(['idle','walk','land','jump','charge'].includes(p.state)) return true;
-  if(p.state==='atk'){ const a = p.atk; return p.t >= a.a1 || p.hitConfirm; }
+  if(p.state==='atk' && p.atk) return t >= p.atk.a1 || p.hitConfirm;
   return false;
 }
+const ultCmdState = p => ['idle','walk','atk','jump','dash','charge','land','cast','carry'].includes(p.state);
 function trySkills(){
   const p = ME, C = classOf(p), noCooldown = G.training?.noCooldown;
   for(const k of ['gale','root','vac','beam','taunt','parry']){
@@ -3162,7 +3163,7 @@ function trySkills(){
     const slot = SLOTS.indexOf(k), s = C.sk[slot], id = s[0], cost = s[3] || 0;
     if(pinned(p) && (HK[id]?.move || SKTYPE[id]==='MOVE')) continue;
     if(GROUND_ONLY.has(id) && p.z>0){ popText(p.x, p.y-p.z-110, 'GROUND ONLY', '#ffe08a', 15, 30); sfx('warn'); continue; }
-    if(p.recall && p.recall.k===k && G.frame - p.recall.t < 180 && HK[id] && HK[id].recall){ p.recall = null; const pending = srcRun(p.srcTok && p.srcTok.cast === id ? p.srcTok : null, () => HK[id].recall(p, hkLv(p, id))); p.cds[k] = Math.round(p.cds[k]*(HK[id].rk ?? 0.6)); if(!HK[id].rk) popText(p.x, p.y-p.z-130, 'RECOVERED!', '#c8d8ff', 18, 40); sfx('perk'); if(!(id==='mkjet' && pending)){p.state='cast'; p.cast='recall'; p.t=0;} return; }
+    if(cineRecalls(p,k,HK[id],G.frame)){ p.recall = null; const pending = srcRun(p.srcTok && p.srcTok.cast === id ? p.srcTok : null, () => HK[id].recall(p, hkLv(p, id))); p.cds[k] = Math.round(p.cds[k]*(HK[id].rk ?? 0.6)); if(!HK[id].rk) popText(p.x, p.y-p.z-130, 'RECOVERED!', '#c8d8ff', 18, 40); sfx('perk'); if(!(id==='mkjet' && pending)){p.state='cast'; p.cast='recall'; p.t=0;} return; }
     const chM = sigChg(p, k);
     if(!noCooldown && (chM ? p.chg[k]<=0 : p.cds[k]>0)){ popText(p.x, p.y-p.z-110, 'RECHARGING…', '#ffe08a', 15, 30); sfx('warn'); continue; }
     if(cost && p.meter < cost){ popText(p.x, p.y-p.z-110, `NEED ${cost} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); continue; }
@@ -3607,7 +3608,7 @@ function updatePlayer(p){
   if(p.barrierT>0 && --p.barrierT<=0) p.barrier = 0;
   if(hasPerk('solar', p) && p.hp>0 && G.frame%60===0) gainMeter(p, 2, true);
   if(p.hp>0 && p.state==='qte') qteTick(p);
-  else if(p.hp>0 && p.buf.ult>0 && ['idle','walk','atk','jump','dash','charge','land','cast','carry'].includes(p.state)){
+  else if(p.hp>0 && p.buf.ult>0 && ultCmdState(p)){
     take('ult');
     if(G.run && !RUN.ult){ popText(p.x, p.y-p.z-110, 'ULT LOCKED · BEAT 1-5', '#ffe08a', 15, 40); sfx('warn'); }
     else if(p.meter < ultCost(1, p)){ popText(p.x, p.y-p.z-110, `NEED ${ultCost(1, p)} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); }
@@ -8165,14 +8166,16 @@ for(const c of DEBUT_ROSTER){
 hkKind('confucius-act',drawConfuciusAct,true);
 for(const [id, K] of HKQ) hkHeroNow(id, K);
 for(const [id, t] of Object.entries({"tesla":["Every 3rd hit chains lightning: keep the combo going.","Plant the Coil, then walk so the arc sweeps through the crowd.","Charge the Death Ray when foes line up in your lane."],"curie":["Every hit adds radiation; Radium Burst cashes it all in.","Drop a Polonium Flask where foes are walking.","Irradiated foes infect their neighbours when they die."],"musk":["After any skill, press it again within 3 s to recover it.","Recover the Falcon Rocket: the booster lands on the same spot.","Heat Tiles soak a hit, then explode: raise them, then dive in."],"leijun":["The SU7 crosses the whole lane: line foes up first.","Fast Charge resets your slowest skill.","The ecosystem fights for you: drop it, then keep moving."],"brucelee":["Perfect-dodge for three +50% hits.","Jeet Kune Do: block right as the hit comes, then counter.","One-Inch Punch goes through a whole line."],"darwin":["The same element can't hurt you the same way forever.","Finch Flock heals you for part of its damage.","Survival of the Fittest weeds out every weak foe at once."]})) if(CLASSES[id]) CLASSES[id].tips = t;
-function gatherInputs(){
+function gatherInputs(acceptEdges=true){
   for(const p of G.players){
     const inp = p.inp; inp.held = {}; inp.runHold = 0;
     for(const dn of p.devs){
       const d = DEV[dn]; if(!d) continue;
       for(const a of ACTS) if(d.held[a]) inp.held[a] = true;
-      for(const a in d.pressed) if(a in p.buf) p.buf[a] = G.pvp ? 5 : 9;
-      if(d.runReq) p.runPend = d.runReq;
+      if(acceptEdges){
+        for(const a in d.pressed) if(a in p.buf) p.buf[a] = G.pvp ? 5 : 9;
+        if(d.runReq) p.runPend = d.runReq;
+      }
       if(d.runHold) inp.runHold = d.runHold;
     }
   }
@@ -8382,7 +8385,7 @@ function step(){
   const M = Object.assign({}, DEV.menu.pressed);
   try {
     if(NET.role==='guest') guestStep(M);
-    else { simStep(M); hpPops(); }
+    else { simStep(M); if(!G.cine) hpPops(); }
     if(NET.role==='host') netHostTick();
   } finally { clearDevPresses(); }
 }
@@ -8462,12 +8465,15 @@ function simStep(M){
     if(INFO && M.back){ INFO = false; toTitle(); return; }
   } else if(M.pause) G.state = G.state==='pause' ? 'play' : 'pause';
   if(G.state==='pause'){ if(M.back) toTitle(); return; }
+  const cinStep=pvpCinematicAdvance();
+  if(cinStep<0) return;
   if(G.training && trainingInput(M)) return;
-  if(!G.training) padDropIn();
-  gatherInputs();
+  if(!G.training && !cinStep) padDropIn();
+  gatherInputs(!cinStep);
   if(G.training?.versus) trainingOpponentInput();
   if(G.pvp && G.pvp.st!=='fight') for(const p of G.players){ p.inp.held = {}; p.inp.runHold = 0; p.runPend = 0; for(const k in p.buf) p.buf[k] = 0; }
 
+  if(!cinStep && pvpCinematicStart()) return;
   G.shake *= 0.86; if(G.shake<0.3) G.shake = 0;
   if(G.flash>0) G.flash = Math.max(0, G.flash-0.06);
   if(G.hurtFlash>0) G.hurtFlash--;
@@ -11321,6 +11327,7 @@ function render(){
   if(G.flash>0){ ctx.fillStyle=`rgba(255,255,240,${G.flash})`; ctx.fillRect(0,0,W,H); }
   if(G.hurtFlash>0){ ctx.strokeStyle=`rgba(255,40,40,${G.hurtFlash/12*0.7})`; ctx.lineWidth=24; ctx.strokeRect(0,0,W,H); }
   if(inGame) drawCutins();
+  if(inGame) drawPvpCinematic();
   if(inGame && G.state==='play') drawHUD();
   drawOverlay();
   drawTip();
@@ -11900,7 +11907,7 @@ const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
 function netReset(){
-  Object.assign(NET, {role:null, room:null, code:'', status:'', hostPeer:null, lastS:null, myPeer:null, inSeq:{}, myCounts:{}, rr:[0,0], lastIn:'',
+  Object.assign(NET, {role:null, room:null, code:'', status:'', hostPeer:null, lastS:null, myPeer:null, inSeq:{}, myCounts:{}, rr:[0,0], lastIn:'', cineEpoch:0, cineView:null,
     trees:null, treeSrc:null, stats:null, snapT:0, lastTf:undefined, clk:undefined, pd:4, fxMark:[0,0,0], fxTop:0, sentTrees:-1, seen:-1, lastSnap:0, unsubs:[], pErr:"", waitT0:0, joinedT:0});
   for(const n in DEV) if(n.startsWith('net:')) delete DEV[n];
 }
@@ -11932,6 +11939,7 @@ function hostPeers(peers, left){
     const dn = 'net:' + pe.peer;
     const d = DEV[dn] || (DEV[dn] = mkDev());
     applyNetInput(d, pr, pe.peer);
+    if(G.cine){ (G.cinePeers ||= new Map()); continue; }
     let p = G.players.find(q => q.peer===pe.peer);
     if(p && p.netGone){ p.netGone = 0; if(G.state==='play') popText(W/2, 180, `P${p.idx+1} IS BACK`, p.col.tag, 20, 70); }
     if(!p && ['lobby','play','pause','perk'].includes(G.state)){
@@ -11941,12 +11949,14 @@ function hostPeers(peers, left){
     if(p) p.pkRaw = arr(pr.pk).slice(0, 5).map(i => CLS_K[num(i, -1)|0]).filter(Boolean);
   }
   for(const pe of arr(left)){
+    if(G.cine){ (G.cinePeers ||= new Map()).set(pe.peer,pe); continue; }
     const p = G.players.find(q => q.peer===pe.peer);
     if(!p || G.state==='lobby'){ removeNetPlayer(pe.peer); continue; }
     if(!p.netGone){ p.netGone = performance.now(); DEV['net:'+pe.peer] = mkDev(); if(G.state==='play') popText(W/2, 180, `P${p.idx+1} RECONNECTING…`, p.col.tag, 20, 70); }
   }
 }
 function netGoneSweep(){   // drop guests who have not come back within 60 s
+  if(G.cine) return;
   for(const p of G.players.slice()) if(p.netGone && performance.now() - p.netGone > 60000) removeNetPlayer(p.peer);
 }
 function removeNetPlayer(peer){
@@ -11960,13 +11970,20 @@ function removeNetPlayer(peer){
 }
 function applyNetInput(d, pr, peer){
   const h = num(pr.h)|0, c = arr(pr.c), last = NET.inSeq[peer] || (NET.inSeq[peer] = {c:[], rr:[0,0], init:false});
+  last.cv = num(pr.cv)|0;
+  const epoch = num(pr.ce)|0;
+  if(last.cv===CINE_VERSION){
+    if(epoch < (last.ce||0)) return; // out-of-order stale input must not re-arm an edge
+    if(epoch !== (last.ce||0)){ last.ce=epoch; last.c=[]; last.rr=[0,0]; }
+  }
+  const edges = last.init&&!G.cine&&(last.cv!==CINE_VERSION||epoch===CINE_SEQ);
   ACTS.forEach((a,i) => {
     const cnt = num(c[i])|0;
-    if(last.init && cnt !== (last.c[i]|0)){ d.pressed[a] = true; d.any = true; }
+    if(edges && cnt !== (last.c[i]|0)){ d.pressed[a] = true; d.any = true; }
     last.c[i] = cnt; d.held[a] = !!(h & (1<<i));
   });
   const rr = arr(pr.rr);
-  if(last.init){ if((num(rr[0])|0) !== last.rr[0]) d.runReq = -1; if((num(rr[1])|0) !== last.rr[1]) d.runReq = 1; }
+  if(edges){ if((num(rr[0])|0) !== last.rr[0]) d.runReq = -1; if((num(rr[1])|0) !== last.rr[1]) d.runReq = 1; }
   last.rr = [num(rr[0])|0, num(rr[1])|0]; last.init = true;
   d.runHold = clamp(num(pr.rh)|0, -1, 1);
 }
@@ -12005,7 +12022,7 @@ function packPvpStats(stats){
   return row;
 }
 function buildSnap(){
-  const s = {st:G.state, f:G.frame, tf:NET.snapT, w:G.wave, lv:G.level, aq:R1(G.aq*10), sc:G.score, cb:G.combo, cT:G.comboT, cP:G.comboPop,
+  const s = {st:G.state, f:G.frame, tf:NET.snapT, ce:CINE_SEQ, cf:cinePack(), w:G.wave, lv:G.level, aq:R1(G.aq*10), sc:G.score, cb:G.combo, cT:G.comboT, cP:G.comboPop,
     sh:R1(G.shake), fl:R1(G.flash*100), hf:G.hurtFlash, sl:G.slow,
     bn: G.banner>0 ? [G.banner, G.bannerMax, G.bannerText, G.bannerSub, G.bannerFact] : 0,
     cap:[G.captured.CO2, G.captured.CH4, G.captured.NO2], esc:G.escaped, co:R1(G.co2*10),
@@ -12251,6 +12268,7 @@ function applySnap(s){
     for(const pr of G.props) push(pr);
     for(const m of G.mols) push(m);
   }
+  cineReceive(s.cf,s.ce);
   // replay effect events we haven't seen yet
   const evs = arr(s.X);
   let maxSeq = NET.seen;
@@ -12303,18 +12321,20 @@ function sendGuestInput(force){
   if(!NET.room) return;
   const d = localPadDev();
   let h = 0;
-  ACTS.forEach((a,i) => { if(d.held[a]) h |= (1<<i); if(d.pressed[a]) NET.myCounts[a] = ((NET.myCounts[a]|0)+1) % 1000; });
-  if(d.runReq===-1) NET.rr[0] = (NET.rr[0]+1) % 1000;
-  if(d.runReq===1) NET.rr[1] = (NET.rr[1]+1) % 1000;
+  const edges = !pvpCinematicView(), ce=NET.cineEpoch||0;
+  ACTS.forEach((a,i) => { if(d.held[a]) h |= (1<<i); if(edges && d.pressed[a]) NET.myCounts[a] = ((NET.myCounts[a]|0)+1) % 1000; });
+  if(edges && d.runReq===-1) NET.rr[0] = (NET.rr[0]+1) % 1000;
+  if(edges && d.runReq===1) NET.rr[1] = (NET.rr[1]+1) % 1000;
   const c = ACTS.map(a => NET.myCounts[a]|0);
   const pk = MYLINE.map(c => CLS_K.indexOf(c));
-  const key = h + '|' + c.join(',') + '|' + NET.rr.join(',') + '|' + d.runHold + '|' + pk.join(',');
+  const key = h + '|' + c.join(',') + '|' + NET.rr.join(',') + '|' + d.runHold + '|' + pk.join(',') + '|' + ce;
   if(!force && key === NET.lastIn) return;
   NET.lastIn = key;
-  NET.room.presence({r:'guest', h, c, rr:NET.rr.slice(), rh:d.runHold, pk}).catch(()=>{});
+  NET.room.presence({r:'guest', h, c, rr:NET.rr.slice(), rh:d.runHold, pk, cv:CINE_VERSION, ce}).catch(()=>{});
 }
 function guestStep(M){
-  G.frame++;
+  const frozen=!!pvpCinematicView();
+  if(!frozen) G.frame++;
   if(G.state==='lobby'){ INFO = false; lobbyStep(M); sendGuestInput(false); return; }
   if(M.esc && ['guestwait','over','win'].includes(G.state)){ INFO = false; toTitle(); return; }
   if(M.esc || M.pause) INFO = !INFO;
@@ -12322,7 +12342,7 @@ function guestStep(M){
   sendGuestInput(false);
   if(NET.hostPeer && performance.now() - NET.lastSnap > 6000 && NET.lastSnap){ NET.status = 'The host stopped responding…'; G.state = 'guestwait'; NET.lastSnap = 0; NET.hostPeer = null; }
   if(G.state==='guestwait' || G.state==='lobby'){ updateParts(); return; }
-  if(G.state==='pause') return;
+  if(G.state==='pause'||frozen) return;
   G.shake *= 0.86; if(G.shake<0.3) G.shake = 0;
   if(G.flash>0) G.flash = Math.max(0, G.flash-0.06);
   if(G.hurtFlash>0) G.hurtFlash--;
@@ -12461,7 +12481,9 @@ if(typeof CINE_PROFILE!=='undefined' && typeof CINE_ART!=='undefined'){
   };
 }
 if(new URLSearchParams(location.search).get('preview')==='wukong'){
-  startTraining('wukong',false);
+  const previewVersus=new URLSearchParams(location.search).get('mode')==='pvp';
+  startTraining('wukong',previewVersus);
+  if(previewVersus){ G.training.unlimitedEnergy=true; G.players[0].meter=MAXM; }
   G.training.collapsed=true;
   const p=G.players[0],dummy=G.training.target;
   p.x=300;dummy.x=477;dummy.y=p.y;
