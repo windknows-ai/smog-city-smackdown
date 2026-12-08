@@ -150,7 +150,7 @@ hkKind('特效名', o => { /* 画 */ }, 画在上层?);
 
 ### 加一个新英雄（完整清单，照 `buffett` / `naiwa` 抄）
 
-1. `ROSTER` 加一项（id、name、title、field、arch、外观色）。
+1. `ROSTER` 加一项（id、name、title、field、arch、外观色），再把 id 加到 `PICK_ROLES` 的一个选人定位组。
 2. `hkHero(...)` + 4 个 `HK[...]` + `HULT[id]` + 需要的 `hkKind`，放在最后一个英雄区块后面。
 3. 图标/元素表（搜 `brucelee:'flow'` 和 `brucelee:['flame'` 那两张表）、`FACE`（立绘裁头像的中心点）、`sigReset` 里清被动状态。
 4. 画图：立绘 → `art/<id>.webp`（`tools/artwebp.js` 缩到 864×1296）；攻击三帧 和 走路四帧 画在绿幕上，用 `NP=3 node tools/keysheet.js <图目录> spr <id>`（走路 `NP=4`）切图，脚本打印的 meta 填进 `SPRA` / `SPRM` / `SPRWM`。
