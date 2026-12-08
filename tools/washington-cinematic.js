@@ -63,6 +63,20 @@ const shots=arg('--shots'), control=arg('--compare-native');
       // Face, extreme stage corners, air casts, and reduced motion must remain in bounds.
       for(const face of [-1,1])for(const slot of ['beam','ult'])CINE_ART.washington({x:face>0?24:935,y:521,z:83,face,chLv:3},{slot,progress:.60,reducedMotion:true},g);
     });
+    const audio=await page.evaluate(()=>{
+      const prev={ac:AC,tone,noise}, draw=CINE_ART.washington;
+      const probe=(slot,progress,duration,chLv)=>{
+        const calls=[];
+        tone=(...a)=>calls.push(['tone',...a]);noise=(...a)=>calls.push(['noise',...a]);
+        draw.sound({slot,progress,duration,elapsed:duration*progress},{chLv});
+        return calls.filter(a=>a[0]==='tone'&&a[1]==='sine'&&a[3]===39).map(a=>a[6]);
+      };
+      try{
+        AC={state:'running'};
+        return {first:probe('beam',0,51,3),late:probe('beam',.56,51,3)};
+      }finally{AC=prev.ac;tone=prev.tone;noise=prev.noise;}
+    });
+    assert(audio.first.length===6&&audio.late.length<6&&audio.late.length>0&&audio.late[0]>=0&&audio.late[0]<.15,'F audio missed gun count or frame-unit late join');
     const native=tab=>tab.evaluate(()=>{
       toTitle();startTraining('washington',false);
       const p=G.players[0]; G.training.noCooldown=false; G.training.freeEnergy=false;
