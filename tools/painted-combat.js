@@ -36,13 +36,35 @@ const puppeteer = require('puppeteer-core');
       for(const q of G.players) q.y=410;
       const ranked = autoFoes(p).map(q=>q.idx);
       const priority = hkNear(p,far.x,far.y,300).idx;
+      const marker = drawFightMarker, tag = drawPlayerTag, fighter = drawPlayer;
+      let markers, tags, silhouettes;
+      drawFightMarker = (q,target) => { markers.push([q.idx,target]); marker(q,target); };
+      drawPlayerTag = (q,locked) => { if(locked) tags.push(q.idx); tag(q,locked); };
+      drawPlayer = (q,ghost,locked) => { if(locked) silhouettes.push(q.idx); fighter(q,ghost,locked); };
+      const capture = () => { markers = []; tags = []; silhouettes = []; render(); return {markers,tags,silhouettes}; };
+      G.players.slice(1).forEach(q=>{q.peer='fixture-'+q.idx;});
+      NET.role = 'host';
+      let teams, freeForAll;
+      try {
+        teams = capture();
+        G.pvp.teams = false;
+        G.players.pop();
+        freeForAll = capture();
+      } finally {
+        G.players.push(near);
+        G.pvp.teams = true;
+        NET.role = null;
+        drawFightMarker = marker; drawPlayerTag = tag; drawPlayer = fighter;
+      }
       near.inv = 60;
       const fallback = autoFoes(p)[0]?.idx;
       toTitle();
-      return {ranked,priority,fallback};
+      return {ranked,priority,fallback,teams,freeForAll};
     });
-    assert.deepEqual(focused,{ranked:[3,1], priority:3, fallback:1});
-    console.log('PASS auto-lock prefers the closest targetable opponent and skips teammates');
+    assert.deepEqual(focused,{ranked:[3,1], priority:3, fallback:1,
+      teams:{markers:[[0,false],[3,true]],tags:[3],silhouettes:[3]},
+      freeForAll:{markers:[[0,false],[2,true]],tags:[2],silhouettes:[2]}});
+    console.log('PASS 2v2 and three-player PvP render the local ring and mark the closest valid opponent');
 
     const heroes = await page.evaluate(() => new Set([...Object.keys(HERO_PAINT), ...Object.keys(HERO_MOTIF_ART)]).size);
     assert.equal(heroes,37);
@@ -94,6 +116,37 @@ const puppeteer = require('puppeteer-core');
     });
     assert.deepEqual(absentCastArt, []);
     console.log('PASS all 37 heroes emit their own artwork from a real cast in both training modes');
+    const debuffs = await page.evaluate(() => {
+      const {damageDown, weak, radiation, blind} = STATUS_FX;
+      const sheet = 'status-debuffs.webp';
+      const check = (hero, versus, apply, bit, frame, finish) => {
+        startTraining(hero,versus);
+        const [p] = G.players, e = G.training.target;
+        e.x = p.x+100;
+        apply(p,e);
+        const active = !!(statusFxMask(e)&bit);
+        paintedFrames.delete(sheet);
+        drawStatusFx(e);
+        const size = FXI['status-debuffs'].naturalWidth/2;
+        const drawn = paintedFrames.get(sheet)?.has((frame%2)*size + ':' + Math.floor(frame/2)*size);
+        finish(e);
+        paintedFrames.delete(sheet);
+        drawStatusFx(e);
+        return [active,!!drawn,!(statusFxMask(e)&bit),!paintedFrames.has(sheet)];
+      };
+      const hit = (p,e) => hitEnemy(e, {by:p,id:'L1',dmg:8}, 1);
+      const result = [];
+      for(const versus of [false,true]){
+        result.push(check('trump',versus,hit,damageDown,0,e=>{ G.frame=e.tariffT; }));
+        result.push(check('carney',versus,p=>HULT.carney.tick(p,1,true),weak,1,e=>{ G.frame=e.recT; }));
+        result.push(check('curie',versus,hit,radiation,2,e=>{ e.radT=0; }));
+      }
+      result.push(check('edison',false,p=>HULT.edison.tick(p,1,true),blind,3,e=>{ G.frame=e.blindT; }));
+      toTitle();
+      return result;
+    });
+    for(const check of debuffs) assert.deepEqual(check,[true,true,true,true]);
+    console.log('PASS painted debuffs activate and clear with actual battle effects in PvE and PvP');
     await page.evaluate(() => {
       startTraining('ranger',true); G.training.collapsed = true;
       supportBarrier(G.players[0], 35);

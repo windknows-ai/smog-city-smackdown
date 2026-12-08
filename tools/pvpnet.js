@@ -13,7 +13,7 @@ const URL = process.argv[2];
   await guest.evaluate(c => netJoin(c), code);
   for (let i = 0; i < 60; i++) { if (await guest.evaluate(() => !!NET.hostPeer)) break; await new Promise(r => setTimeout(r, 200)); }
   // host presses M in the lobby: co-op -> PvP
-  await guest.evaluate(() => { MYLINE = ['musk']; sendLine(); }); await new Promise(r => setTimeout(r, 600)); await host.evaluate(() => { MYLINE = ['brucelee']; sendLine(); RULES.mode = 1; RULES.fmt = 1; syncPVP(); });
+  await guest.evaluate(() => { MYLINE = ['musk']; sendLine(); }); await new Promise(r => setTimeout(r, 600)); await host.evaluate(() => { MYLINE = ['trump']; sendLine(); RULES.mode = 1; RULES.fmt = 1; syncPVP(); });
   await new Promise(r => setTimeout(r, 600));
   const lobby = await guest.evaluate(() => ({ st: G.state, pm: NET.pm, n: G.players.length }));
   await guest.screenshot({ path: 'shots/' + (process.env.ZH ? 'zh_' : '') + 'net_lobby.png' });
@@ -22,17 +22,19 @@ const URL = process.argv[2];
   const savedHealth = await host.evaluate(() => {
     G.pvp.chaos = false;
     G.truck = null;
-    const hp = G.players.map(p => p.hp);
+    const hp = G.players.map(p => p.hp), barrier = G.players[0].barrier;
     G.players[0].hp = 53.44;
+    G.players[0].barrier = 0.04;
     G.players[1].hp = 0.04;
-    return hp;
+    return {hp,barrier};
   });
-  await guest.waitForFunction(() => G.players[0]?.hp===53.4 && G.players[1]?.hp===0.1, {timeout:8000});
-  await host.evaluate(hp => {
-    if(G.players[0].hp!==53.44 || G.players[1].hp!==0.04) throw new Error('The host lost simulation precision');
+  await guest.waitForFunction(() => G.players[0]?.hp===53.4 && G.players[1]?.hp===0.1 && G.players[0]?.barrier===0.1, {timeout:8000});
+  await host.evaluate(({hp,barrier}) => {
+    if(G.players[0].hp!==53.44 || G.players[1].hp!==0.04 || G.players[0].barrier!==0.04) throw new Error('The host lost simulation precision');
     G.players.forEach((p,i) => { p.hp = hp[i]; });
+    G.players[0].barrier = barrier;
   }, savedHealth);
-  console.log('PASS guest health snapshots keep one decimal without rounding living players to zero');
+  console.log('PASS guest health and shield snapshots preserve small positive amounts');
   const affected = await host.evaluate(() => {
     const p = G.players.find(p => p.peer);
     if(!pinE(p, null, 110)) throw new Error('Could not root the guest fighter');
@@ -46,15 +48,26 @@ const URL = process.argv[2];
   await guest.waitForFunction(rootIsVisible, {timeout:8000}, affected, false);
   await host.evaluate(() => {
     const [by, target] = G.players;
+    hitPvP(target, {by,id:'L1',dmg:8}, 1);
+  });
+  await guest.waitForFunction(idx => {
+    const p = G.players.find(fighter => fighter.idx===idx);
+    return p && (p.netStatus & STATUS_FX.damageDown) && !(p.netStatus & STATUS_FX.weak) && fxOk('status-debuffs');
+  }, {timeout:8000}, affected);
+  console.log('PASS the guest receives the damage-down status after a real hit');
+  await host.evaluate(() => {
+    const [by, target] = G.players;
     hkFx({kind:'chains',by,x:by.x,y:by.y,life:150,tgs:[target]});
     hkFx({kind:'rays',by,life:150,pts:[[by.x,by.y],[target.x,target.y]]});
+    hkFx({kind:'ptable-cell',by,x:target.x,y:target.y,r:62,a:2,life:100});
   });
   await guest.waitForFunction(() => {
     const chain = G.hk.find(o => o.kind==='chains'), ray = G.hk.find(o => o.kind==='rays');
     return chain?.tgs?.[0]===G.players[1] && ray?.pts?.length===2 &&
-      fxOk('skill-movers') && fxOk('skill-energy');
+      G.hk.some(o => o.kind==='ptable-cell' && o.a===2) &&
+      fxOk('skill-movers') && fxOk('skill-energy') && fxOk('mendeleev-ultimate');
   }, {timeout:8000});
-  console.log('PASS the guest receives painted effect targets and beam endpoints');
+  console.log('PASS the guest receives painted effect targets, beam endpoints and periodic table tiles');
   // the guest fights: mash light + walk at the host; host walks at guest and attacks
   const BOT = () => setInterval(() => {
     const d = NET.role === 'guest' ? DEV.solo : DEV.solo; const r = Math.random();

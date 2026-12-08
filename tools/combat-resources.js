@@ -57,16 +57,19 @@ const puppeteer = require('puppeteer-core');
       const trainingDash = dashSequence(training('ranger', false));
       const pvpDash = dashSequence(battle('ranger'));
 
-      const jumper = training('ranger', true);
-      press('Space'); advance(8); press('Space');
-      const firstExtra = jumper.jumps === 2;
-      idle(jumper); press('Space');
-      const groundAllowed = jumper.state === 'jump' && jumper.jumps === 1;
-      advance(6); press('Space');
-      const cooldown = jumper.jumps === 1;
-      advance(95); idle(jumper);
-      press('Space'); advance(6); press('Space');
-      const jump = [firstExtra, groundAllowed, cooldown, jumper.jumps === 2];
+      function extraJumpSequence(jumper){
+        press('Space'); advance(8); press('Space');
+        const firstExtra = jumper.jumps === 2;
+        idle(jumper); press('Space');
+        const groundAllowed = jumper.state === 'jump' && jumper.jumps === 1;
+        advance(6); press('Space');
+        const cooldown = jumper.jumps === 1;
+        advance(95); idle(jumper);
+        press('Space'); advance(6); press('Space');
+        return [firstExtra, groundAllowed, cooldown, jumper.jumps === 2];
+      }
+      const trainingJump = extraJumpSequence(training('ranger',true));
+      const pvpJump = extraJumpSequence(battle('ranger'));
 
       const tripleJumper = training('musk', true);
       press('Space'); advance(6); press('Space'); advance(6); press('Space');
@@ -151,12 +154,30 @@ const puppeteer = require('puppeteer-core');
       const hazard = before - fighter.hp - fighter.barrier;
       pvpRound();
       const results = {first,hazard,fighter:pst(fighter),opponent:pst(opponent)};
-      return {trainingDash, pvpDash, jump, triple, ultTraining, ultBattle, ultDirect, ultBlocked, pveQte, roster, recovery, shopHealing, results};
+      function periodic(versus, scenario){
+        const caster = training('mendeleev',versus), target = G.training.target;
+        if(scenario==='far'){ caster.x = 40; target.x = 895; }
+        press('KeyI');
+        const warned = new Set();
+        for(let i=0;i<300;i++){
+          const tile = G.hk.find(o => o.kind==='ptable-cell' && o.t<18);
+          if(tile){
+            warned.add(tile.a);
+            if(scenario==='dodge' && tile.t>=5) target.x = tile.x>625 ? 585 : 705;
+          }
+          step();
+        }
+        return [warned.size, Math.round(G.training.damage*100)/100];
+      }
+      const mendeleev = [periodic(false,'still'),periodic(true,'still'),periodic(true,'dodge'),periodic(true,'far')];
+      return {trainingDash, pvpDash, trainingJump, pvpJump, triple, ultTraining, ultBattle, ultDirect, ultBlocked, pveQte, roster, recovery, shopHealing, results,mendeleev};
     });
 
     assert.deepEqual(result.trainingDash, [true, true, true, true], 'training allows two consecutive dashes then restores them');
     assert.deepEqual(result.pvpDash, [true, true, true, true], 'actual PvP uses the same dash limit');
-    assert.deepEqual(result.jump, [true, true, true, true], 'extra jumps cool down without blocking a first jump');
+    for(const jump of [result.trainingJump,result.pvpJump]){
+      assert.deepEqual(jump, [true, true, true, true], 'extra jumps cool down without blocking a first jump');
+    }
     assert.equal(result.triple, true, 'a natural triple jump still works during the same airborne chain');
     for(const cast of [result.ultTraining, result.ultBattle, result.ultDirect]){
       assert.deepEqual(cast, ['ult', 1, 340, 100], 'PvP spends the hero-specific cost plus 20');
@@ -183,12 +204,16 @@ const puppeteer = require('puppeteer-core');
     assert.ok(Math.abs(opponent.taken - fighter.dmg)<0.001);
     assert.ok(Math.abs(fighter.taken - hazard)<0.001);
     assert.deepEqual([fighter.casts,fighter.combo,fighter.ko], [[1,1,1,1,1],2,1]);
+    assert.ok(result.mendeleev[0][1]>40);
+    assert.deepEqual(result.mendeleev.map(([pulses])=>pulses), [5,5,5,0]);
+    assert.deepEqual(result.mendeleev.slice(1).map(([,damage])=>damage), [35,0,0]);
     assert.deepEqual(errors, []);
     console.log('PASS training and PvP movement recovery, hero jump chains, and tier-I PvP ultimates');
     console.log('PASS all 37 PvP costs match the preview and HUD, reject one point below cost, and cast at the threshold');
     console.log('PASS boosted ally healing and perfect dodges in both modes, with max HP and downed states respected');
     console.log('PASS Solo health pack and rest match the new shop descriptions');
     console.log('PASS PvP statistics count successful casts, damage to HP and shields, hazard damage, and longest combo across rounds');
+    console.log('PASS Mendeleev marks five dodgeable blasts in range, and PvP stays capped at 35');
   } finally {
     await browser.close();
   }
