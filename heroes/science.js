@@ -7,7 +7,7 @@
     ['oppenheimer','J. ROBERT OPPENHEIMER','奥本海默',1,'mage',87,1.12,1.08,'#ffaf72','Stellar Theorist','energy','star','#6a5067'],
   ].map(([id,name,zh,roleIndex,arch,hp,dmg,armor,col,title,el,motif,body])=>({id,name,zh,roleIndex,arch,hp,dmg,armor,col,title,
     field:'Smog City',bio:'A fictional arena interpretation built around '+title.toLowerCase()+'.',el,motif,utility:id==='oppenheimer'?'vac':undefined,
-    look:{body,trim:'#4e4248',hair:'#514538',hairStyle:'side',chest:'coat',weapon:motif,shaft:'#bba699',skin:'#efc19d',boot:'#392c38',eye:'#42505b'}}));
+    look:{body,sleeve:body,legs:'#34303d',trim:'#4e4248',hair:'#514538',hairStyle:'side',chest:'coat',weapon:motif,shaft:'#bba699',skin:'#efc19d',boot:'#392c38',eye:'#42505b'}}));
   const zhPairs=roster.map(r=>[r.name,r.zh]);
   const install=()=>{
     const palette=roster.map(r=>r.col), ahead=(p,d)=>clamp(p.x+p.face*d,35,W-35);
@@ -30,6 +30,12 @@
       const {x,y,r}=o,c=palette[o.a|0]||palette[0];
       ctx.save();ctx.globalAlpha*=artFade(o)*.9;ctx.strokeStyle=c;ctx.lineWidth=3;
       ctx.beginPath();ctx.arc(x,y-(o.z||0)-56,Math.max(16,r),-.85,1.45);ctx.stroke();ctx.restore();
+    },true);
+    hkKind('new-motes',o=>{
+      if(!o.a)return;
+      ctx.save();ctx.fillStyle=palette[3];ctx.strokeStyle='#47334a';ctx.lineWidth=1;
+      for(let i=0;i<o.a;i++){ctx.beginPath();ctx.arc(o.x-9+i*9,o.y-(o.z||0)-112,3.3,0,Math.PI*2);ctx.fill();ctx.stroke();}
+      ctx.restore();
     },true);
     function shield(p,n,i,t=180){
       if(!p||!live(p))return;
@@ -177,6 +183,7 @@
     add('oppenheimer',['BIRTH OF A STAR','恒星诞生'],['Three clearly marked rings expand from a miniature star. Leave the colored area before each pulse.','小恒星扩张三道明示星环。每次脉冲前可走出标记区域。'],
       [['Constellation','星图'],['Damaging clean Q and E hits grant up to three star motes. F consumes them for more damage.','Q/E 命中并造成伤害时积攒星尘，最多三层；F 消耗层数强化伤害。'],{
         reset(p){p.scienceMotes=0;},
+        tick(p){if(p.scienceMotes>0)hkBadge(p,'new-motes',(o,q)=>{o.a=q.scienceMotes||0;});},
         hit(p,e,a,d,b){if(d>0&&!b&&SRC?.p===p&&['gale','root'].includes(SRC.slot)&&!a.sig)p.scienceMotes=Math.min(3,(p.scienceMotes||0)+1);}
       }],[
       ['opquark',['Starlight Thread','星光丝'],300,['A fast ribbon of starlight can collect star motes.','向前释放快速星光，命中积攒星尘。'],'DAMAGE',
