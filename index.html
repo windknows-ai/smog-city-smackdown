@@ -6502,7 +6502,11 @@ HK.grhold = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 240 : 180;
   hkFx({kind:'hold', by:p, x:p.x, y:p.y, life:T, a:lv, block:[110, 60], tick:o => { o.x = o.by.x; o.y = o.by.y; },
     onBlock:(o, pr) => hkFx({kind:'reflect', by:o.by, x:pr.x, y:pr.y, z:pr.z||40, a:-Math.sign(pr.vx||1)*12, b:(pr.dmg||8)*(o.a >= 3 ? 2 : 1.2), life:80, tick:q => { q.x += q.a; for(const e of foes(q.by)) if(live(e) && Math.abs(e.x - q.x) < fw(e)*0.5 + 12 && Math.abs(e.y - q.y) < 36){ hkHit(q.by, e, {dmg:q.b, kb:6, stun:20, el:'nature'}, Math.sign(q.a)); q.dead = true; break; } }})});
   sfx('clang'); hkPop(p, 'HOLD THE LINE!', '#ffd84a'); }};
-hkKind('hold', o => { const p=o.by; if(p && p.hp>0) drawWidePaint(p.cls==='lincoln'?'lincoln-counter':'greta-barricade',p.x,p.y-p.z-65,p.cls==='lincoln'?133:200,152,artFade(o),0,p.face); });
+hkKind('hold', o => {
+  const p=o.by;if(!p||p.hp<=0)return;
+  if(p.cls==='lincoln'&&typeof LINCOLN_BATTLE!=='undefined')LINCOLN_BATTLE.held(o);
+  else drawWidePaint(p.cls==='lincoln'?'lincoln-counter':'greta-barricade',p.x,p.y-p.z-65,p.cls==='lincoln'?133:200,152,artFade(o),0,p.face);
+});
 hkKind('reflect', o => skillProp(o,'shield-hit',61,48,0));
 HK.grstrike = {at:10, dur:24, fn:(p, lv) => { const d = p.face;
   hkFx({kind:'crowd', by:p, x:d > 0 ? -100 : W + 100, y:p.y, a:d, b:lv, life:Math.round((W + 200)/12), tick:o => { o.x += o.a*12; o.hit = o.hit || new Set();
@@ -7072,6 +7076,7 @@ function hkTag(p, e, k, T){
 const TAG_ART=['reticle','paper-tape','blue-screen','chip-array','glass-panel','cipher-rotor','lion-standard','light-pillar'];
 hkKind('tag', o => {
   const k=o.a|0;
+  if(k===6&&o.by?.cls==='lincoln'&&typeof LINCOLN_BATTLE!=='undefined'){LINCOLN_BATTLE.tag(o);return;}
   skillProp(o,TAG_ART[k]||'reticle',36,34,26,artFade(o,4,10)*.96,k===5?o.t*.06:0);
   txt(TAGS[k]||'',o.x,o.y-(o.z||0)-8,10,900,TAGC[k]||'#fff','center');
 }, true);
@@ -7331,19 +7336,33 @@ HULT.bolt = {tick:(p, T, fire) => {
 HULT.bolt.draw = (p, T, k) => { if(k < 24) return; txt((Math.min(9.58, (k - 24)/50*9.58)).toFixed(2), W/2, 120, 54, 900, '#3ad1ff', 'center'); txt('WORLD RECORD', W/2, 146, 14, 900, '#fff', 'center'); };
 
 /* ===================== LINCOLN · the rail-splitter who held the Union together ===================== */
+const lnMass=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0)+(e.ward||0);
+function lnCue(p,a,x,y,extras={}){
+  if(!HKD['lincoln-detail'])return;
+  return hkFx({kind:'lincoln-detail',by:p,a,x,y,b:p.face,life:19,pvpRound:G.pvp?.round,...extras});
+}
 hkHero('lincoln', {ult:'UNITED WE STAND', ud:'Every foe is bound together under one flag for 5 s: hit one and the others feel it',
   sig:{name:'The Rail-Splitter', desc:'Inspired by his years splitting fence rails. Basic attacks break monster shields twice as efficiently. His melee reach is 15% longer.', breaker:true, reachK:1.15,
     descPvp:'Inspired by his years splitting fence rails. His melee reach is 15% longer.',
     dmg:(p, e, a) => p.speechT > G.frame ? (p.speechLv >= 2 ? 1.3 : 1.2) : 1,
-    hit:(p, e, a, d) => { if(p.unionT > G.frame && e.unionT > G.frame && !a.union){ for(const o of foes(p)) if(o !== e && live(o) && o.unionT > G.frame) hkHit(p, o, {dmg:Math.max(1, (d||a.dmg)*0.5), kb:0, stun:6, el:'steel', union:true, sig:true, noMeter:true, hs:0, shake:0}); } },
+    hit:(p, e, a, d) => { if(p.unionT > G.frame && e.unionT > G.frame && !a.union){
+      for(const o of foes(p)) if(o !== e && live(o) && o.unionT > G.frame){
+        const mass=lnMass(o);
+        hkHit(p, o, {dmg:Math.max(1, (d||a.dmg)*0.5), kb:0, stun:6, el:'steel', union:true, sig:true, noMeter:true, hs:0, shake:0});
+        if(lnMass(o)<mass){lnCue(p,7,e.x,e.y,{z:e.z+22,px:o.x,py:o.y-o.z-22});sfx('lincoln-stitch');}
+      }
+    } },
     preHurt:(p,d,dir,el,by)=>{
       if(!(p.honestT>G.frame && d>0))return null;
       const e=actualCounterSource(p,by);
       if(e){
-        hkHit(p,e,{dmg:d*(p.honestLv>=3?1.5:1),reflected:true,kb:6,stun:14,el:el||'none',sig:true,noMeter:true},Math.sign(e.x-p.x)||-dir||1);
-        zap(p.x,p.y-p.z-50,e.x,e.y-e.z-40,'#c8d0dc');
-      } else shieldHitFx(p,dir);
-      sfx('clang');return 'reflected';
+        const direction=Math.sign(e.x-p.x)||-dir||1, mass=lnMass(e);
+        hkHit(p,e,{dmg:d*(p.honestLv>=3?1.5:1),reflected:true,kb:6,stun:14,el:el||'none',sig:true,noMeter:true},direction);
+        const landed=lnMass(e)<mass;
+        lnCue(p,5,p.x,p.y,{b:direction,z:p.z+70,px:e.x,py:e.y-e.z-48,r:landed?1:0});
+        if(landed)sfx('lincoln-return');
+      } else { shieldHitFx(p,dir);lnCue(p,4,p.x,p.y,{b:-dir||p.face,z:p.z+70}); }
+      sfx('clang');sfx('lincoln-haft');return 'reflected';
     }},
   sk:[
     ['lnstride','Long Stride',300,0,'One enormous step over everything in the way','MOVE',
@@ -7355,26 +7374,49 @@ hkHero('lincoln', {ult:'UNITED WE STAND', ud:'Every foe is bound together under 
     ['lnaxe','Split the Rail',420,50,'A huge overhead chop that splits the ground in a line','DAMAGE',
       ['26 to the foe in front, a crack deals 12 down the lane','32 and 16','the crack knocks down and staggers']]],
   tips:['Shield-carrying foes are your job: your axe breaks guards fast.','Make the speech, then fight inside it.','Honest Abe right as a big hit lands sends it back.']});
-HK.lnstride = {at:4, dur:30, move:true, fn:(p, lv) => { const tx = clamp(p.x + p.face*(lv >= 2 ? 340 : 260), 40, W-40); p.lnFrom = p.x; p.lnTo = tx; p.inv = Math.max(p.inv, 24); sfx('swing'); hkPop(p, 'LONG STRIDE!', '#c8d0dc'); },
+HK.lnstride = {at:4, dur:30, move:true, fn:(p, lv) => { const tx = clamp(p.x + p.face*(lv >= 2 ? 340 : 260), 40, W-40); p.lnFrom = p.x; p.lnTo = tx; p.inv = Math.max(p.inv, 24);
+  lnCue(p,1,p.x,p.y,{px:tx,py:p.y,life:18,tick:o=>{if(p.cast!=='lnstride')o.dead=true;}});
+  sfx('swing'); hkPop(p, 'LONG STRIDE!', '#c8d0dc'); },
   tick:(p, t, lv) => { if(t < 4 || p.lnTo === undefined) return; const k = Math.min(1, (t - 4)/18); p.x = lerp(p.lnFrom, p.lnTo, k); p.z = Math.sin(Math.PI*k)*90;
-    if(k >= 1){ p.z = 0; p.lnTo = undefined; dust(p.x, p.y, 10); G.shake = 6; for(const e of foes(p)) if(live(e) && Math.hypot(e.x - p.x, (e.y - p.y)*1.8) < 90) hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:8, knockdown:lv >= 3, stun:24, el:'steel'}); sfx('heavy'); } }};
+    if(k >= 1){ p.z = 0; p.lnTo = undefined; dust(p.x, p.y, 10); G.shake = 6;
+      for(const e of foes(p)) if(live(e) && Math.hypot(e.x - p.x, (e.y - p.y)*1.8) < 90) hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:8, knockdown:lv >= 3, stun:24, el:'steel'});
+      lnCue(p,2,p.x,p.y,{life:21});sfx('heavy');sfx('lincoln-step');
+    } }};
 HK.lnspeech = {at:8, dur:24, fn:(p, lv) => { p.speechT = G.frame + (lv >= 2 ? 300 : 240); p.speechLv = lv;
-  hkFx({kind:'speech', by:p, life:lv >= 2 ? 300 : 240, a:lv, tick:o => { const q = o.by; o.x = q.x; o.y = q.y; for(const e of foes(q)) if(live(e) && Math.hypot(e.x - q.x, (e.y - q.y)*1.8) < 200){ pinE(e, o); if(o.a >= 3 && o.t % 30 === 0) hkHit(q, e, {dmg:2, kb:0, stun:6, el:'steel', hs:0, shake:0}); } }});
-  sfx('taunt'); hkPop(p, 'FOUR SCORE AND SEVEN YEARS AGO…', '#c8d0dc'); }};
-hkKind('speech', o => skillProp(o,'paper-hat',76,65,107));
-HK.lnhonest = {at:2, dur:14, fn:(p, lv) => { p.honestT = G.frame + (lv >= 2 ? 150 : 120); p.honestLv = lv; p.counterSrc = SRC; ring(p.x, p.y-p.z-60, 24, 4, 18, '#c8d0dc', false); sfx('clang'); hkPop(p, 'HONEST ABE', '#c8d0dc');
+  hkFx({kind:'speech', by:p, life:lv >= 2 ? 300 : 240, a:lv, tick:o => {
+    const q=o.by; o.x=q.x; o.y=q.y;
+    for(const e of foes(q)) if(live(e) && Math.hypot(e.x-q.x,(e.y-q.y)*1.8)<200){
+      if(pinE(e,o))lnCue(q,3,e.x,e.y,{tg:e,life:e.pinUntil-G.frame});
+      if(o.a>=3 && o.t%30===0){
+        const mass=lnMass(e);
+        hkHit(q,e,{dmg:2,kb:0,stun:6,el:'steel',hs:0,shake:0});
+        if(lnMass(e)<mass)lnCue(q,8,e.x,e.y,{life:12});
+      }
+    }
+  }});
+  sfx('taunt');sfx('lincoln-paper');hkPop(p, 'FOUR SCORE AND SEVEN YEARS AGO…', '#c8d0dc'); }};
+hkKind('speech',o=>typeof LINCOLN_BATTLE==='undefined'?skillProp(o,'paper-hat',76,65,107):LINCOLN_BATTLE.speech(o));
+HK.lnhonest = {at:2, dur:14, fn:(p, lv) => { p.honestT = G.frame + (lv >= 2 ? 150 : 120); p.honestLv = lv; p.counterSrc = SRC; sfx('clang');sfx('lincoln-haft'); hkPop(p, 'HONEST ABE', '#c8d0dc');
   hkFx({kind:'hold', by:p, x:p.x, y:p.y, life:lv >= 2 ? 150 : 120, tick:o => { o.x = o.by.x; o.y = o.by.y; }}); }};
 HK.lnaxe = {at:14, dur:30, ground:true, fn:(p, lv) => {
-  const e = hkNear(p, p.x + p.face*60, p.y, 110); if(e) hkHit(p, e, {dmg:lv >= 2 ? 32 : 26, kb:10, knockdown:true, breaker:true, el:'steel', hs:8, shake:8}, p.face);
+  const e = hkNear(p, p.x + p.face*60, p.y, 110);
+  if(e){
+    const mass=lnMass(e);
+    hkHit(p, e, {dmg:lv >= 2 ? 32 : 26, kb:10, knockdown:true, breaker:true, el:'steel', hs:8, shake:8}, p.face);
+    if(lnMass(e)<mass)lnCue(p,6,e.x,e.y,{z:e.z+27,life:18});
+  }
   hkLine(p, p.x, p.y, p.face, 420, 34, {dmg:lv >= 2 ? 16 : 12, kb:4, stun:24, knockdown:lv >= 3, stagger:lv >= 3 ? 60 : 0, el:'steel'}, new Set(e ? [e] : []));
-  hkFx({kind:'crack', by:p, x:p.x + p.face*20, y:p.y, a:p.face, life:50}); G.shake = 10; sfx('boom'); hkPop(p, 'SPLIT THE RAIL!', '#c8d0dc'); }};
-hkKind('crack', o => { const s=Math.min(1,o.t/6); skillArt('debris-trail',o.x+(o.a||1)*210*s,o.y-2,420*s,59,artFade(o,4,20),0,o.a||1); });
+  hkFx({kind:'crack', by:p, x:p.x + p.face*20, y:p.y, a:p.face, life:50}); G.shake = 10; sfx('boom');sfx('lincoln-split');hkPop(p, 'SPLIT THE RAIL!', '#c8d0dc'); }};
+hkKind('crack',o=>typeof LINCOLN_BATTLE==='undefined'?skillArt('debris-trail',o.x+(o.a||1)*210,o.y-2,420,59,artFade(o),0,o.a||1):LINCOLN_BATTLE.crack(o));
 HULT.lincoln = {tick:(p, T, fire) => { if(!fire) return; p.unionT = G.frame + 300;
   for(const e of autoFoes(p)){ e.unionT = G.frame + 300; hkTag(p, e, 6, 300); }
   ultHitAll(p, {dmg:15 + 8*(T-1), kb:4, stun:30, el:'steel'});
   hkFx({kind:'union', by:p, life:300, tick:o => { o.pts = foes(o.by).filter(e => live(e) && e.unionT > G.frame).map(e => [e.x, e.y]); }});
   popText(W/2, 220, 'A HOUSE DIVIDED CANNOT STAND', '#c8d0dc', 24, 70); }};
-hkKind('union', o => { for(const [x,y] of o.pts||[]) skillArt('lion-standard',x,y-73,68,69,artFade(o)); }, true);
+hkKind('union',o=>{
+  if(typeof LINCOLN_BATTLE!=='undefined')LINCOLN_BATTLE.standing(o);
+  else for(const [x,y] of o.pts||[])skillArt('lion-standard',x,y-73,68,69,artFade(o));
+},true);
 
 /* ===================== EARHART · stunt pilot ===================== */
 hkHero('earhart', {ult:'AROUND THE WORLD', ud:'She circles the globe: a sweep of propeller wind hits every foe, and for 8 s every K.O. takes 1 s off all her cooldowns',
@@ -10005,7 +10047,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const bodyK = f => { const M = KM[f], im2 = KF[f], h2 = SPR_H*M[1], w2 = im2.width*h2/im2.height; drawWuPose(wuWard,im2, -M[0]*w2, -h2 + M[2]*SPR_H, w2, h2); };
   const bodyBase = () => {
     if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
-    if(!ghost&&!wuWard&&(st==='cast'||st==='ult')&&HERO_ACT_POSE[p.cls]?.(p))return;
+    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||p.cls==='lincoln')&&HERO_ACT_POSE[p.cls]?.(p))return;
     if(fr){ bodyK(fr); return; }
     if(wf >= 0){ const j = wf|0, t = wf - j; bodyW(j, 1); if(t > 0.55) bodyW((j + 1) % 4, (t - 0.55)/0.45); return; }
     bodyS();
@@ -10063,6 +10105,7 @@ function drawChargeArt(p){
 function drawPlayerFx(p, ghost){
   if(ghost || p.hp <= 0) return;
   if(p.cls==='washington')gwCastTell(p);
+  if(p.cls==='lincoln'&&typeof LINCOLN_BATTLE!=='undefined')LINCOLN_BATTLE.hint(p);
   const S = sigOf(p), y0 = p.y - p.z;
   if(p.state==='cast' && p.cast==='parry') skillArt('shield-hit',p.x+p.face*29,y0-56,62,108,parryOn(p) ? .92 : .29,0,p.face);
   if(p.awT > 0 && G.frame%3===0) G.parts.push({type:'spark', x:p.x+rand(-20,20), y:y0-rand(10,90), vx:0, vy:-2.4, life:16, max:16, color:classOf(p).col, w:2.5});
@@ -12335,6 +12378,7 @@ for(const [id] of CLASSES.confucius.sk) if(!CST.includes(id)) CST.push(id);
 for(const id of ['nwglide','nwprism','nwthird','nwgrav'])if(!CST.includes(id))CST.push(id);
 for(const [id] of CLASSES.washington.sk) if(!CST.includes(id)) CST.push(id);
 for(const id of ['mdgas','mdvial','mdcat','mdreact'])if(!CST.includes(id))CST.push(id);
+for(const id of ['lnstride','lnspeech','lnhonest','lnaxe']) if(!CST.includes(id)) CST.push(id);
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
@@ -12930,5 +12974,7 @@ window.__NET = NET;
 <script src="heroes/confucius-cinematic.js"></script>
 <script src="heroes/washington-cinematic.js"></script>
 <script src="heroes/mbappe-cinematic.js"></script>
+<script src="heroes/lincoln-combat.js"></script>
+<script src="heroes/lincoln-cinematic.js"></script>
 </body>
 </html>
