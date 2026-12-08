@@ -12328,6 +12328,7 @@ CST.push('crstep','crknuckle','crsiu','crbicycle');
 for(const [id] of CLASSES.confucius.sk) if(!CST.includes(id)) CST.push(id);
 // Append the original Newton cast ids so a guest can see the same author pose as the host.
 for(const id of ['nwglide','nwprism','nwthird','nwgrav'])if(!CST.includes(id))CST.push(id);
+for(const [id] of CLASSES.washington.sk) if(!CST.includes(id)) CST.push(id);
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
@@ -12906,14 +12907,16 @@ if(typeof CINE_PROFILE!=='undefined' && typeof CINE_ART!=='undefined'){
     }
   };
 }
-if(new URLSearchParams(location.search).get('preview')==='wukong'){
-  const previewVersus=new URLSearchParams(location.search).get('mode')==='pvp';
-  startTraining('wukong',previewVersus);
+const previewQuery=new URLSearchParams(location.search), previewHero=previewQuery.get('preview');
+if(previewHero)document.addEventListener('DOMContentLoaded',()=>{
+  if(!Object.hasOwn(CINE_PROFILE,previewHero)||!CINE_ART[previewHero]||!CLASSES[previewHero])return;
+  const previewVersus=previewQuery.get('mode')==='pvp';
+  startTraining(previewHero,previewVersus);
   if(previewVersus){ G.training.unlimitedEnergy=true; G.players[0].meter=MAXM; }
   G.training.collapsed=true;
   const p=G.players[0],dummy=G.training.target;
   p.x=300;dummy.x=477;dummy.y=p.y;
-}
+},{once:true});
 window.__G = () => G;
 window.__NET = NET;
 </script>
