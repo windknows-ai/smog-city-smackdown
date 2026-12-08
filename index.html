@@ -1156,6 +1156,7 @@ const PCOL = [ // tunic, belt, scarf A, scarf B, label
 const MAXP = 4;
 /* ---- PvP: in a battle every other fighter is a "monster" for your attacks ---- */
 const PT = {w:40, h:88, weight:1.15};            // a fighter's body, as attacks see it
+const PVP_SKILL_NERF = {tesla:0.7};              // per-hero PvP skill damage
 const PVP_DMG = 0.6;                             // attacks hurt fighters less than monsters
 const PVP_ARCH = {ranger:130, warrior:125, healer:130, mage:120, control:135, ninja:115, engineer:125};
 const PVP_HP = {}; for(const c of ROSTER) PVP_HP[c.id] = Math.round(PVP_ARCH[c.arch] + (c.hp - ({ranger:100, warrior:150, healer:100, mage:85, control:100, ninja:90, engineer:105}[c.arch]))*0.3);
@@ -1185,6 +1186,7 @@ function hitPvP(q, a, dir){
   const blocked = q.guard>0 && dir === -q.face && !a.ult && !a.toss;   // Bin Shield blocks hits from the front
   if(blocked) dmg *= 0.3;
   if(by) dmg *= sigDmg(by, q, a);
+  if(by && PVP_SKILL_NERF[by.cls] && !ATK[a.id] && !a.ult) dmg *= PVP_SKILL_NERF[by.cls];
   dmg = sigHurt(q, dmg);
   if(q.state==='cast' && q.cast==='taunt' && !blocked){   // caught taunting: the taunt ends and the hit lands ×1.5
     dmg *= 1.5; popText(q.x, q.y-q.z-132, 'PUNISHED ×1.5', '#ff5a5a', 20, 44);
@@ -1212,7 +1214,7 @@ function hitPvP(q, a, dir){
   if(by) q.lastHitBy = by;
   if(G.frame - (q.cbT||-999) > 55) q.cbD = 0;
   q.cbD = (q.cbD||0) + dmg; q.cbT = G.frame;
-  if(a.keepHeld) return;
+  if(a.keepHeld || a.chip) return;
   if(q.state==='cast' || q.state==='charge' || q.state==='atk') releaseCast(q);
   q.running = false; q.face = -dir; q.t = 0; q.sy = 0.85;
   if(a.spike && q.z>2){ q.state='down'; q.vz=-14; q.vx=dir*1.5; q.juggle=(q.juggle||0)+1; }
@@ -4250,10 +4252,10 @@ hkKind('coil', o => {
   if(o.a >= 3) hkBolt(x, y-60, x + Math.cos(o.b)*150, y - 30 + Math.sin(o.b)*55, '#9ff0ff', 3, o.y);
 });
 HK.tpcage = {at:2, dur:14, fn:(p, lv) => {
-  const T = lv >= 2 ? 150 : 120; p.inv = Math.max(p.inv, T);
+  const T = lv >= 2 ? 150 : 120; if(!G.pvp) p.inv = Math.max(p.inv, T);
   hkFx({kind:'cage', by:p, x:p.x, y:p.y, life:T, a:lv, tick:o => { const q = o.by; o.x = q.x; o.y = q.y;
-    if(o.t % 15 === 0) for(const e of foes(q)) if(live(e) && Math.abs(e.x - q.x) < 70 + fw(e)*0.4 && Math.abs(e.y - q.y) < 40){ zap(q.x, q.y-q.z-60, e.x, e.y-50); hkHit(q, e, {dmg:4, kb:7, stun:14, el:'energy', hs:0}); } },
-    end:o => { if(o.a >= 3){ const q = o.by; ring(q.x, q.y-q.z-50, 30, 12, 24, '#9ff0ff', true); hkArea(q, q.x, q.y, 160, {dmg:14, kb:10, knockdown:true, el:'energy'}); sfx('boom'); } }});
+    if(o.t % 15 === 0) for(const e of foes(q)) if(live(e) && Math.abs(e.x - q.x) < 70 + fw(e)*0.4 && Math.abs(e.y - q.y) < 40){ zap(q.x, q.y-q.z-60, e.x, e.y-50); hkHit(q, e, e.isP ? {dmg:4, kb:0, stun:0, chip:true, el:'energy', hs:0, shake:0} : {dmg:4, kb:7, stun:14, el:'energy', hs:0}); } },
+    end:o => { if(o.a >= 3){ const q = o.by; ring(q.x, q.y-q.z-50, 30, 12, 24, '#9ff0ff', true); hkArea(q, q.x, q.y, 160, G.pvp ? {dmg:14, kb:0, stun:0, chip:true, el:'energy', hs:0} : {dmg:14, kb:10, knockdown:true, el:'energy'}); sfx('boom'); } }});
   sfx('clang'); hkPop(p, 'FARADAY CAGE!', '#9ff0ff');
 }};
 hkKind('cage', o => {
@@ -5208,13 +5210,13 @@ hkHero('ponyma', {ult:'READ, NO REPLY', ud:'Every foe is left on read for 3 s; t
     dmg:p => { const n = G.players.filter(q => q !== p && q.hp > 0 && Math.abs(q.x - p.x) < 260).length + foes(p).filter(e => live(e) && Math.abs(e.x - p.x) < 260).length; return 1 + 0.06*Math.min(6, n); },
     hit:(p, e, a, d) => { if(!ATK[a.id] && !a.sig && !e.isP) e.friendBy = p; p.dealt = (p.dealt||0) + (d||0); }},
   sk:[
-    ['pmcall','Video Call',300,0,'Drop a call point; press again to jump back to it','MOVE',
+    ['pmcall','Video Call',461.54,0,'Drop a call point; press again to jump back to it','MOVE',
       ['drop a call point · press again within 3 s: teleport back','teleporting heals 6','both ends of the call burst for 10 damage']],
-    ['pmpacket','Red Packet Rain',360,0,'Red packets rain on foes (friends first); each hit pays you energy','DAMAGE',
+    ['pmpacket','Red Packet Rain',432,0,'Red packets rain on foes (friends first); each hit pays you energy','DAMAGE',
       ['6 packets, 7 damage and 2 energy each','8 packets','10 packets']],
-    ['pmfire','Firewall',540,0,'A wall of code in front: stops shots and burns foes that touch it','SHIELD',
+    ['pmfire','Firewall',646,0,'A wall of code in front: stops shots and burns foes that touch it','SHIELD',
       ['a 4 s wall that blocks shots, 3 damage on touch','5 s','the wall slowly advances']],
-    ['pmall','@Everyone',480,50,'A message bubble pops over every foe, then they all burst; more foes, bigger bursts','DAMAGE',
+    ['pmall','@Everyone',576,50,'A message bubble pops over every foe, then they all burst; more foes, bigger bursts','DAMAGE',
       ['8 damage +2 for every foe on screen (up to 30)','+3 for every foe','the bursts stun']]],
   tips:['Stay in the middle of the fight: more people, more damage.','Video Call: drop it before you dive in, call out when hurt.','@Everyone is best against a full screen.']});
 HK.pmcall = {at:4, dur:12, rk:1, fn:(p, lv) => { G.hk = (G.hk||[]).filter(o => !(o.kind === 'callpt' && o.by === p)); hkFx({kind:'callpt', by:p, x:p.x, y:p.y, life:180}); sfx('perk'); hkPop(p, 'CALL POINT SET', '#5ad46a'); },
