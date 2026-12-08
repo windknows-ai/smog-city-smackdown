@@ -412,7 +412,7 @@ const ARCH_STARS = {ranger:1, warrior:1, healer:2, mage:2, control:3, ninja:3, e
 /* ---- every fighter's signature: a passive drawn from their life story, plus a mechanic of their own ---- */
 const SIG = {
   ranger:{name:'Park Patrol', desc:'Smog City\'s last park ranger knows every trail: Gale holds 2 charges, and every 8th hit plants a sapling that heals allies standing near it.', chg:{gale:2}, every:8,
-    proc:(p, e) => { G.zones.push({x:e.x, y:e.y, r:62, t:0, life:240, by:p}); popText(e.x, e.y-e.z-90, 'SAPLING', '#8dffb0', 15, 34); }},
+    proc:(p, e) => { srcPush(G.zones, {x:e.x, y:e.y, r:62, t:0, life:240, by:p}); popText(e.x, e.y-e.z-90, 'SAPLING', '#8dffb0', 15, 34); }},
   musk:{name:'Reusable Rockets', desc:'SpaceX boosters land and fly again: Rocket Launch holds 3 charges, and every ultimate refunds 30% of the energy it cost.', chg:{vac:3}, refund:0.3},
   mrbeast:{name:'Biggest Giveaway', desc:'Gives it all away on camera: a quarter of the energy he earns is handed to every ally too, and every 10 K.O.s drops a free health pack.', share:0.25,
     kill:(p, e) => { if(++p.sigK % 10 === 0){ G.pickups.push({x:e.x, y:clamp(e.y,GT+15,GB), z:30, vz:4, t:0}); popText(e.x, e.y-110, 'GIVEAWAY!', '#7fd0ff', 20, 50); } }},
@@ -494,7 +494,7 @@ function sigTick(p){
   if(S === SIG.curie && G.frame % 30 === 0) for(const e of foes(p)){
     if(!(e.radT > 0) || e.dead || e.radBy !== p) continue;
     e.radT -= 30; const d = e.rad;
-    if(e.isP){ e.hp = Math.max(1, e.hp - d*0.6); }
+    if(e.isP){ let dd = d*0.6; const rs = e.radSrc; if(rs && rs.p === p){ const u = rs.used.get(e) || 0; dd = Math.max(0, Math.min(dd, rs.cap - u)); rs.used.set(e, u + dd); } e.hp = Math.max(1, e.hp - dd); }
     else { e.hp -= d; e.flash = 3; if(e.hp <= 0) kill(e, 1, {dmg:1, by:p}); }
     popText(e.x + rand(-8, 8), e.y-e.z-(e.T ? e.T.h : 80)-6, d + '', '#9dff6a', 13, 26, -1.2);
     if(e.radT <= 0) e.rad = 0;
@@ -507,7 +507,7 @@ function ultTierFx(p, T){
   const S = sigOf(p);
   if(S.refund){ const v = ultCost(T, p)*S.refund; p.meter = Math.min(MAXM, p.meter + v); popText(p.x, p.y-p.z-140, `BOOSTER LANDED +${Math.round(v)}`, '#c8d8ff', 15, 60); }
   if(T >= 2){ for(const k in p.cds) p.cds[k] = 0; p.chg = {}; }
-  if(T >= 3) G.zones.push({x:p.x, y:p.y, r:160, t:0, life:420, kind:9, by:p});
+  if(T >= 3) srcPush(G.zones, {x:p.x, y:p.y, r:160, t:0, life:420, kind:9, by:p});
   if(T >= 4) p.odT = 480;
   if(T >= 5){ p.awT = 720; G.shake = Math.max(G.shake, 12); }
   if(T >= 2) popText(W/2, 420, `×${T} · ${TIER_FX.slice(2, T+1).join(' + ')}`, '#ffd84a', 22, 90);
@@ -540,7 +540,7 @@ const styleOf = p => (p && STYLE[p.cls]) || null;
 const isShooter = p => { const st = styleOf(p); return !!st && st !== 'fist' && st !== 'kick'; };
 function fireShot(p, sub, a, heavy){
   const col = classOf(p).col || '#fff';
-  G.proj.push({kind:'shot', sub, owner:'player', by:p, x:p.x + p.face*26, y:p.y, z:p.z + 46, vx:p.face*(heavy ? 13 : 11.5), r:heavy ? 17 : 12,
+  srcPush(G.proj, {kind:'shot', sub, owner:'player', by:p, x:p.x + p.face*26, y:p.y, z:p.z + 46, vx:p.face*(heavy ? 13 : 11.5), r:heavy ? 17 : 12,
     life:heavy ? 34 : 26, pierce:!!heavy, hitE:new Map(), col, rot:0,
     atk:Object.assign({}, a, {dmg:a.dmg*(sub === 'wave' ? 0.7 : 0.88), air:false, multi:false, id:a.id + '*'})});
   muzzle(p.x + p.face*30, p.y - p.z - 46, col); fxRec(['f', R1(p.x + p.face*30), R1(p.y - p.z - 46), col]);
@@ -1187,6 +1187,8 @@ function hitPvP(q, a, dir){
   const by = a.by !== undefined ? a.by : ME;
   if(by===q || (by && sameSide(by, q)) || q.hp<=0) return;
   if(!a.keepHeld && !a.toss && !pvpHittable(q)) return;
+  const src = SRC && SRC.p === by ? SRC : null;
+  if(src && (src.used.get(q) || 0) >= src.cap - 0.05) return;     // this cast has dealt all it may to this opponent
   if(parryOn(q) && !a.ult && !a.toss && !a.keepHeld){ parryHit(q); return; }
   const air = q.z > 2 || q.state==='down';
   const decay = Math.max(0.35, 1 - (q.juggle||0)*0.15);      // long juggles do less and less
@@ -1199,6 +1201,7 @@ function hitPvP(q, a, dir){
   if(q.state==='cast' && q.cast==='taunt' && !blocked){   // caught taunting: the taunt ends and the hit lands ×1.5
     dmg *= 1.5; popText(q.x, q.y-q.z-132, 'PUNISHED ×1.5', '#ff5a5a', 20, 44);
   }
+  if(src){ if(src.slot === 'ult') dmg *= ULT_PVP_K[by.cls] || 1; const u = src.used.get(q) || 0; dmg = Math.min(dmg, src.cap - u); src.used.set(q, u + dmg); }
   if(q.barrier>0){ const ab = Math.min(q.barrier, dmg); q.barrier -= ab; dmg -= ab; }
   q.hp -= dmg; q.hurtF = G.frame;
   if(by) sigHit(by, q, a, dmg);
@@ -1938,8 +1941,8 @@ function perfectDodge(p){
 }
 function fireSmog(e){
   const sl = e.type==='shaman' ? 'sludge' : undefined;
-  G.proj.push({kind:'smog',owner:'enemy',el:elOf(e),x:e.x+e.face*34,y:e.y,z:42,vx:e.face*4.3,dmg:eDmg(e,sl ? 8 : 9),life:260,r:13,sub:sl});
-  if(e.type==='bot' && Math.random() < 0.35) for(const oy of [-26, 26]) G.proj.push({kind:'smog',owner:'enemy',el:elOf(e),x:e.x+e.face*34,y:clamp(e.y+oy, GT+6, GB),z:42,vx:e.face*3.8,dmg:eDmg(e,7),life:260,r:12});
+  srcPush(G.proj, {kind:'smog',owner:'enemy',el:elOf(e),x:e.x+e.face*34,y:e.y,z:42,vx:e.face*4.3,dmg:eDmg(e,sl ? 8 : 9),life:260,r:13,sub:sl});
+  if(e.type==='bot' && Math.random() < 0.35) for(const oy of [-26, 26]) srcPush(G.proj, {kind:'smog',owner:'enemy',el:elOf(e),x:e.x+e.face*34,y:clamp(e.y+oy, GT+6, GB),z:42,vx:e.face*3.8,dmg:eDmg(e,7),life:260,r:12});
   smogPuff(e.x+e.face*30, e.y-42, 4); emitGas(e,1);
 }
 // Boss moveset. Landfill Golem (wave 5): sweep, slam, trash rain, toxic spew (+ quake when enraged).
@@ -1983,7 +1986,7 @@ function bossMove(e, p){
     sfx('heavy'); popText(e.x, e.y-e.T.h-50, 'TOXIC SPEW!', '#b6ff3a', 22, 50); smogPuff(e.x+e.face*60, e.y-100, 10);
     for(const q of alive){
       const d = Math.sign(q.x-e.x)||e.face;
-      for(const off of (e.mega ? [-34,0,34] : [0])) G.proj.push({kind:'smog', owner:'enemy', el:elOf(e), x:e.x+d*60, y:clamp(q.y+off, GT+8, GB), z:60, vx:d*(e.enraged?5.6:4.6), dmg:eDmg(e,10), life:240, r:16});
+      for(const off of (e.mega ? [-34,0,34] : [0])) srcPush(G.proj, {kind:'smog', owner:'enemy', el:elOf(e), x:e.x+d*60, y:clamp(q.y+off, GT+8, GB), z:60, vx:d*(e.enraged?5.6:4.6), dmg:eDmg(e,10), life:240, r:16});
     }
   } else if(e.move==='quake'){
     G.shake = 20; sfx('boom'); dust(e.x, e.y, 24);
@@ -2254,7 +2257,7 @@ function drawHazards(top){
 }
 function bossSlam(e){
   G.shake = 16; sfx('boom'); dust(e.x, e.y, 20); emitGas(e, 2);
-  for(const d of [-1,1]) G.proj.push({kind:'wave',owner:'enemy',el:elOf(e),x:e.x+d*40,y:e.y,z:0,vx:d*6.2,dmg:eDmg(e,12),life:110,r:20});
+  for(const d of [-1,1]) srcPush(G.proj, {kind:'wave',owner:'enemy',el:elOf(e),x:e.x+d*40,y:e.y,z:0,vx:d*6.2,dmg:eDmg(e,12),life:110,r:20});
 }
 
 const bossM = e => Math.max(60, e.T.w*0.5 + 16);   // how close a boss may get to the screen edge
@@ -2432,7 +2435,7 @@ function landPlayer(){ const p=ME; if(p.landFx){ const f = p.landFx; p.landFx = 
 /* ---- ultimates: 100 energy = tier 1; QTE combos reach tier 2–5 ---- */
 function startUlt(tier){
   const p = ME; tier = clamp(tier||1, 1, 5);
-  p.state='ult'; p.t=0; p.ultTier = tier; p.meter = Math.max(0, p.meter - ultCost(tier)); p.ultCool = 360;
+  p.state='ult'; p.t=0; p.ultTok = mkSrc(p, 'ult'); p.ultTier = tier; p.meter = Math.max(0, p.meter - ultCost(tier)); p.ultCool = 360;
   sfx('ult_' + archOf(p)); p.ultBeams = null; p.running = false; p.qte = null;
   if(G.pvp){ popText(W/2, 160, `P${p.idx+1} ULTIMATE: DASH TO DODGE!`, p.col.tag, 24, 50); sfx('warn'); }
   if(p.held){ p.held.state='hurt'; p.held.t=0; p.held.stun=10; p.held=null; }
@@ -2448,7 +2451,8 @@ function ultHitAll(p, a, filter){
   }
 }
 function randomFoes(n){ const L = foes(ME).filter(e => !e.dead); const out = []; for(let i=0;i<n && L.length;i++) out.push(pick(L)); return out; }
-function ultTick(){
+function ultTick(){ return srcRun(G.pvp ? ME.ultTok : null, ultTick0); }
+function ultTick0(){
   const p = ME, T = p.ultTier || 1, c = archOf(p);
   const fire = p.t===42, volley = p.t>42 && (p.t-42)%14===0 && (p.t-42)/14 < T;
   if(fire){
@@ -2662,7 +2666,7 @@ function trySkills(){
     if(G.run && !(runSk(p)[k] > 0)){ popText(p.x, p.y-p.z-110, 'LOCKED · BUY AT THE SHOP', '#ffe08a', 15, 40); sfx('warn'); continue; }
     const s = C.sk[SLOTS.indexOf(k)], id = s[0], cost = s[3] || 0;
     if(GROUND_ONLY.has(id) && p.z>0){ popText(p.x, p.y-p.z-110, 'GROUND ONLY', '#ffe08a', 15, 30); sfx('warn'); continue; }
-    if(p.recall && p.recall.k===k && G.frame - p.recall.t < 180 && HK[id] && HK[id].recall){ p.recall = null; HK[id].recall(p, hkLv(p, id)); p.cds[k] = Math.round(p.cds[k]*(HK[id].rk ?? 0.6)); if(!HK[id].rk) popText(p.x, p.y-p.z-130, 'RECOVERED!', '#c8d8ff', 18, 40); sfx('perk'); p.state='cast'; p.cast='recall'; p.t=0; return; }
+    if(p.recall && p.recall.k===k && G.frame - p.recall.t < 180 && HK[id] && HK[id].recall){ p.recall = null; srcRun(p.srcTok && p.srcTok.cast === id ? p.srcTok : null, () => HK[id].recall(p, hkLv(p, id))); p.cds[k] = Math.round(p.cds[k]*(HK[id].rk ?? 0.6)); if(!HK[id].rk) popText(p.x, p.y-p.z-130, 'RECOVERED!', '#c8d8ff', 18, 40); sfx('perk'); p.state='cast'; p.cast='recall'; p.t=0; return; }
     const chM = sigChg(p, k);
     if(chM ? p.chg[k]<=0 : p.cds[k]>0){ popText(p.x, p.y-p.z-110, 'RECHARGING…', '#ffe08a', 15, 30); sfx('warn'); continue; }
     if(cost && p.meter < cost){ popText(p.x, p.y-p.z-110, `NEED ${cost} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); continue; }
@@ -2670,13 +2674,14 @@ function trySkills(){
     const cd = Math.round(s[2] * (!cost && hasPerk('turbine', p) ? 0.65 : 1) * (sigOf(p).cdK || 1) * (G.run ? (1 - 0.12*((runSk(p)[k]|0) - 1))*(1 - Math.min(0.3, gearV(p, 'watch'))) : 1));
     if(G.run){ p.lastSkT = G.frame; p.lastSkLv = runSk(p)[k]|0; }
     if(chM){ p.chg[k]--; if(p.cds[k]<=0){ p.cds[k] = cd; p.cdMax[k] = cd; } } else { p.cds[k] = cd; p.cdMax[k] = cd; }
-    p.state='cast'; p.cast=id; p.t=0; p.running=false; p.castF = G.frame; sfx('sk_' + id);
+    p.state='cast'; p.cast=id; p.t=0; p.running=false; p.castF = G.frame; sfx('sk_' + id); p.srcTok = mkSrc(p, k); if(p.srcTok){ p.srcTok.cast = id; p.srcTok.f = G.frame; }
     p.recall = HK[id] && HK[id].recall ? {k, t:G.frame} : null;
     if(p.recall) popText(p.x, p.y-p.z-142, HK[id].rk ? 'PRESS AGAIN TO TELEPORT' : 'PRESS AGAIN TO RECOVER', '#c8d8ff', 12, 50);
     return;
   }
 }
-function castTick(p){
+function castTick(p){ const S = p.srcTok; return srcRun(S && S.cast === p.cast && S.f === p.castF ? S : null, () => castTick0(p)); }
+function castTick0(p){
   THEME_P = p;
   const c = p.cast, t = p.t;
   if(c!=='charge' && !(HK[c] && HK[c].move)){ p.vx *= 0.8; p.vy *= 0.8; }
@@ -2764,11 +2769,11 @@ function doBloom(){
 }
 function doGarden(){
   const p = ME; sfx('root'); leaves(p.x+p.face*70, p.y-10, 16);
-  G.zones.push({x:clamp(p.x+p.face*70, 60, W-60), y:p.y, r:120, t:0, life:360, kind:0, by:p});
+  srcPush(G.zones, {x:clamp(p.x+p.face*70, 60, W-60), y:p.y, r:120, t:0, life:360, kind:0, by:p});
   popText(p.x, p.y-p.z-120, 'RAIN GARDEN!', '#6fd0ff', 20, 40);
 }
 function updateZones(){
-  for(const z of G.zones){
+  for(const z of G.zones){ SRC = z._src || null;
     z.t++;
     const inZ = (x,y) => ((x-z.x)/z.r)**2 + ((y-z.y)/(z.r*0.42))**2 < 1;
     const by = z.by && z.by.hp>0 ? z.by : null;
@@ -2811,7 +2816,7 @@ function updateZones(){
       if(z.t===z.life-1) for(const e of foes(z.by)) if(!e.dead && !e.T.boss && Math.abs(e.x-z.x) < z.r*0.7 && Math.abs(e.y-z.y) < 50) hitEnemy(e, {dmg:8, knockdown:true, kb:10, hs:4, shake:5, by:by||undefined}, Math.sign(z.vx)||1);
     }
   }
-  for(const z of G.zones){
+  for(const z of G.zones){ SRC = z._src || null;
     if(z.kind===4){                   // Smoke Bomb: foes inside are slowed and choke now and then
       for(const e of foes(z.by)){
         if(e.dead || e.state==='held') continue;
@@ -2820,7 +2825,7 @@ function updateZones(){
     } else if(z.kind===5 && z.t%36===18){   // Solar Turret: shoots the nearest foe in range
       let tg = null, bd = 460;
       for(const e of foes(z.by)){ if(e.dead || e.state==='held') continue; const d = Math.abs(e.x-z.x); if(d<bd && Math.abs(e.y-z.y)<70){ bd = d; tg = e; } }
-      if(tg){ const dir = tg.x>=z.x ? 1 : -1; z.face = dir; G.proj.push({kind:'bolt', owner:'player', by:z.by||null, x:z.x+dir*20, y:tg.y, z:40, vx:dir*12, dmg:5, life:50, r:7, light:true}); sfx('swing'); }
+      if(tg){ const dir = tg.x>=z.x ? 1 : -1; z.face = dir; srcPush(G.proj, {kind:'bolt', owner:'player', by:z.by||null, x:z.x+dir*20, y:tg.y, z:40, vx:dir*12, dmg:5, life:50, r:7, light:true}); sfx('swing'); }
     }
   }
   G.zones = G.zones.filter(z => z.t < z.life);
@@ -2845,18 +2850,18 @@ function doBlink(){
 }
 function doKunai(){
   const p = ME;
-  for(const dy of [-18, 0, 18]) G.proj.push({kind:'kunai', owner:'player', by:p, x:p.x+p.face*30, y:clamp(p.y+dy, GT+10, GB), z:46, vx:p.face*13, dmg:6, life:60, r:8, light:true});
+  for(const dy of [-18, 0, 18]) srcPush(G.proj, {kind:'kunai', owner:'player', by:p, x:p.x+p.face*30, y:clamp(p.y+dy, GT+10, GB), z:46, vx:p.face*13, dmg:6, life:60, r:8, light:true});
   popText(p.x, p.y-p.z-110, 'SOLAR KUNAI!', '#c08bff', 18, 30);
 }
 function doSmoke(){
   const p = ME;
-  G.zones.push({x:p.x, y:p.y, r:115, t:0, life:240, kind:4, by:p});
+  srcPush(G.zones, {x:p.x, y:p.y, r:115, t:0, life:240, kind:4, by:p});
   smogPuff(p.x, p.y-30, 16); p.vx = -p.face*9; p.inv = Math.max(p.inv, 36);
   popText(p.x, p.y-p.z-110, 'SMOKE BOMB!', '#c8c0d8', 20, 35);
 }
 function doClone(){
   const p = ME;
-  G.proj.push({kind:'clone', owner:'player', by:p, x:p.x+p.face*20, y:p.y, z:30, vx:p.face*10, dmg:11, life:52, r:24, pierce:true, kd:true, hitE:new Map()});
+  srcPush(G.proj, {kind:'clone', owner:'player', by:p, x:p.x+p.face*20, y:p.y, z:30, vx:p.face*10, dmg:11, life:52, r:24, pierce:true, kd:true, hitE:new Map()});
   leaves(p.x, p.y-40, 12);
   popText(p.x, p.y-p.z-110, 'LEAF CLONE!', '#c08bff', 20, 35);
 }
@@ -2869,7 +2874,7 @@ function zap(x1, y1, x2, y2, col){
 function doTurret(){
   const p = ME;
   G.zones = G.zones.filter(z => !(z.kind===5 && z.by===p));   // one turret each
-  G.zones.push({x:clamp(p.x+p.face*50, 40, W-40), y:p.y, r:40, t:0, life:480, kind:5, by:p, face:p.face});
+  srcPush(G.zones, {x:clamp(p.x+p.face*50, 40, W-40), y:p.y, r:40, t:0, life:480, kind:5, by:p, face:p.face});
   dust(p.x+p.face*50, p.y, 6);
   popText(p.x, p.y-p.z-110, 'SOLAR TURRET!', '#ff8a5c', 20, 35);
 }
@@ -2908,20 +2913,20 @@ function doEmp(){
 /* ---- CONTROLLER: Wind Warden ---- */
 function doCyclone(){
   const p = ME; sfx('gale'); G.shake = Math.max(G.shake, 4);
-  G.zones.push({x:clamp(p.x+p.face*50, 30, W-30), y:p.y, r:70, t:0, life:130, kind:3, vx:p.face*3.4, by:p});
+  srcPush(G.zones, {x:clamp(p.x+p.face*50, 30, W-30), y:p.y, r:70, t:0, life:130, kind:3, vx:p.face*3.4, by:p});
   popText(p.x, p.y-p.z-110, 'CYCLONE!', '#8ff5ff', 20, 40);
 }
 function doCage(){
   const p = ME; sfx('root'); G.shake = Math.max(G.shake, 5);
   const x = clamp(p.x+p.face*150, 70, W-70);
-  G.zones.push({x, y:p.y, r:110, t:0, life:170, kind:2, by:p});
+  srcPush(G.zones, {x, y:p.y, r:110, t:0, life:170, kind:2, by:p});
   if(themeOf(p)) motifBurst(x, p.y-40, 8, themeOf(p)); else for(let i=0;i<10;i++) G.parts.push({type:'leaf',x:x+rand(-100,100),y:p.y-rand(10,60),vx:rand(-1,1),vy:-rand(1,3),life:30,max:30,rot:0,vr:0.2,color:'#5fd068'});
   popText(p.x, p.y-p.z-120, 'VINE CAGE!', '#7dff9b', 20, 40);
 }
 function doSink(){
   const p = ME; sfx('vac');
   const x = clamp(p.x+p.face*120, 70, W-70);
-  G.zones.push({x, y:p.y, r:90, t:0, life:200, kind:1, by:p});
+  srcPush(G.zones, {x, y:p.y, r:90, t:0, life:200, kind:1, by:p});
   popText(p.x, p.y-p.z-120, 'CARBON SINK!', '#5ee6a8', 20, 40);
 }
 function doPollen(){
@@ -2944,12 +2949,12 @@ function doRegrow(){
 /* ---- MAGE: Solar Sage ---- */
 function doTurbine(){
   const p = ME; sfx('gale');
-  G.proj.push({kind:'turbine', owner:'player', by:p, x:p.x+p.face*36, y:p.y, z:38, vx:p.face*5, dmg:6, life:120, r:22, pierce:true, hitE:new Map()});
+  srcPush(G.proj, {kind:'turbine', owner:'player', by:p, x:p.x+p.face*36, y:p.y, z:38, vx:p.face*5, dmg:6, life:120, r:22, pierce:true, hitE:new Map()});
   popText(p.x, p.y-p.z-110, 'WIND TURBINE!', '#c8f6ff', 18, 35);
 }
 function doOrb(){
   const p = ME; sfx('beam');
-  G.proj.push({kind:'orb', owner:'player', by:p, x:p.x+p.face*34, y:p.y, z:46, vx:p.face*7.5, dmg:18, life:100, r:16, boom:true});
+  srcPush(G.proj, {kind:'orb', owner:'player', by:p, x:p.x+p.face*34, y:p.y, z:46, vx:p.face*7.5, dmg:18, life:100, r:16, boom:true});
   popText(p.x, p.y-p.z-110, 'SOLAR ORB!', '#ffd84a', 18, 35);
 }
 function orbBoom(pr){
@@ -2998,12 +3003,12 @@ function doGale(){
 }
 function doRoots(){
   const p = ME; sfx('root'); G.shake = Math.max(G.shake,4);
-  for(let i=0;i<6;i++) G.roots.push({x:p.x+p.face*(48+i*44), y:p.y, delay:i*3, t:0, life:150, by:p});
+  for(let i=0;i<6;i++) srcPush(G.roots, {x:p.x+p.face*(48+i*44), y:p.y, delay:i*3, t:0, life:150, by:p});
   popText(p.x, p.y-p.z-110, 'ROOT SNARE!', '#9dffb8', 20, 40);
 }
 function updateRoots(){
   for(const r of G.roots){
-    r.t++;
+    r.t++; SRC = r._src || null;
     const age = r.t - r.delay;
     if(age < 0 || age > r.life) continue;
     if(age===0) dust(r.x, r.y, 3);
@@ -4010,7 +4015,7 @@ const BOSSDEF = {
     move:(e, p, m) => {
       if(m==='crown'){ bossPop(e, 'CROWN TOSS!');
         for(const off of (e.enraged ? [-30, 30] : [0])){ const q = p, d = Math.sign(q.x-e.x)||e.face;
-          G.proj.push({kind:'smog', owner:'enemy', el:elOf(e), crown:true, x:e.x+d*50, y:clamp(q.y+off, GT+8, GB), z:70, vx:d*7.5, dmg:eDmg(e, 11), life:150, ret:78, r:18}); }
+          srcPush(G.proj, {kind:'smog', owner:'enemy', el:elOf(e), crown:true, x:e.x+d*50, y:clamp(q.y+off, GT+8, GB), z:70, vx:d*7.5, dmg:eDmg(e, 11), life:150, ret:78, r:18}); }
         return true; }
       if(m==='summon3'){ const n = (e.enraged ? 4 : 3) - bossAdds(e, 'gob').length; for(let i=0;i<n;i++){ const a = spawn('gob', true); a.x = clamp(e.x + rand(-140, 140), 50, W-50); a.y = clamp(e.y + rand(-60, 60), GT+15, GB); smogPuff(a.x, a.y-30, 8); }
         bossPop(e, 'TO ME, MY SUBJECTS!'); return true; }
@@ -4031,7 +4036,7 @@ const BOSSDEF = {
     move:(e, p, m) => {
       if(m==='spray'){ bossPop(e, 'MICROPLASTIC FOG!', '#c8a0ff');
         for(const q of G.players) if(q.hp > 0) G.bhz.push({k:'puddle', x:q.x, y:q.y, t:0, life:300, r:52});
-        for(const q of G.players) if(q.hp > 0){ const d = Math.sign(q.x-e.x)||1; G.proj.push({kind:'smog', owner:'enemy', el:elOf(e), x:e.x, y:q.y, z:90, vx:d*4.5, dmg:eDmg(e, 9), life:220, r:14}); }
+        for(const q of G.players) if(q.hp > 0){ const d = Math.sign(q.x-e.x)||1; srcPush(G.proj, {kind:'smog', owner:'enemy', el:elOf(e), x:e.x, y:q.y, z:90, vx:d*4.5, dmg:eDmg(e, 9), life:220, r:14}); }
         return true; }
       if(m==='wrap'){ bossPop(e, 'WRAPPED!', '#c8a0ff');
         for(const q of G.players) if(q.hp > 0 && Math.abs(q.x-e.x) < 230 && Math.abs(q.y-e.y) < 90){ zap(e.x, e.y-e.z-40, q.x, q.y-q.z-40, '#e8e0ff'); hurtPlayer(q, eDmg(e, 12), Math.sign(q.x-e.x)||1, true, elOf(e)); }
@@ -4052,7 +4057,7 @@ const BOSSDEF = {
     moves:e => e.enraged ? ['flame','heatwave','slam','flame'] : ['flame','heatwave','slam'],
     move:(e, p, m) => {
       if(m==='flame'){ bossPop(e, 'EXHAUST FLAMES!', '#ff8a3d'); e.heat = Math.min(100, e.heat + 8);
-        for(const q of G.players) if(q.hp > 0){ const d = Math.sign(q.x-e.x)||1; for(const off of [-30, 0, 30]) G.proj.push({kind:'smog', owner:'enemy', el:'energy', x:e.x+d*60, y:clamp(q.y+off, GT+8, GB), z:70, vx:d*5.2, dmg:eDmg(e, 9), life:200, r:15}); }
+        for(const q of G.players) if(q.hp > 0){ const d = Math.sign(q.x-e.x)||1; for(const off of [-30, 0, 30]) srcPush(G.proj, {kind:'smog', owner:'enemy', el:'energy', x:e.x+d*60, y:clamp(q.y+off, GT+8, GB), z:70, vx:d*5.2, dmg:eDmg(e, 9), life:200, r:15}); }
         return true; }
       if(m==='heatwave'){ bossPop(e, 'HEAT WAVE — JUMP!', '#ff8a3d'); e.heat = Math.min(100, e.heat + 5); G.bhz.push({k:'quake', x:e.x, y:e.y, t:0, life:66, r:0, hits:new Set()}); G.shake = 12; return true; }
     },
@@ -4090,7 +4095,7 @@ const BOSSDEF = {
   tanker:{name:'OIL TANKER', hint:'It leaks oil everywhere. 🔥 Energy sets the oil on fire: it burns the tanker, and you, so lure it in!',
     moves:e => e.enraged ? ['wave','anchor','leak','anchor'] : ['wave','anchor','leak'],
     move:(e, p, m) => {
-      if(m==='wave'){ bossPop(e, 'OIL WAVE!', '#4fc3ff'); for(const d of [-1, 1]) G.proj.push({kind:'wave', owner:'enemy', el:'flow', x:e.x+d*60, y:e.y, z:0, vx:d*6.4, dmg:eDmg(e, 13), life:120, r:22}); G.shake = 8; return true; }
+      if(m==='wave'){ bossPop(e, 'OIL WAVE!', '#4fc3ff'); for(const d of [-1, 1]) srcPush(G.proj, {kind:'wave', owner:'enemy', el:'flow', x:e.x+d*60, y:e.y, z:0, vx:d*6.4, dmg:eDmg(e, 13), life:120, r:22}); G.shake = 8; return true; }
       if(m==='anchor'){ bossPop(e, 'ANCHOR DROP!', '#c9d2da'); const q = p, d = Math.sign(q.x-e.x)||1;
         for(let i=0;i<5;i++) G.bhz.push({k:'rain', x:clamp(e.x + d*(80 + i*70), 40, W-40), y:clamp(lerp(e.y, q.y, i/4), GT+10, GB), t:-i*5, life:58, r:50}); return true; }
       if(m==='leak'){ bossPop(e, 'LEAK!', '#4fc3ff'); for(const q of G.players) if(q.hp > 0) G.bhz.push({k:'oil', x:clamp(q.x, 40, W-40), y:q.y, t:0, life:480, r:60}); return true; }
@@ -4183,16 +4188,26 @@ function hkNear(p, x, y, range, skip){
 function stunP(q, T){ if(!q || !q.isP || q.hp <= 0 || q.brk || ['down','ult','qte'].includes(q.state)) return;
   if(q.state==='cast' || q.state==='charge' || q.state==='atk') releaseCast(q);
   q.state = 'hurt'; q.t = 0; q.stun = Math.max(q.stun|0, T); q.vx = 0; q.running = false; }
+/* PvP damage caps: Q/E/R deal at most 10 to each opponent per cast, F at most 20, an ult at most 35.
+   Everything a cast leaves behind (zones, projectiles, effects) carries the cast's source, so lingering damage counts too. */
+let SRC = null;
+const PVP_CAP = {gale:10, root:10, vac:10, beam:20, ult:35};
+const ULT_PVP_K = {"ranger":2.33,"mrbeast":1.44,"greta":3.46,"carney":2.46,"leijun":1.2,"jackma":2.46,"ponyma":2.09,"trump":1.17,"biden":2.07,"darwin":1.94,"shakespeare":1.59,"mendeleev":1.9,"edison":1.79,"bolt":1.81,"lincoln":3.11,"earhart":1.85,"turing":2,"gates":1.64,"jensen":1.37,"churchill":2.59,"yuan":3.29,"washington":3.33};                                   // per-hero ult multiplier so every ult lands 25–35 in PvP
+const mkSrc = (p, slot) => G.pvp ? {p, slot, cap:PVP_CAP[slot], used:new Map()} : null;
+function srcPush(arr, ...xs){ if(SRC) for(const x of xs) if(x && typeof x === 'object' && !x._src) x._src = SRC; return arr.push(...xs); }
+function srcRun(src, fn){ const keep = SRC; SRC = src || null; try { return fn(); } finally { SRC = keep; } }
 function slowE(e, T){ if(e.isP) e.slowZ = Math.max(e.slowZ|0, T); else e.tdil = Math.max(e.tdil|0, T); }
 const bossy = e => !!(e && e.T && e.T.boss), hugeE = e => !!(e && e.T && (e.T.boss || e.T.bossy));   // fighters have no T
-function hkFx(o){ const fx = Object.assign({t:0, life:60, r:0, a:0, b:0, z:0}, o); (G.hk = G.hk || []).push(fx); return fx; }   // return the live object: callers keep wiring it up
+function hkFx(o){ const fx = Object.assign({t:0, life:60, r:0, a:0, b:0, z:0}, o); if(SRC && !fx._src) fx._src = SRC; (G.hk = G.hk || []).push(fx); return fx; }   // return the live object: callers keep wiring it up
 function hkTick(){
   if(!G.hk) return;
+  const keepS = SRC;
   for(const o of G.hk){
-    o.t++;
+    o.t++; SRC = o._src || null;
     if(o.tick && !o.dead){ const keep = ME; ME = o.by || ME; THEME_P = o.by; o.tick(o); ME = keep; }
     if(o.t >= o.life && o.end && !o.ended){ o.ended = true; const keep = ME; ME = o.by || ME; o.end(o); ME = keep; }
   }
+  SRC = keepS;
   G.hk = G.hk.filter(o => o.t < o.life && !o.dead);
 }
 function hkDraw(top){
@@ -4324,7 +4339,7 @@ hkHero('tesla', {ult:'WARDENCLYFFE TOWER', ud:'A radio tower rises and zaps foes
       ['a screen-wide beam: 26 damage, staggers bosses','a thicker beam','the beam lingers and keeps burning for 0.8 s']]]});
 
 /* ===================== CURIE · radiation, everything is damage over time ===================== */
-const radAdd = (p, e, n) => { if(!e || e.dead) return; e.rad = Math.min(5, (e.rad||0) + n); e.radT = 300; e.radBy = p; };
+const radAdd = (p, e, n) => { if(!e || e.dead) return; e.rad = Math.min(5, (e.rad||0) + n); e.radT = 300; e.radBy = p; if(e.isP && SRC && SRC.p === p) e.radSrc = SRC; };
 hkHero('curie', {ult:'TWO NOBEL PRIZES', ud:'Two rings max out and detonate radiation on every foe',
   sig:{name:'Radioactivity', desc:'Discovered polonium and radium: every hit adds a radiation stack (up to 5); each stack deals 2 damage a second. Irradiated foes pass their stacks to a neighbour when they die.',
     hit:(p, e) => radAdd(p, e, 1),
@@ -4776,6 +4791,7 @@ hkKind('rewind', o => { const f = o.t/o.life; ctx.strokeStyle = 'rgba(255,216,74
 HULT.einstein = {tick:(p, T, fire) => {
   if(!fire) return;
   G.tstop = 180 + 30*(T-1); G.tstopBy = p; p.state = 'idle'; p.t = 0; p.inv = Math.max(p.inv, G.tstop);
+  if(G.pvp) hkFx({kind:'tsrel', by:p, life:G.tstop, end:o => { for(const e of foes(o.by)) if(live(e)){ zap(o.by.x, o.by.y-o.by.z-60, e.x, e.y-e.z-50, '#ffd84a'); hkHit(o.by, e, {dmg:48, kb:8, knockdown:true, ult:true, noMeter:true, el:'energy', hs:6, shake:8}); } popText(W/2, 200, 'TIME RESUMES', '#ffd84a', 34, 60); }});
   popText(W/2, 200, 'TIME STOPS', '#ffd84a', 40, 90);
 }};
 function tstopEnd(){
@@ -5406,6 +5422,7 @@ HK.cfteach = {at:10, dur:22, fn:(p, lv) => { const R = lv >= 2 ? 300 : 220, T = 
   ring(p.x, p.y - 30, 30, R/14, 20, '#ffe9a8', true); sfx('perk'); hkPop(p, `TEACHING ${n} STUDENTS`, '#ffe9a8'); }};
 hkKind('student', o => { const y = o.y - (o.tg ? fh(o.tg) : 90) - 18; ctx.fillStyle = '#ffe9a8'; ctx.font = `900 16px ${UIF}`; ctx.textAlign = 'center'; ctx.fillText('📖', o.x, y); }, true);
 HULT.confucius = {tick:(p, T, fire) => { if(!fire) return; healP(p, p.maxHp*0.4);
+  if(G.pvp) for(const e of foes(p)) if(live(e)) hkHit(p, e, {dmg:48, kb:0, ult:true, noMeter:true, el:'nature', hs:4, shake:4});
   for(const e of foes(p)) if(live(e)){ mark(e, 'stuT', 300); e.stun = Math.max(e.stun|0, e.T && e.T.boss ? 90 : 300); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } releaseToken(e); hkFx({kind:'student', by:p, x:e.x, y:e.y, life:300, tg:e, tick:o => { if(live(o.tg)){ o.x = o.tg.x; o.y = o.tg.y; } else o.dead = true; }}); }
   popText(W/2, 220, '天下大同 · GREAT HARMONY', '#ffe9a8', 28, 80); }};
 /* ---- batch 7: new heroes · Mendeleev, Edison, Bolt, Lincoln, Earhart, van Gogh, Turing ---- */
@@ -6232,13 +6249,13 @@ function simStep(M){
   ME = G.players[0];
   const ts = G.slow>0 ? 0.3 : 1; if(G.slow>0) G.slow--;
   for(const e of G.enemies){ if(e.ko || G.tstop > 0) continue; if(e.tdil > 0) e.tdil--; e.acc += ts*(e.tdil > 0 ? 0.35 : 1); while(e.acc>=1){ e.acc -= 1; updateEnemy(e); } }
-  for(const pr of G.proj){ if(pr.owner==='enemy'){ if(G.tstop > 0) continue; pr.acc=(pr.acc||0)+ts; while(pr.acc>=1){ pr.acc-=1; updateProj(pr); } } else updateProj(pr); }
+  for(const pr of G.proj){ if(pr.owner==='enemy'){ if(G.tstop > 0) continue; pr.acc=(pr.acc||0)+ts; while(pr.acc>=1){ pr.acc-=1; updateProj(pr); } } else { SRC = pr._src || null; updateProj(pr); SRC = null; } }
   G.proj = G.proj.filter(pr => pr.life>0);
   updateProps();
   updateTruck();
   G.enemies = G.enemies.filter(e => !e.remove);
-  updateRoots();
-  updateZones();
+  updateRoots(); SRC = null;
+  updateZones(); SRC = null;
   updateHazards();
   elHazTick();
   bossTick();
