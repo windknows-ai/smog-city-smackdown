@@ -1226,6 +1226,11 @@ function hitPvP(q, a, dir){
   if(G.frame - (q.cbT||-999) > 55) q.cbD = 0;
   q.cbD = (q.cbD||0) + dmg; q.cbT = G.frame;
   if(a.keepHeld || a.chip) return;
+  if(TICKOBJ && (TICKOBJ.life || 0) > 60){                     // lingering, repeating damage: no flinch in PvP
+    const T = TICKOBJ, still = T._x0 === undefined || (Math.abs((T.x||0) - (T._x0||0)) < 2 && Math.abs((T.y||0) - (T._y0||0)) < 2);
+    const hm = T._hitP || (T._hitP = new Map()), n = hm.get(q) || 0; hm.set(q, n + 1);
+    if(still || n > 0) return;                                 // a standing coil/zone never flinches; a moving one only on its first hit
+  }
   if(q.state==='cast' || q.state==='charge' || q.state==='atk') releaseCast(q);
   q.running = false; q.face = -dir; q.t = 0; q.sy = 0.85;
   if(a.spike && q.z>2){ q.state='down'; q.vz=-14; q.vx=dir*1.5; q.juggle=(q.juggle||0)+1; }
@@ -2773,7 +2778,7 @@ function doGarden(){
   popText(p.x, p.y-p.z-120, 'RAIN GARDEN!', '#6fd0ff', 20, 40);
 }
 function updateZones(){
-  for(const z of G.zones){ SRC = z._src || null;
+  for(const z of G.zones){ SRC = z._src || null; TICKOBJ = z;
     z.t++;
     const inZ = (x,y) => ((x-z.x)/z.r)**2 + ((y-z.y)/(z.r*0.42))**2 < 1;
     const by = z.by && z.by.hp>0 ? z.by : null;
@@ -2816,7 +2821,7 @@ function updateZones(){
       if(z.t===z.life-1) for(const e of foes(z.by)) if(!e.dead && !e.T.boss && Math.abs(e.x-z.x) < z.r*0.7 && Math.abs(e.y-z.y) < 50) hitEnemy(e, {dmg:8, knockdown:true, kb:10, hs:4, shake:5, by:by||undefined}, Math.sign(z.vx)||1);
     }
   }
-  for(const z of G.zones){ SRC = z._src || null;
+  for(const z of G.zones){ SRC = z._src || null; TICKOBJ = z;
     if(z.kind===4){                   // Smoke Bomb: foes inside are slowed and choke now and then
       for(const e of foes(z.by)){
         if(e.dead || e.state==='held') continue;
@@ -4190,7 +4195,7 @@ function stunP(q, T){ if(!q || !q.isP || q.hp <= 0 || q.brk || ['down','ult','qt
   q.state = 'hurt'; q.t = 0; q.stun = Math.max(q.stun|0, T); q.vx = 0; q.running = false; }
 /* PvP damage caps: Q/E/R deal at most 10 to each opponent per cast, F at most 20, an ult at most 35.
    Everything a cast leaves behind (zones, projectiles, effects) carries the cast's source, so lingering damage counts too. */
-let SRC = null;
+let SRC = null, TICKOBJ = null;     // TICKOBJ: the lingering effect or zone whose periodic tick is running
 const PVP_CAP = {gale:10, root:10, vac:10, beam:20, ult:35};
 const ULT_PVP_K = {"ranger":2.33,"mrbeast":1.44,"greta":3.46,"carney":2.46,"leijun":1.2,"jackma":2.46,"ponyma":2.09,"trump":1.17,"biden":2.07,"darwin":1.94,"shakespeare":1.59,"mendeleev":1.9,"edison":1.79,"bolt":1.81,"lincoln":3.11,"earhart":1.85,"turing":2,"gates":1.64,"jensen":1.37,"churchill":2.59,"yuan":3.29,"washington":3.33};                                   // per-hero ult multiplier so every ult lands 25–35 in PvP
 const mkSrc = (p, slot) => G.pvp ? {p, slot, cap:PVP_CAP[slot], used:new Map()} : null;
@@ -4198,13 +4203,13 @@ function srcPush(arr, ...xs){ if(SRC) for(const x of xs) if(x && typeof x === 'o
 function srcRun(src, fn){ const keep = SRC; SRC = src || null; try { return fn(); } finally { SRC = keep; } }
 function slowE(e, T){ if(e.isP) e.slowZ = Math.max(e.slowZ|0, T); else e.tdil = Math.max(e.tdil|0, T); }
 const bossy = e => !!(e && e.T && e.T.boss), hugeE = e => !!(e && e.T && (e.T.boss || e.T.bossy));   // fighters have no T
-function hkFx(o){ const fx = Object.assign({t:0, life:60, r:0, a:0, b:0, z:0}, o); if(SRC && !fx._src) fx._src = SRC; (G.hk = G.hk || []).push(fx); return fx; }   // return the live object: callers keep wiring it up
+function hkFx(o){ const fx = Object.assign({t:0, life:60, r:0, a:0, b:0, z:0}, o); if(SRC && !fx._src) fx._src = SRC; fx._x0 = fx.x; fx._y0 = fx.y; (G.hk = G.hk || []).push(fx); return fx; }   // return the live object: callers keep wiring it up
 function hkTick(){
   if(!G.hk) return;
   const keepS = SRC;
   for(const o of G.hk){
     o.t++; SRC = o._src || null;
-    if(o.tick && !o.dead){ const keep = ME; ME = o.by || ME; THEME_P = o.by; o.tick(o); ME = keep; }
+    if(o.tick && !o.dead){ const keep = ME; ME = o.by || ME; THEME_P = o.by; TICKOBJ = o; o.tick(o); TICKOBJ = null; ME = keep; }
     if(o.t >= o.life && o.end && !o.ended){ o.ended = true; const keep = ME; ME = o.by || ME; o.end(o); ME = keep; }
   }
   SRC = keepS;
@@ -6255,7 +6260,7 @@ function simStep(M){
   updateTruck();
   G.enemies = G.enemies.filter(e => !e.remove);
   updateRoots(); SRC = null;
-  updateZones(); SRC = null;
+  updateZones(); SRC = null; TICKOBJ = null;
   updateHazards();
   elHazTick();
   bossTick();
