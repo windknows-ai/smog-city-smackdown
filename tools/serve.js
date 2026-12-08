@@ -1,5 +1,5 @@
 const http=require('http'),fs=require('fs'),path=require('path');
-const root=process.argv[2], MT={'.html':'text/html; charset=utf-8','.webp':'image/webp','.png':'image/png','.js':'text/javascript'};
+const root=process.argv[2], MT={'.html':'text/html; charset=utf-8','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.js':'text/javascript'};
 http.createServer((q,r)=>{
   let u = decodeURIComponent(q.url.split('?')[0]); if(u==='/' ) u='/index.html';
   const f = path.join(root, path.normalize(u).replace(/^([\/]\.\.)+/, ''));

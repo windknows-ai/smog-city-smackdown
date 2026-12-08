@@ -184,12 +184,12 @@ const puppeteer = require('puppeteer-core');
     }
     assert.deepEqual(result.ultBlocked, ['idle', 99], 'an underfunded PvP fighter keeps their energy');
     assert.equal(result.pveQte, 'qte', 'PvE still enters its multi-tier ultimate flow');
-    assert.equal(result.roster.length,37);
+    assert.equal(result.roster.length,51);
     for(const {hero,expected,preview,initial,hud,blocked,cast} of result.roster){
       assert.deepEqual([preview,initial,hud,blocked,cast], [expected,expected,expected,true,true], hero);
     }
     for(const [index,{allySkill,shield,dodge,capped,down}] of result.recovery.entries()){
-      const factor = index ? 0.5 : 1;
+      const factor = index ? 0.4 : 1;
       assert.ok(Math.abs(allySkill - 7.8*factor)<0.001);
       assert.ok(Math.abs(dodge - 10.4*factor)<0.001);
       assert.deepEqual([shield,capped,down], [0,true,true]);
@@ -209,7 +209,7 @@ const puppeteer = require('puppeteer-core');
     assert.deepEqual(result.mendeleev.slice(1).map(([,damage])=>damage), [35,0,0]);
     assert.deepEqual(errors, []);
     console.log('PASS training and PvP movement recovery, hero jump chains, and tier-I PvP ultimates');
-    console.log('PASS all 37 PvP costs match the preview and HUD, reject one point below cost, and cast at the threshold');
+    console.log('PASS all 51 PvP costs match the preview and HUD, reject one point below cost, and cast at the threshold');
     console.log('PASS boosted ally healing and perfect dodges in both modes, with max HP and downed states respected');
     console.log('PASS Solo health pack and rest match the new shop descriptions');
     console.log('PASS PvP statistics count successful casts, damage to HP and shields, hazard damage, and longest combo across rounds');
