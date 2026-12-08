@@ -15,6 +15,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/imperial.js"></script>
 <script src="heroes/science.js"></script>
 <script src="heroes/myth.js"></script>
+<script src="heroes/wukong-cinematic.js"></script>
 <script src="heroes/sport.js"></script>
 <script>
 try{ for(const key of ['ssm_run','ssm_run_best','ssm_solo','ssm_meta']){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
@@ -5120,7 +5121,20 @@ function wuStick(x,y,angle,length,thick,alpha){
   ctx.drawImage(im,w-c,0,c,h,s+length-edge,b,edge,thick);
   ctx.restore();
 }
+// Shared adapter preserves the natural alpha asset aspect; figures are anchored at the rectangle's feet.
+function wukongCinemaImage(g,key,x,y,w,h){
+  if(!fxOk(key))return false;
+  const im=FXI[key], scale=Math.min(w/im.naturalWidth,h/im.naturalHeight);
+  const dw=im.naturalWidth*scale, dh=im.naturalHeight*scale;
+  g.drawImage(im,x+(w-dw)/2,y+h-dh,dw,dh);return true;
+}
+function wukongWorldTrail(o){
+  const hit=o.t>=o.b;
+  const phase=hit?(o.t-o.b)/Math.max(1,o.life-o.b):o.t/Math.max(1,o.b);
+  WUKONG_CINEMA.trails({g:ctx,image:(...args)=>wukongCinemaImage(ctx,...args)},o.kind,o.x,o.y,o.a||1,phase,hit);
+}
 function drawWuDoubleFeint(o){
+  wukongWorldTrail(o);
   const d=o.a||1, age=o.t, hit=age>=o.b, x=o.x,y=o.y, k=clamp(age/o.b,0,1), out=clamp((o.life-age)/15,0,1);
   if(!hit){
     const rx=o.r,band=o.z;
@@ -5153,6 +5167,7 @@ function drawWuDoubleFeint(o){
   }
 }
 function drawWuHeavenSweep(o){
+  wukongWorldTrail(o);
   const d=o.a||1, x=o.x,y=o.y, hit=o.t>=o.b,k=clamp(o.t/o.b,0,1), fade=artFade(o,2,15);
   if(!hit)vfxRangeRect(x-o.r,x+o.r,y-o.z,y+o.z,'#ffad60',.54);
   const theta=lerp(-1.45,-.09,k*k)*d;
@@ -5170,6 +5185,7 @@ function drawWuHeavenSweep(o){
   }
 }
 function drawWuHeavenCrater(o){
+  wukongWorldTrail(o);
   const x=o.x,y=o.y,hit=o.t>=o.b,k=clamp((o.t-21)/(o.b-21),0,1);
   if(!hit){
     vfxRangeOval(x,y,o.r+(G.pvp?PT.w*.4:0),o.a,'#ffbc73',.54);
@@ -12422,6 +12438,28 @@ function bgTick(){
   try { wk = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},16)'], {type:'text/javascript'}))); wk.onmessage = () => { bgTick(); netKA(); }; wk.onerror = () => { wk = null; }; } catch(err){ wk = null; }
   setInterval(() => { if(!wk) bgTick(); netKA(); }, 100);   // without a worker: the old 100 ms ticks
 })();
+if(typeof CINE_PROFILE!=='undefined' && typeof CINE_ART!=='undefined'){
+  CINE_PROFILE.wukong=WUKONG_CINEMA.profile;
+  CINE_ART.wukong=(p,cue,g)=>WUKONG_CINEMA.draw({
+    g, w:W, h:H, actor:p, image:(...args)=>wukongCinemaImage(g,...args)
+  },cue.slot,cue.progress);
+  CINE_ART.wukong.sound=cue=>{
+    if(!AC)return;
+    if(cue.slot==='beam'){
+      // Three strings separate before the converging cut; the impact only sounds on real contact.
+      tone('triangle',690,276,.16,.12,.04,.16,.015);
+      tone('sine',1038,487,.27,.10,.18,.22,.010);
+      tone('triangle',1386,528,.20,.08,.31,.18,.008);
+      tone('sine',191,100,.16,.10,.60,.11,.014);
+    }else{
+      // High bronze overtones on rising bass, then a breath before the physical release.
+      tone('sine',103,71,.98,.19,.05,.21,.06);
+      tone('triangle',326,221,.68,.12,.18,.36,.04);
+      tone('sine',583,521,.61,.11,.43,.31,.04);
+      tone('triangle',783,275,.35,.07,1.02,.22,.03);
+    }
+  };
+}
 if(new URLSearchParams(location.search).get('preview')==='wukong'){
   startTraining('wukong',false);
   G.training.collapsed=true;
