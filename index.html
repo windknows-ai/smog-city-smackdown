@@ -1751,6 +1751,22 @@ const PAINTED_FX = {
 for(const key of Object.keys(PAINTED_FX)){
   const art = new Image(); art.src = 'fx/' + key + '.webp'; FXI[key] = art;
 }
+// Full-size paintings keep their native proportions; atlases remain for compact effects.
+const WIDE_PAINT = ['periodic-table-wide','market-chart-wide','economic-moat-wide','glass-screen-wide'];
+for(const key of WIDE_PAINT){ const im = new Image(); im.src='fx/'+key+'.webp'; FXI[key]=im; }
+function drawWidePaint(key, x, y, maxW, maxH, opacity=1, angle=0, facing=1){
+  if(!fxOk(key) || opacity<=0) return;
+  const im=FXI[key], scale=Math.min(maxW/im.naturalWidth,maxH/im.naturalHeight);
+  const w=im.naturalWidth*scale,h=im.naturalHeight*scale;
+  ctx.save();
+  ctx.globalAlpha*=Math.min(1,opacity);
+  ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
+  ctx.translate(x,y);
+  if(angle) ctx.rotate(angle);
+  if(facing<0) ctx.scale(-1,1);
+  ctx.drawImage(im,0,0,im.naturalWidth,im.naturalHeight,-w/2,-h/2,w,h);
+  ctx.restore();
+}
 function paintFx(key, frame, x, y, w, h, opacity=1, angle=0, facing=1){
   if(!fxOk(key) || opacity<=0) return;
   const image = FXI[key], [cols, rows] = PAINTED_FX[key];
@@ -6158,7 +6174,13 @@ HULT.mendeleev = {tick:(p, T, fire) => { if(!fire) return;
     }});
   }});
 }};
-hkKind('ptable', o => paintFx('mendeleev-ultimate',0,W/2,158-(1-Math.min(1,o.t/30))*220,662,180,artFade(o,20,20)*.89), true);
+hkKind('ptable', o => {
+  const t=G.training, side=!!(t && (!t.collapsed || t.ally));
+  const safeTop=t?105:G.pvp?114:102, maxH=side?100:116, fall=1-Math.min(1,o.t/30);
+  // The training settings and ally cards occupy the top-right and top-centre.
+  // Use the left alcove in that layout rather than lowering the table over fighters.
+  drawWidePaint('periodic-table-wide',side?162:W/2,safeTop+maxH/2+9-9*fall,side?278:585,maxH,artFade(o,12,20)*.9);
+}, true);
 function drawPeriodicCell(o){
   if(o.t<18){
     const progress = o.t/18;
@@ -6536,7 +6558,7 @@ hkKind('cut', o => skillProp(o,'arc-cut',225,119,48,artFade(o,2,10),o.t*.03,o.by
 HULT.jobs = {tick:(p, T, fire) => {
   if(fire){ ultHitAll(p, {dmg:20 + 6*(T-1), kb:4, stun:40, el:'steel'}); }
   if(p.t === ultDur(p) - 4) hkFx({kind:'omt', by:p, a:T, life:110, end:o => { ultHitAll(o.by, {dmg:34 + 10*(o.a - 1), kb:10, knockdown:true, el:'steel'}); G.flash = Math.max(G.flash, 0.5); G.shake = 14; sfx('boom'); }}); }};
-hkKind('omt', o => skillArt('glass-panel',W/2,H/2,W+24,255,artFade(o)*.7), true);
+hkKind('omt', o => drawWidePaint('glass-screen-wide',W/2,H/2,W-32,248,artFade(o)*.76), true);
 
 /* ===================== BILL GATES · software and the foundation ===================== */
 hkHero('gates', {heal:true, ult:'SYSTEM RESTART', ud:'The screen goes black and reboots: every foe is back to factory settings, losing affixes and shields, and takes heavy damage',
@@ -6813,14 +6835,14 @@ HK.bfmoat = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 300 : 240; p.moat
     if(o.t % 10 === 0) for(const e of foes(q)) if(live(e) && Math.hypot(e.x - q.x, (e.y - q.y)*2) < 170) pinE(e, o);
     if(o.a >= 3 && o.t % 60 === 0) healP(q, 2); }});
   sfx('perk'); hkPop(p, 'ECONOMIC MOAT', '#5ab4ff'); }};
-hkKind('moat', o => { const p=o.by; if(p) skillArt('coin-ring',p.x,p.y,340,164,artFade(o,10,20)*.75); });
+hkKind('moat', o => { const p=o.by; if(p) drawWidePaint('economic-moat-wide',p.x,p.y,340,164,artFade(o,10,20)*.78); });
 HK.bfmarket = {at:16, dur:40, fn:(p, lv) => { const d = p.face, x0 = p.x, y0 = p.y;
   for(const e of foes(p)) if(live(e) && Math.sign(e.x - x0) === d && Math.abs(e.y - y0) < 60) hkHit(p, e, {dmg:lv >= 2 ? 30 : 24, kb:6, knockdown:true, el:'steel', hs:5, shake:6}, d);
   hkFx({kind:'chart', by:p, x:x0, y:y0, a:d, life:40});
   if(lv >= 3) hkFx({kind:'chartup', by:p, x:x0, y:y0, a:d, life:30, end:o => { for(const e of foes(o.by)) if(live(e) && Math.sign(e.x - o.x) === o.a && Math.abs(e.y - o.y) < 60) hkHit(o.by, e, {dmg:8, launch:9, el:'steel', hs:3, shake:3}, o.a); popText(o.x + o.a*200, o.y - 150, 'REBOUND!', '#7dff9b', 18, 40); }});
   G.shake = Math.max(G.shake, 8); sfx('boom'); hkPop(p, 'MR. MARKET!', '#ff5a5a'); }};
-hkKind('chart', o => skillArt('display-chart',o.x+(o.a||1)*265,o.y-78,515,150,artFade(o),0,o.a||1), true);
-hkKind('chartup', o => skillArt('display-chart',o.x+(o.a||1)*265,o.y-103,515,150,artFade(o),-.2*(o.a||1),o.a||1), true);
+hkKind('chart', o => drawWidePaint('market-chart-wide',o.x+(o.a||1)*265,o.y-78,515,150,artFade(o),0,o.a||1), true);
+hkKind('chartup', o => drawWidePaint('market-chart-wide',o.x+(o.a||1)*265,o.y-103,515,150,artFade(o),-.2*(o.a||1),o.a||1), true);
 HULT.buffett = {tick:(p, T, fire) => { if(!fire) return;
   ultHitAll(p, {dmg:22 + 8*(T-1), kb:5, stun:40, el:'steel'});
   healP(p, p.maxHp*0.15);
