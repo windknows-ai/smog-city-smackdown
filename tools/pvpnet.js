@@ -17,6 +17,18 @@ const URL = process.argv[2];
   const lobby = await guest.evaluate(() => ({ st: G.state, pm: NET.pm, n: G.players.length }));
   await guest.screenshot({ path: 'shots/' + (process.env.ZH ? 'zh_' : '') + 'net_lobby.png' });
   await host.evaluate(() => startRoom()); await new Promise(r => setTimeout(r, 1500));
+  await host.waitForFunction(() => G.pvp?.st === 'fight');
+  const affected = await host.evaluate(() => {
+    const p = G.players.find(p => p.peer);
+    if(!pinE(p, null, 110)) throw new Error('Could not root the guest fighter');
+    return p.idx;
+  });
+  const rootIsVisible = (idx, expected) => {
+    const p = G.players.find(p => p.idx===idx);
+    return !!p && !!(p.netStatus & STATUS_FX.root)===expected;
+  };
+  await guest.waitForFunction(rootIsVisible, {timeout:8000}, affected, true);
+  await guest.waitForFunction(rootIsVisible, {timeout:8000}, affected, false);
   // the guest fights: mash light + walk at the host; host walks at guest and attacks
   const BOT = () => setInterval(() => {
     const d = NET.role === 'guest' ? DEV.solo : DEV.solo; const r = Math.random();
