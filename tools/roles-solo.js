@@ -33,11 +33,13 @@ const puppeteer = require('puppeteer-core');
         const id=classOf(p).sk[SLOTS.indexOf(slot)][0];
         p.buf[slot]=5; advance(HK[id].at+1);
       }
+      const lowOutput={ranger:1.12, biden:1.10, lincoln:1.10, darwin:1.10, einstein:1.12,
+        confucius:1.15, turing:1.15, gates:1.12, yuan:1.15};
       // A chip hit avoids positional reactions. Element and hero passives are normalized to isolate the role scalar.
       for(const id of CLASS_ORDER){
         const [p,e]=pvp(id);
         const coefficient=[0.65, 1, 0.8, 0.7][pickRole(id)];
-        let dmg, limited;
+        let dmg, limited, ult, reflected;
         const saved=sigDmg; sigDmg=()=>1;
         try {
           const shot = () => hkHit(p,e,{id:'L1',dmg:5,kb:0,chip:true,sig:true,noMeter:true});
@@ -46,8 +48,16 @@ const puppeteer = require('puppeteer-core');
           dmg=hp-e.hp; hp=e.hp;
           srcRun(mkSrc(p,'gale'),()=>{ for(let i=0;i<10;i++) shot(); });
           limited=hp-e.hp;
-          check(id+' PvP damage multiplier and sustained cast cap',near(dmg,coefficient*baseline) &&
-            near(limited,coefficient*10) && near(mkSrc(p,'ult').cap,35*coefficient),{coefficient});
+          hp=e.hp;
+          srcRun(mkSrc(p,'ult'),()=>hkHit(p,e,{id:'L1',dmg:5,kb:0,chip:true,sig:true,ult:true,noMeter:true}));
+          ult=hp-e.hp; hp=e.hp;
+          hkHit(p,e,{id:'L1',dmg:5,kb:0,chip:true,sig:true,reflected:true,noMeter:true});
+          reflected=hp-e.hp;
+          const boost=lowOutput[id] || 1;
+          check(id+' PvP damage, unchanged cast caps and no double scaling on reflections',
+            near(dmg,coefficient*baseline*boost) && near(limited,coefficient*10) &&
+            near(ult,coefficient*baseline*boost*(ULT_PVP_K[id]||1)) && near(reflected,5) &&
+            near(mkSrc(p,'ult').cap,35*coefficient),{dmg,expected:coefficient*baseline*boost,limited,ult,reflected});
         } finally { sigDmg=saved; }
       }
       for(const id of PICK_ROLES[1].ids){
