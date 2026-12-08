@@ -105,10 +105,11 @@
       }
       art(g,'qin-banner',1,0,xx,yy,204-i*25,face,face*(.17*(1-f)+.017*Math.sin(t*13+i)),a);
     }
-    const lead=phase(t,.04,.44), foot=486-10*lead;
-    const ax=face>0?245+55*lead:715-55*lead;
+    const lead=phase(t,.04,.44), dip=phase(t,.39,.48)*(1-phase(t,.49,.66));
+    const foot=486-10*lead+dip*7, travel=55*lead+dip*12;
+    const ax=face>0?245+travel:715-travel;
     haze(g,ax,foot-105,192,'#ffd08a35');
-    art(g,'qin-acts-b',4,t<.44?0:1,ax+track*.21,foot,288+lead*39,face,face*.04*(1-lead));
+    art(g,'qin-acts-b',4,t<.44?0:1,ax+track*.21,foot,288+lead*39+dip*13,face,face*(.04*(1-lead)+dip*.026));
     dust(g,t,490,370,70,'#f0a46d70',3.0,66*face);
     vignette(g,'#180c1ebb');
   }
@@ -173,13 +174,30 @@
       const offset=[.14,.34,.56][i], f=phase(t,offset,offset+.13);
       if(!f)continue;
       const pop=phase(t,offset+.07,offset+.14)*(1-phase(t,offset+.17,offset+.32));
-      const xx=480+face*(45+i*126), yy=479-i*36;
+      const strike=phase(t,offset+.095,offset+.18), trail=strike*(1-phase(t,offset+.17,offset+.30));
+      const xx=480+face*(45+i*126+(i===1?92*(strike-.5):0)), yy=479-i*36;
       const opacity=f*(1-phase(t,offset+.23,Math.min(1,offset+.45))*.68);
-      const rise=(1-f)*83;
-      const tilt=face*([0,-.34,.19][i]+[.1,.53,-.66][i]*pop);
+      const height=[(1-f)*83,-42*(1-strike),-145*(1-strike)][i];
+      const tilt=face*([0,-.58,-.62][i]+[.1,1.02,.78][i]*strike);
+      if(trail>.015){
+        const width=[128,231,194][i]*trail;
+        g.save();g.translate(xx,yy);g.scale(face,1);g.globalAlpha*=trail;
+        if(i===1){
+          // A cutting brushstroke follows the blade, not a circular blast.
+          g.beginPath();g.moveTo(-width*.78,7);g.quadraticCurveTo(-width*.17,-30,width*.43,-66);
+          g.quadraticCurveTo(width*.24,-32,-width*.78,7);g.fillStyle='#e7aa63';g.fill();
+          line(g,'#ffe0a5',2,[-width*.49,2,0,-22,width*.31,-47]);
+        }else for(const d of [-1,1]){
+          // Shield makes two short wedges. The hammer splinters stone wider.
+          const h=i===0?12:24;
+          bevel(g,i===0?'#bdd794':'#e0ae69',[0,1,d*width*.46,-h,d*width*.30,-h*.23,d*width*.58,5]);
+          if(i===2)line(g,'#60564a',2,[0,2,d*width*.17,8,d*width*.37,7,d*width*.46,16]);
+        }
+        g.restore();
+      }
       haze(g,xx,yy-66,107, i===1?'#df97584e':'#b6de9b4c');
       g.save();g.globalAlpha*=pop*.79;dust(g,pop,xx,yy-6,27,i===1?'#ffd886':'#92cfc1',1.13,14*face);g.restore();
-      art(g,'qin-court',3,i,xx,yy+rise,[173,182,198][i],face,tilt,opacity);
+      art(g,'qin-court',3,i,xx,yy+height,[173,182,198][i],face,tilt,opacity);
     }
     art(g,'qin-acts-b',4,t<.39?2:3,ax,y,283+60*lead,face,-face*.016*(1-lead));
     dust(g,t,497,403,83,'#cde6b07a',3.4,28*face);

@@ -69,6 +69,60 @@ const pw=require('puppeteer-core');
       check(audio.beam.length>=3&&audio.ult.length>=4&&JSON.stringify(audio.beam)!==JSON.stringify(audio.ult),'Each shot needs its own cue sequence');
       return {renders,frames,audio};
     });
+    const integrated=await page.evaluate(()=>{
+      if(typeof pvpCinematicView!=='function')return false;
+      const check=(condition,msg)=>{if(!condition)throw Error(msg);};
+      function train(pvp){
+        toTitle();startTraining('qin',pvp);
+        Object.assign(G.training,{invincible:false,noCooldown:false,unlimitedEnergy:false,sparring:false});
+        for(const k of ['beam','ult'])devRelease(DEV.solo,k);
+        const a=G.players[0],b=G.training.target,y=(GT+GB)/2;
+        Object.assign(a,{x:350,y,z:0,state:'idle',face:1,meter:300,inv:0});
+        Object.assign(b,{x:460,y,z:0,hp:900,maxHp:900,inv:0,rooted:0});
+        return [a,b];
+      }
+      for(const slot of ['beam','ult'])for(const pvp of [true,false]){
+        const [a,b]=train(pvp);
+        const stats=()=>JSON.stringify([G.frame,G.time,a.x,a.y,a.meter,a.hp,b.x,b.y,b.hp,b.pinUntil,G.hk.length]);
+        a.meter=slot==="ult"?ultCost(1,a):50;
+        const before=stats(),meter=a.meter;
+        devPress(DEV.solo,slot);step();devRelease(DEV.solo,slot);
+        if(!pvp){
+          check(!pvpCinematicView()&&stats()!==before,'native PvE must begin at once');
+        }else{
+          const cue=pvpCinematicView();
+          check(cue?.slot===slot&&cue.player===a.idx,'wrong Qin cue: '+slot);
+          check(stats()===before,'accepting cinematic advanced Qin combat: '+slot);
+          const frame=G.frame;
+          let observedImage=false, drew=false;
+          const canvasDraw=ctx.drawImage;
+          ctx.drawImage=function(im,...args){if(im===FXI['qin-acts-b'])drew=true;return canvasDraw.call(this,im,...args);};
+          try{
+            while(pvpCinematicView()){
+              step();
+              if(pvpCinematicView()?.progress>.22&&pvpCinematicView()?.progress<.85){
+                check(G.frame===frame&&stats()===before,'cine tick advanced Qin simulation: '+slot);
+                drawPvpCinematic();
+                observedImage=observedImage||drew;
+              }
+            }
+          }finally{ctx.drawImage=canvasDraw;}
+          check(observedImage&&G.frame===frame+1,'resume must commit exactly one game tick and have drawn actual Qin art: '+slot);
+        }
+        let native=[],hit=false,rooted=false;
+        for(let i=0;i<148;i++){
+          for(const o of G.hk)if(!native.includes(o.kind))native.push(o.kind);
+          if(b.hp<900)hit=true;if(b.pinUntil>G.frame)rooted=true;
+          b.x=457;b.y=a.y;b.z=0;b.inv=0;
+          step();
+        }
+        check(a.meter<meter,'Qin must pay the original cast cost: '+slot);
+        check(slot==='beam'?(native.includes('qi-lane')&&rooted&&!hit):(native.includes('qi-circle')&&hit),
+          'existing Qin battlefield effects were not resumed '+slot+' pvp='+pvp+' '+native+' hit='+hit+' root='+rooted);
+      }
+      return true;
+    });
+    if(integrated)console.log('PASS Qin game clock: both actual inputs freeze PvP, draw real Qin art, then resume once with unchanged battlefield effects; no PvE hold');
     assert.deepEqual(errors,[]);
     if(process.env.QIN_CINE_SHOTS){
       fs.mkdirSync(process.env.QIN_CINE_SHOTS,{recursive:true});

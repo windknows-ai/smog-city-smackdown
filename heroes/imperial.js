@@ -221,8 +221,16 @@
         qinDashLine(o,false,.52*fade);
         const n=Math.min(5,Math.max(2,Math.round(o.r/53)));
         for(let i=0;i<n;i++){
-          const rise=Math.max(.14,u*end), h=76*rise, x=o.x+d*o.r*(i+.48)/n;
-          const y=o.y+Math.sin(i*1.34)*8;
+          const rise=Math.max(.19,ease((o.t-i*.85)/8)*end), h=76*rise, x=o.x+d*o.r*(i+.48)/n;
+          const y=o.y+Math.sin(i*1.34)*8, impact=ease((o.t-i*.85)/4)*(1-ease((o.t-i*.85-4)/10));
+          if(impact>0){
+            ctx.save();ctx.globalAlpha*=impact*.72;
+            for(const side of [-1,1]){
+              ctx.fillStyle=side===d?'#e6a56b':'#bf846c';ctx.beginPath();
+              ctx.moveTo(x,y+2);ctx.lineTo(x+side*(17+7*u),y+5);ctx.lineTo(x+side*8,y-5-2*u);ctx.closePath();ctx.fill();
+            }
+            ctx.restore();
+          }
           qinProp('qin-banner',0,x,y-h*.48,h*.82,h,fade*(.86+.1*Math.sin(o.t*.17+i)),(1-end)*.8*d+Math.sin(o.t*.2+i)*.018,d);
         }
         return;
@@ -314,7 +322,24 @@
         const u=age<0?ease((age+9)/9):1,h=126;
         qinProp('qin-court',2,o.x,o.y-h*.43-(1-u)*46,157,h,a*(age<0?.14+lead*.78:1),d*.06*(1-u),d);
       }
-      if(phase>=0&&age>=0)qinPuffs(o,age,phase===1?'#cc9959':'#a88775',phase===2?7:5);
+      if(phase>=0&&age>=0){
+        // Impact accents live on the simulated beat and stay within its guide.
+        // They are not the film (and never stop PvE's clock).
+        const w=o.r*ease((age+2)/7)*.86, alpha=a*(1-ease(age/11))*.72;
+        ctx.save();ctx.globalAlpha*=alpha;ctx.strokeStyle=phase===0?'#d2cc83':phase===1?'#ffd391':'#e6ab83';ctx.lineWidth=2;
+        ctx.beginPath();
+        if(phase===1){
+          ctx.moveTo(o.x-d*w,o.y+o.b*.25);
+          ctx.quadraticCurveTo(o.x+d*w*.20,o.y+o.b*.14,o.x+d*w,o.y-o.b*.36);
+        }else for(const side of [-1,1]){
+          ctx.moveTo(o.x,o.y);
+          ctx.lineTo(o.x+side*w*.35,o.y+(phase===2?o.b*.12:-o.b*.10));
+          ctx.lineTo(o.x+side*w*.62,o.y+(phase===2?-o.b*.08:o.b*.16));
+          ctx.lineTo(o.x+side*w,o.y+(phase===2?o.b*.14:o.b*.24));
+        }
+        ctx.stroke();ctx.restore();
+        qinPuffs(o,age,phase===1?'#cc9959':'#a88775',phase===2?7:5);
+      }
     }
     const qinPainters={'qi-lane':qinLane,'qi-sentinel':qinSentinel,'qi-circle':qinCourt};
     // Bypass only Qin's previous generic painting. Keep all other heroes' fallback mappings.
