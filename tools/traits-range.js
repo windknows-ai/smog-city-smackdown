@@ -31,13 +31,18 @@ const puppeteer = require('puppeteer-core');
       const check = (name, fn) => {
         try { checks.push({name,pass:!!fn()}); } catch(e){ checks.push({name,pass:false,error:e.message}); }
       };
-      const trait = (id, test, pvp=false, foe) => check(id,()=>test(...scene(id,pvp,foe)));
+      const sharedTraits = new Set(['musk','carney','leijun','ronaldo','jackma','ponyma','newton','einstein',
+        'davinci','picasso','mozart','brucelee','mendeleev','edison','vangogh','turing','jobs','washington','buffett','naiwa']);
+      const trait = (id, test, pvp=false, foe) => {
+        const modes = sharedTraits.has(id) ? [false,true] : [pvp];
+        for(const mode of modes) check(id+' '+(mode?'PvP':'PvE'),()=>test(...scene(id,mode,foe)));
+      };
       trait('ranger',(p,e)=>{ e.hp=1; once(p,e); return e.dead&&G.hk.some(o=>o.kind==='sapling'&&o.by===p); });
       trait('musk',(p)=>{ p.buf.root=5; updatePlayer(p); const cd=p.cds.root;
         for(let i=0;i<25;i++) updatePlayer(p);
         p.buf.root=5; updatePlayer(p);
         return HERO_JUMPS.musk===3&&p.cast==='recall'&&p.cds.root===Math.round(cd*0.6); });
-      trait('mrbeast',(p,e)=>{ const base=sigDmg(p,e,basic); p.pc=20;p.pcT=G.frame;
+      trait('mrbeast',(p,e)=>{ const base=sigDmg(p,e,basic); p.pc=10;p.pcT=G.frame;
         const boosted=sigDmg(p,e,basic); once(e,p); return close(boosted,base*1.1)&&p.pc===0; },true);
       trait('greta',(p,e)=>{ for(let i=0;i<300;i++) sigTick(p); const boosted=sigDmg(p,e,basic);
         sigHit(p,e,basic,10); hkHit(e,p,{dmg:4,kb:10,stun:12,noMeter:true}); return boosted===2&&p.sigS===0&&p.vx===0; },true);
@@ -74,7 +79,7 @@ const puppeteer = require('puppeteer-core');
       trait('turing',(p,e)=>{const base=sigDmg(p,e,skill);once(p,e,skill);return close(sigDmg(p,e,skill),base*1.15)&&close(sigHurt(p,20,e),17);},true);
       trait('jobs',(p,e)=>{p.meter=300;p.buf.beam=5;const random=Math.random;Math.random=()=>0.01;
         try{for(let i=0;i<35;i++)updatePlayer(p);return G.texts.some(t=>t.str==='ONE MORE THING…');}finally{Math.random=random;}});
-      trait('gates',(p,e)=>{pvpKO(e,p,1);sigTick(p);return p.barrier===1;},true);
+      trait('gates',(p,e)=>{e.hp=1;once(p,e);sigTick(p);return p.barrier===1;});
       trait('jensen',(p,e)=>{const other=set(spawn('gob'),435), token=mkSrc(p,'root');
         return srcRun(token,()=>{sigHit(p,e,skill,10);sigHit(p,e,skill,10); const next=sigDmg(p,other,skill);sigHit(p,other,skill,10);
           return token.jensenTargets.size===2&&close(next,1.1)&&sigDmg(p,e,skill)===1.1;});});
@@ -85,6 +90,55 @@ const puppeteer = require('puppeteer-core');
       trait('washington',(p,e)=>{p.sigN=2;return sigDmg(p,e,basic)===2;});
       trait('buffett',(p,e)=>{for(let i=0;i<27;i++)sigHit(p,e,basic,10);const total=sigDmg(p,e,basic);sigHurt(p,10);return total===1.25&&p.bfI===12;});
       trait('naiwa',(p)=>{p.hp=p.maxHp*0.3;const hp=p.hp;sigTick(p);const healed=p.hp;sigTick(p);return healed>hp&&p.hp===healed&&HERO_JUMPS.naiwa===3;});
+
+      trait('ranger',(p,e)=>{
+        for(let i=0;i<5;i++) once(p,e);
+        if(G.hk.some(o=>o.kind==='sapling')) return false;
+        once(p,e);
+        return G.hk.some(o=>o.kind==='sapling'&&o.by===p&&o.x===p.x);
+      },true);
+      trait('mrbeast',(p,e)=>{G.combo=20;return close(sigDmg(p,e,basic),1.1);});
+      trait('greta',(p,e)=>{for(let i=0;i<300;i++) sigTick(p); const boosted=sigDmg(p,e,basic);
+        sigHit(p,e,basic,10); hurtPlayer(p,4,-1,false);return boosted===2&&p.sigS===0&&p.vx===0;});
+      trait('trump',(p,e)=>{const before=eDmg(e,10);once(p,e);return close(eDmg(e,10),before*0.85);});
+      trait('biden',(p,e)=>{p.hp=p.maxHp*0.3; gainMeter(p,10,true);return close(sigDmg(p,e,basic),1.3)&&p.meter===115;},true);
+      trait('darwin',(p)=>{hurtPlayer(p,4,-1,false,'flow');p.inv=0;p.state='idle';hurtPlayer(p,4,-1,false,'energy');
+        return p.adapt.flow===1&&p.adapt.energy===1;});
+      trait('curie',(p,e)=>{for(let i=0;i<5;i++) sigHit(p,e,basic,10);const hp=e.hp;sigTick(p);
+        return e.rad===5&&close(hp-e.hp,5*PVP_DMG*pvpRoleDamage(p));},true);
+      trait('tesla',(p,e)=>{p.sigN=2;const hit=once(p,e); return hit>once(p,e)&&p.sigN===4;},true);
+      trait('shakespeare',(p,e)=>{
+        p.cds.root=100;
+        for(let i=0;i<5;i++) once(p,e);
+        if(p.cds.root!==40||p.meter!==110) return false;
+        for(let i=5;i<25;i++) once(p,e);
+        skAct(p);
+        return sigDmg(p,e,skill)===2&&!p.actBuf;
+      },true);
+      trait('confucius',(p,e)=>{const max=p.maxHp;for(let i=0;i<8;i++) once(p,e);
+        return p.sigLv===1&&p.maxHp===max+5&&close(sigDmg(p,e,basic),1.03);},true);
+      trait('bolt',(p,e)=>{p.vx=4;const hp=e.hp;for(let i=0;i<120;i++) sigTick(p);
+        return close(p.spdK,1.3)&&e.hp===hp;},true);
+      trait('lincoln',(p)=>sigOf(p).reachK===1.15,true);
+      trait('earhart',(p,e)=>{
+        const random=Math.random;Math.random=()=>0;
+        try { if(sigOf(p).preHurt(p)!==null) return false; p.running=true;
+          return sigOf(p).preHurt(p)==='miss'&&sigOf(p).preHurt(p)===null;
+        } finally { Math.random=random; }
+      },true);
+      trait('gates',(p,e)=>{for(let i=0;i<6;i++) once(p,e);sigTick(p);return p.barrier===3;},true);
+      trait('jensen',(p,e)=>srcRun(mkSrc(p,'root'),()=>{
+        sigHit(p,e,skill,10);sigHit(p,e,skill,10,true);const next=sigDmg(p,e,skill);
+        for(let i=0;i<5;i++) sigHit(p,e,skill,10);
+        return close(next,1.1)&&close(sigDmg(p,e,skill),1.3);
+      }),true);
+      trait('churchill',(p)=>{p.hp=p.maxHp*0.25;return close(sigHurt(p,100),70);},true);
+      trait('yuan',(p)=>{
+        G.pvp.teams=true; const ally=set(mkPlayer(2,[],'solo',null,'ronaldo'),p.x);G.players.push(ally);
+        ally.hp-=30;for(let i=0;i<60;i++) sigTick(p);const hp=ally.hp;sigTick(ally);
+        return close(ally.hp-hp,ally.maxHp*0.0025)&&close(sigHurt(ally,20),17);
+      },true);
+      check('All roster passives have a description in both modes',()=>CLASS_ORDER.every(id=>passiveModeText(id,false)&&passiveModeText(id,true)));
 
       for(const pvp of [false,true]){
         const mode=pvp?'PvP':'PvE';
@@ -108,6 +162,7 @@ const puppeteer = require('puppeteer-core');
       return checks;
     });
     for(const r of results) console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');
+    console.log('checks',results.length,'errors',errors.length);
     assert.deepEqual(errors,[]);
     assert.equal(results.filter(r=>!r.pass).length,0,'passive or auto-target regression');
   } finally { await browser.close(); }

@@ -157,7 +157,7 @@ const puppeteer = require('puppeteer-core');
           place(far, p.x + 200, -1);
           p.inv = 0;
           attack(by, p);
-          check('PvP Earhart evades only with three nearby foes', dodged && p.hp < hp);
+          check('PvP Earhart evades with three nearby foes, then waits for cooldown', dodged && p.hp < hp);
         } finally { Math.random = random; }
       }
       {

@@ -56,6 +56,8 @@ Chrome 路径默认 `C:/Program Files/Google/Chrome/Application/chrome.exe`，�
 | `node tools/roles-batch1.js <url>` | 疫苗和掩护的队友保护、首枚样机、碳定价区域 | 每项 `PASS` |
 | `node tools/traits-range.js <url>` | 37 个英雄被动代表性条件，PvE/PvP 自动索敌距离边界 | 每项 `PASS` |
 | `node tools/training.js <url>` | 训练营 PvE/PvP、等级、队友技能与人偶、能量、冷却、训练换人、状态特效和存档隔离 | 每项 `PASS` |
+| `node tools/painted-combat.js <url>` | PvP 距离索敌、血量护盾条、状态图与莎士比亚的逐帧素材 | 每项 `PASS` |
+| `node tools/combat-resources.js <url>` 和 `node tools/matchcards.js <url>` | 冲刺、额外跳与 PvP I 档大招，选人和 ESC 的实战模式说明 | 每项 `PASS` |
 | `node tools/roles-solo.js <url>` | PvP 职业伤害和禁锢、PvE/PvP 队友技能、换轮清场、Solo x-4 存档奖励 | 每项 `PASS` |
 | `node tools/coopnet.js <url>` | 联机合作 | `errs: []` |
 | `node tools/fxnet95.js <url>` | 联机时客机在下一关/再来一局后还能收到音效特效 | 客机 `rx` 跟着主机 `fxSeq` 一起涨 |
