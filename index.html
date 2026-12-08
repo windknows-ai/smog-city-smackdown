@@ -8363,7 +8363,7 @@ function statusFxMask(e){
   const shield = e.isP ? e.barrier>0 || (e.tileHp>0 && e.tileT>0) : e.shield>0 || e.ward>0;
   const reduced = e.isP && (apron || e.guard>0 || e.awT>0 || e.coverT>f || e.vaccineT>f ||
     e.barkT>f || e.againT>f || e.gridT>f || e.coolT>f || e.vfT>f || e.moatT>f ||
-    e.nsT>f || e.palT>f || e.tankT>f || (e.state==='cast' && e.cast==='ljcharge' && e.chLv>=3) || inPaddy(e));
+    e.nsT>f || e.palT>f || e.tankT>f || e.renT>f || (e.state==='cast' && e.cast==='ljcharge' && e.chLv>=3) || inPaddy(e));
   const immune = trainingTargetInvincible(e) || (e.isP && (e.inv>0 || e.immT>0 || e.parryT>0 ||
     e.escT>f || e.honestT>f || e.poseT>f || e.bombeT>f || e.reflN>0 ||
     e.state==='ult' || e.state==='qte' || (e.state==='dash' && e.t<=13) || parryOn(e)));
