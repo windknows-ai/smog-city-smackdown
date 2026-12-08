@@ -254,15 +254,33 @@
     hkHero('wukong',{ult:'Havoc in Heaven',ud:wuUd,jumps:3,sig:{name:'Great Sage',desc:wuTrait,reset:p=>{p.wuTalent=0;},dmg:(p,e,a)=>ATK[a.id]&&!a.air&&p.wuTalent>G.frame?1.2:1,
       hit:(p,e,a,d,blocked)=>{if(!(d>0)||blocked||!ATK[a.id])return;if(a.air)p.wuTalent=G.frame+180;else p.wuTalent=0;}},sk:sk('wukong')});
     HK.debutWuVault={at:4,dur:25,move:true,fn:(p,l)=>{
-      const x=at(p,152),y=p.y;fx('wuCloud',p,x,y,95,53,17,0,34,{tick:o=>{
-        if(o.t!==17)return;
-        if(!live(p)||p.cast!=='debutWuVault'||p.state!=='cast'){o.dead=true;return;}
-        hkDash(p,x,y);
-        hkArea(p,x,y,95,attack(tier(l,19,4),'flow',{kb:3}),undefined,53);sfx('heavy');
+      const x=at(p,152),y=p.y,start=p.x,z=p.z,castF=p.castF;
+      p.vx=p.vy=p.vz=0;sfx('wu-cloud');
+      fx('wuRide',p,x,y,95,53,17,0,34,{tick:o=>{
+        if(o.t>17)return;
+        if(!live(p)||p.castF!==castF||p.cast!=='debutWuVault'||p.state!=='cast'||pinned(p)){o.dead=true;return;}
+        const u=o.t/17, travel=u*u*(3-2*u);
+        p.x=lerp(start,x,travel);p.y=y;p.vx=p.vy=p.vz=0;
+        p.z=o.t===17?0:z*(1-u)+Math.sin(Math.PI*u)*27;
+        if(o.t===17){hkArea(p,x,y,95,attack(tier(l,19,4),'flow',{kb:3}),undefined,53);sfx('wu-land');}
       }});
     }};
-    HK.debutWuStaff={at:8,dur:22,ground:true,fn:(p,l)=>lane('wuPole',p,p.x,p.y,p.face,270,29,8,tier(l,19,3),colors.wukong,'steel')};
-    HK.debutWuStone={at:4,dur:18,fn:(p,l)=>{ward(p,G.pvp?17:tier(l,24,6),198);ring(p.x,p.y-40,21,3,18,colors.wukong);sfx('clang');}};
+    HK.debutWuStaff={at:8,dur:22,ground:true,fn:(p,l)=>
+      lane('wuReach',p,p.x,p.y,p.face,270,29,8,tier(l,19,3),colors.wukong,'steel',{sound:'wu-staff-snap'})};
+    HK.debutWuStone={at:4,dur:18,fn:(p,l)=>{
+      const hp=G.pvp?17:tier(l,24,6);
+      if(p.barrier>hp)return;
+      for(const o of G.hk)if(o.by===p&&o.kind==='wuStoneSkin')o.dead=true;
+      ward(p,hp,198);
+      fx('wuStoneSkin',p,p.x,p.y,hp,0,0,p.z,198,{tick:o=>{
+        if(!live(p)){o.dead=true;return;}
+        o.x=p.x;o.y=p.y;o.z=p.z;
+        if(!o.a && (p.barrier<=0 || o.t>=197)){
+          o.a=1;o.life=o.t+15;
+          sfx('wu-stone-crack');
+        }
+      }});sfx('clang');
+    }};
     HK.debutWuChange={at:9,dur:28,fn:(p,l)=>{
       const x=at(p,128),y=p.y,d=p.face;
       for(const yy of [y-58,y,y+58])fx('wuImages',p,x,yy,44,30,20,0,37);
