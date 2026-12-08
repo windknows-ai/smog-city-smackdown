@@ -14,6 +14,8 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <div id="wrap"><canvas id="c" width="960" height="540"></canvas></div>
 <script src="pvp-cinematic.js"></script>
 <script src="heroes/imperial.js"></script>
+<script src="heroes/yuanzhang-redesign.js"></script>
+<script src="heroes/yuanzhang-cinematic.js"></script>
 <script src="heroes/science.js"></script>
 <script src="heroes/myth.js"></script>
 <script src="heroes/wukong-cinematic.js"></script>
@@ -10144,7 +10146,7 @@ function drawStatusFx(e){
     const ren=e.cls==='confucius'&&confWard(e);
     paintFx('status-protection',1,x,y-h*(ren?.32:.42),w*(ren?1.36:3.08),h*(ren?.55:1.18),ren?.13:.72+pulse*.13,0,1,'projection');
   }
-  if(mask & S.shield && !wuStoneState(e) && !sigOf(e).ownsShieldPaint?.(e)) paintFx('status-protection', 0, x, y-h*0.43, w*(3.1+pulse*0.13), h*1.19, 0.72+pulse*0.14, 0, 1, 'projection');
+  if(mask & S.shield && !wuStoneState(e) && !sigOf(e).ownsShieldPaint?.(e) && !globalThis.ZHU_ART?.ownsShield?.(e)) paintFx('status-protection', 0, x, y-h*0.43, w*(3.1+pulse*0.13), h*1.19, 0.72+pulse*0.14, 0, 1, 'projection');
   if(mask & S.immune && adaptation!==ADAPT_FORMS.length){
     const riding=e.cls==='confucius'&&e.state==='cast'&&e.cast==='cfcart'&&confCart(e), conducting=e.cls==='confucius'&&e.state==='ult';
     if(riding)drawIco('spark',x-43*e.face,y-18,16+4*pulse,phase,e.face,.67);
