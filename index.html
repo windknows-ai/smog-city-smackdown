@@ -6879,10 +6879,12 @@ function drawConfuciusAct(o){
       break;
     }
     case CONF_ACT.lesson:
+      if(typeof CONF_CINE!=='undefined')CONF_CINE.lessonWorld(o,f,k);
       if(!fxOk('confucius-poses'))drawWidePaint('confucius-tablet',o.x+24*o.b,o.y-o.z-72+17*k,44,57,f,(-.30+.52*k)*o.b,o.b);
       if(o.t<11)drawWidePaint('confucius-seat',o.x,o.y-2,99,45,.73*f,-.08);
       break;
     case CONF_ACT.gate: {
+      if(typeof CONF_CINE!=='undefined')CONF_CINE.impactWorld(o,f);
       // Warm chime washes down from the doorway; only stamped targets get the impact treatment.
       ctx.save();ctx.translate(o.x-53*o.b,o.y-o.z-103);
       drawWidePaint('confucius-bell',3*Math.sin(k*13),8+4*k,50-12*k,59-10*k,f,.32*Math.sin(k*19)*(1-k));
@@ -7007,6 +7009,7 @@ HULT.confucius = {tick:(p,T,fire)=>{
 HULT.confucius.draw=(p,T,k)=>{
   if(k<7||k>=42)return;
   const a=clamp((k-7)/10,0,1),open=clamp((k-7)/35,0,1);
+  if(typeof CONF_CINE!=='undefined')CONF_CINE.gateWorld(p);
   confGateArt(p.x-53*p.face,p.y-p.z,open,a*.84);
 };
 /* ---- batch 7: new heroes · Mendeleev, Edison, Bolt, Lincoln, Earhart, van Gogh, Turing ---- */
@@ -9744,7 +9747,7 @@ function drawStatusFx(e){
 }
 function drawCutins(){
   for(const p of G.players){
-    if(p.state!=='ult' || p.t > 38) continue;
+    if(p.state!=='ult' || p.t > 38 || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
     ctx.save(); ctx.globalAlpha = al;
@@ -12491,5 +12494,6 @@ if(new URLSearchParams(location.search).get('preview')==='wukong'){
 window.__G = () => G;
 window.__NET = NET;
 </script>
+<script src="heroes/confucius-cinematic.js"></script>
 </body>
 </html>
