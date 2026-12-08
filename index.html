@@ -11949,7 +11949,9 @@ if(typeof CINE_PROFILE!=='undefined' && typeof CINE_ART!=='undefined'){
   };
 }
 if(new URLSearchParams(location.search).get('preview')==='wukong'){
-  startTraining('wukong',false);
+  const previewVersus=new URLSearchParams(location.search).get('mode')==='pvp';
+  startTraining('wukong',previewVersus);
+  if(previewVersus){ G.training.unlimitedEnergy=true; G.players[0].meter=MAXM; }
   G.training.collapsed=true;
   const p=G.players[0],dummy=G.training.target;
   p.x=300;dummy.x=477;dummy.y=p.y;

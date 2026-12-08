@@ -100,6 +100,9 @@ const puppeteer = require('puppeteer-core');
         const blocked = actor.state==='idle' && actor.meter===expected-1;
         actor.meter = expected;
         press('KeyI');
+        // Cinematic time is separate from the combat tick which charges the skill.
+        const presentationFrames=G.cine?.duration||0;
+        for(let tick=0;tick<presentationFrames&&G.cine;tick++)step();
         const refund = sigOf(actor).refund || 0;
         const cast = actor.state==='ult' && actor.ultTier===1 && Math.abs(actor.meter-expected*refund)<0.001;
         return {hero, expected, preview, initial, hud, blocked, cast};
