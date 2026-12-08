@@ -29,6 +29,17 @@ const URL = process.argv[2];
   };
   await guest.waitForFunction(rootIsVisible, {timeout:8000}, affected, true);
   await guest.waitForFunction(rootIsVisible, {timeout:8000}, affected, false);
+  await host.evaluate(() => {
+    const [by, target] = G.players;
+    hkFx({kind:'chains',by,x:by.x,y:by.y,life:150,tgs:[target]});
+    hkFx({kind:'rays',by,life:150,pts:[[by.x,by.y],[target.x,target.y]]});
+  });
+  await guest.waitForFunction(() => {
+    const chain = G.hk.find(o => o.kind==='chains'), ray = G.hk.find(o => o.kind==='rays');
+    return chain?.tgs?.[0]===G.players[1] && ray?.pts?.length===2 &&
+      fxOk('skill-movers') && fxOk('skill-energy');
+  }, {timeout:8000});
+  console.log('PASS the guest receives painted effect targets and beam endpoints');
   // the guest fights: mash light + walk at the host; host walks at guest and attacks
   const BOT = () => setInterval(() => {
     const d = NET.role === 'guest' ? DEV.solo : DEV.solo; const r = Math.random();

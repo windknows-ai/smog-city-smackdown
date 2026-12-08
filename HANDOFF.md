@@ -29,3 +29,9 @@
 - 用内置 ImageGen 绘制并导出 fx/ 下的透明 WebP 图集。莎士比亚有六帧跑熊、飞行羽笔、逐帧风暴、双分支面具、分层剧场幕布和聚光。27 名角色有新绘制的施法主题，另外 10 名用现有的独立绘制图标；共用状态图表达相同判定。
 - 被动和索敌检查走 tools/traits-range.js，状态贴图、护盾和莎士比亚动画检查走 tools/painted-combat.js，规则和说明分别走 tools/combat-resources.js、tools/matchcards.js。
 - 主菜单英雄图鉴也共用双模式技能、被动和大招说明。图鉴默认 PvE，点页眉或按 M 切换规则。大招页点 I–V 逐档查看；PvP 成长页显示适用规则。matchcards.js 覆盖图鉴切换，uicheck.js 遍历双模式。
+
+## 2026-12-08　全员技能绘制
+
+- 用 ImageGen 绘制 81 张透明素材，分在 `fx/skill-*.webp` 的 9 张图集中。技能的布置统一走 `SKILL_ART`、`skillProp`、`skillZone` 和 `skillLine`，英雄施法标记保留专属素材。画面只读取对局位置、方向、范围和计时。
+- `HK` 联机快照保留旧字段和特效编号，在尾部追加渲染所需的路径、目标和外观。实际伤害与碰撞仍由房主的原技能脚本计算。
+- `tools/painted-combat.js` 检查图集加载和两套规则下的 144 个不同特效渲染器。`allsk.js`、`pvpsk.js`、`training.js`、`pvpnet.js`、`coopnet.js`、`fxnet95.js` 和双语 `uicheck.js` 覆盖游戏及联机回归。
