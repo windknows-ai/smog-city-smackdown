@@ -10,18 +10,18 @@ const URL=process.argv[2]||'http://127.0.0.1:51932/';
       window.requestAnimationFrame=()=>1;
       // Same registry API as the cinematic clock, using old checkout without the clock.
       const profile=globalThis.CINE_PROFILE=Object.create(null), art=globalThis.CINE_ART=Object.create(null);
-      window.__newtonRegistries={profile,art};
+
     });
     await page.goto(URL);
     assert.equal(await page.evaluate(()=>typeof window.NEWTON_CINEMA?.draw),'function','actual index page must load the standalone Newton render module');
-    assert.deepEqual(await page.evaluate(()=>window.__newtonRegistries.profile.newton),{beam:.82,ult:1.68});
-    assert.equal(await page.evaluate(()=>typeof window.__newtonRegistries.art.newton.sound),'function');
+    assert.deepEqual(await page.evaluate(()=>CINE_PROFILE.newton),{beam:.82,ult:1.68});
+    assert.equal(await page.evaluate(()=>typeof CINE_ART.newton.sound),'function');
     await page.waitForFunction(()=>['newton-bob','newton-pose-pull','newton-orchard','newton-fruit','newton-pose-plant'].every(fxOk),{timeout:10000});
     const evidence=await page.evaluate(()=>{
       const target=document.querySelector('#c'), context=target.getContext('2d'),a=[];
       toTitle();startTraining('newton',true);const p=G.players[0],e=G.training.target;
       const frame=[p.x,p.y,p.t,p.meter,e.x,e.y,e.hp,G.frame,G.hk.length].join(',');
-      const mod=window.NEWTON_CINEMA, sound=window.__newtonRegistries.art.newton.sound;
+      const mod=window.NEWTON_CINEMA, sound=CINE_ART.newton.sound;
       for (const slot of ['beam','ult']) for (const progress of [.13,.41,.65,.86]) {
         context.setTransform(1,0,0,1,0,0);context.fillStyle='#444';context.fillRect(0,0,960,540);
         context.save();context.translate(7,9);context.globalAlpha=.75;
@@ -65,7 +65,7 @@ const URL=process.argv[2]||'http://127.0.0.1:51932/';
     assert.ok(soundCue.ult.length>soundCue.beam.length);
     assert.notDeepEqual(soundCue.beam,soundCue.ult);
     const pve=await page.evaluate(()=>{
-      const arts=window.__newtonRegistries.art,orig=arts.newton;let calls=0;arts.newton=(...args)=>{calls++;return orig(...args);};
+      const arts=CINE_ART,orig=arts.newton;let calls=0;arts.newton=(...args)=>{calls++;return orig(...args);};
       const pick=k=>G.hk.find(o=>o.kind===k), tick=n=>{for(let i=0;i<n;i++)step();};
       const reset=()=>{toTitle();startTraining('newton',false);G.training.collapsed=true;
         const p=G.players[0],e=G.training.target,y=(GT+GB)/2;

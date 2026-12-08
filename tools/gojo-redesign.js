@@ -75,6 +75,11 @@ async function run(page,c,versus,level,shots,expectFx){
      self.push([t,toN(before-p.hp),p.state,p.stun||0,p.barrier||0]);
     }
     step();
+    if(G.cine){
+      const frame=G.frame, d=G.cine.duration;
+      for(let i=1;i<d;i++){step();if(G.frame!==frame)throw Error('cinematic advanced fight');}
+      step();if(G.cine)throw Error('fight did not resume');
+    }
     if(t===0&&c.slot){p.buf[c.slot]=0;debit=toN(energy-p.meter);cool=c.slot==='ult'?p.ultCool:p.cds[c.slot]||0;}
     if(n)p.buf[n[0]]=0;
     if(e.hp!==hp)timeline.push([t+1,toN(hp-e.hp),e.state,e.stun||0,Math.max(0,(e.pinUntil||0)-G.frame)]);

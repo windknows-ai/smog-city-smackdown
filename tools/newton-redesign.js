@@ -81,9 +81,27 @@ async function net(browser,errors){
   await host.evaluate(()=>{MYLINE=['odin'];sendLine();RULES.mode=1;RULES.fmt=1;RULES.haz=0;syncPVP();});
   await new Promise(r=>setTimeout(r,800));await host.evaluate(()=>startRoom());
   for(const p of [host,guest])await p.waitForFunction(()=>G.pvp?.st==='fight'&&G.players[1]?.cls==='newton',{timeout:15000});
+  const hasNewClock=await host.evaluate(()=>typeof CINE_PROFILE!=='undefined'&&!!CINE_PROFILE.newton);
+  if(hasNewClock)for(const p of [host,guest])await p.evaluate(()=>{
+    const draw=CINE_ART.newton;
+    window.newtonDraws=[];
+    CINE_ART.newton=(pl,cue,g)=>{
+      const old=g.drawImage,pics=[];g.drawImage=function(img,...a){if(/newton-/.test(img?.src||''))pics.push(img.src.split('/').at(-1));return old.call(this,img,...a);};
+      try{const result=draw(pl,cue,g);newtonDraws.push({id:cue.id,slot:cue.slot,phase:cue.progress,frame:G.frame,pics});return result;}finally{g.drawImage=old;}
+    };
+    CINE_ART.newton.sound=draw.sound;
+  });
   const prep=slot=>{const [a,p]=G.players,y=(GT+GB)/2;G.hk=[];G.hitstop=0;Object.assign(a,{x:450,y,z:0,vz:0,vx:0,vy:0,face:1,inv:0,state:'idle',hp:650,maxHp:650});Object.assign(p,{x:550,y,z:0,vz:0,vx:0,vy:0,face:-1,meter:slot==='ult'?ultCost(1,p):180,inv:0,state:'idle',ultCool:0,ultRecovery:0});p.cds[slot]=0;p.buf[slot]=0;};
   for(const [slot,key,kind] of [['gale','nwglide','nwInertia'],['root','nwprism','nwPrismHead'],['vac','nwthird','third'],['beam','nwgrav','nwGravityPull'],['ult','ult','tree']]){
+    if(hasNewClock)await host.waitForFunction(()=>G.frame>=(G.cineNext||0));
     await host.evaluate(prep,slot);await guest.evaluate(k=>devPress(DEV.solo,k),slot);
+    if(hasNewClock&&(slot==='beam'||slot==='ult')){
+      const id=await host.waitForFunction(slot=>G.cine?.slot===slot&&G.cine.id,{timeout:10000},slot).then(j=>j.jsonValue());
+      for(const client of [host,guest])await client.waitForFunction(id=>{
+        const d=window.newtonDraws.filter(x=>x.id===id);
+        return d.some(r=>r.phase<.65&&r.pics.length)&&d.some(r=>r.phase>.73&&r.pics.length)&&d.every(r=>r.frame===d[0].frame);
+      },{timeout:10000},id);
+    }
     await guest.waitForFunction((k,t)=>G.hk.some(o=>o.kind===t&&o.by?.cls==='newton') && (k==='ult'||G.players[1].cast===k),{timeout:10000},key,kind);
     if(slot==='vac'){
       await host.evaluate(()=>{const [a,p]=G.players;a.inv=p.inv=0;hitPvP(p,{by:a,dmg:6,id:'L1',el:'none',chip:true},1);});

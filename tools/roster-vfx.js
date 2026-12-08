@@ -13,12 +13,21 @@ const base=process.argv[2]||'http://127.0.0.1:51857/index.html', old=process.arg
    const f=await p.evaluate((id,verify)=>{
     const out=[];let count=0, guides=0, casts=0;
     window.resetVfxSeed();
+    const cut=(paint=false)=>{
+      if(!G.cine)return;
+      const frame=G.frame,len=G.cine.duration;
+      for(let i=1;i<=len;i++){
+        if(paint&&i%12===0)render();
+        step();if(i<len&&G.frame!==frame)throw Error('battle advanced during cinematic');
+      }
+      if(G.cine)throw Error('cinematic did not resume');
+    };
     for(const versus of [false,true])for(const slot of ['gale','root','vac','beam','ult'])
      for(const tier of versus?[1]:(slot==='ult'?[1,2,3,4,5]:[1,2,3])){
       resetVfxSeed();toTitle();startTraining(id,versus);G.training.collapsed=true;G.training.level=tier;
       const a=G.players[0],e=G.training.target;Object.assign(a,{x:270,y:(GT+GB)/2,hp:a.maxHp*.63,face:1});
       Object.assign(e,{x:411,y:a.y,hp:950,maxHp:950});a.meter=slot==='ult'?ultCost(tier,a):MAXM;
-      const push=()=>a.buf[slot]=5;push();step();
+      const push=()=>a.buf[slot]=5;push();step();cut();
       if(slot==='ult'&&tier>1){const seq=a.qte?.seq.slice()||[];for(const i of seq){a.buf[QKEYS[i]]=5;step();}}
       let transitioned=false,frames=[];
       for(let t=0;t<=228;t++){
@@ -30,7 +39,7 @@ const base=process.argv[2]||'http://127.0.0.1:51857/index.html', old=process.arg
       if(verify){
        resetVfxSeed();toTitle();startTraining(id,versus);G.training.collapsed=true;G.training.level=tier;
        const r=G.players[0],d=G.training.target;r.x=270;d.x=411;r.hp=r.maxHp*.63;r.meter=slot==='ult'?ultCost(tier,r):MAXM;
-       r.buf[slot]=5;step();if(slot==='ult'&&tier>1){for(const i of r.qte?.seq.slice()||[]){r.buf[QKEYS[i]]=5;step();}}
+       r.buf[slot]=5;step();cut(true);if(slot==='ult'&&tier>1){for(const i of r.qte?.seq.slice()||[]){r.buf[QKEYS[i]]=5;step();}}
        for(let t=0;t<=180;t++){if(t%9===0){G.shake=0;render();count++;if(G.skillGuides?.some(x=>[0,1,2,3].includes(x.type)))guides++;}step();}
       }
       casts+=+transitioned;out.push([id, versus,slot,tier,transitioned,frames]);
