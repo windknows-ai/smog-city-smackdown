@@ -292,6 +292,12 @@ function sfxX(n, pow){
     case 'sk_cyclone': noise(0.75,0.45,300,2,'bandpass',0,0.3,2000); tone('sine',90,140,0.6,0.12); break;
     case 'sk_cage':    tone('sawtooth',85,150,0.35,0.1); noise(0.3,0.35,380,3,'bandpass',0.03); tone('triangle',200,120,0.2,0.08,0.18); break;
     case 'sk_sink':    for(let i=0;i<4;i++) tone('sine',240-i*20,70,0.13,0.16,i*0.07,0.2); noise(0.4,0.25,180,0.8,'lowpass'); break;
+    case 'cr-step': noise(.09,.27,2400,1.2,'bandpass',0,.04,2900); tone('triangle',151,87,.09,.17,.06); break;
+    case 'cr-drive': tone('sine',248,88,.11,.28); noise(.12,.26,1600,1.1,'bandpass',.025,.05,360); break;
+    case 'cr-rebound': tone('triangle',622,347,.10,.15); noise(.07,.14,2750,1.4,'bandpass'); break;
+    case 'cr-siuu': tone('sine',93,35,.24,.36); noise(.20,.34,530,1.2,'lowpass',.04,.10); pad([195,247,294],.24,.22,'sine',.06,.55); break;
+    case 'cr-volley': noise(.13,.31,2450,1.3,'bandpass',0,.07,1100); tone('triangle',365,81,.12,.24,.04); break;
+    case 'cr-series': tone('triangle',173+pow*40,82+pow*18,.09,.19); noise(.09,.15,1200+pow*90,1.2,'bandpass'); break;
     case 'wu-cloud': noise(.23,.25,865,1.1,'bandpass',0,.13,1750); tone('sine',250,610,.19,.09); break;
     case 'wu-land': tone('sine',110,37,.20,.43); noise(.16,.31,340,1,'lowpass',0,.06); break;
     case 'wu-staff-snap': noise(.10,.34,2640,1.2,'bandpass',0,.04,5280); tone('triangle',520,1430,.09,.15,0,.4); tone('sine',160,55,.09,.19,.10); break;
@@ -1975,6 +1981,7 @@ function skillZone(o, name, radius, depth=0.42, alpha=artFade(o)){
 function heroFxPulse(p, ult=false){
   if(sigOf(p).authoredCastPulse?.(p,ult))return;
   if(p.cls==='wukong'&&(ult||['debutWuVault','debutWuStaff','debutWuStone','debutWuChange'].includes(p.cast)))return;
+  if(p.cls==='ronaldo'&&(ult||['crstep','crknuckle','crsiu','crbicycle'].includes(p.cast)))return;
   const x = p.x + p.face*(ult ? 0 : 32), y = p.y-p.z-(ult ? 88 : 56), life = ult ? 30 : 21;
   pushHeroFx(p.cls, x, y, life, p.face);
   fxRec(['hf', p.cls, R1(x), R1(y), life, p.face]);
@@ -5660,60 +5667,301 @@ function nwBowl(){
 }
 
 /* ===================== RONALDO · speed, leaps and shots ===================== */
-hkHero('ronaldo', {ult:'BALLON D\'OR', ud:'Seven free kicks that home in; the last one explodes',
+// Ronaldo-only presentation. Use spare values of existing kball.r so the FX
+// wire registry and combat state need no changes. Negative r denotes a visual event.
+const CR_VIS={step:-1,turn:-2,land:-3,volley:-4,driveHit:-5,volleyHit:-6,seriesHit:-7,finalHit:-8,nutmeg:-9};
+const CR_POSES={};
+for(const id of ['step','drive','rise','land','bicycle','recover']){
+  const img=new Image();
+  img.src='fx/ronaldo-'+id+'.webp';
+  CR_POSES[id]=img;
+}
+function crPose(p){
+  if(p?.cls!=='ronaldo')return null;
+  const t=p.t|0;
+  if(p.state==='ult'){
+    if(t<22)return 'step';
+    if(t<42)return 'plant';
+    const k=(t-42)%7;
+    return k<2?'drive':k<4?'land':'plant';
+  }
+  if(p.state!=='cast')return null;
+  if(p.cast==='crstep')return t<6?'step':'land';
+  if(p.cast==='crknuckle')return t<6?'plant':t<11?'drive':'land';
+  if(p.cast==='crsiu')return t<7?'land':t<34?'rise':'land';
+  if(p.cast==='crbicycle')return t<8?'recover':t<12?'rise':t<20?'bicycle':'recover';
+  return null;
+}
+const CR_ANCHOR={step:[.48,1,0],drive:[.43,.97,0],rise:[.5,.94,-6],land:[.5,.92,0],bicycle:[.52,.75,-17],recover:[.47,.85,0]};
+function drawRonaldoSkillPlayer(p,locked){
+  const frame=crPose(p);
+  if(!frame)return false;
+  const local=CR_POSES[frame], ready=local?.complete&&local.naturalWidth>0;
+  const h0=SPR_H;
+  const key=frame==='plant'?1:['drive','bicycle'].includes(frame)?2:0;
+  const builtin=key?SPRK.ronaldo?.[key]:SPR.ronaldo;
+  const im=ready?local:builtin;
+  if(!im)return false;
+  const [anchor,scale,dy]=ready?CR_ANCHOR[frame]:((key&&SPRM.ronaldo[key])||[SPRA.ronaldo,1,0]);
+  const h=h0*scale,w=im.width*h/im.height,d=p.face||1,t=p.t|0;
+  const y=p.y-Math.max(0,p.z);
+  // The drawing follows the actual position; Q's sweep is a ground imprint, not a second body.
+  if(p.state==='cast'&&p.cast==='crsiu'&&t>=23&&t<40){
+    const radius=hkLv(p,'crsiu')>=3?200:140;
+    const extent=G.pvp?radius+PT.w*.4:radius;
+    vfxRangeOval(p.x,p.y,extent,radius*.45,'#ffded6',.22+.29*(t-23)/17);
+  }else if(p.state==='cast'&&p.cast==='crknuckle'&&t<6){
+    const xx=clamp(p.x+d*196,18,W-18), x=p.x+d*20;
+    if(Math.abs(xx-x)>3)vfxRangeRect(Math.min(x,xx),Math.max(x,xx),p.y-40,p.y+40,'#ffd9ae',.39);
+  }
+  ctx.save();
+  ctx.translate(p.x,y);ctx.scale(d,1);
+  if(locked){ctx.shadowColor='#ff515e';ctx.shadowBlur=7*RS;}
+  if(p.inv>0&&p.state!=='ult'&&(p.inv>>2)%2)ctx.globalAlpha=.72;
+  if(p.state==='cast'&&p.cast==='crsiu'&&frame==='rise'){
+    const phase=(t-7)/27;
+    // A modest yaw on an authored jump pose, not the old upside-down full-body spin.
+    ctx.scale(.55+.45*Math.abs(Math.cos(phase*Math.PI*2)),1);
+    ctx.rotate(Math.sin(phase*Math.PI*2)*.10);
+    if(t<28)crShotWake(-11,-38,12,0,'#fc7454',.32);
+  }
+  ctx.drawImage(im,-w*anchor,-h+(ready?dy:dy*h0),w,h);
+  ctx.restore();
+  if(p.state==='ult'&&t>=25&&t<ultDur(p)){
+    const total=p.ultTier>=2?7:6, completed=clamp(Math.floor((t-42)/7)+1,0,total);
+    const x=p.x-d*48,y=p.y-p.z-22;
+    ctx.save();ctx.globalAlpha=.84;
+    for(let i=0;i<total;i++){
+      const yy=y-i*8;
+      if(i<completed){
+        ctx.fillStyle=i===6?'#ffdc73':'#ff9070';
+        ctx.fillRect(x-3,yy,7,3);
+      }else{ctx.fillStyle='#273138';ctx.fillRect(x-3,yy,7,3);}
+    }
+    ctx.restore();
+  }
+  drawPlayerFx(p,false);
+  return true;
+}
+function crEmit(p,r,x,y,z,a,life,other={}){
+  return hkFx({kind:'kball',by:p,r,x,y,z,a,life,pvpRound:G.pvp?.round,...other});
+}
+function crWitnessHit(p,e,kind,d){
+  crEmit(p,kind,e.x,e.y,e.z+fh(e)*.53,d,13);
+}
+function crHp(e){return e.isP?pvpHealth(e):e.hp+(e.shield||0);}
+function crShotWake(x,y,dx,dy,col,opacity){
+  const length=Math.hypot(dx,dy);
+  if(length<.1||opacity<=0)return;
+  const grad=ctx.createLinearGradient(x-dx,y-dy,x,y);
+  grad.addColorStop(0,'transparent');grad.addColorStop(.78,col);grad.addColorStop(1,'#fff9e4');
+  ctx.save();ctx.globalAlpha*=opacity;
+  ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));
+  // Gradient was created in world coordinates before the local transform.
+  ctx.strokeStyle=grad;
+  ctx.lineWidth=2.3;ctx.beginPath();ctx.moveTo(-length,-2);ctx.quadraticCurveTo(-length*.43,9,-2,2);ctx.stroke();
+  ctx.lineWidth=1.3;ctx.globalAlpha*=.72;
+  ctx.beginPath();ctx.moveTo(-length*.76,4);ctx.quadraticCurveTo(-length*.38,-7,1,-4);ctx.stroke();
+  ctx.restore();
+}
+function crCleats(x,y,ang,a){
+  ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.globalAlpha*=a;
+  ctx.fillStyle='#d9e7bc';
+  for(const [xx,yy] of [[-7,-3],[-7,2],[2,-4],[2,2],[7,-3],[7,2]])ctx.fillRect(xx,yy,2,1.6);
+  ctx.strokeStyle='#89a96a';ctx.beginPath();ctx.moveTo(-12,3);ctx.lineTo(12,3);ctx.stroke();ctx.restore();
+}
+function crTurf(o,reach,split){
+  const f=clamp(o.t/o.life,0,1), spread=Math.min(1,f*2);
+  const n=FXQ<.5?7:13;
+  for(let i=0;i<n;i++){
+    const d=(i%2?1:-1)*(split?1:o.a||1),u=(i+1)/n;
+    const x=o.x+d*u*reach*spread, depth=(hsh(i+17)-.5)*reach*.79*spread;
+    const y=o.y+depth;
+    const h=Math.sin(Math.PI*f)*(8+hsh(i+6)*25)*(1-u*.25);
+    ctx.fillStyle=i%3?'#e4c38c':'#a3cc80';
+    ctx.globalAlpha=(1-f)*(.45+.35*hsh(i+9));
+    ctx.beginPath();ctx.moveTo(x-d*(7+u*6),y-h+3);ctx.lineTo(x,y-h);ctx.lineTo(x+d*3,y-h-5);ctx.fill();
+  }
+}
+function drawRonaldoBall(o){
+  const f=clamp(o.t/o.life,0,1),y=o.y-o.z,x=o.x,d=Math.sign(o.a)||o.by?.face||1;
+  if(o.r===CR_VIS.step){
+    const sx=o.px??x,sy=o.py??o.y, ang=Math.atan2(o.y-sy,x-sx);
+    for(const k of [.22,.56,.88])crCleats(lerp(sx,x,k),lerp(sy,o.y,k),ang,(1-f)*.78);
+    crTurf(o,44,false);
+    return;
+  }
+  if(o.r===CR_VIS.land){
+    crCleats(x-9,o.y,0,(1-f)*.95);crCleats(x+9,o.y,0,(1-f)*.95);
+    crTurf(o,o.b||140,true);
+    return;
+  }
+  if(o.r===CR_VIS.turn){
+    ctx.globalAlpha=1-f;
+    ctx.strokeStyle='#ffecd5';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-d*(10+f*8),y-12-f*4);
+    ctx.lineTo(x,y);ctx.lineTo(x-d*(10+f*8),y+12+f*4);ctx.stroke();
+    crShotWake(x,y,-d*42,0,'#adffcc',.53);
+    return;
+  }
+  if(o.r===CR_VIS.nutmeg){
+    crCleats(x,y+2,-d*.45,(1-f)*.9);crCleats(x+d*19,y-3,d*.35,(1-f)*.8);
+    return;
+  }
+  if(o.r===CR_VIS.volley){
+    const ex=o.px??(x+d*62),ey=o.py??(y-38);
+    const dx=ex-x,dy=ey-y,len=Math.hypot(dx,dy);
+    const head=Math.min(1,f*2.4), hx=lerp(x,ex,head),hy=lerp(y,ey,head);
+    if(len>1)crShotWake(hx,hy,dx*head,dy*head,'#ff9779',(1-f)*.96);
+    skillArt('arc-cut',x-d*12,y-7,59,40,(1-f)*.68,d*-.58,d);
+    return;
+  }
+  if(o.r<0){
+    const gold=o.r===CR_VIS.finalHit, orange=o.r===CR_VIS.volleyHit;
+    const radius=gold?49:orange?29:19;
+    for(let i=0;i<(gold?8:4);i++){
+      const t=i*Math.PI*(gold?.25:.5);
+      const xx=x+Math.cos(t)*f*radius,yy=y+Math.sin(t)*f*radius*.73;
+      ctx.strokeStyle=gold?'#ffce60':orange?'#ff9675':'#fdf3db';
+      ctx.globalAlpha=(1-f)*.87;ctx.lineWidth=gold?2.6:1.6;
+      ctx.beginPath();ctx.moveTo(xx,yy);ctx.lineTo(xx+Math.cos(t)*(8+f*4),yy+Math.sin(t)*(7+f*4));ctx.stroke();
+    }
+    if(gold){
+      ctx.globalAlpha=(1-f)*.83;
+      drawIco('star',x,y,38+16*f,f*.45,1);
+    }
+    return;
+  }
+  const isUlt=o.r>=1&&o.r<=7;
+  const gold=o.r===7;
+  const dx=Number.isFinite(o.px)?x-o.px:d*14,dy=Number.isFinite(o.py)?o.y-o.py:0;
+  const opacity=artFade(o,1,4);
+  if(isUlt){
+    const m=gold?5.8:3.2;
+    crShotWake(x,y,dx*m,dy*m,gold?'#ffd256':'#ff9c74',opacity*.9);
+    if(gold)drawIco('star',x,y,43,o.t*.1,1,opacity*.54);
+    else if(FXQ>=.5)for(let i=1;i<=2;i++)drawIco('ball',x-dx*i*1.6,y-dy*i*1.6,18-i*4,o.t*.39-i*.3,1,opacity*.25/i);
+    drawIco('ball',x,y,gold?29:23,o.t*.28*d,1,opacity);
+  }else{
+    const rise=40+Math.sin((o.t-2)*.35)*(o.b>=3?26:14);
+    const returning=o.pts?.length===1;
+    crShotWake(x,y,d*48,rise-o.z,returning?'#abffd6':'#fda86e',opacity*.92);
+    if(FXQ>=.5)drawIco('ball',x-d*14,y+(rise-o.z)*.48,19,o.t*.35*d-.08,1,.2*opacity);
+    drawIco('ball',x,y,30,o.t*.35*d,1,opacity);
+  }
+}
+function drawRonaldoVolley(o){
+  const d=Math.sign(o.a)||1,f=artFade(o,1,5), y=o.y-o.z;
+  crShotWake(o.x,y,d*77,10,'#ff7b54',f*.85);
+  // In PvE the victim is the prop; never draw a fake fighter in PvP.
+  if(!o.tg||o.tg.isP){drawIco('ball',o.x,y,25,o.t*.44*d,1,f);}
+  else if(FXQ>=.5)skillArt('debris-trail',o.x-d*34,y+2,55,23,f*.52,0,d);
+}
+for(const [en,zh] of [
+  ['Six homing free kicks at tier I. Higher tiers add a seventh, an explosive golden ball.','I 阶踢出六个追踪任意球；更高阶追加一记爆炸金球。'],
+  ['one sidestep; grants brief invulnerability only in PvE','侧切一次；只在 PvE 短暂无敌'],
+  ['same sidestep with a shorter upgrade cooldown','侧切不变，升级后冷却缩短'],
+  ['Step-Over alternates sides: use the lane change to line up your shot.','踩单车交替左右变道，可用于调整出球角度。'],
+  ['18 damage; first contact with an opponent or screen edge can send it back','18 伤害；首次撞到对手或屏幕边缘可回弹']
+]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
+hkHero('ronaldo', {ult:'BALLON D\'OR', ud:'Six homing free kicks at tier I. Higher tiers add a seventh, an explosive golden ball.',
   sig:{name:'CR7', desc:'Inspired by the CR7 celebration. Dash 30% farther and jump 25% higher. Every seventh hit deals double damage.', every:7, jump:1.25, dashK:1.3,
     dmgEvery:2, proc:(p, e) => { popText(e.x, e.y-e.z-120, 'SIUUU!', '#ff5a5a', 26, 50); sfx('combo'); }},
   sk:[
     ['crstep','Step-Over',240,0,'A blink-fast sidestep past defenders','MOVE',
-      ['side-step, 2 charges; invulnerable in PvE','3 charges','skipping past a foe leaves it dazed for 0.7 s']],
+      ['one sidestep; grants brief invulnerability only in PvE','same sidestep with a shorter upgrade cooldown','skipping past a foe leaves it dazed for 0.7 s']],
     ['crknuckle','Knuckleball',360,0,'A wobbling power shot that bounces back off the wall','DAMAGE',
-      ['18 damage, rebounds off the screen edge for a second hit','22 damage','bigger wobble and it goes through foes']],
+      ['18 damage; first contact with an opponent or screen edge can send it back','22 damage','bigger wobble and it goes through foes']],
     ['crsiu','SIUUU!',600,0,'Leap, spin and land with a shockwave; 2 s invulnerable','SHIELD',
       ['10 damage shockwave, 2 s invulnerable, +15 energy','+25 energy','a wider shockwave and 2.5 s invulnerable']],
     ['crbicycle','Bicycle Kick',420,50,'Volley into the opposition. In PvE, launch a foe into the others','DAMAGE',
       ['the kicked foe flies through the rest: 20 damage to each','26 damage','it explodes where it lands']]],
-  tips:['Step-Over has charges: weave through crowds, then shoot.','Knuckleball comes back off the wall: fire it toward the edge.','Bicycle Kick turns the nearest foe into a cannonball.']});
+  tips:['Step-Over alternates sides: use the lane change to line up your shot.','Knuckleball comes back off the wall: fire it toward the edge.','Bicycle Kick turns the nearest foe into a cannonball.']});
 HK.crstep = {at:1, dur:12, move:true, fn:(p, lv) => {
   p.stepDir = -(p.stepDir || 1); const ox = p.x, oy = p.y;
   hkDash(p, p.x + p.face*90, clamp(p.y + p.stepDir*60, GT+10, GB)); if(!G.pvp) p.inv = Math.max(p.inv, 16);
-  if(lv >= 3) for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - (oy + p.y)/2) < 60){ e.stun = Math.max(e.stun|0, 42); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } popText(e.x, e.y-e.z-fh(e)-20, 'NUTMEGGED', '#ff5a5a', 14, 26); }
-  dust(ox, oy, 4); sfx('swing');
+  if(p.x!==ox||p.y!==oy)crEmit(p,CR_VIS.step,p.x,p.y,0,p.face,16,{px:ox,py:oy});
+  if(lv >= 3) for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - (oy + p.y)/2) < 60){ e.stun = Math.max(e.stun|0, 42); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } popText(e.x, e.y-e.z-fh(e)-20, 'NUTMEGGED', '#ff5a5a', 14, 26); crEmit(p,CR_VIS.nutmeg,e.x,e.y,e.z,p.face,14); }
+  dust(ox, oy, 4); sfx('cr-step');
 }};
-SIG.ronaldo && 0;
 HK.crknuckle = {at:6, dur:18, fn:(p, lv) => {
   hkFx({kind:'kball', by:p, x:p.x + p.face*30, y:p.y, z:40, a:p.face*13, b:lv, life:150, tick:o => {
+    const turn=()=>{
+      o.a=-o.a;o.back=true;o.hit.clear();
+      o.pts=[[o.x,o.y]]; // existing path tuple, consumed as a return-leg presentation flag
+      crEmit(o.by,CR_VIS.turn,o.x,o.y,o.z,Math.sign(o.a),12);
+      sfx('cr-rebound');
+    };
     o.x += o.a; o.z = 40 + Math.sin(o.t*0.35)*(o.b >= 3 ? 26 : 14); o.hit = o.hit || new Set();
-    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 14 && Math.abs(e.y - o.y) < 40){ o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 22 : 18, kb:9, stun:30, el:'flow', hs:4, shake:5}, Math.sign(o.a)); if(o.b < 3){ o.dead = !o.back ? false : true; if(!o.back){ o.a = -o.a; o.back = true; o.hit.clear(); } } }
-    if((o.x < 10 || o.x > W - 10) && !o.back){ o.a = -o.a; o.back = true; o.hit.clear(); ring(o.x, o.y-o.z, 10, 4, 12, '#fff', false); }
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 14 && Math.abs(e.y - o.y) < 40){
+      const hp=crHp(e),d=Math.sign(o.a);
+      o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 22 : 18, kb:9, stun:30, el:'flow', hs:4, shake:5}, d);
+      if(crHp(e)<hp)crWitnessHit(o.by,e,CR_VIS.driveHit,d);
+      if(o.b<3){o.dead=o.back;if(!o.back)turn();}
+    }
+    if((o.x < 10 || o.x > W - 10) && !o.back)turn();
     else if((o.x < -20 || o.x > W + 20)) o.dead = true; }});
-  sfx('throw'); hkPop(p, 'KNUCKLEBALL!', '#ff5a5a');
+  sfx('cr-drive'); hkPop(p, 'KNUCKLEBALL!', '#ff5a5a');
 }};
-hkKind('kball', o => skillProp(o,'football-comet',61,34,0,artFade(o,2,5),0,o.by?.face||1), true);
+hkKind('kball', drawRonaldoBall, true);
 HK.crsiu = {at:1, dur:44, move:true, tick:(p, t, lv) => {
   if(t === 1){ p.vz = 0; p.z = 0; p.inv = Math.max(p.inv, lv >= 3 ? 150 : 120); }
   p.z = Math.sin(Math.PI*t/40)*70; p.spinA = (p.spinA||0) + 0.5; p.vx = 0;
-  if(t === 40){ p.z = 0; ring(p.x, p.y, 20, lv >= 3 ? 16 : 11, 24, '#ff5a5a', true); hkArea(p, p.x, p.y, lv >= 3 ? 200 : 140, {dmg:10, kb:12, knockdown:true, el:'flow'}); gainMeter(p, lv >= 2 ? 25 : 15, true); G.shake = 10; sfx('heavy'); popText(p.x, p.y-140, 'SIUUUUU!', '#ff5a5a', 32, 60); }
+  if(t === 40){
+    const radius=lv>=3?200:140;
+    p.z=0; crEmit(p,CR_VIS.land,p.x,p.y,0,p.face,21,{b:radius});
+    hkArea(p,p.x,p.y,radius,{dmg:10,kb:12,knockdown:true,el:'flow'});
+    gainMeter(p,lv>=2?25:15,true); G.shake=10; sfx('cr-siuu');
+    popText(p.x,p.y-140,'SIUUUUU!','#ff5a5a',32,60);
+  }
 }, fn:() => {}};
 HK.crbicycle = {at:12, dur:40, fn:(p, lv) => {
   const t = hkNear(p, p.x + p.face*60, p.y, 260); if(!t){ hkPop(p, 'NOTHING TO KICK', '#ffe08a'); return; }
+  const hp=crHp(t);
+  crEmit(p,CR_VIS.volley,p.x+p.face*18,p.y,p.z+58,p.face,14,{px:t.x,py:t.y-t.z-fh(t)*.53});
   hkHit(p, t, {dmg:8, launch:G.pvp ? 0 : 10, stun:G.pvp ? 20 : 60, el:'flow'}, p.face);
+  if(crHp(t)<hp)crWitnessHit(p,t,CR_VIS.volleyHit,p.face);
   const d = (() => { let o = null, bd = 1e9; for(const e of foes(p)) if(live(e) && e !== t){ const k = Math.abs(e.x - t.x); if(k < bd){ bd = k; o = e; } } return o ? Math.sign(o.x - t.x) || p.face : p.face; })();
   hkFx({kind:'bodyball', by:p, x:t.x, y:t.y, z:90, a:d*14, b:lv, life:90, tg:t, tick:o => {
     const tg = o.tg; o.x += o.a; o.z = Math.max(0, o.z - 1.2); if(tg && !tg.dead && !tg.isP){ tg.x = clamp(o.x, 20, W-20); tg.z = o.z; tg.state = 'hurt'; tg.t = 0; tg.stun = Math.max(tg.stun|0, 10); }
     o.hit = o.hit || new Set([tg]);
-    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 30 && Math.abs(e.y - o.y) < 46){ o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 26 : 20, kb:12, knockdown:!G.pvp, el:'flow'}, Math.sign(o.a)); }
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 30 && Math.abs(e.y - o.y) < 46){
+      const hp=crHp(e),d=Math.sign(o.a);
+      o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 26 : 20, kb:12, knockdown:!G.pvp, el:'flow'}, d);
+      if(crHp(e)<hp)crWitnessHit(o.by,e,CR_VIS.volleyHit,d);
+    }
     if(o.x < 20 || o.x > W - 20) o.life = o.t; },
-    end:o => { if(o.tg && !o.tg.dead) hkHit(o.by, o.tg, {dmg:o.b >= 2 ? 26 : 20, kb:6, knockdown:!G.pvp, el:'flow'}); if(o.b >= 3) hkBoom(o.by, o.x, o.y, 120, 16, '#ff5a5a'); }});
-  sfx('heavy'); hkPop(p, 'BICYCLE KICK!', '#ff5a5a');
+    end:o => {
+      if(o.tg&&!o.tg.dead){
+        const hp=crHp(o.tg);
+        hkHit(o.by,o.tg,{dmg:o.b>=2?26:20,kb:6,knockdown:!G.pvp,el:'flow'});
+        if(crHp(o.tg)<hp)crWitnessHit(o.by,o.tg,CR_VIS.volleyHit,Math.sign(o.a));
+      }
+      if(o.b>=3)hkBoom(o.by,o.x,o.y,120,16,'#ff5a5a');
+    }});
+  sfx('cr-volley'); hkPop(p, 'BICYCLE KICK!', '#ff5a5a');
 }};
-hkKind('bodyball', o => skillProp(o,'football-comet',105,44,40,artFade(o),0,o.a||1), true);
+hkKind('bodyball', drawRonaldoVolley, true);
 HULT.ronaldo = {tick:(p, T, fire) => {
   if(p.t < 42 || (p.t - 42) % 7 || p.t > 42 + 7*6) return;
   const n = (p.t - 42)/7, last = n === 6;
-  hkFx({kind:'kball', by:p, x:p.x + p.face*30, y:p.y, z:40, a:0, b:1, life:70, tick:o => { const t = hkNear(o.by, o.x, o.y);
-    if(!t){ o.x += o.by.face*14; return; } const dx = t.x - o.x, dy = t.y - o.y, L = Math.hypot(dx, dy) || 1; o.x += dx/L*16; o.y += dy/L*16;
-    if(L < 26){ o.dead = true; if(last){ hkBoom(o.by, t.x, t.y, 160, 25 + 10*(T-1), '#ffd84a'); } else hkHit(o.by, t, {dmg:10 + 3*(T-1), kb:8, stun:30, ult:true, noMeter:true, el:'flow'}); } }});
-  sfx('throw');
+  hkFx({kind:'kball', by:p, x:p.x + p.face*30, y:p.y, z:40, a:0, b:1, r:n+1, life:70, tick:o => {
+    const t=hkNear(o.by,o.x,o.y); o.px=o.x; o.py=o.y;
+    if(!t){o.x+=o.by.face*14;return;}
+    const dx=t.x-o.x,dy=t.y-o.y,L=Math.hypot(dx,dy)||1;
+    o.x+=dx/L*16;o.y+=dy/L*16;
+    if(L<26){
+      o.dead=true;
+      if(last){
+        crEmit(o.by,CR_VIS.finalHit,t.x,t.y,t.z+32,Math.sign(dx)||o.by.face,18);
+        hkBoom(o.by,t.x,t.y,160,25+10*(T-1),'#ffd84a');
+      }else{
+        const hp=crHp(t);
+        hkHit(o.by,t,{dmg:10+3*(T-1),kb:8,stun:30,ult:true,noMeter:true,el:'flow'});
+        if(crHp(t)<hp)crWitnessHit(o.by,t,CR_VIS.seriesHit,Math.sign(dx)||o.by.face);
+      }
+    }
+  }});
+  sfx('cr-series',n+1);
 }};
 
 /* ===================== EINSTEIN · time and space ===================== */
@@ -9188,6 +9436,7 @@ function wuStoneMote(x,y,s,rot,alpha){
 }
 
 function drawSpritePlayer(p, ghost, im, locked=false){
+  if(!ghost&&p.cls==='ronaldo'&&drawRonaldoSkillPlayer(p,locked))return;
   const wuWard=ghost?null:wuStoneState(p);
   const st = ghost ? 'ghost' : p.state, C = classOf(p);
   const h = SPR_H, k = h/im.height, w = im.width*k, fl = SPRF[p.cls] ? -1 : 1, ax0 = (SPRA[p.cls] !== undefined ? SPRA[p.cls] : 0.5)*w, ax = fl < 0 ? w - ax0 : ax0;
@@ -11573,6 +11822,8 @@ const PJK = ['smog','wave','turbine','orb','kunai','bolt','clone','shot'];
 const EST = ['move','windup','attack','recover','hurt','down','getup','held','air'];
 const ETK = Object.keys(ET), PRK = ['can','tire','barrel'], GSK = ['CO2','CH4','NO2'], CST = ['gale','root','vac','beam','taunt','slam','guard','charge','crush','bloom','garden','pollen','regrow','sunbeam','turbine','orb','photon','freeze','cyclone','cage','sink','blink','kunai','smoke','clone','turret','shock','drone','emp'], SKK = ['gale','root','vac','beam'];
 for(const c of DEBUT_ROSTER) for(const [id] of CLASSES[c.id].sk) if(!CST.includes(id)) CST.push(id);
+// Append legacy Ronaldo poses without renumbering any previously published cast ID.
+CST.push('crstep','crknuckle','crsiu','crbicycle');
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
