@@ -148,7 +148,7 @@
     const QIN_EDICT_WIND=0, QIN_EDICT_HIT=1, QIN_FLAGS=2, QIN_FLAG_WIND=3;
     const QIN_TERRACOTTA=0, QIN_JADE=2, QIN_JADE_CHIPS=3, QIN_CAUGHT=4, QIN_WARD=5;
     const QIN_SENTINEL_BEATS=[28,78,128], QIN_COURT_BEATS=[28,62,96];
-    const qinTiles={'qin-seal':1,'qin-sentinel':2,'qin-jade':2,'qin-banner':1,'qin-court':3};
+    const qinTiles={'qin-seal':1,'qin-sentinel':2,'qin-jade':2,'qin-banner':1,'qin-court':3,'qin-acts-a':6,'qin-acts-b':4};
     for(const key of Object.keys(qinTiles)){
       const im=new Image(); im.src='fx/'+key+'.webp'; FXI[key]=im;
     }
@@ -161,6 +161,37 @@
       ctx.save();ctx.translate(x,y);ctx.rotate(angle);if(face<0)ctx.scale(-1,1);
       ctx.globalAlpha*=in01(alpha);
       ctx.drawImage(im,tile*cw,0,cw,ch,-w/2,-h/2,w,h);ctx.restore();
+    }
+    const qinCastActs={
+      qiEdict:['qin-acts-a',0,3,8,18,122,117],
+      qiSentinel:['qin-acts-a',1,4,8,19,94,113],
+      qiJade:['qin-acts-a',2,5,5,14,122,115],
+      qiWall:['qin-acts-b',0,1,11,24,117,107],
+      ultimate:['qin-acts-b',2,3,42,65,125,119],
+    };
+    // Select only the cast's two authored phases. The shared renderer restores
+    // the original battle sprite at recovery and handles the facing mirror.
+    if(typeof HERO_ACT_POSE!=='undefined')HERO_ACT_POSE.qin=p=>{
+      const act=qinCastActs[p.state==='ult'?'ultimate':p.cast];
+      if(!act||p.t>=act[4]||!fxOk(act[0]))return false;
+      const hit=p.t>=act[3],h=act[hit?6:5];
+      qinProp(act[0],act[hit?2:1],0,-h/2,h,h,1);
+      return true;
+    };
+    const qinAudio={
+      'qin-seal':()=>{tone('triangle',440,164,.14,.32);tone('sine',1110,930,.11,.13,.024);noise(.08,.20,1900,1.3);},
+      'qin-clay':()=>{noise(.18,.30,420,1.6,'bandpass',0,.04,710);tone('sine',123,48,.22,.35,.024);},
+      'qin-jade':()=>{arp([932,1175,1568],.036,.21,.13,'triangle',0,.37);},
+      'qin-chip':()=>{noise(.16,.26,2060,2.1,'bandpass',0,.04,3200);arp([1510,1190,880],.018,.09,.08,'sine');},
+      'qin-wood':()=>{noise(.19,.42,440,1.1,'bandpass',0,.06,610);tone('triangle',176,80,.12,.20,.025);},
+      'qin-trap':()=>{tone('triangle',490,265,.09,.11);noise(.07,.13,1720,1.2,'bandpass');},
+      'qin-drum':()=>{tone('sine',138,50,.29,.40);noise(.15,.31,570,.85,'bandpass',.015,.04,390);},
+      'qin-slice':()=>{noise(.12,.36,2860,1.3,'bandpass',0,.06,3990);tone('triangle',515,177,.15,.23,.028);},
+      'qin-maul':()=>{tone('sine',87,31,.33,.55);noise(.21,.42,310,.8,'lowpass',0,.115);},
+    };
+    if(typeof HERO_SFX!=='undefined')Object.assign(HERO_SFX,qinAudio);
+    function qinSound(key,fallback,power=1){
+      sfx(typeof HERO_SFX==='undefined'?fallback:key,power);
     }
     function qinDashLine(o,before,alpha){
       const d=qinFace(o), from=o.x-(before&&G.pvp?d*PT.w*.5:0), to=o.x+d*o.r;
@@ -320,7 +351,7 @@
       ult:'IMPERIAL ARRAY',ud:'Gain a shield. Three staggered attacks hit the marked court.',
       sig:{name:'Hold the Court',desc:'Standing still for 1.25 s reduces incoming damage by 18% until you move.',
         tick:p=>{p.sigK=p.z<2&&Math.abs(p.vx)<.6&&Math.abs(p.vy)<.6&&['idle','walk'].includes(p.state)?Math.min(75,p.sigK+1):0;},
-                hurt:(p,d)=>p.sigK>=75?d*.82:d,
+        hurt:(p,d)=>p.sigK>=75?d*.82:d,
         authoredCastPulse:(p,ult)=>fxOk(ult?'qin-court':({qiEdict:'qin-seal',qiSentinel:'qin-sentinel',qiJade:'qin-jade',qiWall:'qin-banner'})[p.cast]),
         ownsShieldPaint:p=>G.hk?.some(o=>o.kind==='qi-sentinel'&&o.by===p&&!o.dead&&
           ((o.z===QIN_JADE&&fxOk('qin-jade'))||(o.z===QIN_WARD&&fxOk('qin-court'))))},
@@ -344,7 +375,7 @@
           o.dead=true;
           if(q.barrierT>0&&o.z===QIN_JADE){
             hkFx({kind:'qi-sentinel',by:q,x:q.x,y:q.y-q.z,z:QIN_JADE_CHIPS,a:q.face,life:17});
-            sfx('wu-stone-crack',.72);
+            qinSound('qin-chip','break',.72);
           }
           return;
         }
@@ -373,18 +404,18 @@
         hkLine(p,p.x,p.y,p.face,r,36,atk(12+2*l));
         endQinWind(p);
         hkFx({kind:'qi-lane',by:p,x:p.x,y:p.y,r,a:p.face,b:36,z:QIN_EDICT_HIT,life:19});
-        sfx('break');
+        qinSound('qin-seal','break');
       }
     };
     HK.qiSentinel={at:8,dur:22,fn:(p,l)=>{
       const r=l>=2?138:113;
       hkFx({kind:'qi-sentinel',by:p,x:ahead(p,166),y:p.y,r,b:36,a:p.face,z:QIN_TERRACOTTA,life:l>=3?151:111,tick:o=>{
         if(!QIN_SENTINEL_BEATS.includes(o.t))return;
-        hkArea(o.by,o.x,o.y,o.r-16,atk(l>=3?11:9,{stun:17}),null,o.b);sfx('heavy');
+        hkArea(o.by,o.x,o.y,o.r-16,atk(l>=3?11:9,{stun:17}),null,o.b);qinSound('qin-clay','heavy');
       }});
     }};
     HK.qiJade={at:5,dur:17,fn:(p,l)=>{
-      if(qinWard(p,G.pvp?13:13+3*l,150+15*(l-1),QIN_JADE))sfx('clang');
+      if(qinWard(p,G.pvp?13:13+3*l,150+15*(l-1),QIN_JADE))qinSound('qin-jade','clang');
     }};
     HK.qiWall={at:11,dur:27,
       tick:(p,t,l)=>{if(t===1)qinWind(p,QIN_FLAG_WIND,l>=2?290:245,42,12);},
@@ -394,10 +425,10 @@
       hkFx({kind:'qi-lane',by:p,x:p.x,y:p.y,r:l>=2?290:245,a:p.face,b:42,z:QIN_FLAGS,life:G.pvp?72:96+24*l,tick:o=>{
         for(const e of foes(o.by))if(live(e)&&insideLane(o,e)&&pinE(e,o,24,72)){
           hkFx({kind:'qi-sentinel',by:o.by,tg:e,x:e.x,y:e.y,z:QIN_CAUGHT,life:14});
-          sfx('hit',.33);
+          qinSound('qin-trap','hit',.33);
         }
       }});
-      sfx('wall');
+      qinSound('qin-wood','wall');
     }};
     HULT.qin={tick:(p,T,fire)=>{
       if(!fire)return;
@@ -406,7 +437,7 @@
         const phase=QIN_COURT_BEATS.indexOf(o.t);
         if(phase<0)return;
         hkArea(o.by,o.x,o.y,o.r-16,atk(19+T*3,{ult:true,noMeter:true,kb:2,stun:18}),null,o.b);
-        sfx(['heavy','clang','boom'][phase]);
+        qinSound(['qin-drum','qin-slice','qin-maul'][phase],['heavy','clang','boom'][phase]);
       }});
     }};
 
