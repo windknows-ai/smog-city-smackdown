@@ -34,9 +34,9 @@ const out=await p.evaluate(()=>{
   realNear.push([id,fired,900-d.hp,900-m.hp,n?900-n.hp:0]);
  }r.rocket=realNear;
  r.kicks=[];for(const lv of [1,2,3]){
-  const [p,e]=solo('brucelee',lv);cast(p,'beam');let kicks=0,last=0;
+  const [p,e]=solo('brucelee',lv);cast(p,'beam');let kicks=0,last=0,lastBase=0;const hit=hkHit;hkHit=(by,target,a,...rest)=>{if(by===p&&target===e)lastBase=a.dmg;return hit(by,target,a,...rest);};
   for(let i=0;i<69;i++){const hp=e.hp;e.x=p.x+60;e.y=p.y;e.z=0;e.inv=0;e.state='move';e.stun=0;step();if(e.hp<hp){kicks++;last=hp-e.hp;}}
-  r.kicks.push([kicks,last]);
+  hkHit=hit;r.kicks.push([kicks,last,lastBase]);
  }
  }return r;
 });
@@ -46,7 +46,7 @@ assert.deepEqual(out.tiles,[40,60,0,40]);assert.ok(out.pvpTiles[0]>0&&out.pvpTil
 assert.ok(out.lincoln[0]>0&&out.lincoln[1]>out.lincoln[0]&&out.lincoln[2]===0&&out.lincoln[3]===0,'Lincoln must return both eligible hits with no invisible invulnerability');
 for(const [id,a] of Object.entries(out.ranged)){assert.deepEqual(a.slice(0,3),[0,0,0]);assert.ok(a[3].includes(id==='turing'?'200':'260'));assert.ok(id==='turing'?a[5]>=90:a[4]>0);assert.deepEqual(a.slice(6,8),[0,0]);}
 assert.ok(out.rocket.every(([,fired,,,,])=>fired));assert.ok(out.rocket[0][3]>0);assert.deepEqual(out.rocket[1].slice(2,5),[0,0,0]);assert.deepEqual(out.rocket[2].slice(2,5),[0,0,0]);assert.ok(out.rocket[3][3]>0&&out.rocket[3][4]===0);
-assert.deepEqual(out.kicks.map(x=>x[0]),[5,6,7]);assert.ok(out.kicks[2][1]>out.kicks[1][1]*1.7);
+assert.deepEqual(out.kicks.map(x=>x[0]),[5,6,7]);assert.deepEqual(out.kicks.map(x=>x[2]),[6,6,12],'finisher doubles the base hit, regardless of critical damage rolls');
 assert.deepEqual(errors,[]);
 console.log('PASS correct source, finite shield, repeated counters, documented range, real 5/6/7-hit casts');
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
