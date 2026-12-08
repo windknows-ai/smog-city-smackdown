@@ -1377,6 +1377,7 @@ function hitPvP(q, a, dir){
   if(trainingTargetInvincible(q)) G.training.damage += dmg;
   else q.hp -= dmg;
   recordPvpDamage(q, before, by);
+  noteSkillContact(by,q,a,dmg);
   q.hurtF = G.frame;
   if(q.cls==='mrbeast' && !blocked && dmg > 0) q.pc = 0;
   if(by) sigHit(by, q, a, dmg, blocked);
@@ -1753,7 +1754,8 @@ for(const key of Object.keys(PAINTED_FX)){
 }
 // Full-size paintings keep their native proportions; atlases remain for compact effects.
 const WIDE_PAINT = ['periodic-table-wide','market-chart-wide','economic-moat-wide','glass-screen-wide',
-  'turing-tape-wide','jupiter-score-wide','express-rail-wide','bamboo-slips-wide'];
+  'turing-tape-wide','jupiter-score-wide','express-rail-wide','bamboo-slips-wide',
+  'forest-fx-wide','banquet-fx-wide','radium-fx-wide','express-rail-wake'];
 for(const key of WIDE_PAINT){ const im = new Image(); im.src='fx/'+key+'.webp'; FXI[key]=im; }
 function drawWidePaint(key, x, y, maxW, maxH, opacity=1, angle=0, facing=1){
   if(!fxOk(key) || opacity<=0) return;
@@ -1769,6 +1771,17 @@ function drawWidePaint(key, x, y, maxW, maxH, opacity=1, angle=0, facing=1){
   ctx.restore();
 }
 // These unobtrusive ground guides represent collision space, separately from the art.
+// Fit decoration by its true aspect ratio; for an active footprint, cover and crop
+// the painting inside the same geometry used by combat, instead of squashing it.
+function paintCombatFootprint(key,x,y,w,h,alpha,facing=1,oval=false,hue=0){
+  if(!fxOk(key)||alpha<=0||!(w>0&&h>0))return;
+  const im=FXI[key],scale=Math.max(w/im.naturalWidth,h/im.naturalHeight);
+  ctx.save();ctx.beginPath();ctx.rect(0,GT,W,GB-GT);ctx.clip();
+  ctx.beginPath();if(oval)ctx.ellipse(x,y,w/2,h/2,0,0,Math.PI*2);else ctx.rect(x-w/2,y-h/2,w,h);
+  ctx.clip();if(hue)ctx.filter='hue-rotate('+hue+'deg)';
+  drawWidePaint(key,x,y,im.naturalWidth*scale,im.naturalHeight*scale,alpha,0,facing);
+  ctx.restore();
+}
 function vfxRangeRect(left,right,top,bottom,color,alpha){
   left=clamp(left,0,W); right=clamp(right,0,W); top=clamp(top,GT,GB); bottom=clamp(bottom,GT,GB);
   if(right-left<=0.5||bottom-top<=0.5||alpha<=0) return;
@@ -1776,6 +1789,49 @@ function vfxRangeRect(left,right,top,bottom,color,alpha){
   ctx.fillStyle=hexA(color,.13);ctx.fillRect(left,top,right-left,bottom-top);
   ctx.strokeStyle=hexA(color,.82);ctx.lineWidth=1.5;ctx.setLineDash([8,5]);ctx.strokeRect(left,top,right-left,bottom-top);
   ctx.restore();
+}
+// Geometry emitted by the hit helpers is presentation-only and safe to replay.
+function keepSkillGuide(type, x, y, a, b, c, life){
+  if(![x,y,a,b,c,life].every(Number.isFinite)) return;
+  const guides=G.skillGuides ||= [];
+  const same=guides.find(r=>r.type===type && Math.abs(r.x-x)<8 && Math.abs(r.y-y)<5 && Math.abs(r.a-a)<7 &&
+    Math.abs(r.b-b)<5 && Math.abs(r.c-c)<5 && G.frame-r.start<10);
+  if(same) return false;
+  if(guides.length>=22) guides.shift();
+  guides.push({type,x,y,a,b,c,start:G.frame,life});
+  return true;
+}
+function noteSkillGuide(type,x,y,a,b,c,life=16){
+  if(keepSkillGuide(type,x,y,a,b,c,life)) fxRec(['rg',type,R1(x),R1(y),R1(a),R1(b),R1(c),life]);
+}
+function noteSkillContact(by,e,a,dmg){
+  if(by?.isP && dmg>=1 && !ATK[a.id] && !a.toss && !a.sig &&
+      (a.ult || SRC || TICKOBJ || by.state==='cast')){
+    noteSkillGuide(4,e.x,e.y-e.z-fh(e)*.52,0,0,0,12);
+  }
+}
+function drawSkillGuides(){
+  if(!G.skillGuides?.length) return;
+  G.skillGuides=G.skillGuides.filter(g=>G.frame-g.start<g.life);
+  for(const g of G.skillGuides){
+    const alpha=clamp((g.life-G.frame+g.start)/g.life,0,1);
+    if(g.type===0){
+      vfxRangeOval(g.x,g.y,g.a,g.b,'#f9bf80',alpha*.62);
+      ctx.save();ctx.beginPath();ctx.rect(0,GT,W,GB-GT);ctx.clip();
+      ctx.beginPath();ctx.ellipse(g.x,g.y,g.a,g.b,0,0,Math.PI*2);ctx.clip();
+      skillArt('shockwave',g.x,g.y,g.a*2,g.b*2,alpha*.20,0,1,'projection');
+      ctx.restore();
+    } else if(g.type===1){
+      vfxRangeRect(g.x,g.a,g.y-g.b,g.y+g.b,'#ffba81',alpha*.62);
+      ctx.save();ctx.beginPath();ctx.rect(0,GT,W,GB-GT);ctx.clip();
+      ctx.beginPath();ctx.rect(g.x,g.y-g.b,g.a-g.x,g.b*2);ctx.clip();
+      skillLine('wind-streak',g.x,g.y,g.a,g.y,g.b*2,alpha*.20);
+      ctx.restore();
+    }
+    else if(g.type===2) drawIco('leaf',g.x,g.y-(1-alpha)*18,16+4*alpha,0,1,alpha*.84);
+    else if(g.type===3) vfxRangeOval(g.x,g.y,g.a,g.b,'#9adffb',alpha*.62);
+    else if(g.type===4) skillArt('reticle',g.x,g.y,24+12*(1-alpha),24+12*(1-alpha),alpha*.48);
+  }
 }
 function vfxRangeOval(x,y,rx,ry,color,alpha){
   if(alpha<=0) return;
@@ -1788,11 +1844,17 @@ function upperBattlePaint(key,w,h,alpha){
   const t=G.training, side=!!(t && (!t.collapsed||t.ally)), maxH=side?Math.min(78,h):h;
   drawWidePaint(key,side?162:W/2,(t?105:G.pvp?114:102)+maxH/2+5,side?278:w,maxH,alpha);
 }
-function paintFx(key, frame, x, y, w, h, opacity=1, angle=0, facing=1){
+function paintFx(key, frame, x, y, w, h, opacity=1, angle=0, facing=1, policy='preserve'){
+
   if(!fxOk(key) || opacity<=0) return;
   const image = FXI[key], [cols, rows] = PAINTED_FX[key];
   const cw = image.naturalWidth/cols, ch = image.naturalHeight/rows;
+  if(policy==='preserve'){
+    const scale=Math.min(w/cw,h/ch);
+    w=cw*scale;h=ch*scale;
+  }
   ctx.save(); ctx.globalAlpha *= Math.min(1, opacity); ctx.translate(x, y);
+  ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
   if(angle) ctx.rotate(angle);
   if(facing<0) ctx.scale(-1, 1);
   ctx.drawImage(image, cw*(frame%cols), ch*Math.floor(frame/cols), cw, ch, -w/2, -h/2, w, h);
@@ -1825,10 +1887,24 @@ const SKILL_ART = {};
   FXI[sheet] = image; PAINTED_FX[sheet] = [3,3];
   names.split(' ').forEach((name,frame) => { SKILL_ART[name] = [sheet,frame]; });
 });
-function skillArt(name, x, y, w, h, alpha=1, angle=0, facing=1){
+const SEGMENT_ART=new Set(['lightning','tesla-coil','ribbon-chains','wind-streak','light-pillar','debris-trail','paint-trail','arc-cut']);
+function paintSkillSegments(sheet,frame,x,y,len,breadth,alpha,angle,facing){
+  if(!(len>0&&breadth>0&&alpha>0)) return;
+  const n=clamp(Math.ceil(len/(breadth*1.65)),1,18), segment=len/n, cs=Math.cos(angle), sn=Math.sin(angle);
+  for(let i=0;i<n;i++){
+    const offset=(i+.5)*segment-len/2;
+    paintFx(sheet,frame,x+cs*offset,y+sn*offset,segment*1.12,breadth,alpha,angle,facing,'projection');
+  }
+}
+function skillArt(name, x, y, w, h, alpha=1, angle=0, facing=1, policy='preserve'){
   const sprite = SKILL_ART[name];
   if(!sprite || !Number.isFinite(x) || !Number.isFinite(y) || !(w>0) || !(h>0)) return;
-  paintFx(sprite[0], sprite[1], x, y, w, h, alpha, angle, facing);
+  if(policy==='preserve'&&SEGMENT_ART.has(name)&&Math.max(w/h,h/w)>2.8){
+    if(w>=h) paintSkillSegments(sprite[0],sprite[1],x,y,w,h,alpha,angle,facing);
+    else paintSkillSegments(sprite[0],sprite[1],x,y,h,w,alpha,angle+Math.PI/2,facing);
+    return;
+  }
+  paintFx(sprite[0], sprite[1], x, y, w, h, alpha, angle, facing, policy);
 }
 const artFade = (o, enter=8, exit=14) => clamp(Math.min((o.t+1)/enter, (o.life-o.t)/exit), 0, 1);
 function skillProp(o, name, w, h, lift=h/2, alpha=artFade(o), angle=0, facing=1){
@@ -1836,10 +1912,12 @@ function skillProp(o, name, w, h, lift=h/2, alpha=artFade(o), angle=0, facing=1)
 }
 function skillLine(name, x, y, ex, ey, thickness, alpha=1){
   const dx = ex-x, dy = ey-y;
-  skillArt(name, (x+ex)/2, (y+ey)/2, Math.hypot(dx,dy), thickness, alpha, Math.atan2(dy,dx));
+  const sprite=SKILL_ART[name]; if(!sprite) return;
+  paintSkillSegments(sprite[0],sprite[1],(x+ex)/2,(y+ey)/2,Math.hypot(dx,dy),thickness,alpha,Math.atan2(dy,dx),1);
 }
 function skillZone(o, name, radius, depth=0.42, alpha=artFade(o)){
-  skillArt(name, o.x, o.y, radius*2, radius*2*depth, alpha);
+  // Project a ground plane deliberately; props and cast emblems use native proportions.
+  skillArt(name, o.x, o.y, radius*2, radius*2*depth, alpha, 0, 1, 'projection');
 }
 function heroFxPulse(p, ult=false){
   const x = p.x + p.face*(ult ? 0 : 32), y = p.y-p.z-(ult ? 88 : 56), life = ult ? 30 : 21;
@@ -2096,6 +2174,7 @@ function hitEnemy(e, a, dir){
   const protectedTarget = trainingTargetInvincible(e);
   if(protectedTarget) G.training.damage += dmg;
   else e.hp -= dmg;
+  noteSkillContact(by,e,a,dmg);
   e.flash = 7; e.squash = 8;
   if(a.pin && dmg > 0) pinE(e, a.pin);
   if(by) sigHit(by, e, a, dmg);
@@ -2789,6 +2868,7 @@ function startUlt(tier){
 }
 function ultDur(p){ return 78 + ((p.ultTier||1)-1)*14; }
 function ultHitAll(p, a, filter){
+  if(p?.isP&&!filter&&TICKOBJ?.kind!=='jupiter')noteSkillGuide(3,p.x,p.y,AUTO_TARGET_RANGE,AUTO_TARGET_RANGE/1.6,0,19);
   for(const e of autoFoes(p)){
     if(filter && !filter(e)) continue;
     if((e.T.boss || e.mini) && a.stagger){ e.stagger = a.stagger; e.state='hurt'; e.t=0; e.stun=a.stagger; e.poise=poiseMax(e); }
@@ -3078,7 +3158,9 @@ function restoreHp(target, amount, cap=target.maxHp){
   return restored;
 }
 function healP(q, v){
-  return q.hp>0 ? restoreHp(q, v*HEAL_K*(G.pvp ? 0.5 : 1)) : 0;
+  const healed=q.hp>0 ? restoreHp(q, v*HEAL_K*(G.pvp ? 0.5 : 1)) : 0;
+  if(healed>=.5 && q.isP) noteSkillGuide(2,q.x,q.y-q.z-fh(q)-16,0,0,0,22);
+  return healed;
 }
 const notDown = e => !e.dead && e.state!=='held';   // downed monsters can still be hit
 /* ---- WARRIOR: Scrap Knight ---- */
@@ -4782,6 +4864,8 @@ function hkHit(p, e, a, dir){
 // hit every foe inside an ellipse; returns the number hit
 function hkArea(p, x, y, r, a, filter, ry){
   let n = 0; ry = ry || r*0.45;
+  if(p?.isP && r>=45 && TICKOBJ?.kind!=='ptable-cell')
+    noteSkillGuide(0,x,y,r+(G.pvp?PT.w*.4:0),ry,0);
   for(const e of foes(p).slice()){
     if(!live(e) || (filter && !filter(e))) continue;
     const dx = (e.x - x)/(r + fw(e)*0.4), dy = (e.y - y)/ry;
@@ -4871,7 +4955,7 @@ function hkDraw(top){
 function drawTeamWard(o){
   const q = o.by;
   if(!q || q.hp<=0) return;
-  paintFx('status-protection', 1, q.x, q.y-q.z-48, 68, 104, 0.1 + 0.14*Math.min(1, o.t/9));
+  paintFx('status-protection', 1, q.x, q.y-q.z-48, 68, 104, 0.1 + 0.14*Math.min(1, o.t/9), 0, 1, 'projection');
 }
 // a hero's whole kit
 const HKQ = [];
@@ -5021,7 +5105,11 @@ HULT.curie = {tick:(p, T) => {
   if(p.t === 62){ for(const e of foes(p).slice()) if(live(e)){ const s = Math.max(1, e.rad|0); hkHit(p, e, {dmg:8*s*(1 + 0.25*(T-1)), kb:8, stun:40, stagger:80, ult:true, noMeter:true, el:'energy'}); e.rad = 0; }
     G.flash = 0.8; G.shake = 20; sfx('boom'); }
 }};
-hkKind('nobel', o => skillZone(o,'radium-cloud',24+o.t/o.life*680,.38,1-o.t/o.life), true);
+hkKind('nobel', o => {
+  const a=artFade(o,5,14), r=24+o.t/o.life*680;
+  // The cloud is decorative; targeted radiation and the actual detonation use their combat-state markers.
+  drawWidePaint('radium-fx-wide',o.x,o.y,Math.min(W,r*2),Math.min(240,r*.76),a*.68);
+}, true);
 
 /* ===================== MUSK · launch, then recover ===================== */
 function hkBoom(p, x, y, r, dmg, col){ ring(x, y-30, 20, r/12, 22, col || '#ffb36b', true); smogPuff(x, y-20, 8); dust(x, y, 10); hkArea(p, x, y, r, {dmg, kb:10, knockdown:true, el:'energy', hs:4, shake:6}); sfx('boom'); G.shake = Math.max(G.shake, 8); }
@@ -5520,7 +5608,11 @@ HULT.mozart = {tick:(p, T, fire) => {
 hkKind('jupiter', o => {
   const a=artFade(o), beat=o.t%40;
   upperBattlePaint('jupiter-score-wide',W*.89,104,a*(.67+.23*Math.sin(o.t*.2)));
-  if(o.by) vfxRangeOval(o.by.x,o.by.y,AUTO_TARGET_RANGE,AUTO_TARGET_RANGE/1.6,'#ffd2ec',a*(beat>=33?.86:.34));
+  if(o.by){
+    const rx=AUTO_TARGET_RANGE,ry=rx/1.6;
+    if(beat>=32) paintCombatFootprint('radium-fx-wide',o.by.x,o.by.y,rx*2,ry*2,a*.34,1,true,206);
+    vfxRangeOval(o.by.x,o.by.y,rx,ry,'#ffd2ec',a*(beat>=33?.86:.34));
+  }
 }, true);
 
 /* ===================== SHAKESPEARE · drama and fate ===================== */
@@ -5600,9 +5692,9 @@ HULT.shakespeare = {tick:(p, T, fire) => {
 HULT.shakespeare.draw = (p, T, k) => {
   const open = 1-(1-Math.min(1,k/32))**3;
   const w = W*0.5, height = H+32, x = w/2-open*(w-96), y = height/2-15;
-  paintFx('shakespeare-stage', 0, x, y, w, height);
-  paintFx('shakespeare-stage', 0, W-x, y, w, height, 1, 0, -1);
-  paintFx('shakespeare-stage', 1, W/2, 36, W+34, 94);
+  paintFx('shakespeare-stage', 0, x, y, w, height, 1, 0, 1, 'projection');
+  paintFx('shakespeare-stage', 0, W-x, y, w, height, 1, 0, -1, 'projection');
+  paintSkillSegments('shakespeare-stage',1,W/2,36,W+20,94,1,0,1);
   if(k<32) paintFx('shakespeare-stage', 3, W/2, 87-k, 86, 73, Math.min(1,(32-k)/14));
 };
 hkKind('spot', o => {
@@ -5727,7 +5819,11 @@ HK.rglance = {at:14, dur:34, ground:true, fn:(p, lv) => { const n = (G.hk||[]).f
 HULT.ranger = {tick:(p, T, fire) => { if(!fire) return;
   for(let i = 0; i < 6; i++) sapling(p, 120 + i*(W - 240)/5, rand(GT + 20, GB - 10), 720);
   for(const e of autoFoes(p)){ e.rooted = Math.max(e.rooted|0, 180); e.stun = Math.max(e.stun|0, 60); }
-  ultHitAll(p, {dmg:20 + 10*(T-1), kb:4, stagger:80, el:'nature'}); healP(p, p.maxHp*0.3); for(let i = 0; i < 12; i++) leaves(rand(40, W-40), rand(GT, GB), 6); }};
+  ultHitAll(p, {dmg:20 + 10*(T-1), kb:4, stagger:80, el:'nature'}); healP(p, p.maxHp*0.3); for(let i = 0; i < 12; i++) leaves(rand(40, W-40), rand(GT, GB), 6); },
+  draw:(p,tier,t)=>{ const a=clamp(Math.min((t+1)/28,(ultDur(p)-t)/26),0,1);
+    upperBattlePaint('forest-fx-wide',W*.86,128,a*.76);
+  }
+};
 
 /* ===================== MRBEAST · money, challenges, the audience ===================== */
 hkHero('mrbeast', {heal:true, ult:'MILLION-DOLLAR CHALLENGE', ud:'It rains money: every bill stings; +1 credit for every foe on screen',
@@ -5984,7 +6080,15 @@ HULT.biden = {tick:(p, T, fire) => { if(!fire) return;
 hkKind('hsr', o => {
   const a=artFade(o);
   vfxRangeRect(o.x-120,o.x+120,GT,GB,'#ffdc91',a*.95);
-  drawWidePaint('express-rail-wide',o.x,o.y+22,240,62,a,0,o.a||1);
+  // The wake covers the entire live collision strip; the railcar stays in scale.
+  const wake=FXI['express-rail-wake'];
+  if(fxOk('express-rail-wake')){
+    const height=GB-GT, scale=Math.max(240/wake.naturalWidth,height/wake.naturalHeight);
+    ctx.save();ctx.beginPath();ctx.rect(o.x-120,GT,240,height);ctx.clip();
+    drawWidePaint('express-rail-wake',o.x,(GT+GB)/2,wake.naturalWidth*scale,wake.naturalHeight*scale,a*.82,0,o.a||1);
+    ctx.restore();
+  }
+  drawWidePaint('express-rail-wide',o.x,o.y+17,240,68,a,0,o.a||1);
 }, true);
 
 /* ===================== DA VINCI · inventions from the notebooks ===================== */
@@ -6005,7 +6109,7 @@ HK.dvglider = {at:1, dur:96, move:true, fn:() => {}, tick:(p, t, lv) => { const 
   if(t === 1) hkPop(p, 'ORNITHOPTER!', '#e0a040'); }};
 hkKind('stone', o => skillArt('debris-trail',o.x,o.y-o.z*(1-o.t/o.life),52,30,artFade(o)), true);
 HULT.davinci = {tick:(p, T, fire) => { if(fire) hkFx({kind:'supper', by:p, x:W/2, y:200, life:13*8 + 30, a:T, tick:o => { if(o.t < 20 || (o.t - 20) % 8) return; const e = autoPick(autoFoes(o.by)); if(e){ hkHit(o.by, e, {dmg:10 + 3*(o.a - 1), kb:6, stun:30, ult:true, noMeter:true, el:'steel'}); sparks(e.x, e.y - e.z - 50, 1, 8, true); } }}); }};
-hkKind('supper', o => skillArt('banquet-stage',W/2,168,636,190,artFade(o,14,14)), true);
+hkKind('supper', o => upperBattlePaint('banquet-fx-wide',636,137,artFade(o,14,14)*.86), true);
 HK.dvbow = {at:8, dur:20, fn:(p, lv) => { for(const dy of lv >= 3 ? [-34, 0, 34] : [0]) hkFx({kind:'bolt', by:p, x:p.x + p.face*30, y:clamp(p.y + dy, GT+10, GB), z:50, a:p.face*16, b:lv, life:90, tick:o => { o.x += o.a; o.hit = o.hit || new Set();
     for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 12 && Math.abs(e.y - o.y) < 34){ o.hit.add(e); const wall = e.x < 90 || e.x > W - 90; hkHit(o.by, e, {dmg:o.b >= 2 ? 18 : 14, kb:wall ? 0 : 6, stun:wall ? 90 : 20, el:'steel'}, Math.sign(o.a)); if(wall) popText(e.x, e.y - e.z - fh(e) - 20, 'PINNED!', '#e0a040', 15, 30); }
     if(o.x < -30 || o.x > W + 30) o.dead = true; }}); sfx('throw'); hkPop(p, 'GIANT CROSSBOW!', '#e0a040'); }};
@@ -6092,7 +6196,7 @@ hkKind('slips', o => {
   if(reach<1) return;
   ctx.save();ctx.beginPath();ctx.rect(left,o.y-depth,reach,depth*2);ctx.clip();
   // Reveal from the caster toward the same front edge that applies hits.
-  drawWidePaint('bamboo-slips-wide',o.x+d*full/2,o.y,full,depth*2,a*.64,0,d);
+  paintCombatFootprint('bamboo-slips-wide',o.x+d*full/2,o.y,full,depth*2,a*.72,d);
   ctx.restore();
 });
 HK.cfren = {at:6, dur:16, fn:(p, lv) => { healP(p, lv >= 2 ? 20 : 15); p.renT = G.frame + 180; if(lv >= 3) for(const q of allies(p)) if(q !== p && q.hp > 0 && Math.abs(q.x - p.x) < 220) healP(q, 12);
@@ -6123,6 +6227,10 @@ hkKind('tag', o => { skillProp(o,'blue-screen',73,28,24,artFade(o)*.62); txt(TAG
 function blind(p, e, T){ if(!live(e) || e.isP) return; e.blindT = Math.max(e.blindT||0, G.frame + T); hkTag(p, e, 0, T); }
 const isSkill = a => !ATK[a.id] && !a.toss;
 function hkLine(p, x, y, dir, len, band, a, hit){
+  if(p?.isP && len>=45 && band>0){
+    const from=x-dir*(G.pvp?PT.w*.5:0), to=x+dir*len;
+    noteSkillGuide(1,Math.min(from,to),y,Math.max(from,to),band,0);
+  }
   let n = 0;
   for(const e of foes(p).slice()) if(live(e) && (e.x - x)*dir > -fw(e)*0.5 && (e.x - x)*dir < len && Math.abs(e.y - y) < band && !(hit && hit.has(e))){ if(hit) hit.add(e); hkHit(p, e, a, dir); n++; }
   return n;
@@ -6223,6 +6331,7 @@ function drawPeriodicCell(o){
   if(o.t<18){
     const progress = o.t/18;
     const radius=o.r+(o.tg?fw(o.tg)*.4:G.pvp?16:0);
+    paintCombatFootprint('radium-fx-wide',o.x,o.y,radius*2,72,.30+progress*.27,1,true,[0,68,-62,180,230][o.a|0]||0);
     vfxRangeOval(o.x,o.y,radius,36,'#ffecad',.62+progress*.36);
     paintFx('mendeleev-ultimate',1,o.x,o.y,69,69,.55+progress*.39);
     drawIco(MD_TILE_ICONS[o.a|0]||'volt',o.x,o.y-12,24+progress*7,0,1);
@@ -6552,6 +6661,7 @@ hkKind('tape', o => {
   upperBattlePaint('turing-tape-wide',W*.83,104,a*.95);
   for(let c=Math.max(0,col);c<=Math.min(n-1,Math.max(0,col+3));c++){
     const bit=(c*7+3)%3!==0, center=c*48+24, strength=c<=col?1:c===col+1?.62:.32;
+    if(c<=col || c===col+1) paintCombatFootprint('express-rail-wake',center,(GT+GB)/2,57.6,GB-GT,a*(c<=col?.57:.23),1,false,bit?12:132);
     vfxRangeRect(center-28.8,center+28.8,GT,GB,bit?'#72ffd8':'#ffdf85',a*strength);
     txt(bit?'1':'0',center,GT+16,11,900,bit?'#baffee':'#ffe4a0','center');
   }
@@ -6885,7 +6995,7 @@ HK.bfmoat = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 300 : 240; p.moat
   sfx('perk'); hkPop(p, 'ECONOMIC MOAT', '#5ab4ff'); }};
 hkKind('moat', o => { const p=o.by,a=artFade(o,10,20); if(!p) return;
   vfxRangeOval(p.x,p.y,170,85,'#ffdb87',a*.88);
-  drawWidePaint('economic-moat-wide',p.x,p.y,340,164,a*.69);
+  paintCombatFootprint('economic-moat-wide',p.x,p.y,340,170,a*.80,1,true);
 });
 HK.bfmarket = {at:16, dur:40, fn:(p, lv) => { const d = p.face, x0 = p.x, y0 = p.y;
   for(const e of foes(p)) if(live(e) && Math.sign(e.x - x0) === d && Math.abs(e.y - y0) < 60) hkHit(p, e, {dmg:lv >= 2 ? 30 : 24, kb:6, knockdown:true, el:'steel', hs:5, shake:6}, d);
@@ -6895,7 +7005,13 @@ HK.bfmarket = {at:16, dur:40, fn:(p, lv) => { const d = p.face, x0 = p.x, y0 = p
 function drawMarketLane(o,rebound){
   const d=o.a||1, end=d>0?W:0,left=Math.min(o.x,end),right=Math.max(o.x,end),a=artFade(o);
   vfxRangeRect(left,right,o.y-60,o.y+60,rebound?'#91ffc2':'#ff9a74',a*(rebound?.75:.92));
-  drawWidePaint('market-chart-wide',(left+right)/2,o.y-(rebound?103:78),right-left,122,a,0,d);
+  if(right>left){
+    ctx.save();ctx.beginPath();ctx.rect(0,GT,W,GB-GT);ctx.clip();
+    ctx.beginPath();ctx.rect(left,o.y-60,right-left,120);ctx.clip();
+    skillLine('wind-streak',left,o.y,right,o.y,120,a*(rebound?.44:.36));
+    ctx.restore();
+    drawWidePaint('market-chart-wide',(left+right)/2,o.y-(rebound?103:78),right-left,122,a,0,d);
+  }
 }
 hkKind('chart', o => drawMarketLane(o,false), true);
 hkKind('chartup', o => drawMarketLane(o,true), true);
@@ -8384,10 +8500,10 @@ function drawStatusFx(e){
   if(mask & S.root) paintFx('status-control', 0, x, y-8, w*2.75, 33, 0.92, Math.sin(phase)*0.025);
   if(mask & S.ice) paintFx('status-control', 1, x, y-h*0.43, w*2.85, h*1.02, 0.64+pulse*0.12);
   if(mask & S.stun) paintFx('status-control', 2, x+Math.sin(phase)*6, y-h-5, w*2.08, 24, 0.96, Math.cos(phase)*0.15);
-  if(mask & S.reduce && !(mask & S.apron)) paintFx('status-protection', 1, x, y-h*0.42, w*3.08, h*1.18, 0.72+pulse*0.13);
-  if(mask & S.shield) paintFx('status-protection', 0, x, y-h*0.43, w*(3.1+pulse*0.13), h*1.19, 0.72+pulse*0.14);
-  if(mask & S.immune) paintFx('status-protection', 2, x, y-h*0.41, w*3.5, h*1.24, 0.65+pulse*0.15, Math.sin(phase*0.62)*0.08);
-  if(mask & S.apron) paintFx('status-protection', 3, x+e.face*4, y-h*0.47, w*1.44, h*0.56, 0.89, (e.lean||0)*0.35, e.face);
+  if(mask & S.reduce && !(mask & S.apron)) paintFx('status-protection', 1, x, y-h*0.42, w*3.08, h*1.18, 0.72+pulse*0.13, 0, 1, 'projection');
+  if(mask & S.shield) paintFx('status-protection', 0, x, y-h*0.43, w*(3.1+pulse*0.13), h*1.19, 0.72+pulse*0.14, 0, 1, 'projection');
+  if(mask & S.immune) paintFx('status-protection', 2, x, y-h*0.41, w*3.5, h*1.24, 0.65+pulse*0.15, Math.sin(phase*0.62)*0.08, 1, 'projection');
+  if(mask & S.apron) paintFx('status-protection', 3, x+e.face*4, y-h*0.47, w*1.44, h*0.56, 0.89, (e.lean||0)*0.35, e.face, 'projection');
   if(mask & S.boost) paintFx('status-control', 3, x, y-h*(0.25+pulse*0.07), w*2.62, h*0.72, 0.65+pulse*0.23);
   const bob = Math.sin(phase*0.8)*3;
   if(mask & S.damageDown) paintFx('status-debuffs', 0, clamp(x-w*1.53,23,W-23), y-h*0.63+bob, 47, 51, 0.91+pulse*0.08);
@@ -9842,7 +9958,7 @@ function drawUltFx(p, lead=true){
   if(lead){ ctx.fillStyle=hexA('#08101c',pre*tail*(.26+.045*tier)); ctx.fillRect(-20,-20,W+40,H+40); }
   if(lead && tier===5){
     const edge=36*Math.min(1,k/18)*tail; ctx.fillStyle='#000'; ctx.fillRect(0,0,W,edge); ctx.fillRect(0,H-edge,W,edge);
-    skillArt('starry-vortex',W/2,112,W*.91,202,pre*tail*.66,Math.sin(k*.065)*.1);
+    if(p.cls!=='ranger') skillArt('starry-vortex',W/2,112,W*.91,202,pre*tail*.66,Math.sin(k*.065)*.1);
   }
   if(tier>=2) fxDraw('ring',x,p.y,130+tier*42,52+tier*17,0,color,pre*tail*.7);
   if(tier>=3){
@@ -9875,6 +9991,7 @@ function render(){
   drawBackground();
   drawRoots();
   drawZones();
+  drawSkillGuides();
   hkDraw(false);
   drawWarnings();
   drawHazards(false);
@@ -10877,6 +10994,7 @@ function replayFx(q){
       break;
     }
     case 'sf': G.parts.push({type:'shieldpaint', x:n(2), y:n(3), face:n(4)<0?-1:1, life:16, max:16}); break;
+    case 'rg': keepSkillGuide(clamp(n(2)|0,0,4),clamp(n(3),-W,2*W),clamp(n(4),-H,2*H),clamp(n(5),-W,2*W),clamp(n(6),0,H),clamp(n(7),0,W),clamp(n(8),5,24)); break;
     case 't': popText(n(2), n(3), str(q[4], 60), str(q[5], 24) || '#fff', clamp(n(6),8,60), clamp(n(7),5,200), clamp(n(8),-4,0)); break;
     case 'r': ring(n(2), n(3), clamp(n(4),0,80), clamp(n(5),-10,12), clamp(n(6),1,60), str(q[7],24) || '#fff', !!q[8]); break;
     case 'k': sparks(n(2), n(3), n(4)<0?-1:1, clamp(n(5),0,24)|0, !!q[6]); break;
