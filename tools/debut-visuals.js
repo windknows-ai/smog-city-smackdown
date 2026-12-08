@@ -38,9 +38,10 @@ const assert=require('node:assert/strict'),puppeteer=require('puppeteer-core');
       }
       if(fingerprints.size!==7)throw Error(id+' has repeated poses');
       for(const pvp of [false,true]){
-        toTitle();startTraining(id,pvp);
+        setLang('zh');toTitle();startTraining(id,pvp);
         if(!G.players.some(q=>q.cls===id&&sprOf(q)===SPR[id]))throw Error(id+' wrong battle sprite');
         const q=G.players.find(q=>q.cls===id);
+        if(!tagLabel(q).includes(DEBUT_BY_ID[id].zh))throw Error(id+' wrong Chinese name on battle tag');
         for(const state of ['idle','walk','charge','cast','ult','down']){
           q.state=state;q.t=12;G.frame+=4;drawPlayer(q);
         }
