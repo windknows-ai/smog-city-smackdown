@@ -170,8 +170,8 @@
       ['narutoBurst',colors.naruto,0],['gojoBlue','#5ab6ff',3],['gojoRed','#ff769a',3],
       ['gojoVoid','#9281ff',3],['wuCloud','#ffe5ba',0],['wuImages','#efc55b',2],
       ['zeusStorm',colors.zeus,1],['odinGlyph',colors.odin,2],
-    ])hkKind(kind,o=>circle(o,col,style),false);
-    for(const [kind,col,style] of [['narutoRush',colors.naruto,1],['gojoPurple','#c681ff',1],['wuPole',colors.wukong,0],['odinSpear',colors.odin,0]])hkKind(kind,o=>dashLine(o,col,style),false);
+    ])hkKind(kind,kind==='gojoBlue'?blueAt:kind==='gojoRed'?redAt:kind==='gojoVoid'?voidFloor:o=>circle(o,col,style),false);
+    for(const [kind,col,style] of [['narutoRush',colors.naruto,1],['gojoPurple','#c681ff',1],['wuPole',colors.wukong,0],['odinSpear',colors.odin,0]])hkKind(kind,kind==='gojoPurple'?purpleAt:o=>dashLine(o,col,style),false);
     hkKind('narutoEcho',o=>{
       const u=Math.min(1,o.t/o.b), d=o.a||1, x=o.x+d*u*o.r;
       ctx.save();ctx.globalAlpha=Math.min(.72,(o.life-o.t)/8);ctx.translate(x,o.y-7);ctx.scale(d,1);ctx.lineWidth=3;ctx.strokeStyle='#ffd683';ctx.fillStyle='#743934';
@@ -186,11 +186,7 @@
       ctx.strokeStyle='#a0e9d3';ctx.fillStyle='#213a47';ctx.lineWidth=2;ctx.beginPath();
       ctx.moveTo(17,0);ctx.lineTo(4,-6);ctx.lineTo(-5,-18+k);ctx.lineTo(-16,-9+k);ctx.lineTo(-6,3);ctx.lineTo(-15,8);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
     },true);
-    hkKind('gojoInfinity',o=>{
-      const p=o.by;if(!p||p.hp<=0)return;const a=(1-o.t/o.life)*.6+.12;
-      ctx.save();ctx.strokeStyle='#aa9cfe';ctx.lineWidth=2;ctx.globalAlpha=a;ctx.beginPath();
-      ctx.ellipse(p.x,p.y-p.z-43,34,47,Math.sin(o.t*.033)*.17,0,Math.PI*2);ctx.stroke();ctx.restore();
-    },true);
+    hkKind('gojoInfinity',infinity,true);
 
     const narDes=tr('Nine-Tails Rampage: charge down the lane, then detonate chakra where you stop.','九尾突进：沿一条线路冲刺，在停下的位置引爆查克拉。');
     const narTrait=tr('The first damaging active skill in each 6 s window restores a little energy.','每 6 秒内首次造成伤害的主动技能会回复少量能量。');
@@ -223,30 +219,248 @@
       hkDash(p,tx,y);area('narutoBurst',p,tx,y,160,85,34,tier(T,38,8),colors.naruto,{attack:{ult:true,noMeter:true,knockdown:true,kb:9}});
     }};
 
+    // Only presentation is retimed: all five action, damage and control clocks are below.
+    // Reuse the original five wire kind indexes; a=1/2 on Infinity denotes a bend/Six Eyes cue.
+    for(const key of ['pose-blue','pose-red','pose-ward','pose-join','pose-release','pose-seal','blue','red','ward','purple','horizon','eclipse']){
+      const im=new Image();im.src='fx/gojo-'+key+'.webp';FXI['gojo-'+key]=im;
+    }
+    for(const kind of ['gojoBlue','gojoRed','gojoVoid','gojoPurple'])delete DEBUT_FIELD_PAINT[kind];
+    const gio=(key,x,y,w,h,a=1,tilt=0,face=1)=>drawWidePaint('gojo-'+key,x,y,w,h,a,tilt,face);
+    const gfade=(o,n=13)=>clamp((o.life-o.t)/n,0,1);
+    const ellipse=(o,a)=>vfxRangeOval(o.x,o.y,o.r+(G.pvp?PT.w*.4:0),o.a,a,.54);
+    const gleam=(x,y,n,c,alpha)=>{ctx.save();ctx.globalAlpha*=alpha;ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x,y-n);ctx.lineTo(x+n*.34,y);ctx.lineTo(x,y+n);ctx.lineTo(x-n*.34,y);ctx.fill();ctx.restore();};
+    const gojoArc=(x,y,tx,ty,c,alpha,width,bend)=>{
+      ctx.save();ctx.strokeStyle=c;ctx.lineWidth=width;ctx.lineCap='round';ctx.globalAlpha*=alpha;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(lerp(x,tx,.5),lerp(y,ty,.5)+bend,tx,ty);ctx.stroke();ctx.restore();
+    };
+    function blueAt(o){
+      const phase=o.t-o.b, wind=clamp(o.t/o.b,0,1), tail=gfade(o);
+      if(phase<2)ellipse(o,'#83caff');
+      const sz=phase<0?33+67*wind:Math.max(24,101-phase*5), y=o.y-43;
+      gio('blue',o.x,y,sz,sz,tail*(.74+.26*wind),-.11*o.t);
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4+.07*o.t, v=phase<0?.23+.63*(1-(o.t+i*3)%23/23):.65*Math.max(.02,1-phase/19);
+        const x=o.x+Math.cos(a)*o.r*v, gy=y+Math.sin(a)*o.a*v*.61;
+        gojoArc(x,gy,lerp(x,o.x,.36),lerp(gy,y,.42),'#8bd9ff',tail*.5,2,8*Math.sin(a));
+        gleam(x,gy,3,'#d6f6ff',tail*.58);
+      }
+      // From the actual pulled targets' pre-movement positions, not from an arbitrary rim point.
+      for(const [x,y] of o.pts||[])if(phase>=0&&phase<10)gojoArc(x,y-31,lerp(x,o.x,.34),lerp(y,o.y,.34)-33,'#b4eaff',(1-phase/10)*.85,3,-11);
+    }
+    function redAt(o){
+      const phase=o.t-o.b, warm=clamp(o.t/o.b,0,1), f=gfade(o), y=o.y-41;
+      if(phase<2)ellipse(o,'#ff7796');
+      if(phase<0){
+        const u=1-(1-warm)**2, px=lerp(o.px??o.x,o.x,u),py=lerp((o.py??o.y)-62,y,u);
+        gio('red',px,py,32+13*warm,45+10*warm,.95,-.11,1);
+        gojoArc(px-12*(o.z||1),py+5,px,py,'#ffb4be',.78,3,4);
+        return;
+      }
+      gio('red',o.x,y,Math.min(2*o.r,164+phase*5),129,f,0,o.z||1);
+      for(let i=0;i<9;i++){
+        const a=i*Math.PI*2/9, k=clamp(.61+phase*.034,0,1), dx=Math.cos(a)*o.r,dy=Math.sin(a)*o.a*.86;
+        gojoArc(o.x+dx*k*.43,y+dy*k*.38,o.x+dx*k,y+dy*k,'#ffd0d9',f*.86,1.6+(i%3)*.5,0);
+      }
+    }
+    function infinity(o){
+      const p=o.by;if(!p||p.hp<=0)return;
+      const x=p.x,y=p.y-p.z-45,f=gfade(o), d=o.b||p.face||1;
+      if(o.a===2){
+        const q=o.t/o.life;
+        ctx.save();ctx.globalAlpha*=f;ctx.translate(x+16*p.face,y-35-7*q);
+        ctx.strokeStyle='#c6c9ff';ctx.lineWidth=1.8;
+        ctx.beginPath();ctx.moveTo(-15,0);ctx.quadraticCurveTo(0,-8,15,0);ctx.quadraticCurveTo(0,8,-15,0);ctx.stroke();
+        gleam(0,0,5,q>.45?'#ffc7d9':'#9beaff',1);ctx.restore();return;
+      }
+      if(o.a===1){
+        const q=o.t/o.life;
+        gio('ward',x+d*(33+7*q),y,38+21*q,94+11*q,f*.9,d*(q*.2-.11),d);
+        gojoArc(x+d*(40+q*13),y-27,x+d*(42+q*13),y+27,'#e9f8ff',f*.94,2,d*5);
+        gleam(x+d*43,y-6,7+6*q,'#e9f8ff',f*.84);return;
+      }
+      const sway=Math.sin(o.t*.104);
+      gio('ward',x,y,101+11*sway,119,f*.81,sway*.075);
+      for(const d of [-1,1])for(let i=0;i<3;i++){
+        const k=(o.t*.041+i*.31+d*.23)%1;
+        gleam(x+d*(34+6*Math.sin(k*6.28)+sway*3),y-43+86*k,3+i%2,'#dfecff',.4*f);
+      }
+    }
+    function converge(x,y,d,q,opacity=1,scale=1){
+      // Their bodies orbit in opposite directions before collapsing, rather than spawning two aimed zones.
+      const a=(.6+q*.76)*Math.PI, sep=(1-clamp((q-.13)/.79,0,1)**1.5)*43*scale;
+      const sz=(40+13*q)*scale;
+      for(const [key,sign] of [['blue',-1],['red',1]]){
+        const ox=d*sign*Math.cos(a)*sep*.64, oy=sign*Math.sin(a)*sep*.74;
+        gojoArc(x+ox*1.36,y+oy*1.36,x+ox*.68,y+oy*.73,sign<0?'#8bdcff':'#ff789d',opacity*.77,2.4*scale,sign*7*scale);
+        gio(key,x+ox,y+oy,sz,sz,opacity*(q>.88?.62:1),sign*a*.37,d);
+      }
+      if(q>.71)gio('purple',x+d*2,y,scale*(37+44*q),scale*(27+18*q),opacity*clamp((q-.71)*4.5,0,1),0,d);
+    }
+    function purpleAt(o){
+      const d=o.a||1, phase=o.t-o.b, x=o.x,y=o.y, len=o.r, back=G.pvp?PT.w*.5:0, tip=x+d*len;
+      if(phase<=1)vfxRangeRect(Math.min(x-d*back,tip),Math.max(x-d*back,tip),y-o.z,y+o.z,'#d7a7ff',.57);
+      if(phase<0){converge(x+d*14,y-55,d,clamp(o.t/o.b,0,1));return;}
+      if(len<1)return;
+      const f=gfade(o,17),u=clamp((phase+1)/10,0,1),yAir=y-39;
+      ctx.save();ctx.translate(x,yAir);ctx.scale(d,1);
+      // The cut opens over the complete true lane on the damage frame; a visible head follows as residue.
+      const grad=ctx.createLinearGradient(0,0,len,0);grad.addColorStop(0,'#d6b4ff');grad.addColorStop(.57,'#47215d');grad.addColorStop(1,'#f3d6ff');
+      ctx.globalAlpha=f*.82;ctx.fillStyle=grad;
+      ctx.beginPath();ctx.moveTo(0,-4);
+      for(let i=0;i<=12;i++)ctx.lineTo(len*i/12,-(10+o.z*.36*Math.sin(Math.PI*i/12)+(i%3)*2));
+      ctx.lineTo(len,0);
+      for(let i=12;i>=0;i--)ctx.lineTo(len*i/12,8+o.z*.28*Math.sin(Math.PI*i/12)+(i%4));
+      ctx.closePath();ctx.fill();ctx.restore();
+      gojoArc(x,yAir+2,tip,yAir-1,'#eedaff',f*.92,3.1,0);
+      const head=Math.min(len,Math.max(12,len*(.44+.56*u))),w=Math.min(166,len),cx=Math.max(w*.5,Math.min(len-w*.5,head-w*.35));
+      gio('purple',x+d*cx,yAir,w,94,f,0,d);
+      for(let i=1;i<13;i++){
+        const wx=x+d*len*i/13,off=((i*41)%22-11)*(1+u);
+        gleam(wx,yAir+off+Math.sin((phase+i)*.3)*5,3.3+(i%3),i%2?'#cab9ff':'#fff1ff',f*.76);
+      }
+    }
+    function voidFloor(o){
+      const r=o.r+(G.pvp?PT.w*.4:0), wind=clamp(o.t/o.b,0,1), phase=o.t-o.b,f=gfade(o,19), lit=phase>=0;
+      if(phase<=1)ellipse(o,'#c0b4ff');
+      ctx.save();ctx.beginPath();ctx.ellipse(o.x,o.y,r,o.a,0,0,Math.PI*2);ctx.clip();
+      const grad=ctx.createRadialGradient(o.x,o.y-25,9,o.x,o.y-25,r);
+      grad.addColorStop(0,lit?'rgba(245,224,255,.88)':'rgba(52,37,115,.68)');
+      grad.addColorStop(.34,lit?'rgba(92,90,171,.69)':'rgba(21,30,81,.78)');grad.addColorStop(1,'rgba(9,11,37,.48)');
+      ctx.globalAlpha*=f*(.48+.52*wind);ctx.fillStyle=grad;ctx.fillRect(o.x-r,o.y-o.a,r*2,o.a*2);ctx.restore();
+      gio('horizon',o.x,o.y-60,r*1.93,Math.min(130,o.a*.85),f*(.38+.47*wind),-.04);
+      gio('eclipse',o.x,o.y-65,68+wind*48,70+wind*48,f*(lit?.97:.61),o.t*.013);
+      for(let i=0;i<43;i++){
+        const a=i*2.399963,range=Math.sqrt((i+1)/43), shrink=lit?clamp(.38+phase*.028,.38,1):1-wind*.42;
+        const x=o.x+Math.cos(a)*r*.94*range*shrink,y=o.y-29+Math.sin(a)*o.a*.8*range*shrink;
+        const rays=lit&&phase<5?2:1;
+        gleam(x,y,rays*(i%8===0?3.9:2.1),'#eee5ff',f*(.33+.33*Math.sin(i+o.t*.11)**2));
+      }
+    }
+    const gojoFoot={blue:.52,red:.54,ward:.54,join:.51,release:.56,seal:.51};
+    function gojoPose(key,alpha=1,shift=0){
+      if(!fxOk('gojo-pose-'+key))return false;
+      const img=FXI['gojo-pose-'+key], h=SPR_H*(key==='blue'?.83:key==='release'||key==='red'?.91:1),w=img.width*h/img.height;
+      ctx.save();ctx.globalAlpha*=alpha;ctx.drawImage(img,-gojoFoot[key]*w+shift,-h,w,h);ctx.restore();return true;
+    }
+    const gojoCasts={debutGojoBlue:'blue',debutGojoRed:'red',debutGojoWard:'ward',debutGojoPurple:'join'};
+    HERO_ACT_POSE.gojo=p=>{
+      const key=p.state==='ult'?'seal':p.cast==='debutGojoPurple'&&p.t>=31?'release':gojoCasts[p.cast];
+      return key?gojoPose(key,1,key==='blue'?-4:key==='release'?4:0):false;
+    };
+    if(typeof CINE_ART!=='undefined'){
+      const cutIn=(p,cue,g)=>{
+        const q=cue.reducedMotion?.73:cue.progress,d=p.face||1,h=p.y-p.z,x=p.x,u=cue.slot==='ult';
+        const cx=clamp(x+d*(u?81:42),104,W-104),cy=h-63;
+        g.save();
+        const veil=g.createRadialGradient(cx,cy,48,cx,cy,u?305:260);
+        veil.addColorStop(0,'rgba(19,13,45,.06)');veil.addColorStop(1,u?'rgba(7,6,30,.79)':'rgba(13,4,26,.56)');
+        g.fillStyle=veil;g.fillRect(0,0,W,H);
+        if(!u){
+          g.save();g.translate(x,h);g.scale(d,1);gojoPose('join');g.restore();
+          for(const side of [-1,1])for(let i=0;i<4;i++){
+            const t=(i*.149+q*.38)%1,arc=(1-t*.85)*(97+23*(1-q));
+            const sx=cx+d*side*arc,sy=cy+side*(.72*arc-16),color=side<0?'#a2d7ff':'#ffacba';
+            gojoArc(sx,sy,lerp(sx,cx,.31),lerp(sy,cy,.34),color,.62-t*.22,1.8,side*(19+16*t));
+          }
+          converge(cx,cy,d,.09+q*.91,1,1.68);
+          if(q>.74)gleam(cx,cy,6+11*(q-.74),'#fff0ff',.82);
+        }else{
+          const swell=.5+.5*q;
+          gio('horizon',cx,cy-7,428*swell,192*swell,.43+q*.39,-.045);
+          gio('eclipse',cx,cy-25,63+q*58,63+q*58,.63+q*.28);
+          for(let i=0;i<32;i++){
+            const a=i*2.399963+q*.4,radius=(1-q*.38)*(58+(i*59)%190);
+            gleam(cx+Math.cos(a)*radius,cy+Math.sin(a)*radius*.51,2.2+(i%5)*.7,'#f0e5ff',.30+.48*(i%7)/7);
+          }
+          g.save();g.translate(x,h);g.scale(d,1);gojoPose('seal');g.restore();
+        }
+        g.restore();return true;
+      };
+      cutIn.sound=cue=>{
+        if(!AC||AC.state!=='running')return;
+        sfxX(cue.slot==='ult'?'gojo-cine-void':'gojo-cine-join',1);
+      };
+      CINE_ART.gojo=cutIn;
+    }
+    Object.assign(HERO_SFX,{
+      'gojo-cine-join':()=>{tone('sine',523,176,.53,.26,0,.25,.06);tone('triangle',176,523,.52,.18,.035,.25,.06);tone('sine',59,113,.27,.21,.41,.16);},
+      'gojo-cine-void':()=>{pad([98,147,196,332],1.18,.39,'sine',0,.49);arp([1047,1397,1570],.14,.31,.12,'sine',.32,.2);},
+      sk_debutGojoBlue:()=>tone('sine',452,215,.25,.26,0,.22),
+      'gojo-blue-in':()=>{noise(.31,.31,1900,1.1,'bandpass',0,.16,350);tone('sine',258,92,.24,.32);},
+      'gojo-blue-fold':()=>{tone('triangle',162,305,.13,.28);tone('sine',81,43,.18,.28);},
+      sk_debutGojoRed:()=>tone('triangle',220,505,.15,.25),
+      'gojo-red-out':()=>{noise(.17,.44,990,.85,'bandpass',0,.07,3130);tone('sine',130,40,.21,.51);},
+      sk_debutGojoWard:()=>arp([659,988,1319],.04,.18,.15,'sine',0,.22),
+      'gojo-glass-bend':()=>{tone('sine',923,570,.21,.20);noise(.1,.2,2700,2,'bandpass',0,.08,4500);},
+      sk_debutGojoPurple:()=>{tone('sine',118,218,.44,.29,0,.23);tone('triangle',505,247,.41,.13,.04,.23);},
+      'gojo-purple-join':()=>{tone('sine',264,139,.23,.31);tone('triangle',196,397,.33,.15,0,.18);},
+      'gojo-purple-cut':()=>{tone('sine',112,29,.42,.56);noise(.28,.51,1880,.8,'bandpass',0,.14,390);},
+      'gojo-domain-seal':()=>arp([196,294,466,698],.055,.31,.18,'sine',0,.35),
+      'gojo-domain-open':()=>{tone('sine',70,54,.56,.29,0,.28);tone('triangle',464,696,.43,.12,.08,.32);},
+      'gojo-domain-collapse':()=>{tone('triangle',394,65,.4,.35,0,.27);noise(.25,.26,1200,.7,'bandpass',.03,.2,320);},
+      'gojo-six-eyes':()=>arp([780,1170,1560],.026,.145,.14,'sine',0,.2),
+    });
     const gojoUd=tr('Open a visible domain. After a warning, its burst damages and disrupts foes in the field.','展开可见领域；预警结束时，范围内敌人受到伤害和控制。');
     const gojoTrait=tr('Landing both Blue and Red within 4 s restores 10 energy, once per 6 s.','4 秒内「苍」「赫」均命中可回复 10 能量，6 秒最多触发一次。');
-    hkHero('gojo',{ult:'Unlimited Void',ud:gojoUd,sig:{name:'Six Eyes',desc:gojoTrait,reset:p=>{p.gojoWard=p.sixUntil=p.sixCd=0;p.sixType=null;},hurt:(p,d)=>p.gojoWard>G.frame?d*.45:d,hit:(p,e,a,d,blocked)=>{
-      if(!a.six||!(d>0)||blocked)return;
-      if(p.sixType&&p.sixType!==a.six&&p.sixUntil>G.frame&&!(p.sixCd>G.frame)){gainMeter(p,10,true);p.sixCd=G.frame+360;}
-      p.sixType=a.six;p.sixUntil=G.frame+240;
-    }},sk:sk('gojo')});
+    hkHero('gojo',{ult:'Unlimited Void',ud:gojoUd,sig:{
+      name:'Six Eyes',desc:gojoTrait,authoredCast:(p,ult)=>ult||!!gojoCasts[p.cast],
+      reset:p=>{p.gojoWard=p.sixUntil=p.sixCd=p.gojoRippleUntil=0;p.sixType=null;},
+      hurt:(p,d,by)=>{
+        if(!(p.gojoWard>G.frame))return d;
+        if(d>0&&!(p.gojoRippleUntil>G.frame)){
+          p.gojoRippleUntil=G.frame+10;
+          fx('gojoInfinity',p,p.x,p.y,0,1,by?Math.sign(by.x-p.x)||p.face:p.face,0,15);
+          sfx('gojo-glass-bend');
+        }
+        return d*.45;
+      },
+      hit:(p,e,a,d,blocked)=>{
+        if(!a.six||!(d>0)||blocked)return;
+        if(p.sixType&&p.sixType!==a.six&&p.sixUntil>G.frame&&!(p.sixCd>G.frame)){
+          gainMeter(p,10,true);p.sixCd=G.frame+360;
+          fx('gojoInfinity',p,p.x,p.y,0,2,0,0,24);sfx('gojo-six-eyes');
+        }
+        p.sixType=a.six;p.sixUntil=G.frame+240;
+      },
+    },sk:sk('gojo')});
+    const gojoField=(kind,p,x,y,r,ry,warm,dmg,options,release,meta={})=>fx(kind,p,x,y,r,ry,warm,meta.z||0,warm+20,{...meta,tick:o=>{
+      if(o.t!==warm)return;
+      hkArea(p,x,y,r,attack(dmg,'energy',options),undefined,ry);
+      release(o);
+    }});
     HK.debutGojoBlue={at:8,dur:25,fn:(p,l)=>{
       const x=at(p,135),y=p.y;
-      area('gojoBlue',p,x,y,110,63,24,tier(l,14,3),'#53a4ff',{attack:{six:'B',kb:0},after:()=>{
+      gojoField('gojoBlue',p,x,y,110,63,24,tier(l,14,3),{six:'B',kb:0},o=>{
+        const paths=[];
+        // Deliberately preserve the original order and the stricter center check after damage.
         for(const e of foes(p))if(live(e)&&Math.hypot((e.x-x)/110,(e.y-y)/63)<1){
-          e.x=clamp(e.x+(x-e.x)*.34,32,W-32);e.y=clamp(e.y+(y-e.y)*.34,GT,GB);
+          paths.push([e.x,e.y]);e.x=clamp(e.x+(x-e.x)*.34,32,W-32);e.y=clamp(e.y+(y-e.y)*.34,GT,GB);
         }
-      }});
+        o.pts=paths;sfx('gojo-blue-fold');
+      });sfx('gojo-blue-in');
     }};
-    HK.debutGojoRed={at:8,dur:24,fn:(p,l)=>area('gojoRed',p,at(p,94),p.y,108,61,15,tier(l,20,4),'#ff769a',{attack:{six:'R',kb:11}})};
-    HK.debutGojoWard={at:4,dur:21,fn:p=>{p.gojoWard=G.frame+132;fx('gojoInfinity',p,p.x,p.y,0,0,0,0,132);sfx('clang');}};
+    HK.debutGojoRed={at:8,dur:24,fn:(p,l)=>gojoField('gojoRed',p,at(p,94),p.y,108,61,15,tier(l,20,4),{six:'R',kb:11},()=>sfx('gojo-red-out'),{z:p.face,px:p.x+p.face*21,py:p.y})};
+    HK.debutGojoWard={at:4,dur:21,fn:p=>{
+      p.gojoWard=G.frame+132;fx('gojoInfinity',p,p.x,p.y,0,0,0,0,132);
+    }};
     HK.debutGojoPurple={at:15,dur:37,fn:(p,l)=>{
       const x=at(p,20),y=p.y,length=Math.min(470,p.face>0?W-x:x);
-      fx('gojoBlue',p,x,y-38,36,21,20,0,22);fx('gojoRed',p,x,y+38,36,21,20,0,22);
-      lane('gojoPurple',p,x,y,p.face,length,53,24,tier(l,40,8),'#c681ff','energy',{attack:{kb:7,knockdown:true},sound:'boom'});
+      lane('gojoPurple',p,x,y,p.face,length,53,24,tier(l,40,8),'#c681ff','energy',{attack:{kb:7,knockdown:true},sound:'gojo-purple-cut'});
+      sfx('gojo-purple-join');
     }};
-    HULT.gojo={tick:(p,T,fire)=>{
-      if(fire)area('gojoVoid',p,at(p,78),p.y,255,155,36,tier(T,63,12),'#9281ff',{attack:{ult:true,noMeter:true,stun:45,pin:{},kb:1}});
+    HULT.gojo={authoredDraw:true,draw:(p,T,k)=>{
+      if(k>=42)return;
+      const q=clamp(k/42,0,1),x=at(p,78),y=p.y-p.z-76;
+      gio('eclipse',x,y,26+68*q,26+68*q,.28+.57*q);
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3+k*.065;
+        gleam(x+(35+49*q)*Math.cos(a),y+(14+31*q)*Math.sin(a),2.7,'#e1dbff',.56*q);
+      }
+    },tick:(p,T,fire)=>{
+      if(p.t===1)sfx('gojo-domain-seal');
+      if(!fire)return;
+      gojoField('gojoVoid',p,at(p,78),p.y,255,155,36,tier(T,63,12),{ult:true,noMeter:true,stun:45,pin:{},kb:1},()=>sfx('gojo-domain-collapse'));
+      sfx('gojo-domain-open');
     }};
 
     const wuUd=tr('Sweep an enormous staff in both directions, then strike the ground around you.','向两侧横扫巨棒，最后重击周身地面。');
