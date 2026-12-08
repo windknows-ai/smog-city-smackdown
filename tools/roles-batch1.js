@@ -142,11 +142,11 @@ const puppeteer = require('puppeteer-core');
         const area=G.hk.find(o=>o.kind==='carbon');
         const noInstant=enemy.hp===hp;
         advance(20);
-        const triggered=enemy.hp<hp && (mode==='PvP' ? enemy.slowZ>0 && enemy.state==='idle' : enemy.tdil>0);
+        const triggered=enemy.hp<hp && pinned(enemy) && (mode!=='PvP' || enemy.state==='idle');
         const first=enemy.hp;
-        advance(26);
-        check('Carney '+mode+': delayed area slows and chips once per enemy',area?.x===x && noInstant &&
-          triggered && nearly(first,enemy.hp),{damage:hp-enemy.hp});
+        advance(50);
+        check('Carney '+mode+': delayed area roots and chips once per enemy',area?.x===x && noInstant &&
+          triggered && !pinned(enemy) && nearly(first,enemy.hp),{damage:hp-enemy.hp});
       }
       {
         const [p,enemy,,enemy2]=pvp('carney',true);
