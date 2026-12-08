@@ -278,7 +278,7 @@
         ball(o.x+d*u*34,o.y-9-u*18,25,t*.40,d,1-u);
       }
     },true);
-    hkKind('mbapp-trap-snap',o=>{
+    hkKindLate('mbapp-trap-snap',o=>{
       const u=o.t/o.life,a=1-u,x=o.px??o.x,y=o.py??o.y;
       paint('turf',o.x,o.y-5,113+u*15,47,a*.92,0,o.a);
       ball(lerp(o.x,x,Math.min(1,u*1.5)),lerp(o.y,y,u)-10-Math.sin(Math.PI*u)*26,22,o.t*.41,o.a,a);
@@ -287,7 +287,7 @@
         clipGround(()=>paint('turf',x,y-4,59,26,a*.63,0,-o.a));
       }
     },true);
-    hkKind('mbapp-contact',o=>{
+    hkKindLate('mbapp-contact',o=>{
       const key=['','cut','bend','strike','bounce','mesh'][o.a];
       if(key)paint(key,o.x,o.y,55+o.t*2,44,1-o.t/o.life,.06*o.b,o.b);
     },true);

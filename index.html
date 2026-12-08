@@ -4927,6 +4927,9 @@ const HK = {};      // HK[skillId] = {at, dur, fn(p, lv), tick?(p, t, lv), recal
 const HULT = {};    // HULT[cls] = {tick(p, T, fire), dur?(p)}
 const HKD = {}, HKK = [];   // drawable effect kinds (synced to online guests by index)
 function hkKind(k, draw, top){ HKD[k] = {draw, top:!!top}; HKK.push(k); }
+// New kinds inside previously published module bootstraps join the end of the old wire table.
+const HK_LATE=[];
+function hkKindLate(k,draw,top){HKD[k]={draw,top:!!top};HK_LATE.push(k);}
 const fw = e => e.T ? e.T.w : 40, fh = e => e.T ? e.T.h : 100;
 const live = e => e && !e.dead && !e.ko && e.state!=='held' && !(e.isP && e.hp <= 0);
 function hkLv(p, id){
@@ -8335,6 +8338,7 @@ for(const group of DEBUT){
 hkKind('wuDoubleFeint',drawWuDoubleFeint,true);
 hkKind('wuHeavenSweep',drawWuHeavenSweep,true);
 hkKind('wuHeavenCrater',drawWuHeavenCrater);
+HKK.push(...HK_LATE);
 HERO_ACT_POSE.wukong=p=>{const key=wuCapstonePose(p);return key ? wuPoseAsset(key,0,0,122) : false;};
 HERO_SFX['wu-hair']=()=>{noise(.17,.17,2320,1.5,'bandpass',0,.06,1900);arp([784,1175,1568],.035,.10,.13,'triangle',0,.38);};
 HERO_SFX['wu-cross']=()=>{noise(.12,.45,1850,1.15,'bandpass',0,.13,4100);tone('triangle',310,118,.13,.25,.045);};
