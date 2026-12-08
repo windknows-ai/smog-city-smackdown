@@ -335,6 +335,12 @@ function sfx(n,pow=1){
     case 'leaf':   tone('triangle',700,1300,0.14,0.12); tone('triangle',1050,1600,0.12,0.08,0.07); break;
     case 'ult':    break;   // each class has its own charge-up (sfxX)
     case 'boom':   noise(0.5,0.9,220,0.5,'lowpass',0,0.35); tone('sine',90,25,0.6,0.9,0,0.25); break;
+    case 'cf_roll': noise(.14,.12*pow,700,.6,'lowpass'); tone('triangle',185,99,.13,.14*pow); break;
+    case 'cf_axle': tone('triangle',125,56,.17,.24*pow); noise(.10,.17*pow,590,.8); break;
+    case 'cf_bamboo': tone('triangle',423,230,.09,.22*pow); noise(.05,.15*pow,1450,1.4); break;
+    case 'cf_cloth': noise(.135,.13*pow,890,.7,'bandpass'); tone('sine',296,206,.12,.08*pow); break;
+    case 'cf_tablet': tone('triangle',432,175,.13,.21*pow); tone('sine',725,315,.07,.085*pow,.01); break;
+    case 'cf_bell': tone('sine',447,434,.61,.38*pow); tone('sine',682,670,.40,.13*pow,.05); tone('sine',1051,1046,.28,.09*pow,.14); break;
     case 'reflect':tone('square',500,1600,0.12,0.14); break;
     case 'pickup': tone('triangle',600,900,0.1,0.2); tone('triangle',900,1350,0.12,0.2,0.08); break;
     case 'jump':   tone('sine',300,620,0.1,0.1); break;
@@ -1418,6 +1424,7 @@ function hitPvP(q, a, dir){
   recordPvpDamage(q, before, by);
   noteSkillContact(by,q,a,dmg);
   q.hurtF = G.frame;
+  if(q.cls==='confucius'&&dmg>.05&&q.renT>G.frame)confWardImpact(q,dir);
   if(q.cls==='mrbeast' && !blocked && dmg > 0) q.pc = 0;
   if(by) sigHit(by, q, a, dmg, blocked);
   if(by){
@@ -1799,6 +1806,7 @@ const WIDE_PAINT = ['periodic-table-wide','market-chart-wide','economic-moat-wid
   'reagent-energy','reagent-flow','reagent-nature','reagent-steel','reagent-smog','mystery-blast','mystery-freeze','mystery-health',
   'greta-barricade','lincoln-counter','newton-prism','picasso-masterpiece',
   'mozart-note-field','turing-code-column','mendeleev-reaction','churchill-rampart','wu-nimbus','wu-staff','wu-basalt','wu-hair-cast','wu-double-rush','wu-heaven-raise','wu-heaven-slam',...DEBUT_ROSTER.map(({id})=>'debut-'+id)];
+WIDE_PAINT.push(...['cart','slip','sash','seat','tablet','gate','bell'].map(k=>'confucius-'+k));
 for(const key of WIDE_PAINT){ const im = new Image(); im.src='fx/'+key+'.webp'; FXI[key]=im; }
 function drawWidePaint(key, x, y, maxW, maxH, opacity=1, angle=0, facing=1){
   if(!fxOk(key) || opacity<=0) return;
@@ -2358,6 +2366,7 @@ function hurtPlayer(p, dmg, dir, knock, el, from=G.hurtBy){
     if(ab>0) shieldHitFx(p, dir);
     if(dmg <= 0.01){ if(G.pvp) recordPvpDamage(p, before); p.inv = 20; sfx('clang'); if(!wuStoneState(p,true)){popText(p.x, p.y-p.z-100, 'POLLEN SHIELD', '#e0ff6a', 15, 30); ring(p.x, p.y-p.z-42, 30, 3, 14, '#e0ff6a');} return 'hit'; }
   }
+  if(p.cls==='confucius'&&dmg>.05&&p.renT>G.frame)confWardImpact(p,dir);
   if(p.guard>0){
     p.hp -= dmg; p.inv = 18; G.combo = 0; G.comboT = 0; sfx('clang'); sparks(p.x+p.face*26, p.y-p.z-44, -dir, 8, false);
     popText(p.x, p.y-p.z-100, 'GUARD', '#ffb36b', 14, 24);
@@ -5017,6 +5026,7 @@ function hkDraw(top){
     skillArt('time-dial',W/2,255,250,172,.6,Math.sin(G.frame*.05)*.07);
     txt(String(Math.ceil(G.tstop/60)),W/2,279,44,900,'#ffe3a0','center');
   }
+  if(!top) for(const p of G.players) confWindup(p);
   if(!G.hk) return;
   for(const o of G.hk){
     const D = HKD[o.kind], above = o.kind==='sweep' ? o.by?.cls==='musk' : D?.top;
@@ -6462,39 +6472,232 @@ hkHero('confucius', {heal:true, ult:'GREAT HARMONY', ud:'Silence nearby foes wit
       ['within 220: +30% damage taken for 3 s; stun monsters for 3 s or fighters for 1 s','reach 300','4 s']]],
   tips:['Every 8 K.O.s he learns: he gets stronger all run.','Turn a crowd into students, then hit them hard.','The ox cart can\'t be stopped: use it to escape too.']});
 SIG.confucius.hurt = (p, d) => p.renT > G.frame ? d*0.6 : d;
-HK.cfcart = {at:1, dur:54, move:true, fn:() => {}, tick:(p, t, lv) => { if(t === 1){ p.cfHit = new Set(); hkPop(p, 'ON THE ROAD!', '#ffe9a8'); } if(!p.cfHit) p.cfHit = new Set();
-  if(t <= 40){ p.vx = p.face*6.5; p.inv = Math.max(p.inv, 2); for(const e of foes(p)) if(live(e) && !p.cfHit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 40 && Math.abs(e.y - p.y) < 40){ p.cfHit.add(e); if(!bossy(e)) e.y = clamp(e.y + (e.y >= p.y ? 50 : -50), GT, GB); hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:3, stun:lv >= 3 ? 60 : 20, el:'nature'}); } }
-  else if(t > 46){ p.state = 'idle'; p.t = 0; p.cfHit = null; } }};
-hkKind('oxcart', o => skillProp(o,'ox-cart',188,120,60,artFade(o),0,o.a||1));
-HK.cfslips = {at:8, dur:24, fn:(p, lv) => { const L = lv >= 3 ? 460 : G.pvp ? 410 : 360;
-  hkFx({kind:'slips', by:p, x:p.x + p.face*30, y:p.y, a:p.face, r:L, b:lv, life:40, tick:o => { o.hit = o.hit || new Set(); const reach = o.r*Math.min(1, o.t/24);
-    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && (e.x - o.x)*o.a > 0 && Math.abs(e.x - o.x) < reach && Math.abs(e.y - o.y) < (G.pvp ? 44 : 34)){ o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 13 : 10, launch:9, kb:2, stun:o.b >= 3 ? 70 : 20, el:'nature'}, o.a); } }});
-  sfx('swing'); hkPop(p, 'BAMBOO SLIPS!', '#ffe9a8'); }};
-hkKind('slips', o => {
-  const full=o.r||0, reach=full*Math.min(1,o.t/24), d=o.a||1, depth=G.pvp?44:34;
-  const end=o.x+d*reach, left=Math.min(o.x,end), right=Math.max(o.x,end), a=artFade(o,4,12);
-  vfxRangeRect(left,right,o.y-depth,o.y+depth,'#ffc977',a);
-  if(reach<1) return;
-  ctx.save();ctx.beginPath();ctx.rect(left,o.y-depth,reach,depth*2);ctx.clip();
-  // Reveal from the caster toward the same front edge that applies hits.
-  paintCombatFootprint('bamboo-slips-wide',o.x+d*full/2,o.y,full,depth*2,a*.72,d);
+const CONF_ACT={ren:1,mend:2,lesson:3,gate:4,wheel:5,slip:6,deflect:7};
+function confAct(a,p,life,x=p.x,y=p.y,z=p.z,rest={}){
+  return hkFx({kind:'confucius-act',a,by:p,x,y,z,life,pvpRound:G.pvp?.round,...rest});
+}
+const confWard = p => (G.hk||[]).find(o=>o.kind==='confucius-act'&&o.a===CONF_ACT.ren && o.by===p && !o.dead && o.t<o.life);
+function confWardImpact(p, dir){
+  const ward=confWard(p);
+  if(!ward || p.renT<=G.frame || G.frame-(p.cfClothHit||-99)<7)return;
+  p.cfClothHit=G.frame;
+  confAct(CONF_ACT.deflect,p,15,p.x,p.y,p.z,{b:dir||p.face});
+  sfx('cf_cloth',.77);
+}
+function confRestore(p,q,amount){
+  if(healP(q,amount)<=0)return;
+  confAct(CONF_ACT.mend,p,20,q.x,q.y,q.z,{tg:q,px:p.x,py:p.y-p.z-65});
+}
+function confStudent(p,e,life,kind){
+  // The stopped feet and vulnerability token are independent parts of a real status, not extra hazards.
+  hkFx({kind:'student',by:p,x:e.x,y:e.y,life,tg:e,a:kind,pvpRound:G.pvp?.round,tick:o=>{
+    if(live(o.tg)){o.x=o.tg.x;o.y=o.tg.y;}
+    else o.dead=true;
+  }});
+}
+const confCart = p => (G.hk||[]).find(o=>o.kind==='oxcart'&&o.by===p&&!o.dead&&o.t<o.life);
+function confCartArt(o, x, y, step, face, alpha=1){
+  const im=FXI['confucius-cart'];
+  if(!fxOk('confucius-cart')) return skillArt('ox-cart',x,y-52,128,122,alpha,0,face);
+  const scale=.64, wheelX=34, wheelY=139, sway=.87*Math.sin(step*.7), wheel=o.b*.047;
+  ctx.save();ctx.translate(x,y-2);ctx.scale(face,1);
+  ctx.globalAlpha*=alpha;ctx.imageSmoothingQuality='high';
+  ctx.translate(-62,-123);ctx.scale(scale,scale);ctx.drawImage(im,0,sway);
+  // Reuse the hand-painted wheel face as a physical rotating element, not a glowing radius.
+  ctx.save();ctx.translate(wheelX,wheelY+sway);ctx.beginPath();ctx.ellipse(0,0,23,36,0,0,Math.PI*2);ctx.clip();
+  ctx.scale(1,36/23);ctx.rotate(wheel);ctx.scale(1,23/36);
+  ctx.drawImage(im,-wheelX,-wheelY);ctx.restore();ctx.restore();
+}
+function drawConfuciusRide(p,im,locked,o){
+  const t=p.t, d=p.face, mount=clamp((t-1)/6,0,1)*clamp((48-t)/7,0,1);
+  const y=p.y-p.z, x=p.x, rise=mount*(32+Math.sin(o.b*.13)*1.95);
+  // Feet leave the street and sit behind the wagon. The normal painted character and shadow remain intact.
+  ctx.save();ctx.translate(-19*d*mount,-rise);
+  drawSpritePlayer(p,0,im,locked);
   ctx.restore();
+  confCartArt(o,x,y,t,d,.25+.75*mount);
+}
+function confGateArt(x,y,t,alpha){
+  const im=FXI['confucius-gate'];
+  if(!fxOk('confucius-gate'))return skillArt('confucian-gate',x,y-82,154,160,alpha);
+  const s=clamp(t,0,1), rise=1-Math.pow(1-s,2), slide=(1-rise)*24, h=130, w=138;
+  ctx.save();ctx.translate(x,y);
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.globalAlpha*=alpha;
+  // Separate the painted pillars and lintel. The central real scroll visibly deploys into their opening.
+  ctx.drawImage(im,0,0,72,192,-w/2+slide,-h*rise,w*72/192,h*rise);
+  ctx.drawImage(im,120,0,72,192,w/8-slide,-h*rise,w*72/192,h*rise);
+  ctx.drawImage(im,65,0,63,77,-w*.164,-h*rise,w*.328,h*77/192*rise);
+  ctx.save();ctx.beginPath();ctx.rect(-w/6,-h*.57*rise,w/3,h*.46*rise*clamp(s*1.65-.35,0,1));ctx.clip();
+  ctx.drawImage(im,66,77,61,89,-w/6,-h*.57*rise,w/3,h*.46*rise);ctx.restore();
+  // Paint handles stay on the gate and sway, rather than flashing the whole screen.
+  drawWidePaint('confucius-bell',0,-h*.81*rise,23,28,.93,Math.sin(t*3)*.085);
+  ctx.restore();
+}
+function confWindup(p){
+  if(p.cls!=='confucius'||p.hp<=0)return;
+  const {x,y,t}=p;
+  if(p.state==='cast'){
+    const lv=NET.role==='guest'?1:hkLv(p,p.cast),a=.24+Math.min(t,10)*.057,d=p.face;
+    if(p.cast==='cfcart'&&t<=40){
+      // The collision check is at the actual moving fighter, not the wagon illustration's nose.
+      const extent=40+(G.pvp?PT.w/2:0);vfxRangeRect(x-extent,x+extent,y-40,y+40,'#bd9c6d',.46*Math.min(1,(41-t)/5));
+    }else if(p.cast==='cfslips'&&t<8){
+      const from=x+d*30,to=from+d*(lv>=3?460:G.pvp?410:360), depth=G.pvp?44:34;
+      vfxRangeRect(Math.min(from,to),Math.max(from,to),y-depth,y+depth,'#c6a47c',a*.72);
+    }else if(p.cast==='cfteach'&&t<10){
+      const r=lv>=2?300:220;
+      vfxRangeOval(x,y,r,r/1.6,'#f6c67c',a*.80);
+    }
+  }else if(p.state==='ult'&&t<42){
+    vfxRangeOval(x,y,AUTO_TARGET_RANGE,AUTO_TARGET_RANGE/1.6,'#f1c585',.23+.45*clamp(t/42,0,1));
+  }
+}
+function drawConfuciusAct(o){
+  const q=o.tg||o.by,f=artFade(o,3,9),p=o.by,k=o.t/Math.max(1,o.life);
+  const cx=q?.x??o.x,cy=q?q.y-q.z:o.y-(o.z||0);
+  switch(o.a){
+    case CONF_ACT.ren: {
+      if(!p||p.hp<=0)return;
+      const fit=.87+.13*Math.min(1,k*11), trail=Math.sin(o.t*.18)*.035;
+      drawWidePaint('confucius-sash',p.x+9*p.face,p.y-p.z-60,55*fit,71*fit,f*.98,trail,p.face);
+      break;
+    }
+    case CONF_ACT.mend: {
+      const t=clamp(k,0,1), x=lerp(o.px??cx,cx,t),y=lerp(o.py??(cy-42),cy-67,t)-16*Math.sin(Math.PI*t);
+      for(let i=0;i<3;i++)drawIco('leaf',x+Math.sin(o.t*.43+i)*6+i*(1-t)*9,y+i*5,12-i*2,i,1,f*.86);
+      break;
+    }
+    case CONF_ACT.lesson:
+      drawWidePaint('confucius-tablet',o.x+24*o.b,o.y-o.z-72+17*k,44,57,f,(-.30+.52*k)*o.b,o.b);
+      if(o.t<11)drawWidePaint('confucius-seat',o.x,o.y-2,99,45,.73*f,-.08);
+      break;
+    case CONF_ACT.gate: {
+      confGateArt(o.x-39*o.b,o.y-o.z,1,f*.84);
+      // Warm chime washes down from the doorway; only stamped targets get the impact treatment.
+      ctx.save();ctx.translate(o.x-39*o.b,o.y-o.z-103);
+      drawWidePaint('confucius-bell',3*Math.sin(k*13),8+4*k,50-12*k,59-10*k,f,.32*Math.sin(k*19)*(1-k));
+      ctx.restore();
+      break;
+    }
+    case CONF_ACT.wheel:
+      drawWidePaint('confucius-seat',o.x-o.b*k*10,o.y-7+k*5,41+6*k,21,.4*f,.4*k*o.b,o.b);
+      for(let i=0;i<4;i++)drawIco('gear',o.x+o.b*(7+i*6)*k,o.y-o.z-12-(12+7*i)*Math.sin(Math.PI*k),9-i,2*k+i,o.b,f*.63);
+      break;
+    case CONF_ACT.slip:
+      for(let i=0;i<3;i++)drawWidePaint('confucius-tablet',o.x+o.b*i*13*k,o.y-o.z-12-28*Math.sin(Math.PI*k)+i*6,14,29,f*.80,(Math.PI*.8*k+i*.3)*o.b,o.b);
+      break;
+    case CONF_ACT.deflect:
+      for(let i=0;i<4;i++)drawIco('leaf',o.x+o.b*(i+2)*k*12,o.y-o.z-55+(i-1)*7-7*Math.sin(Math.PI*k),13-i*2,(k+i)*o.b,o.b,f*.92);
+      break;
+  }
+}
+
+HK.cfcart = {at:1, dur:54, move:true, fn:p=>{
+  hkFx({kind:'oxcart',by:p,x:p.x,y:p.y,z:p.z,a:p.face,b:0,life:49,pvpRound:G.pvp?.round,tick:o=>{
+    const p=o.by;
+    if(!live(p)||p.state!=='cast'||p.cast!=='cfcart'){o.dead=true;return;}
+    o.b+=Math.abs(p.x-o.x);o.x=p.x;o.y=p.y;o.z=p.z;o.a=p.face;
+  }});
+  sfx('cf_roll');
+}, tick:(p, t, lv) => {
+  if(t===1){p.cfHit=new Set();hkPop(p,'ON THE ROAD!','#ffe9a8');} if(!p.cfHit) p.cfHit=new Set();
+  if(t<=40){
+    p.vx=p.face*6.5; p.inv=Math.max(p.inv,2);
+    if(t>1&&t%13===0)sfx('cf_roll',.67);
+    for(const e of foes(p)) if(live(e)&&!p.cfHit.has(e)&&Math.abs(e.x-p.x)<fw(e)*.5+40&&Math.abs(e.y-p.y)<40){
+      p.cfHit.add(e);const side=e.y,hp=e.hp,barrier=e.barrier||0;
+      if(!bossy(e))e.y=clamp(e.y+(e.y>=p.y?50:-50),GT,GB);
+      hkHit(p,e,{dmg:lv>=2?10:8,kb:3,stun:lv>=3?60:20,el:'nature'});
+      if(e.y!==side||e.hp<hp||(e.barrier||0)<barrier){
+        confAct(CONF_ACT.wheel,p,17,e.x,side,e.z,{b:p.face});sfx('cf_axle');
+      }
+    }
+  }else if(t>46){p.state='idle';p.t=0;p.cfHit=null;}
+}};
+hkKind('oxcart',o=>{
+  // The occupied wagon renders in its rider's depth-sorted slot. An older/unowned packet still paints normally.
+  if(o.by&&o.by.cast==='cfcart'&&o.by.state==='cast'&&sprOf(o.by))return;
+  if(!o.by||!sprOf(o.by)) confCartArt(o,o.x,o.y-(o.z||0),o.t,o.a||1,artFade(o));
 });
-HK.cfren = {at:6, dur:16, fn:(p, lv) => { healP(p, lv >= 2 ? 20 : 15); p.renT = G.frame + 180; if(lv >= 3) for(const q of allies(p)) if(q !== p && q.hp > 0 && Math.abs(q.x - p.x) < 220) healP(q, 12);
-  ring(p.x, p.y-p.z-44, 30, 5, 20, '#ffe9a8', true); leaves(p.x, p.y - 40, 8); sfx('perk'); hkPop(p, '仁 · BENEVOLENCE', '#ffe9a8'); }};
-HK.cfteach = {at:10, dur:22, fn:(p, lv) => { const R = lv >= 2 ? 300 : 220, T = G.pvp || lv>=3 ? 240 : 180; let n = 0;
-  if(G.pvp) noteSkillGuide(0,p.x,p.y,R,R/1.6,0);
-  for(const e of foes(p)) if(live(e) && Math.hypot(e.x - p.x, (e.y - p.y)*1.6) < R){ n++; mark(e, 'stuT', T); if(e.isP) stunP(e, 180); else if(!e.T.boss){ e.stun = Math.max(e.stun|0, T); e.state = 'hurt'; e.t = 0; releaseToken(e); } else e.stun = Math.max(e.stun|0, 40);
-    hkFx({kind:'student', by:p, x:e.x, y:e.y, life:T, tg:e, tick:o => { if(live(o.tg)){ o.x = o.tg.x; o.y = o.tg.y; } else o.dead = true; }}); }
-  ring(p.x, p.y - 30, 30, R/14, 20, '#ffe9a8', true); sfx('perk'); hkPop(p, `TEACHING ${n} STUDENTS`, '#ffe9a8'); }};
-hkKind('student', o => skillProp(o,'bamboo-scroll',43,35,104), true);
-HULT.confucius = {tick:(p, T, fire) => { if(!fire) return; healP(p, p.maxHp*0.4);
-  if(G.pvp) for(const e of autoFoes(p)) hkHit(p, e, {dmg:48, kb:0, ult:true, noMeter:true, el:'nature', hs:4, shake:4});
-  for(const e of autoFoes(p)){ mark(e, 'stuT', 300); e.stun = Math.max(e.stun|0, e.T && e.T.boss ? 90 : 300); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } releaseToken(e); hkFx({kind:'student', by:p, x:e.x, y:e.y, life:300, tg:e, tick:o => { if(live(o.tg)){ o.x = o.tg.x; o.y = o.tg.y; } else o.dead = true; }}); }
-  popText(W/2, 220, '天下大同 · GREAT HARMONY', '#ffe9a8', 28, 80); }};
-HULT.confucius.draw = (p,T,k) => {
-  const opacity = clamp(Math.min(k/14,(ultDur(p)-k)/18),0,1);
-  skillArt('confucian-gate',p.x,p.y-p.z-123,229,191,opacity*.72);
+HK.cfslips = {at:8, dur:24, fn:(p, lv) => {
+  const L=lv>=3?460:G.pvp?410:360;
+  hkFx({kind:'slips',by:p,x:p.x+p.face*30,y:p.y,a:p.face,r:L,b:lv,life:40,tick:o=>{
+    o.hit=o.hit||new Set(); const reach=o.r*Math.min(1,o.t/24);
+    for(const e of foes(o.by)) if(live(e)&&!o.hit.has(e)&&(e.x-o.x)*o.a>0&&Math.abs(e.x-o.x)<reach&&Math.abs(e.y-o.y)<(G.pvp?44:34)){
+      o.hit.add(e);const hp=e.hp, barrier=e.barrier||0, state=e.state;
+      hkHit(o.by,e,{dmg:o.b>=2?13:10,launch:9,kb:2,stun:o.b>=3?70:20,el:'nature'},o.a);
+      if(e.hp<hp||(e.barrier||0)<barrier||state!==e.state){
+        confAct(CONF_ACT.slip,o.by,16,e.x,e.y,e.z,{b:o.a});sfx('cf_bamboo',.88);
+      }
+    }
+  }});
+  sfx('cf_bamboo');hkPop(p,'BAMBOO SLIPS!','#ffe9a8');
+}};
+hkKind('slips',o=>{
+  const full=o.r||0,reach=full*Math.min(1,o.t/24),d=o.a||1,depth=G.pvp?44:34;
+  const tip=o.x+d*reach,left=Math.min(o.x,tip),right=Math.max(o.x,tip),a=artFade(o,4,12);
+  vfxRangeRect(left,right,o.y-depth,o.y+depth,'#d6aa68',a*.76);
+  if(reach<1)return;
+  ctx.save();ctx.beginPath();ctx.rect(left,o.y-depth,reach,depth*2);ctx.clip();
+  paintCombatFootprint('bamboo-slips-wide',o.x+d*full/2,o.y,full,depth*2,a*.80,d);
+  ctx.restore();
+  const tumbling=o.t<24,fold=tumbling?Math.sin(o.t*.64):0;
+  drawWidePaint('confucius-slip',tip-d*8,o.y-11-Math.abs(fold)*9,59,52,a*.94,fold*.23,d);
+  if(!tumbling){
+    const retract=Math.min(1,(o.t-24)/16);
+    drawWidePaint('confucius-slip',tip-d*retract*Math.min(82,reach),o.y-5,46,35,a*retract*.76,retract*d*.5,d);
+  }
+});
+HK.cfren = {at:6, dur:16, fn:(p, lv) => {
+  confRestore(p,p,lv>=2?20:15);
+  p.renT=G.frame+180;
+  confAct(CONF_ACT.ren,p,180,p.x,p.y,p.z,{tick:o=>{
+    if(!live(p)||p.renT<=G.frame){o.dead=true;return;}
+    o.x=p.x;o.y=p.y;o.z=p.z;
+  }});
+  if(lv>=3) for(const q of allies(p)) if(q!==p&&q.hp>0&&Math.abs(q.x-p.x)<220)confRestore(p,q,12);
+  sfx('cf_cloth');hkPop(p,'仁 · BENEVOLENCE','#ffe9a8');
+}};
+HK.cfteach = {at:10, dur:22, fn:(p, lv) => {
+  const R=lv>=2?300:220,T=G.pvp||lv>=3?240:180; let n=0;
+  confAct(CONF_ACT.lesson,p,22,p.x,p.y,p.z,{b:p.face});
+  for(const e of foes(p)) if(live(e)&&Math.hypot(e.x-p.x,(e.y-p.y)*1.6)<R){
+    n++; mark(e,'stuT',T);
+    if(e.isP)stunP(e,180);
+    else if(!e.T.boss){e.stun=Math.max(e.stun|0,T);e.state='hurt';e.t=0;releaseToken(e);}
+    else e.stun=Math.max(e.stun|0,40);
+    confStudent(p,e,T,1);
+  }
+  sfx('cf_tablet');hkPop(p,'TEACHING '+n+' STUDENTS','#ffe9a8');
+}};
+hkKind('student',o=>{
+  if(!o.a)return skillProp(o,'bamboo-scroll',43,35,104);
+  const e=o.tg;if(!live(e))return;
+  const alpha=artFade(o,5,12);
+  const stunned=NET.role==='guest'?!!(e.netStatus&STATUS_FX.stun):e.isP?e.hardStun>G.frame:e.state==='hurt'&&e.stun>20;
+  const bodyHeight=e.isP&&sprOf(e)?122:fh(e),d=e.face||1;
+  if(stunned)drawWidePaint('confucius-seat',e.x,e.y-3,o.a===2?83:66,o.a===2?41:32,alpha*.93,(o.a===2?-.10:.09)*d,d);
+  if(o.a===2 && o.t<24)drawWidePaint('confucius-bell',e.x,e.y-e.z-20-o.t*.40,33+o.t*.8,51,alpha*(1-o.t/24),Math.sin(o.t*.47)*.18);
+  drawWidePaint('confucius-tablet',e.x+19*d,e.y-e.z-bodyHeight*.63+Math.sin(o.t*.17)*2.4,29,38,alpha*.94,Math.sin(o.t*.11)*.1,d);
+},true);
+HULT.confucius = {tick:(p,T,fire)=>{
+  if(!fire)return;
+  confRestore(p,p,p.maxHp*.4);
+  confAct(CONF_ACT.gate,p,35,p.x,p.y,p.z,{b:p.face});
+  sfx('cf_bell');
+  if(G.pvp) for(const e of autoFoes(p))hkHit(p,e,{dmg:48,kb:0,ult:true,noMeter:true,el:'nature',hs:4,shake:4});
+  for(const e of autoFoes(p)){
+    mark(e,'stuT',300);e.stun=Math.max(e.stun|0,e.T&&e.T.boss?90:300);
+    if(e.isP)stunP(e,e.stun|0);else{e.state='hurt';e.t=0;}
+    releaseToken(e);
+    confStudent(p,e,300,2);
+  }
+  popText(W/2,220,'天下大同 · GREAT HARMONY','#ffe9a8',28,80);
+}};
+HULT.confucius.draw=(p,T,k)=>{
+  if(k<7||k>=42)return;
+  const a=clamp((k-7)/10,0,1),open=clamp((k-7)/35,0,1);
+  confGateArt(p.x-39*p.face,p.y-p.z,open,a*.84);
 };
 /* ---- batch 7: new heroes · Mendeleev, Edison, Bolt, Lincoln, Earhart, van Gogh, Turing ---- */
 // shared: a damage-taken mark, tags over foes, blindness, lines, shots, element blasts
@@ -7649,6 +7852,8 @@ for(const c of DEBUT_ROSTER){
   if(c.roleIndex===1) PVP_DPS_UTILITY[c.id]=c.utility||'vac';
   if(!I18N.s[c.name]) I18N.s[c.name]=c.zh;
 }
+// Append only: the effect index is part of the host/guest snapshot protocol.
+hkKind('confucius-act',drawConfuciusAct,true);
 for(const [id, K] of HKQ) hkHeroNow(id, K);
 for(const [id, t] of Object.entries({"tesla":["Every 3rd hit chains lightning: keep the combo going.","Plant the Coil, then walk so the arc sweeps through the crowd.","Charge the Death Ray when foes line up in your lane."],"curie":["Every hit adds radiation; Radium Burst cashes it all in.","Drop a Polonium Flask where foes are walking.","Irradiated foes infect their neighbours when they die."],"musk":["After any skill, press it again within 3 s to recover it.","Recover the Falcon Rocket: the booster lands on the same spot.","Heat Tiles soak a hit, then explode: raise them, then dive in."],"leijun":["The SU7 crosses the whole lane: line foes up first.","Fast Charge resets your slowest skill.","The ecosystem fights for you: drop it, then keep moving."],"brucelee":["Perfect-dodge for three +50% hits.","Jeet Kune Do: block right as the hit comes, then counter.","One-Inch Punch goes through a whole line."],"darwin":["The same element can't hurt you the same way forever.","Finch Flock heals you for part of its damage.","Survival of the Fittest weeds out every weak foe at once."]})) if(CLASSES[id]) CLASSES[id].tips = t;
 function gatherInputs(){
@@ -8760,7 +8965,10 @@ function drawPortrait(cls, x, y, sc){
 }
 function drawPlayer(p, ghost, locked=false){
   if(!ghost) drawAura(p);
-  const SPI = sprOf(p); if(SPI){ drawSpritePlayer(p, ghost, SPI, locked); } else {
+  const SPI = sprOf(p);
+  const wagon=!ghost&&p.cls==='confucius'&&p.cast==='cfcart'&&p.state==='cast'?confCart(p):null;
+  if(SPI && wagon){drawConfuciusRide(p,SPI,locked,wagon);return;}
+  if(SPI){ drawSpritePlayer(p, ghost, SPI, locked); } else {
   // Debut heroes use authored sprites; never flash the generic fighter during decode.
   if(DEBUT_BY_ID[p.cls]){drawPlayerFx(p,ghost);return;}
   const LK0 = CLASSES[p.cls] ? CLASSES[p.cls].look : null, L = LK0 || rangerLook(p);
@@ -9018,6 +9226,11 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   if(KF && KM && !ghost){
     if(st==='atk' && p.atk){ const a = p.atk; fr = a.slide ? 2 : p.t < a.a0 ? 1 : p.t <= a.a1 + 8 ? 2 : 0; }
     else if(st==='charge') fr = 1;
+    else if(!ghost && p.cls==='confucius' && st==='ult') fr=p.t<12?0:p.t<42?1:p.t<53?2:0;
+    else if(!ghost && p.cls==='confucius' && st==='cast' && p.cast==='cfcart') fr=p.t<5?1:p.t<41?0:2;
+    else if(!ghost && p.cls==='confucius' && st==='cast' && p.cast==='cfslips') fr=p.t<3?0:p.t<8?1:p.t<18?2:0;
+    else if(!ghost && p.cls==='confucius' && st==='cast' && p.cast==='cfren') fr=p.t<3?0:p.t<11?1:0;
+    else if(!ghost && p.cls==='confucius' && st==='cast' && p.cast==='cfteach') fr=p.t<3?0:p.t<10?1:p.t<17?2:0;
     else if(st==='cast' || st==='ult') fr = (p.t|0) < 8 ? 1 : 2;
     else if(st==='dash') fr = 2;
     if(fr && !KF[fr]) fr = 0;
@@ -9030,6 +9243,9 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     else if(p.cast==='debutWuVault'&&p.z>0){rot=.13;dx=1;}
     else if(p.cast==='debutWuStaff'){rot=fr===1?-.055:.095;}
     else rot = fr===1 ? -0.03 : 0.03;
+  }
+  if(p.cls==='confucius' && st==='cast' && p.cast==='cfren'){
+    const bow=Math.sin(Math.PI*clamp(p.t/15,0,1));rot=.23*bow;dx=bow*5;
   }
   // walk frame (fractional: blends into the next frame)
   const WF = SPRW[p.cls], WM = SPRWM[p.cls];
@@ -9180,7 +9396,11 @@ function drawStatusFx(e){
   if(mask & S.ice) paintFx('status-control', 1, x, y-h*0.43, w*2.85, h*1.02, 0.64+pulse*0.12);
   if(mask & S.stun) paintFx('status-control', 2, x+Math.sin(phase)*6, y-h-5, w*2.08, 24, 0.96, Math.cos(phase)*0.15);
   const palette = (mask >> PAL_SHIFT)&7, adaptation=(mask >> ADAPT_SHIFT)&7, reflections=(mask >> REFLECT_SHIFT)&7;
-  if(mask & S.reduce && !(mask & S.apron) && !palette) paintFx('status-protection', 1, x, y-h*0.42, w*3.08, h*1.18, 0.72+pulse*0.13, 0, 1, 'projection');
+  if(mask & S.reduce && !(mask & S.apron) && !palette){
+    // Benevolence has a real garment overlay. Leave only a subtle status cue, not a competing bubble.
+    const ren=e.cls==='confucius'&&confWard(e);
+    paintFx('status-protection',1,x,y-h*(ren?.32:.42),w*(ren?1.36:3.08),h*(ren?.55:1.18),ren?.13:.72+pulse*.13,0,1,'projection');
+  }
   if(mask & S.shield && !wuStoneState(e) && !sigOf(e).ownsShieldPaint?.(e)) paintFx('status-protection', 0, x, y-h*0.43, w*(3.1+pulse*0.13), h*1.19, 0.72+pulse*0.14, 0, 1, 'projection');
   if(mask & S.immune && adaptation!==ADAPT_FORMS.length) paintFx('status-protection', 2, x, y-h*0.41, w*3.5, h*1.24, 0.65+pulse*0.15, Math.sin(phase*0.62)*0.08, 1, 'projection');
   if(palette) drawPaletteForm(e,palette,x,y,h,w,phase);
@@ -10675,6 +10895,10 @@ function drawUltFx(p, lead=true){
   const k=p.t, tier=clamp(p.ultTier||1,1,5), color=classOf(p).col;
   const pre=Math.min(1,k/42), tail=Math.max(0,1-(k-42)/Math.max(1,ultDur(p)-42));
   const x=p.x, y=p.y-p.z-108;
+  if(p.cls==='confucius'){
+    if(lead){ctx.save();ctx.fillStyle=hexA('#382415',pre*tail*.14);ctx.fillRect(-20,-20,W+40,H+40);ctx.restore();}
+    HULT.confucius.draw(p,tier,k);return;
+  }
   if(lead){ ctx.fillStyle=hexA('#08101c',pre*tail*(.26+.045*tier)); ctx.fillRect(-20,-20,W+40,H+40); }
   if(p.cls==='wukong'){
     if(k<42){
