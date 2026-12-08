@@ -101,6 +101,68 @@ const url=process.argv[2]||'http://127.0.0.1:51961/',base=process.argv.find(s=>s
   }
   console.log('PASS distinct authored F sprint/plant/kick and Ult wide pass/return/net keyframes and audio scheduling; timed world effects remain live.');
   if(films.registered){assert.deepEqual(films.registered,{beam:.82,ult:1.62});console.log('PASS shared clock registration');}
+  if(films.registered){
+    const real=await page.evaluate(()=>{
+      return ['beam','ult'].map(slot=>{
+        const {p,e}=mbArena({slot}), measure=()=>[G.frame,G.pvp.time,p.state,p.meter,p.cds.beam,e.hp,pst(p).casts[slot==='beam'?3:4]];
+        const pre=measure();step();const cue=pvpCinematicView(), first=measure(),seen=[];
+        const art=CINE_ART.mbappe, fn=(p,c,g)=>{seen.push(c.progress);art(p,c,g);};fn.sound=art.sound;
+        try{CINE_ART.mbappe=fn;for(let i=0;i<14;i++){step();render();}}finally{CINE_ART.mbappe=art;}
+        const held=measure();let deadline=150;while(G.cine&&deadline-->0)step();const released=measure();
+        for(let i=0;i<(slot==='beam'?34:96);i++)step();
+        return {slot, cue:cue&&[cue.slot,cue.duration], pre, first, held, released, damaged:e.hp<pre[5], advances:seen.at(-1)>seen[0]};
+      });
+    });
+    for(const a of real){
+      assert.deepEqual(a.cue,[a.slot,a.slot==='beam'?49:97]);assert.deepEqual(a.pre,a.first);assert.deepEqual(a.pre,a.held);
+      assert.ok(a.advances&&a.damaged&&a.released[0]===a.pre[0]+1&&a.released[6]===1);
+      assert.equal(a.released[3],a.slot==='beam'?a.pre[3]-50:0);
+    }
+    console.log('PASS actual local PvP F/Ult reservation, film clock, frozen HP/energy/timer, original cast and damage once.');
+  }
   assert.deepEqual(errors,[]);
+  if(process.argv.includes('--online')){assert.ok(films.registered,'online mode needs the shared clock');await online(browser);}
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+async function online(browser){
+ const host=await(await browser.createBrowserContext()).newPage(),guest=await(await browser.createBrowserContext()).newPage(),errors=[];
+ for(const p of [host,guest]){
+   p.on('pageerror',e=>errors.push(e.message));await p.setViewport({width:1280,height:720});await p.goto(url);
+   await p.evaluate(()=>{
+     window.mbapeCamera={};const draw=CINE_ART.mbappe;
+     const track=(cue)=>window.mbapeCamera[cue.id]||={progress:0,renders:0,sounds:0};
+     const art=(p,cue,ctx)=>{const a=track(cue);a.progress=cue.progress;a.renders++;draw(p,cue,ctx);};
+     art.sound=(cue,p)=>{track(cue).sounds++;draw.sound(cue,p);};CINE_ART.mbappe=art;
+   });
+ }
+ await host.evaluate(()=>netHost());await host.waitForFunction(()=>NET.room&&NET.code,{timeout:15000});
+ await guest.evaluate(code=>netJoin(code),await host.evaluate(()=>NET.code));await guest.waitForFunction(()=>!!NET.hostPeer,{timeout:15000});
+ await guest.evaluate(()=>{MYLINE=['mbappe'];sendLine();});
+ await host.evaluate(()=>{MYLINE=['ronaldo'];sendLine();RULES.mode=1;RULES.fmt=1;RULES.time=180;RULES.haz=0;syncPVP();});
+ await new Promise(r=>setTimeout(r,720));await host.evaluate(()=>startRoom());
+ for(const p of [host,guest])await p.waitForFunction(()=>G.pvp?.st==='fight'&&G.players[1]?.cls==='mbappe',{timeout:16000});
+ await host.waitForFunction(()=>NET.inSeq[G.players[1].peer]?.cv===1,{timeout:5000});
+ for(const slot of ['beam','ult']){
+   await host.waitForFunction(()=>G.frame >= (G.cineNext||0),{timeout:10000});
+   await host.evaluate(slot=>{
+     const [e,a]=G.players,y=(GT+GB)/2;
+     Object.assign(e,{x:414,y,z:0,vx:0,vy:0,vz:0,face:1,inv:0,state:'idle',hp:650,maxHp:650,stun:0,hardStun:0});
+     Object.assign(a,{x:580,y,z:0,vx:0,vy:0,vz:0,face:-1,inv:0,meter:slot==='beam'?150:ultCost(1,a),state:'idle'});
+   },slot);
+   await guest.evaluate(slot=>{devRelease(DEV.solo,slot);devPress(DEV.solo,slot);},slot);
+   for(const p of [host,guest])await p.waitForFunction(s=>pvpCinematicView()?.slot===s&&pvpCinematicView()?.player===1,{timeout:7500},slot);
+   const nowH=()=>host.evaluate(()=>[pvpCinematicView().id,G.frame,G.pvp.time,G.players[0].hp,G.players[1].meter]);
+   const nowG=()=>guest.evaluate(()=>[pvpCinematicView().id,G.frame,G.players[0].hp]);
+   const H=await nowH(),G=await nowG();await new Promise(r=>setTimeout(r,130));
+   assert.deepEqual(await nowH(),H);assert.deepEqual(await nowG(),G);assert.equal(H[0],G[0]);
+   if(shots)fs.writeFileSync(path.join(shots,'online-'+slot+'.png'),Buffer.from(await guest.evaluate(()=>cv.toDataURL().split(',')[1]),'base64'));
+   await guest.waitForFunction(s=>!pvpCinematicView()&&G.players[0].hp<650&&G.hk.some(o=>o.by===G.players[1]&&
+      (s==='beam'?o.kind==='mbapp-lane'&&o.z>0:o.kind==='mbapp-ultimate'&&o.b===1&&o.t>=53)),{timeout:10000},slot);
+   for(const p of [host,guest]){
+     const v=await p.evaluate(id=>window.mbapeCamera[id],H[0]);assert.ok(v?.renders>4&&v?.progress>.67&&v?.sounds===1);
+   }
+   assert.equal(await host.evaluate(s=>pst(G.players[1]).casts[s==='beam'?3:4],slot),1);
+   console.log('PASS actual guest '+slot+' input, two rendered scenes, one sound callback, freeze and original fired marker synchronized.');
+ }
+ assert.deepEqual(errors,[]);
+}
