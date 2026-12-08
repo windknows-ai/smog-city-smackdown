@@ -13,7 +13,7 @@ const URL = process.argv[2];
   await guest.evaluate(c => netJoin(c), code);
   for (let i = 0; i < 60; i++) { if (await guest.evaluate(() => !!NET.hostPeer)) break; await new Promise(r => setTimeout(r, 200)); }
   // host presses M in the lobby: co-op -> PvP
-  await guest.evaluate(() => { MYLINE = ['musk']; sendLine(); }); await new Promise(r => setTimeout(r, 600)); await host.evaluate(() => { MYLINE = ['trump']; sendLine(); RULES.mode = 1; RULES.fmt = 1; syncPVP(); });
+  await guest.evaluate(() => { MYLINE = ['picasso']; sendLine(); }); await new Promise(r => setTimeout(r, 600)); await host.evaluate(() => { MYLINE = ['trump']; sendLine(); RULES.mode = 1; RULES.fmt = 1; syncPVP(); });
   await new Promise(r => setTimeout(r, 600));
   const lobby = await guest.evaluate(() => ({ st: G.state, pm: NET.pm, n: G.players.length }));
   await guest.screenshot({ path: 'shots/' + (process.env.ZH ? 'zh_' : '') + 'net_lobby.png' });
@@ -68,6 +68,23 @@ const URL = process.argv[2];
       fxOk('skill-movers') && fxOk('skill-energy') && fxOk('mendeleev-ultimate');
   }, {timeout:8000});
   console.log('PASS the guest receives painted effect targets, beam endpoints and periodic table tiles');
+  // The host is authoritative for Palette; the guest can render it without seeing any floating text.
+  const paletteIndex = await host.evaluate(() => G.players.find(p => p.cls==='picasso')?.idx);
+  assert.ok(Number.isInteger(paletteIndex));
+  for(const [form,mode] of [['blue',2],['yellow',4],['red',1]]){
+    await host.evaluate(i => HK.pcpalette.fn(G.players.find(p=>p.idx===i),1), paletteIndex);
+    await guest.waitForFunction((idx,mode,form) => {
+      const p=G.players.find(p=>p.idx===idx);
+      if(!p || ((p.netStatus>>PAL_SHIFT)&7)!==mode || !fxOk('palette-'+form)) return false;
+      const original=drawWidePaint; let drew=false;
+      drawWidePaint=(key,...args)=>{if(key==='palette-'+form)drew=true; return original(key,...args);};
+      ctx.save();try{drawStatusFx(p);}finally{ctx.restore();drawWidePaint=original;}
+      return drew;
+    }, {timeout:8000}, paletteIndex,mode,form);
+  }
+  await host.evaluate(i=>{G.players.find(p=>p.idx===i).palT=G.frame;},paletteIndex);
+  await guest.waitForFunction(i=>!(G.players.find(p=>p.idx===i)?.netStatus & (7<<PAL_SHIFT)),{timeout:8000},paletteIndex);
+  console.log('PASS guest renders blue, yellow and red Palette and clears it when the host expires it');
   // the guest fights: mash light + walk at the host; host walks at guest and attacks
   const BOT = () => setInterval(() => {
     const d = NET.role === 'guest' ? DEV.solo : DEV.solo; const r = Math.random();
