@@ -1965,6 +1965,7 @@ function skillZone(o, name, radius, depth=0.42, alpha=artFade(o)){
   skillArt(name, o.x, o.y, radius*2, radius*2*depth, alpha, 0, 1, 'projection');
 }
 function heroFxPulse(p, ult=false){
+  if(sigOf(p).authoredCastPulse?.(p,ult))return;
   if(p.cls==='wukong'&&(ult||['debutWuVault','debutWuStaff','debutWuStone','debutWuChange'].includes(p.cast)))return;
   const x = p.x + p.face*(ult ? 0 : 32), y = p.y-p.z-(ult ? 88 : 56), life = ult ? 30 : 21;
   pushHeroFx(p.cls, x, y, life, p.face);
@@ -9180,7 +9181,7 @@ function drawStatusFx(e){
   if(mask & S.stun) paintFx('status-control', 2, x+Math.sin(phase)*6, y-h-5, w*2.08, 24, 0.96, Math.cos(phase)*0.15);
   const palette = (mask >> PAL_SHIFT)&7, adaptation=(mask >> ADAPT_SHIFT)&7, reflections=(mask >> REFLECT_SHIFT)&7;
   if(mask & S.reduce && !(mask & S.apron) && !palette) paintFx('status-protection', 1, x, y-h*0.42, w*3.08, h*1.18, 0.72+pulse*0.13, 0, 1, 'projection');
-  if(mask & S.shield && !wuStoneState(e)) paintFx('status-protection', 0, x, y-h*0.43, w*(3.1+pulse*0.13), h*1.19, 0.72+pulse*0.14, 0, 1, 'projection');
+  if(mask & S.shield && !wuStoneState(e) && !sigOf(e).ownsShieldPaint?.(e)) paintFx('status-protection', 0, x, y-h*0.43, w*(3.1+pulse*0.13), h*1.19, 0.72+pulse*0.14, 0, 1, 'projection');
   if(mask & S.immune && adaptation!==ADAPT_FORMS.length) paintFx('status-protection', 2, x, y-h*0.41, w*3.5, h*1.24, 0.65+pulse*0.15, Math.sin(phase*0.62)*0.08, 1, 'projection');
   if(palette) drawPaletteForm(e,palette,x,y,h,w,phase);
   if(adaptation) drawAdaptation(adaptation,x,y,h,w,phase);
