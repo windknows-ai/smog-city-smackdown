@@ -57,8 +57,8 @@ const puppeteer = require('puppeteer-core');
       trait('newton',(p,e)=>{p.anim=299;const hp=e.hp;sigTick(p);return e.hp<hp&&G.parts.some(o=>o.sub==='apple');});
       trait('einstein',(p,e)=>{p.meter=250;ME=p;startDash(1);return pinned(e)&&close(sigDmg(p,e,basic),1.2);});
       trait('darwin',(p,e)=>{once(e,p,{...basic,el:'flow'});once(e,p,{...basic,el:'energy'});return p.adapt.flow===1&&p.adapt.energy===1;},true);
-      trait('davinci',(p,e)=>{G.frame=600;const boost=sigDmg(p,e,basic);G.frame=1200;p.anim=30;p.hp-=7;const hp=p.hp;sigTick(p);return boost===1.25&&p.hp===hp+1;});
-      trait('picasso',(p,e)=>{p.hp-=30;const hp=p.hp;sigHit(p,e,basic,10);const rooted=pinned(e);G.frame=480;sigHit(p,e,basic,10);return rooted&&close(p.hp,hp+1.2);});
+      trait('davinci',(p,e)=>{G.frame=600;const boost=sigDmg(p,e,basic);G.frame=1200;p.anim=30;p.hp-=7;const hp=p.hp;sigTick(p);return boost===1.25&&close(p.hp,hp+1.3);});
+      trait('picasso',(p,e)=>{p.hp-=30;const hp=p.hp;sigHit(p,e,basic,10);const rooted=pinned(e);G.frame=480;sigHit(p,e,basic,10);return rooted&&close(p.hp,hp+1.56);});
       trait('curie',(p,e)=>{for(let i=0;i<7;i++)sigHit(p,e,basic,10);const other=set(spawn('gob'),470); const hp=e.hp;
         sigTick(p);sigKill(p,e);return e.rad===5&&e.hp===hp-5&&other.rad===5;});
       trait('tesla',(p,e)=>{p.sigN=2; const o=set(spawn('gob'),440),hp=o.hp;sigHit(p,e,basic,10);return o.hp<hp;});
@@ -86,7 +86,7 @@ const puppeteer = require('puppeteer-core');
       trait('churchill',(p)=>{p.hp=10;const reduced=sigHurt(p,100);
         hurtPlayer(p,2000,1,true,'energy');return reduced<70&&p.hp===1&&p.furyT>G.frame;});
       trait('yuan',(p)=>{const ally=set(mkPlayer(1,[],'solo',null,'ronaldo'),350);G.players.push(ally);ally.hp-=30;
-        for(let i=0;i<60;i++)sigTick(p);const hp=ally.hp;sigTick(ally);return ally.hp>hp&&close(sigHurt(ally,20),17);});
+        for(let i=0;i<60;i++)sigTick(p);const hp=ally.hp;sigTick(ally);return close(ally.hp-hp,ally.maxHp*0.0065)&&close(sigHurt(ally,20),17);});
       trait('washington',(p,e)=>{p.sigN=2;return sigDmg(p,e,basic)===2;});
       trait('buffett',(p,e)=>{for(let i=0;i<27;i++)sigHit(p,e,basic,10);const total=sigDmg(p,e,basic);sigHurt(p,10);return total===1.25&&p.bfI===12;});
       trait('naiwa',(p)=>{p.hp=p.maxHp*0.3;const hp=p.hp;sigTick(p);const healed=p.hp;sigTick(p);return healed>hp&&p.hp===healed&&HERO_JUMPS.naiwa===3;});
@@ -136,7 +136,7 @@ const puppeteer = require('puppeteer-core');
       trait('yuan',(p)=>{
         G.pvp.teams=true; const ally=set(mkPlayer(2,[],'solo',null,'ronaldo'),p.x);G.players.push(ally);
         ally.hp-=30;for(let i=0;i<60;i++) sigTick(p);const hp=ally.hp;sigTick(ally);
-        return close(ally.hp-hp,ally.maxHp*0.0025)&&close(sigHurt(ally,20),17);
+        return close(ally.hp-hp,ally.maxHp*0.00325)&&close(sigHurt(ally,20),17);
       },true);
       check('All roster passives have a description in both modes',()=>CLASS_ORDER.every(id=>passiveModeText(id,false)&&passiveModeText(id,true)));
 

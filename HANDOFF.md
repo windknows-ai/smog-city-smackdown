@@ -35,3 +35,9 @@
 - 用 ImageGen 绘制 81 张透明素材，分在 `fx/skill-*.webp` 的 9 张图集中。技能的布置统一走 `SKILL_ART`、`skillProp`、`skillZone` 和 `skillLine`，英雄施法标记保留专属素材。画面只读取对局位置、方向、范围和计时。
 - `HK` 联机快照保留旧字段和特效编号，在尾部追加渲染所需的路径、目标和外观。实际伤害与碰撞仍由房主的原技能脚本计算。
 - `tools/painted-combat.js` 检查图集加载和两套规则下的 144 个不同特效渲染器。`allsk.js`、`pvpsk.js`、`training.js`、`pvpnet.js`、`coopnet.js`、`fxnet95.js` 和双语 `uicheck.js` 覆盖游戏及联机回归。
+
+## 2026-12-08　大招费用与回血
+
+- `ultCost` 负责 PvP 的 20 点附加费，调用方可显式传预览模式。大招仍固定 I 档，由房主扣费。训练、HUD、选人、图鉴和 ESC 共用计算。
+- `restoreHp` 统一把各来源原有的回复量乘 1.3，并按该来源的生命上限截断。`healP` 先应用原有模式系数。复活、回合重置与最大生命成长走各自的规则。
+- `tools/combat-resources.js` 覆盖 37 名英雄的实战费用、门槛和预览，也覆盖两套规则下队友治疗和闪避回血的倍率。`tools/traits-range.js` 核对袁隆平、达芬奇和毕加索的实际被动回血。

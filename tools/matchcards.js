@@ -83,6 +83,7 @@ const puppeteer = require('puppeteer-core');
     assert.match(cards.pve, /up to 30/);
     assert.equal(cards.tiers.length, 5);
     assert.deepEqual(cards.tiers.map(t => t.lock), [false, true, true, true, true]);
+    assert.equal(cards.tiers[0].cost, 120);
     console.log('PASS hero select previews and enters Training PvP, ESC shows PvP-only skill data and five tier controls');
 
     const shakespeare = await page.evaluate(() => {
