@@ -1526,7 +1526,7 @@ function perkInput(M){
 /* ---------------- FX ---------------- */
 // Online: the host records cosmetic events so guests can replay them.
 const NET = {role:null, room:null, lobby:null, code:'', status:'', peers:[], myPeer:null, lastSnap:0, snapT:0, guests:{}, inSeq:{}, myCounts:{}, myPid:-1, seen:0};
-function fxRec(a){ if(NET.role==='host' && G){ a.unshift(++G.fxSeq); G.fx.push(a); if(G.fx.length>40) G.fx.shift(); } }
+function fxRec(a){ if(NET.role==='host' && G){ NET.fxTop = Math.max(NET.fxTop|0, G.fxSeq|0) + 1; G.fxSeq = NET.fxTop; a.unshift(NET.fxTop); G.fx.push(a); if(G.fx.length>40) G.fx.shift(); } }
 const R1 = v => Math.round(v);
 
 /* ---- every hero's skills share the archetype effects, drawn in their own colour and motif ---- */
@@ -9532,7 +9532,7 @@ const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/
 const arr = v => Array.isArray(v) ? v : [];
 function netReset(){
   Object.assign(NET, {role:null, room:null, code:'', status:'', hostPeer:null, lastS:null, myPeer:null, inSeq:{}, myCounts:{}, rr:[0,0], lastIn:'',
-    trees:null, treeSrc:null, stats:null, snapT:0, lastTf:undefined, clk:undefined, pd:4, fxMark:[0,0,0], sentTrees:-1, seen:-1, lastSnap:0, unsubs:[], pErr:"", waitT0:0, joinedT:0});
+    trees:null, treeSrc:null, stats:null, snapT:0, lastTf:undefined, clk:undefined, pd:4, fxMark:[0,0,0], fxTop:0, sentTrees:-1, seen:-1, lastSnap:0, unsubs:[], pErr:"", waitT0:0, joinedT:0});
   for(const n in DEV) if(n.startsWith('net:')) delete DEV[n];
 }
 netReset();
@@ -9639,7 +9639,7 @@ function buildSnap(){
     sh: G.state==='shop' && G.shop && G.shop.co ? G.players.map(p => { const S = G.shop.per[p.idx]; return S ? [p.idx, S.sel|0, (S.node?1:0) | (S.ready?2:0) | (S.bless?4:0),
       S.items.map(it => [SHK.indexOf(it.k), it.slot ? SLOTS.indexOf(it.slot) : it.g ? GEARK.indexOf(it.g) : -1, it.k==='gear' ? it.t|0 : it.lv|0, it.price|0, it.sold ? 1 : 0])] : 0; }) : 0,
   };
-  NET.fxMark.push(G.fxSeq); NET.fxMark.shift();
+  NET.fxMark.push(NET.fxTop|0); NET.fxMark.shift();
   // keep the whole presence object under its 4 KiB budget
   let json = JSON.stringify(s);
   while(new Blob([json]).size > (NET.snapBudget || 2800)){
