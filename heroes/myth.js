@@ -282,15 +282,29 @@
       }});sfx('clang');
     }};
     HK.debutWuChange={at:9,dur:28,fn:(p,l)=>{
-      const x=at(p,128),y=p.y,d=p.face;
-      for(const yy of [y-58,y,y+58])fx('wuImages',p,x,yy,44,30,20,0,37);
-      const hit=new Set(),a=attack(tier(l,33,7),'flow',{kb:6});
-      for(const dir of [d,-d])lane('wuPole',p,x,y,dir,149,80,30,a.dmg,colors.wukong,'flow',{attack:{kb:6},hit,sound:'heavy'});
+      const x=at(p,128),y=p.y,d=p.face||1,hit=new Set(),dmg=tier(l,33,7);
+      // The three doubles are authored feints; the original two-sided shared hit resolves once.
+      const sourceX=p.x;
+      fx('wuDoubleFeint',p,x,y,149,d,30,80,49,{px:sourceX,py:y,tick:o=>{
+        if(o.t!==30)return;
+        const a=attack(dmg,'flow',{kb:6});
+        for(const face of [d,-d])hkLine(p,x,y,face,o.r,o.z,a,hit);
+        sfx('wu-cross');
+      }});sfx('wu-hair');
     }};
     HULT.wukong={tick:(p,T,fire)=>{
-      if(!fire)return;const x=p.x,y=p.y,hit=new Set();
-      for(const d of [-1,1])lane('wuPole',p,x,y,d,360,64,19,tier(T,40,8),colors.wukong,'steel',{attack:{ult:true,noMeter:true},hit});
-      area('wuCloud',p,x,y,169,99,44,tier(T,34,8),colors.wukong,{el:'flow',attack:{ult:true,noMeter:true,kb:9,knockdown:true}});
+      if(!fire)return;const x=p.x,y=p.y,hit=new Set(),d=p.face||1;
+      fx('wuHeavenSweep',p,x,y,360,d,19,64,39,{tick:o=>{
+        if(o.t!==19)return;
+        const a=attack(tier(T,40,8),'steel',{ult:true,noMeter:true});
+        for(const dir of [-1,1])hkLine(p,x,y,dir,o.r,o.z,a,hit);
+        sfx('wu-heaven-sweep');
+      }});
+      fx('wuHeavenCrater',p,x,y,169,99,44,0,68,{tick:o=>{
+        if(o.t!==44)return;
+        hkArea(p,x,y,o.r,attack(tier(T,34,8),'flow',{ult:true,noMeter:true,kb:9,knockdown:true}),undefined,o.a);
+        sfx('wu-heaven-slam');
+      }});sfx('wu-heaven-ready');
     }};
     const zeusUd=tr('Call three large, staggered lightning bolts along the field. Each strike has a ground warning.','沿前方依次落下三道大闪电，每道闪电都提前标出落点。');
     const zeusTrait=tr('Landing Q or E builds one charge, up to three. F spends the stored charges to power its storm.','Q 或 E 命中可积蓄一层雷电，最多三层；F 消耗层数强化雷暴。');

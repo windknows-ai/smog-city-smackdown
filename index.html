@@ -238,9 +238,11 @@ function noise(dur,vol,freq,q=1,type='bandpass',delay=0,wet=0,f1=0){
 function pad(notes, dur, vol, type='triangle', delay=0, wet=0.5){ for(const n of notes){ tone(type, n, n*1.003, dur, vol/notes.length, delay, wet, Math.min(0.08, dur*0.3)); tone(type, n*1.006, n*1.006, dur, vol/notes.length*0.5, delay, wet, Math.min(0.08, dur*0.3)); } }
 function arp(notes, step, dur, vol, type='triangle', delay=0, wet=0.35){ notes.forEach((n,i) => tone(type, n, n, dur, vol, delay + i*step, wet)); }
 function crackle(n, span, vol, delay=0){ for(let i=0;i<n;i++) noise(0.04, vol*(0.5+Math.random()*0.5), 3000+Math.random()*4000, 2, 'bandpass', delay + Math.random()*span, 0.2); }
+const HERO_SFX={}, HERO_ACT_POSE={};
 const SFX_LAST = {}, BIG_SFX = new Set(['ultfire','roar','win','lose','wave','clear','boom','revive']); let SFX_WIN = 0, SFX_N = 0;
 const VARY = new Set(['hit','heavy','swing','hurt','clang','ko','grab','wall','break','jump']);
 function sfxX(n, pow){
+  if(Object.hasOwn(HERO_SFX,n)){HERO_SFX[n](pow);return;}
   switch(n){
     /* ---- ultimate charge-ups, one theme per character ---- */
     case 'ult_warrior': // electric hammer spinning up
@@ -1796,7 +1798,7 @@ const WIDE_PAINT = ['periodic-table-wide','market-chart-wide','economic-moat-wid
   'palette-red','palette-blue','palette-yellow','adaptation-ward','newton-reflection','einstein-photon','noble-gas-trail',
   'reagent-energy','reagent-flow','reagent-nature','reagent-steel','reagent-smog','mystery-blast','mystery-freeze','mystery-health',
   'greta-barricade','lincoln-counter','newton-prism','picasso-masterpiece',
-  'mozart-note-field','turing-code-column','mendeleev-reaction','churchill-rampart','wu-nimbus','wu-staff','wu-basalt',...DEBUT_ROSTER.map(({id})=>'debut-'+id)];
+  'mozart-note-field','turing-code-column','mendeleev-reaction','churchill-rampart','wu-nimbus','wu-staff','wu-basalt','wu-hair-cast','wu-double-rush','wu-heaven-raise','wu-heaven-slam',...DEBUT_ROSTER.map(({id})=>'debut-'+id)];
 for(const key of WIDE_PAINT){ const im = new Image(); im.src='fx/'+key+'.webp'; FXI[key]=im; }
 function drawWidePaint(key, x, y, maxW, maxH, opacity=1, angle=0, facing=1){
   if(!fxOk(key) || opacity<=0) return;
@@ -1846,7 +1848,7 @@ function noteSkillGuide(type,x,y,a,b,c,life=16){
   if(keepSkillGuide(type,x,y,a,b,c,life)) fxRec(['rg',type,R1(x),R1(y),R1(a),R1(b),R1(c),life]);
 }
 function noteSkillContact(by,e,a,dmg){
-  if(dmg>0&&by?.cls==='wukong'&&TICKOBJ?.kind==='wuReach')
+  if(dmg>0&&by?.cls==='wukong'&&['wuReach','wuDoubleFeint','wuHeavenSweep','wuHeavenCrater'].includes(TICKOBJ?.kind))
     hkFx({kind:'wuStaffHit',by,x:e.x,y:e.y-e.z-fh(e)*.50,a:by.face,life:12,pvpRound:G.pvp?.round});
   if(by?.isP && dmg>=1 && !ATK[a.id] && !a.toss && !a.sig &&
       (a.ult || SRC || TICKOBJ || by.state==='cast')){
@@ -1963,7 +1965,7 @@ function skillZone(o, name, radius, depth=0.42, alpha=artFade(o)){
   skillArt(name, o.x, o.y, radius*2, radius*2*depth, alpha, 0, 1, 'projection');
 }
 function heroFxPulse(p, ult=false){
-  if(!ult&&p.cls==='wukong'&&['debutWuVault','debutWuStaff','debutWuStone'].includes(p.cast))return;
+  if(p.cls==='wukong'&&(ult||['debutWuVault','debutWuStaff','debutWuStone','debutWuChange'].includes(p.cast)))return;
   const x = p.x + p.face*(ult ? 0 : 32), y = p.y-p.z-(ult ? 88 : 56), life = ult ? 30 : 21;
   pushHeroFx(p.cls, x, y, life, p.face);
   fxRec(['hf', p.cls, R1(x), R1(y), life, p.face]);
@@ -5075,6 +5077,102 @@ function drawDebutCombatPaint(o){
   }
   return false;
 }
+// Each of these kinds has its own shot sequence and is appended to the network registry.
+function wuPoseAsset(key,x,y,bodyH,opacity=1,face=1,roll=0){
+  const im=FXI[key];if(!fxOk(key))return false;
+  const w=bodyH*im.naturalWidth/im.naturalHeight;
+  ctx.save();ctx.globalAlpha*=opacity;ctx.translate(x,y);ctx.rotate(roll);ctx.scale(face,1);
+  ctx.drawImage(im,-w*.5,-bodyH,w,bodyH);ctx.restore();return true;
+}
+function wuStick(x,y,angle,length,thick,alpha){
+  if(!fxOk('wu-staff')||length<3||alpha<=0)return;
+  const im=FXI['wu-staff'],w=im.naturalWidth,h=im.naturalHeight,c=Math.round(w*.18),edge=Math.min(length*.28,thick*1.8);
+  ctx.save();ctx.globalAlpha*=alpha;ctx.translate(x,y);ctx.rotate(angle);
+  const s=-length*.5,b=-thick*.5;
+  ctx.drawImage(im,0,0,c,h,s,b,edge,thick);
+  ctx.drawImage(im,c,0,w-2*c,h,s+edge,b,length-2*edge,thick);
+  ctx.drawImage(im,w-c,0,c,h,s+length-edge,b,edge,thick);
+  ctx.restore();
+}
+function drawWuDoubleFeint(o){
+  const d=o.a||1, age=o.t, hit=age>=o.b, x=o.x,y=o.y, k=clamp(age/o.b,0,1), out=clamp((o.life-age)/15,0,1);
+  if(!hit){
+    const rx=o.r,band=o.z;
+    vfxRangeRect(x-rx,x+rx,y-band,y+band,'#efd490',.42);
+    // Phase markers point inward; they never claim each double is another hitbox.
+    for(const side of [-1,1]){
+      const tip=x+side*rx;ctx.save();ctx.globalAlpha=.34+.40*k;ctx.strokeStyle='#fff3ae';ctx.lineWidth=2.8;
+      ctx.beginPath();ctx.moveTo(tip,y-9);ctx.lineTo(tip-side*9,y);ctx.lineTo(tip,y+9);ctx.stroke();ctx.restore();
+    }
+  }
+  const origin=o.px??(x-d*128);
+  if(age<12){
+    for(let j=0;j<3;j++){const u=clamp((age-j*2)/11,0,1);if(!u)continue;
+      const yy=y-72+(j-1)*24*u-Math.sin(Math.PI*u)*17;
+      skillLine('wind-streak',lerp(origin+d*10,x,u*.82),yy,lerp(origin,x,u),yy+3,10,.84*(1-u*.55));}
+  }
+  for(let j=0;j<3;j++){
+    const delay=5+j*2,raw=clamp((age-delay)/(o.b-delay),0,1);if(raw<=0)continue;
+    const yy=y+(j-1)*50,side=j===0?d:-d;
+    const move=raw*raw*(3-2*raw), xx=lerp(x-side*(o.r-9),x+side*26,move), bob=Math.sin(Math.PI*move)*12;
+    const alpha=Math.min(1,raw*4)*out*(j===1?.90:.75);
+    if(!wuPoseAsset('wu-double-rush',xx,yy-bob,j===1?106:96,alpha,side)){
+      const im=SPRK.wukong?.[2];if(im){ctx.save();ctx.globalAlpha*=alpha;ctx.translate(xx,yy-bob);ctx.scale(side,1);const h=105,w=h*im.width/im.height;ctx.drawImage(im,-w*.43,-h,w,h);ctx.restore();}
+    }
+    if(hit||raw>.56){
+      const stretch=hit?84+out*24:20+raw*55;
+      wuStick(xx+side*28,yy-bob-54,side*.11,stretch,10,alpha);
+    }
+    if(hit)drawWidePaint('wu-nimbus',xx,yy-2,58+(1-out)*35,29,out*.63,0,side);
+  }
+}
+function drawWuHeavenSweep(o){
+  const d=o.a||1, x=o.x,y=o.y, hit=o.t>=o.b,k=clamp(o.t/o.b,0,1), fade=artFade(o,2,15);
+  if(!hit)vfxRangeRect(x-o.r,x+o.r,y-o.z,y+o.z,'#ffad60',.54);
+  const theta=lerp(-1.45,-.09,k*k)*d;
+  const rod=hit?o.r*(1-.43*(1-fade)):lerp(105,o.r,k*k);
+  const yy=y-72;
+  wuStick(x+Math.cos(theta)*rod*.43*d,yy+Math.sin(theta)*rod*.43,theta,rod,17+10*k,hit?fade:.7+.28*k);
+  if(hit&&o.t<o.b+9){
+    const a=(o.b+9-o.t)/9;
+    // The backward stroke is a separate silhouette and both old colliders fire on this exact tick.
+    wuStick(x-d*o.r*.44,yy+7,.055*d,o.r*.98,18,a*.7);
+    for(const side of [-1,1]){
+      skillLine('wind-streak',x,yy+18,x+side*o.r,yy+18,38,a*.76);
+      drawWidePaint('wu-nimbus',x+side*(o.r-38),y-1,84,33,a*.66,0,side);
+    }
+  }
+}
+function drawWuHeavenCrater(o){
+  const x=o.x,y=o.y,hit=o.t>=o.b,k=clamp((o.t-21)/(o.b-21),0,1);
+  if(!hit){
+    vfxRangeOval(x,y,o.r+(G.pvp?PT.w*.4:0),o.a,'#ffbc73',.54);
+    if(k>0){
+      const len=lerp(145,255,k);
+      // Lower cap reaches the ground only on the authoritative impact frame.
+      wuStick(x-10*(1-k),y-len*.5-74*(1-k),-Math.PI/2-.24*(1-k),len,lerp(22,31,k),.56+k*.42);
+    }
+  }else{
+    const u=clamp((o.t-o.b)/(o.life-o.b),0,1),a=1-u;
+    wuStick(x,y-115+u*35,-Math.PI/2+u*.27,230-u*97,29-u*12,a);
+    for(let j=0;j<(FXQ>.5?13:7);j++){
+      const ang=(j+1)*2.39996,dx=Math.cos(ang)*o.r*u,dy=Math.sin(ang)*o.a*u;
+      wuStoneMote(x+dx,y+dy-20*Math.sin(Math.PI*u),11+j%4*3,ang+u,a*.92);
+    }
+    drawWidePaint('wu-nimbus',x,y+1,80+260*u,36+72*u,.72*a,0,1);
+    skillArt('shockwave',x,y,Math.min(o.r*2,38+310*u),20+154*u,.83*a,0,1,'projection');
+  }
+}
+function wuCapstonePose(p){
+  const E=G.hk||[];
+  if(p.cls!=='wukong'||!(p.hp>0))return null;
+  if(p.state==='cast'&&p.cast==='debutWuChange'&&p.t<24)return 'wu-hair-cast';
+  if(p.state!=='ult')return null;
+  const slam=E.find(o=>o.by===p&&o.kind==='wuHeavenCrater');
+  if(slam&&slam.t>=slam.b-12)return 'wu-heaven-slam';
+  return 'wu-heaven-raise';
+}
+
 function drawTeamWard(o){
   const q = o.by;
   if(!q || q.hp<=0) return;
@@ -7533,6 +7631,15 @@ for(const group of DEBUT){
     fxDraw('impact',o.x,o.y,70*a+22,45*a+15,-.1*d,'#ffd783',a);
     for(let i=0;i<4;i++)wuStoneMote(o.x+d*(8+i*11)*(1-a),o.y-14+i*9,8,i*.6,a*.75);
   },true);
+hkKind('wuDoubleFeint',drawWuDoubleFeint,true);
+hkKind('wuHeavenSweep',drawWuHeavenSweep,true);
+hkKind('wuHeavenCrater',drawWuHeavenCrater);
+HERO_ACT_POSE.wukong=p=>{const key=wuCapstonePose(p);return key ? wuPoseAsset(key,0,0,122) : false;};
+HERO_SFX['wu-hair']=()=>{noise(.17,.17,2320,1.5,'bandpass',0,.06,1900);arp([784,1175,1568],.035,.10,.13,'triangle',0,.38);};
+HERO_SFX['wu-cross']=()=>{noise(.12,.45,1850,1.15,'bandpass',0,.13,4100);tone('triangle',310,118,.13,.25,.045);};
+HERO_SFX['wu-heaven-ready']=()=>{tone('sine',112,215,.56,.34);tone('triangle',252,462,.40,.14,.075,.28);};
+HERO_SFX['wu-heaven-sweep']=()=>{noise(.16,.44,1190,1.1,'bandpass',0,.07,2400);tone('triangle',141,71,.20,.45);};
+HERO_SFX['wu-heaven-slam']=()=>{tone('sine',99,28,.31,.64);noise(.25,.49,450,1.1,'lowpass',0,.05,880);};
 for(const c of DEBUT_ROSTER){
   const el=c.el||(c.id==='mbappe'?'flow':null), style=c.style||(c.id==='mbappe'?'kick':null), motif=c.motif||(c.id==='mbappe'?'ball':null);
   HERO_EL[c.id] = Object.hasOwn(ELC, el) ? el : 'flow';
@@ -8942,6 +9049,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const bodyS = () => { ctx.save(); ctx.scale(fl, 1); ctx.translate(0, bob); ctx.scale(1, br); drawWuPose(wuWard,im, -ax, -h, w, h); ctx.restore(); };
   const bodyK = f => { const M = KM[f], im2 = KF[f], h2 = SPR_H*M[1], w2 = im2.width*h2/im2.height; drawWuPose(wuWard,im2, -M[0]*w2, -h2 + M[2]*SPR_H, w2, h2); };
   const body = () => {
+    if(!ghost&&!wuWard&&(st==='cast'||st==='ult')&&HERO_ACT_POSE[p.cls]?.(p))return;
     if(fr){ bodyK(fr); return; }
     if(wf >= 0){ const j = wf|0, t = wf - j; bodyW(j, 1); if(t > 0.55) bodyW((j + 1) % 4, (t - 0.55)/0.45); return; }
     bodyS();
@@ -10567,6 +10675,13 @@ function drawUltFx(p, lead=true){
   const pre=Math.min(1,k/42), tail=Math.max(0,1-(k-42)/Math.max(1,ultDur(p)-42));
   const x=p.x, y=p.y-p.z-108;
   if(lead){ ctx.fillStyle=hexA('#08101c',pre*tail*(.26+.045*tier)); ctx.fillRect(-20,-20,W+40,H+40); }
+  if(p.cls==='wukong'){
+    if(k<42){
+      const u=k/42,t=p.face||1;
+      wuStick(x+17*t,y+7,-1.22*t,86+46*u,9+4*u,.46+.5*u);
+      drawWidePaint('wu-nimbus',x-24*t,p.y-6,128+44*u,39,.24+.5*u,0,t);
+    }return;
+  }
   if(lead && tier===5){
     const edge=36*Math.min(1,k/18)*tail; ctx.fillStyle='#000'; ctx.fillRect(0,0,W,edge); ctx.fillRect(0,H-edge,W,edge);
     const sprite=HERO_PAINT[p.cls], art=HERO_MOTIF_ART[p.cls];
