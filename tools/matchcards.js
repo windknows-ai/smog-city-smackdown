@@ -24,8 +24,12 @@ const puppeteer = require('puppeteer-core');
       setLang('en'); toTitle();
       window.dexWords = [];
       const fill = ctx.fillText;
+      let recordedMode;
       ctx.fillText = function(text, ...args){
-        if(G.state==='dex') dexWords.push(String(text));
+        if(G.state==='dex'){
+          if(recordedMode!==DEX.versus){ dexWords.length = 0; recordedMode = DEX.versus; }
+          dexWords.push(String(text));
+        }
         return fill.call(this, text, ...args);
       };
     });
