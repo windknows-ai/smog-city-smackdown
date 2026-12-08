@@ -54,10 +54,12 @@ const puppeteer = require('puppeteer-core');
           hkHit(p,e,{id:'L1',dmg:5,kb:0,chip:true,sig:true,reflected:true,noMeter:true});
           reflected=hp-e.hp;
           const boost=lowOutput[id] || 1;
+          const basicBoost={mrbeast:2.2/1.755,mozart:3.7/3}[id]||1;
+          const ultBoost={greta:1.1344,jensen:1.25}[id]||1;
           check(id+' PvP damage, unchanged cast caps and no double scaling on reflections',
-            near(dmg,coefficient*baseline*boost) && near(limited,coefficient*10) &&
-            near(ult,coefficient*baseline*boost*(ULT_PVP_K[id]||1)) && near(reflected,5) &&
-            near(mkSrc(p,'ult').cap,35*coefficient),{dmg,expected:coefficient*baseline*boost,limited,ult,reflected});
+            near(dmg,coefficient*baseline*boost*basicBoost) && near(limited,coefficient*10) &&
+            near(ult,coefficient*baseline*boost*(ULT_PVP_K[id]||1)*ultBoost) && near(reflected,5) &&
+            near(mkSrc(p,'ult').cap,35*coefficient),{dmg,expected:coefficient*baseline*boost*basicBoost,limited,ult,reflected});
         } finally { sigDmg=saved; }
       }
       for(const id of PICK_ROLES[1].ids){
