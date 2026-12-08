@@ -1,4 +1,11 @@
 (() => {
+  const bios={
+    naruto:['Distracts his rivals with shadow clones before closing in with Rasengan.','以影分身扰乱对手，再带着螺旋丸突进。'],
+    gojo:['Pulls with Blue, pushes with Red, and brings them together as Hollow Purple.','借「苍」牵引、「赫」击退，再用「茈」横扫直线。'],
+    wukong:['Vaults the front line on a cloud, then clears space with his staff.','翻筋斗云越过战线，再挥金箍棒打乱敌方阵形。'],
+    zeus:['Blocks lanes with storm clouds and stores charge for heavier lightning.','用雷云封路，积攒电荷后召下更猛烈的闪电。'],
+    odin:['Marks rivals with ravens, holds the lane with runes, and throws Gungnir.','用渡鸦标记敌人，以卢恩守阵，再掷出冈格尼尔。'],
+  };
   const colors={naruto:'#ff9d3c',gojo:'#bdadff',wukong:'#ffd16a',zeus:'#a6dbff',odin:'#a0e9d3'};
   const themes={naruto:['flow','char','fist','vac','#fed24b'],gojo:['energy','atom',null,null,'#ede9ff'],wukong:['steel','gear','fist','vac','#542921'],zeus:['energy','volt',null,'vac','#f4f2e6'],odin:['nature','leaf',null,null,'#a0b0a2']};
   const roster=[
@@ -9,7 +16,7 @@
     ['odin','ODIN','奥丁',3,'warrior',136,.95,.91,'The All-Father'],
   ].map(([id,name,zh,roleIndex,arch,hp,dmg,armor,title])=>({
     id,name,zh,roleIndex,arch,hp,dmg,armor,title,el:themes[id][0],motif:themes[id][1],style:themes[id][2],utility:themes[id][3],field:'Legends of Smog City',
-    bio:title+' joins the Smog City tournament in this fictional crossover.',
+    bio:bios[id][0],
     col:colors[id],look:{body:colors[id],trim:'#273451',legs:'#253345',hair:themes[id][4],hairStyle:'short',chest:'robe',weapon:'gear',shaft:'#77533a',skin:'#efbd93',boot:'#233445',eye:'#79cae8'}
   }));
   const copy={
@@ -19,6 +26,7 @@
     debutOdinSpear:'A spear pierces a lane. Enemies recently marked by a raven take up to 5 additional base damage.',
   };
   const zhPairs=[
+    ...Object.values(bios),
     ['Shadow Team','影分身小队'],['Rasengan','螺旋丸'],['Substitution Feint','替身佯攻'],['Wind Shuriken','风遁手里剑'],['Nine-Tails Rampage','九尾突进'],['Never Give Up','绝不认输'],
     ['Lapse: Blue','术式顺转·苍'],['Reversal: Red','术式反转·赫'],['Infinity','无下限'],['Hollow Purple','虚式·茈'],['Unlimited Void','无量空处'],['Six Eyes','六眼'],
     ['Cloud Vault','筋斗云'],['Golden Staff','如意金箍棒'],['Stone Skin','石猴之躯'],['Seventy-Two Changes','七十二变'],['Havoc in Heaven','大闹天宫'],['Great Sage','齐天大圣'],

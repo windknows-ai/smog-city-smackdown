@@ -1,14 +1,20 @@
 
 (() => {
+  const bios={
+    hawking:['Bends the arena with gravity wells that pull fighters off their feet.','以引力井牵引敌人，利用时空弯曲控制战场。'],
+    wright:['The pioneers bring their workshop to the arena and back allies with propwash.','把飞机工坊搬进擂台，借螺旋桨的风势支援队友。'],
+    altman:['Builds a network that keeps allies shielded and charged.','搭建支援网络，给队友提供护盾和能量。'],
+    oppenheimer:['Gathers star motes to power a delayed nova.','释放星光积攒星尘，再把能量汇成一次新星爆发。'],
+  };
   const roster = [
     ['hawking','STEPHEN HAWKING','霍金',2,'control',102,.96,1.05,'#b9a0ff','Curvature Cartographer','energy','gear','#55457a'],
     ['wright','WRIGHT BROTHERS','莱特兄弟',0,'engineer',108,1,1,'#a9eaff','Two Pilots, One Wing','flow','gear','#82664a'],
     ['altman','SAM ALTMAN','山姆·奥特曼',0,'engineer',105,1.03,1,'#6ee1b6','Prototype Lead','steel','gear','#215c55'],
     ['oppenheimer','J. ROBERT OPPENHEIMER','奥本海默',1,'mage',87,1.12,1.08,'#ffaf72','Stellar Theorist','energy','star','#6a5067'],
   ].map(([id,name,zh,roleIndex,arch,hp,dmg,armor,col,title,el,motif,body])=>({id,name,zh,roleIndex,arch,hp,dmg,armor,col,title,
-    field:'Smog City',bio:'A fictional arena interpretation built around '+title.toLowerCase()+'.',el,motif,utility:id==='oppenheimer'?'vac':undefined,
+    field:'Smog City',bio:bios[id][0],el,motif,utility:id==='oppenheimer'?'vac':undefined,
     look:{body,sleeve:body,legs:'#34303d',trim:'#4e4248',hair:'#514538',hairStyle:'side',chest:'coat',weapon:motif,shaft:'#bba699',skin:'#efc19d',boot:'#392c38',eye:'#42505b'}}));
-  const zhPairs=roster.map(r=>[r.name,r.zh]);
+  const zhPairs=[...roster.map(r=>[r.name,r.zh]),...Object.values(bios)];
   const install=()=>{
     const palette=roster.map(r=>r.col), ahead=(p,d)=>clamp(p.x+p.face*d,35,W-35);
     const inZone=(q,x,y,r)=>Math.hypot(q.x-x,(q.y-y)*1.85)<=r;

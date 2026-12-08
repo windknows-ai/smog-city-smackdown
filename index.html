@@ -791,14 +791,22 @@ function drawArt(id, cx, by, h, a){   // full-body art, centred on cx, standing 
   ctx.restore();
 }
 // where each portrait's face is (fraction of width, height), measured on the art
-const FACE = {...{"qin":[0.54,0.19],"yuanzhang":[0.58,0.26],"altman":[0.48,0.15],"oppenheimer":[0.49,0.17],"hawking":[0.4,0.22],"wright":[0.51,0.42],"naruto":[0.55,0.245],"gojo":[0.5,0.145],"lubu":[0.6,0.3],"guanyu":[0.58,0.21],"odin":[0.58,0.26],"mbappe":[0.56,0.2],"wukong":[0.59,0.245],"zeus":[0.55,0.18]},biden:[0.48,0.22], brucelee:[0.50,0.13], carney:[0.47,0.145], confucius:[0.52,0.20], curie:[0.48,0.17], darwin:[0.45,0.13], davinci:[0.47,0.23], einstein:[0.50,0.20],
+const FACE = {
+  qin:[.47,.11], yuanzhang:[.49,.12], altman:[.45,.14], oppenheimer:[.47,.14], hawking:[.31,.25], wright:[.45,.11],
+  naruto:[.52,.21], gojo:[.42,.10], lubu:[.55,.18], guanyu:[.52,.18], odin:[.45,.17], mbappe:[.66,.13], wukong:[.50,.15], zeus:[.47,.16],
+  biden:[0.48,0.22], brucelee:[0.50,0.13], carney:[0.47,0.145], confucius:[0.52,0.20], curie:[0.48,0.17], darwin:[0.45,0.13], davinci:[0.47,0.23], einstein:[0.50,0.20],
   greta:[0.57,0.24], jackma:[0.55,0.17], leijun:[0.53,0.155], mozart:[0.47,0.17], mrbeast:[0.48,0.12], musk:[0.53,0.13], newton:[0.55,0.155], picasso:[0.47,0.20],
   ponyma:[0.48,0.155], ranger:[0.52,0.20], ronaldo:[0.52,0.145], shakespeare:[0.47,0.22], tesla:[0.50,0.155], trump:[0.53,0.165], buffett:[0.47,0.15], naiwa:[0.50,0.26]};
 function drawHead(id, x, y, s){       // square head-and-shoulders crop for roster tiles
   const im = ART[id];
   ctx.save(); ctx.beginPath(); ctx.rect(x, y, s, s); ctx.clip();
   ctx.fillStyle = '#1a1d22'; ctx.fillRect(x, y, s, s);
-  if(im){ const debut=DEBUT_BY_ID[id], f = FACE[id] || (debut ? [0.5, 0.45] : [0.5, 0.17]), S = im.width*(debut ? (id==='wright'?.70:.47) : .4), sx = clamp(im.width*f[0] - S/2, 0, im.width - S), sy = clamp(im.height*f[1] - S*0.42, 0, im.height - S); ctx.drawImage(im, sx, sy, S, S, x, y, s, s); }
+  if(im){
+    const [fx, fy] = FACE[id] || [0.5, 0.17];
+    const S = im.width*(DEBUT_BY_ID[id] ? .44 : .4);
+    const sx = clamp(im.width*fx - S/2, 0, im.width - S), sy = clamp(im.height*fy - S*.42, 0, im.height - S);
+    ctx.drawImage(im, sx, sy, S, S, x, y, s, s);
+  }
   else { const sc = s/40; drawPortrait(id, x + s/2 - 2*sc, y + s*0.5 + 80*sc, sc); }
   ctx.restore();
 }
@@ -8723,30 +8731,42 @@ const SPR = {}, SPRA = {"biden":0.499,"brucelee":0.474,"carney":0.412,"confucius
 // walk cycle drawn by Codex: four frames (contact, passing, contact, passing) [foot anchor x, height vs frame 0, baseline offset]
 const SPRWM = {"biden":[[0.481,1,0],[0.263,1.01,0],[0.519,0.996,0],[0.214,1.013,0]],"brucelee":[[0.523,1,0],[0.368,1.03,0],[0.528,0.997,0],[0.495,1.031,0.002]],"carney":[[0.494,1,0],[0.22,1.043,0.005],[0.494,1,0],[0.219,1.043,0.005]],"confucius":[[0.481,1,0],[0.288,1.004,0],[0.463,1,0],[0.327,1,0]],"curie":[[0.487,1,0],[0.376,1.019,0.002],[0.497,0.998,0.002],[0.395,1.015,0]],"darwin":[[0.465,1,0],[0.343,1.015,0.005],[0.492,1.007,0.007],[0.416,1.002,0.002]],"davinci":[[0.496,1,0],[0.319,1.005,0],[0.487,1.003,0.002],[0.318,1.005,0]],"einstein":[[0.459,1,0],[0.301,1.013,0],[0.473,0.998,0],[0.299,1.014,0]],"greta":[[0.441,1,0],[0.277,1.026,0.005],[0.437,0.998,0.003],[0.26,1.02,0.005]],"jackma":[[0.442,1,0],[0.301,1.033,0],[0.439,0.997,0],[0.3,1.033,0]],"leijun":[[0.481,1,0],[0.279,1.012,0],[0.487,1,0.001],[0.328,1.013,0.001]],"mozart":[[0.492,1,0],[0.334,1.042,0.004],[0.507,1,0],[0.39,1.042,0.004]],"mrbeast":[[0.464,1,0],[0.285,1.034,-0.007],[0.476,0.998,0],[0.294,1.028,-0.007]],"musk":[[0.43,1,0],[0.235,1.013,0],[0.461,0.995,0],[0.284,1.01,0]],"newton":[[0.492,1,0],[0.407,1.035,0.007],[0.548,1.002,0.004],[0.405,1.035,0.007]],"picasso":[[0.488,1,0],[0.295,1.028,0],[0.466,1,0.002],[0.295,1.029,0]],"ponyma":[[0.495,1,0],[0.223,1.021,-0.001],[0.5,1,0],[0.274,1.018,-0.001]],"ranger":[[0.47,1,0],[0.308,1.004,0],[0.482,1.005,0.007],[0.373,1.002,0.002]],"ronaldo":[[0.484,1,0],[0.193,1.023,0.003],[0.499,1,0],[0.197,1.023,0.003]],"shakespeare":[[0.48,1,0],[0.317,1.006,0],[0.471,0.985,0],[0.34,0.994,0]],"tesla":[[0.48,1,0],[0.331,1.034,0.002],[0.488,0.998,0.002],[0.344,1.029,0.002]],"trump":[[0.465,1,0],[0.294,1.038,0.002],[0.441,1.002,0],[0.345,1.038,0.002]],"bolt":[[0.483,1,0],[0.23,1.028,0.003],[0.484,0.999,0.001],[0.246,1.029,0.003]],"churchill":[[0.504,1,0],[0.551,1.018,0],[0.524,0.995,0],[0.669,1.018,0]],"edison":[[0.495,1,0],[0.355,1.017,0.003],[0.497,1.002,0.002],[0.427,1.014,0.002]],"gates":[[0.46,1,0],[0.254,1.027,0],[0.471,0.998,0],[0.223,1.027,0]],"jensen":[[0.489,1,0],[0.359,1.042,0.004],[0.521,0.999,0.001],[0.429,1.038,0.003]],"jobs":[[0.49,1,0],[0.329,1.003,-0.002],[0.492,1,0],[0.237,1.003,-0.002]],"lincoln":[[0.475,1,0],[0.339,1.015,0.002],[0.481,0.997,0.002],[0.362,1.015,0.002]],"mendeleev":[[0.543,1,0],[0.565,1.016,0],[0.554,1,0],[0.568,1.014,0.002]],"turing":[[0.473,1,0],[0.266,1.039,0],[0.478,1,0],[0.314,1.039,0]],"vangogh":[[0.468,1,0],[0.281,1.013,-0.006],[0.483,0.995,0.002],[0.295,1.014,-0.006]],"yuan":[[0.421,1,0],[0.199,1.013,-0.002],[0.42,0.994,0],[0.206,1.013,0]],"washington":[[0.452,1,0],[0.22,1.022,0],[0.442,0.998,-0.002],[0.207,1.022,0]],"earhart":[[0.496,1,0],[0.454,1.032,0],[0.49,1,0.002],[0.405,1.029,0]],"buffett":[[0.486,1,0],[0.274,1.01,0.002],[0.513,0.995,-0.002],[0.299,1.007,0.002]],"naiwa":[[0.474,1,0],[0.291,1.037,0.002],[0.488,0.993,0],[0.306,1.035,0.002]]}, SPRW = {};
 function loadWalk(){ for(const id in SPRWM) for(let j = 0; j < 4; j++){ const im = new Image(); im.decoding = 'async'; im.onload = () => { (SPRW[id] = SPRW[id] || [])[j] = im; }; im.src = 'spr/' + id + '_k' + j + '.webp'; } }
-loadWalk();
 const SPRM = {"biden":[[0.499,1,0],[0.539,0.98,0],[0.339,0.884,0]],"brucelee":[[0.474,1,0],[0.504,0.974,0],[0.488,0.988,0]],"carney":[[0.412,1,0],[0.512,1,0],[0.362,0.95,0]],"confucius":[[0.486,1,0],[0.466,1.119,0],[0.319,0.89,0]],"curie":[[0.481,1,0],[0.523,0.96,0],[0.33,0.923,0]],"mozart":[[0.501,1,0],[0.526,1.079,0],[0.333,0.897,0]],"darwin":[[0.418,1,0],[0.452,1.119,-0.003],[0.33,0.931,-0.003]],"davinci":[[0.45,1,0],[0.392,0.932,0],[0.313,0.872,0]],"einstein":[[0.412,1,0],[0.456,1.026,0],[0.32,0.93,0]],"greta":[[0.408,1,0],[0.499,1.325,0],[0.432,0.812,0.001]],"leijun":[[0.462,1,0],[0.453,1.045,0],[0.334,0.933,-0.001]],"mrbeast":[[0.406,1,0],[0.514,0.982,-0.002],[0.341,0.936,-0.002]],"musk":[[0.384,1,0],[0.357,0.951,0.002],[0.306,0.908,0.002]],"newton":[[0.468,1,0],[0.549,1.09,-0.002],[0.341,0.863,-0.002]],"picasso":[[0.428,1,0],[0.493,0.982,0.004],[0.299,0.888,0.004]],"ponyma":[[0.499,1,0],[0.519,1.165,0],[0.347,0.921,0]],"ranger":[[0.45,1,0],[0.478,1.071,0],[0.319,0.897,0]],"ronaldo":[[0.476,1,0],[0.723,0.998,-0.002],[0.368,0.998,-0.002]],"shakespeare":[[0.437,1,0],[0.556,1.122,0],[0.31,0.897,0]],"tesla":[[0.439,1,0],[0.499,1.177,-0.002],[0.319,0.91,-0.002]],"trump":[[0.41,1,0],[0.457,1.424,0],[0.485,0.868,0]],"jackma":[[0.423,1,0],[0.548,0.996,0.002],[0.356,0.929,0]],"bolt":[[0.499,1,0],[0.409,0.782,0.002],[0.375,0.847,0]],"churchill":[[0.499,1,0],[0.493,0.992,0],[0.452,0.985,0]],"edison":[[0.469,1,0],[0.499,1.22,0],[0.296,0.895,-0.003]],"gates":[[0.463,1,0],[0.499,1.082,0],[0.423,0.968,-0.007]],"jensen":[[0.478,1,0],[0.547,1.014,0],[0.401,0.964,0]],"jobs":[[0.499,1,0],[0.478,0.978,0],[0.455,0.899,0]],"lincoln":[[0.438,1,0],[0.542,0.994,0],[0.368,0.954,0]],"mendeleev":[[0.533,1,0],[0.511,1.29,0],[0.303,0.846,-0.003]],"turing":[[0.407,1,0],[0.432,1.291,0],[0.293,0.912,0]],"vangogh":[[0.451,1,0],[0.492,0.975,0.003],[0.326,0.918,0.003]],"yuan":[[0.379,1,0],[0.492,1.013,0.002],[0.328,0.93,0.007]],"washington":[[0.43,1,0],[0.463,0.997,0],[0.335,0.952,0]],"earhart":[[0.5,1,0],[0.531,0.951,0],[0.292,0.924,0.008]],"buffett":[[0.476,1,0],[0.49,1,0],[0.405,0.982,0]],"naiwa":[[0.499,1,0],[0.499,0.997,0],[0.439,0.992,0]]}, SPRK = {};
-for(const c of ROSTER.filter(c=>!DEBUT_BY_ID[c.id])) for(const [j, suf] of [[1, '_w'], [2, '_h']]){ const im = new Image(); im.decoding = 'async'; im.onload = () => { (SPRK[c.id] = SPRK[c.id] || [])[j] = im; }; im.src = 'spr/' + c.id + suf + '.webp'; }   // SPRF: any sprite drawn facing left gets mirrored (none right now)
-const DEBUT_ANCHORS = {"qin":[0.52,0.549,0.458],"yuanzhang":[0.59,0.557,0.484],"altman":[0.513,0.578,0.467],"oppenheimer":[0.503,0.567,0.501],"hawking":[0.48,0.439,0.425],"wright":[0.518,0.506,0.405],"naruto":[0.522,0.516,0.422],"gojo":[0.51,0.52,0.43],"lubu":[0.597,0.668,0.414],"guanyu":[0.544,0.448,0.38],"odin":[0.491,0.564,0.446],"mbappe":[0.587,0.642,0.31],"wukong":[0.492,0.561,0.47],"zeus":[0.486,0.572,0.445]};
-for(const c of ROSTER.filter(c=>!DEBUT_BY_ID[c.id])){ const im = new Image(); im.decoding = 'async'; im.onload = () => { SPR[c.id] = im; }; im.src = 'spr/' + c.id + '.webp'; }
-for(const {id} of DEBUT_ROSTER){
-  const [idle,step,hit]=DEBUT_ANCHORS[id];
-  SPRA[id]=idle;
-  // The stance is the wind-up drawing; body motion comes from the shared animator.
-  SPRM[id]=[[idle,1,0],[idle,1,0],[hit,.99,0]];
-  SPRWM[id]=[[idle,1,0],[step,.995,0],[idle,1,0],[step,.995,0]];
-  const primary=new Image(), walk=new Image(), strike=new Image();
-  walk.decoding=strike.decoding='async';
-  const animated=()=>{
-    const stance=SPR[id];
-    if(!stance)return;
-    if(walk.complete&&walk.naturalWidth) SPRW[id]=[stance,walk,stance,walk];
-    if(strike.complete&&strike.naturalWidth) SPRK[id]=[null,stance,strike];
-  };
-  walk.onload=strike.onload=animated;
-  primary.onload=()=>{SPR[id]=primary; animated();};
-  primary.src='spr/'+id+'.webp';
-  walk.src='spr/'+id+'_k0.webp'; strike.src='spr/'+id+'_h.webp';
+// Each painted frame carries its own horizontal pivot, relative height and baseline offset.
+const DEBUT_SPRITE_META = {
+  mbappe: [[0.475,1,0],[0.47,0.993,0],[0.509,1.013,0],[0.551,1,0],[0.467,1.027,0],[0.409,1.01,0],[0.539,1.107,0]],
+  qin: [[0.445,1,0],[0.448,1.014,0],[0.461,1.018,0],[0.43,0.979,0],[0.482,0.989,0],[0.46,1.004,0],[0.398,1.004,0]],
+  guanyu: [[0.452,1,0],[0.413,1,0],[0.427,1.042,0],[0.43,0.989,0],[0.408,1.038,0],[0.487,1.118,0],[0.375,0.951,0]],
+  lubu: [[0.387,1,0],[0.408,0.986,0],[0.386,1,0],[0.411,0.986,0],[0.381,0.99,0],[0.485,1.01,0],[0.436,0.97,0]],
+  naruto: [[0.417,1,0],[0.422,0.996,0],[0.349,1.025,0],[0.461,1,0],[0.361,1.046,0],[0.493,0.94,0],[0.443,0.905,0]],
+  wright: [[0.561,1,0],[0.485,0.997,0],[0.54,0.99,0],[0.497,0.977,0],[0.582,0.99,0],[0.49,0.894,0],[0.454,0.891,0]],
+  altman: [[0.475,1,0],[0.489,0.997,0],[0.415,1.01,0],[0.501,1,0],[0.453,1.023,0],[0.484,1.003,0],[0.514,1.007,0]],
+  yuanzhang: [[0.458,1,0],[0.419,0.987,0],[0.459,1.007,0],[0.523,0.984,0],[0.43,1.016,0],[0.416,0.987,0],[0.415,0.935,0]],
+  hawking: [[0.471,1,0],[0.476,1,0],[0.473,0.986,0],[0.486,1,0],[0.497,0.996,0],[0.51,0.993,0],[0.425,1.054,0]],
+  oppenheimer: [[0.48,1,0],[0.421,0.98,0],[0.465,1.01,0],[0.468,1.01,0],[0.479,0.993,0],[0.441,0.997,0],[0.444,0.976,0]],
+  zeus: [[0.485,1,0],[0.42,0.973,0],[0.431,1,0],[0.47,0.945,0],[0.448,0.973,0],[0.486,0.942,0],[0.398,0.993,0]],
+  odin: [[0.456,1,0],[0.415,0.95,0],[0.424,0.99,0],[0.434,0.855,0],[0.437,0.894,0],[0.433,1.007,0],[0.384,0.82,0]],
+  gojo: [[0.478,1,0],[0.452,0.987,0],[0.494,0.977,0],[0.445,1.003,0],[0.508,1,0],[0.441,0.935,0],[0.411,1.029,0]],
+  wukong: [[0.489,1,0],[0.448,1.038,0],[0.468,1.079,0],[0.42,1.087,0],[0.464,1.091,0],[0.5,1.091,0],[0.385,0.925,0]],
+};
+for(const [id, [stance, walk0, walk1, walk2, walk3, windup, strike]] of Object.entries(DEBUT_SPRITE_META)){
+  SPRA[id] = stance[0];
+  SPRWM[id] = [walk0, walk1, walk2, walk3];
+  SPRM[id] = [stance, windup, strike];
 }
+for(const {id} of ROSTER){
+  const stance = new Image();
+  stance.decoding = 'async';
+  stance.onload = () => { SPR[id] = stance; };
+  stance.src = 'spr/' + id + '.webp';
+  for(const [frame, suffix] of [[1, '_w'], [2, '_h']]){
+    const pose = new Image();
+    pose.decoding = 'async';
+    pose.onload = () => { (SPRK[id] = SPRK[id] || [])[frame] = pose; };
+    pose.src = 'spr/' + id + suffix + '.webp';
+  }
+}
+loadWalk();
 const SPR_H = 122, HIP = 0.54;
 const sprOf = p => (p && SPR[p.cls]) || null;
 function drawSpritePlayer(p, ghost, im, locked=false){
@@ -8761,7 +8781,11 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   let rot = 0, dx = 0, sk = 0, bob = 0, br = 1;
   const moving = Math.hypot(p.vx||0, p.vy||0) > 0.4;
   if(st==='walk' || st==='ghost' || (st==='carry' && moving)){
-    const c = p.cyc || G.frame*0.3; bob = -Math.abs(Math.sin(c))*(p.running ? 4 : 2.2); rot = (p.running ? 0.1 : 0.03) + Math.sin(c*2)*0.012;
+    const c = p.cyc || G.frame*0.3;
+    if(p.cls!=='hawking'){
+      bob = -Math.abs(Math.sin(c))*(p.running ? 4 : 2.2);
+      rot = (p.running ? 0.1 : 0.03) + Math.sin(c*2)*0.012;
+    }
     if(!(SPRW[p.cls] && SPRW[p.cls].length === 4 && SPRW[p.cls].every(Boolean))) br = 1 - Math.abs(Math.cos(c))*0.025;
   } else if(st==='idle' || st==='land'){ br = 1 + Math.sin((p.anim||0)*0.08)*0.016; if(st==='land'){ br = 0.94; } }
   if(st==='atk' && p.atk){
@@ -9064,7 +9088,9 @@ function drawEnemy(e){
     ctx.beginPath(); ctx.moveTo(e.x-16, cy); ctx.lineTo(e.x-16, cy-14); ctx.lineTo(e.x-8, cy-6); ctx.lineTo(e.x, cy-18); ctx.lineTo(e.x+8, cy-6); ctx.lineTo(e.x+16, cy-14); ctx.lineTo(e.x+16, cy); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   const statusY = e.y - e.z - T.h - (e.state==='windup' ? (T.boss ? 67 : 39) : 22);
-  const visible = e.x >= 0 && e.x <= W;
+  const labelTop = statusY - (e.elite && e.affix?.length ? 32 : 17);
+  const underBanner = G.banner>0 && statusY+3>=H/2-62 && labelTop<=H/2+(G.bannerFact ? 70 : 38);
+  const visible = e.x >= 0 && e.x <= W && !underBanner;
   const labelX = text => { const w = ctx.measureText(L(text)).width/2 + 5; return clamp(e.x, w, W - w); };
   if(visible && e.affix && e.affix.length && !e.dead){ ctx.font = '900 11px ' + UIF; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.65)';
     const lab = e.affix.map(k => (AFFIX[k] || ['?'])[0]).join(' · '), yy = statusY - (e.elite ? 18 : 0);
