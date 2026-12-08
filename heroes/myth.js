@@ -188,35 +188,299 @@
     },true);
     hkKind('gojoInfinity',infinity,true);
 
+    // Naruto presentation reuses the original wire kind numbers. The Burst z slot
+    // selects an authored visual; its original collision radius, depth and clock stay intact.
+    const NAR={ball:1,echo:2,log:3,wind:4,den:5,thread:6,ready:7};
+    const narKeys=['pose-seal','pose-run','pose-lunge','pose-feint','pose-wind','pose-cloak','smoke','ball','log','disc','fox','rupture'];
+    for(const n of narKeys){
+      const im=new Image();im.src='fx/naruto-'+n+'.webp';FXI['naruto-'+n]=im;
+    }
+    for(const k of ['narutoRush','narutoBurst','narutoDisc'])delete DEBUT_FIELD_PAINT[k];
+    const narPaint=(k,x,y,w,h,a=1,rot=0,d=1)=>drawWidePaint('naruto-'+k,x,y,w,h,a,rot,d);
+    const narTail=(o,n=12)=>clamp((o.life-o.t)/n,0,1);
+    const narFeet={seal:.51,run:.54,lunge:.51,feint:.51,wind:.5,cloak:.53};
+    function narPose(k,h=SPR_H,a=1,rot=0){
+      if(!fxOk('naruto-pose-'+k))return false;
+      const im=FXI['naruto-pose-'+k],w=im.naturalWidth*h/im.naturalHeight;
+      ctx.save();ctx.globalAlpha*=a;ctx.rotate(rot);ctx.drawImage(im,-w*narFeet[k],-h,w,h);ctx.restore();return true;
+    }
+    const narAt=(k,x,y,d,h,a=1,rot=0)=>{
+      ctx.save();ctx.translate(x,y);ctx.scale(d,1);narPose(k,h,a,rot);ctx.restore();
+    };
+    function narRibbon(x,y,tx,ty,width,col,f,bow=0){
+      ctx.save();ctx.translate(x,y);ctx.globalAlpha*=f;ctx.fillStyle=col;
+      const dx=tx-x,dy=ty-y,k=clamp(Math.hypot(dx,dy)*.095,2,width);
+      ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(dx*.62,dy*.52+k+bow,dx,dy);
+      ctx.quadraticCurveTo(dx*.49,dy*.51-k+bow,0,0);ctx.fill();ctx.restore();
+    }
+    function narFieldArt(o){
+      const p=o.by,d=o.px===-1?-1:1,t=o.t-o.b,f=narTail(o,o.z===NAR.den?18:11),q=clamp(o.t/(o.b||1),0,1);
+      if(o.z===NAR.ready){
+        if(!p||p.hp<=0)return;const x=p.x-(p.face||1)*26,y=p.y-p.z-84;
+        ctx.save();ctx.globalAlpha=.84;ctx.fillStyle='#fff2c5';
+        ctx.beginPath();ctx.moveTo(x-7,y+1);ctx.lineTo(x-4,y-2);ctx.lineTo(x-1,y+1);ctx.lineTo(x-4,y+4);ctx.closePath();
+        ctx.moveTo(x+1,y-2);ctx.lineTo(x+4,y-5);ctx.lineTo(x+7,y-2);ctx.lineTo(x+4,y+1);ctx.closePath();ctx.fill();ctx.restore();return;
+      }
+      if(o.z===NAR.thread){
+        if(!p||p.hp<=0)return;
+        const x=p.x+p.face*20,y=p.y-p.z-53,u=o.t/o.life;
+        for(let i=0;i<3;i++){
+          const s=clamp(u-i*.085,0,1);
+          const a=lerp(o.x,x,s),b=lerp(o.y-27,y,s)-Math.sin(Math.PI*s)*(37-i*7);
+          narRibbon(a-8*p.face,b+5,a,b,4,'#ffd58f',f*.87);
+        }
+        return;
+      }
+      const x=o.x,y=o.y,r=o.r+(G.pvp?PT.w*.4:0);
+      const palette=o.z===NAR.ball||o.z===NAR.wind?'#85daff':o.z===NAR.log?'#dcb584':o.z===NAR.den?'#ff8a55':'#ffe4b6';
+      if(t<=1)vfxRangeOval(x,y,r,o.a,palette,.49+q*.13);
+      if(o.z===NAR.ball){
+        const shift=lerp(o.px??x,x,Math.min(1,Math.pow(q,0.6)*2));
+        if(t<0){
+          narPaint('ball',shift,y-49,43+q*26,43+q*26,.97,-o.t*.29);
+          if(o.pts?.length===2&&o.t<7){
+            const [[sx,sy],[tx,ty]]=o.pts;
+            if(Math.abs(tx-sx)>3)narRibbon(sx,sy-37,tx,ty-43,15,'#9be2ff',.63*(1-o.t/7),-8);
+          }
+          for(let i=0;i<3;i++){
+            const a=o.t*.51+i*2.094,dx=Math.cos(a)*(27+q*8),dy=Math.sin(a)*(17+q*7);
+            narRibbon(shift+dx*1.7,y-48+dy*1.4,shift+dx*.42,y-48+dy*.54,4,'#c7f0ff',.66,4);
+          }
+        }else{
+          narPaint('ball',x,y-30,Math.max(20,102-t*5),Math.max(20,102-t*5),f,.24*t);
+          for(let i=0;i<7;i++){
+            const a=i*.897+t*.05,s=clamp(.47+t*.045,0,1),dx=Math.cos(a)*r*s,dy=Math.sin(a)*o.a*s;
+            narRibbon(x+dx*.39,y-29+dy*.39,x+dx,y-23+dy,7,i%2?'#85deff':'#e6fbff',f*.84,dy*.22);
+          }
+        }
+        return;
+      }
+      if(o.z===NAR.echo){
+        const side=o.px||1,travel=Math.min(1,q*1.12),x1=x-side*(64-57*travel);
+        if(t<4)narAt('run',x1,y,side,74,f*.94,-.10+.1*travel);
+        narPaint('smoke',t<0?x1-side*16:x,y-25,72+10*q,42+12*q,f*.9,0,side);
+        if(t>=0)narRibbon(x-side*31,y-32,x+side*25,y-52,15,'#fff0c8',f*.92,-7);
+        return;
+      }
+      if(o.z===NAR.log){
+        if(t<0){
+          narPaint('log',x,y-30,56,65,1,Math.sin(o.t*.23)*.07);
+          if(o.t<13)narPaint('smoke',x-12*d,y-21,94,59,(1-o.t/13)*.92,.13,d);
+          const a=(o.t*.17)%1;
+          narRibbon(x-22*d,y-55,x+d*(13+15*a),y-41+a*8,4,'#ffe6ab',.66);
+        }else{
+          narPaint('log',x+d*Math.min(21,t*2),y-28-t*.5,55,61,f,.069*t*d);
+          narPaint('smoke',x,y-12,128,60,f*.77,0,d);
+          for(let i=0;i<5;i++){
+            const a=1.19*i,dx=Math.cos(a)*(22+t*4),dy=Math.sin(a)*(12+t*1.6);
+            narRibbon(x+dx*.5,y-23+dy*.5,x+dx,y-23+dy,5,'#ffc075',f*.74);
+          }
+          for(const mark of o.tgs||[])if(live(mark)&&t<12){
+            const mx=mark.x,my=mark.y-(mark.z||0)-7;
+            for(const i of [-1,1])narRibbon(mx-i*13,my-i*3,mx+i*13,my+i*3,5,'#ffe4a6',.84*(1-t/13));
+          }
+        }
+        return;
+      }
+      if(o.z===NAR.wind){
+        if(t<0){
+          narPaint('disc',x,y-22,56+35*q,56+35*q,.92,-o.t*.52);
+          const dx=11+q*18;narRibbon(x-dx,y-35,x+dx,y-26,5,'#ebfaff',.79,5);
+        }else{
+          const size=Math.min(r*1.46,73+(t+1)*9);
+          narPaint('disc',x,y-28,size,size,f,-.33*t);
+          for(let i=0;i<8;i++){
+            const a=i*Math.PI/4+t*.071,k=.54+Math.min(.46,t*.049),dx=Math.cos(a)*r*k,dy=Math.sin(a)*o.a*k;
+            narRibbon(x+dx*.21,y-22+dy*.14,x+dx,y-20+dy,12,i%2?'#ebfaff':'#68d2fb',f*.85,dy*.42);
+          }
+        }
+        return;
+      }
+      if(o.z===NAR.den){
+        if(t<0){
+          const crest=(.45+.55*q);
+          narPaint('fox',x+d*14,y-68,205*crest,133*crest,.54+.30*q,-.06,d);
+          for(let i=0;i<4;i++){
+            const sy=y-22+i*5,sx=x+d*(36+i*15)*q;
+            narRibbon(sx-d*34,sy,sx+d*(37+i*10)*q,sy-15-i*6,9,'#ff9a51',.54);
+          }
+        }else{
+          narPaint('rupture',x,y-46,r*1.94,129,f,0,d);
+          for(let i=0;i<10;i++){
+            const a=i*.6283,dx=Math.cos(a)*r*.93*(.54+t*.027),dy=Math.sin(a)*o.a*.88*(.54+t*.027);
+            narRibbon(x+dx*.46,y-12+dy*.45,x+dx,y-11+dy,14,i%2?'#ffbc76':'#ed6d3d',f*.79,-5);
+          }
+        }
+      }
+    }
+    function narLaneArt(o){
+      const d=o.a||1,t=o.t-o.b,f=narTail(o,13),u=clamp(o.t/o.b,0,1),x=o.x,y=o.y,tip=x+d*o.r,base=x-d*(G.pvp?PT.w*.5:0),ult=o.b===17;
+      const tint=ult?'#ff885e':'#ffe5ab';
+      if(t<=1)vfxRangeRect(Math.min(base,tip),Math.max(base,tip),y-o.z,y+o.z,tint,.54);
+      const travel=ult?1-(1-u)**2:u;
+      const px=x+d*Math.min(o.r,Math.max(0,o.r*travel));
+      if(ult){
+        const drawX=clamp(px+19*d,39,W-39);
+        narPaint('fox',drawX,y-52,164+u*50,111,f*.92,0,d);
+        for(let i=0;i<5;i++){
+          const a=9+i*7,x1=lerp(x,px,.12+i*.13),yy=y-(13+i*9);
+          narRibbon(x1,yy,px+d*(i-2)*12,yy-a,16,i%2?'#ffb479':'#ee5d36',f*.67,-9);
+        }
+      }else{
+        if(t<=5)narAt('run',px,y,d,83,f*(.72+u*.25),-.045);
+        if(o.t<9||t>=0)narPaint('smoke',px-13*d,y-18,73+u*21,47,f*.79,0,d);
+        for(let i=0;i<3;i++){
+          const trail=Math.min(61,Math.max(12,o.r*u));
+          narRibbon(px-d*trail, y-24-i*8,px+d*7,y-23-i*8,6,'#ffeab9',f*.38);
+        }
+      }
+      if(t>=0){
+        for(let i=0;i<(ult?5:3);i++){
+          const a=8*i+Math.min(25,o.r*.1),dy=y-11-i*8;
+          narRibbon(x+d*a,dy+5,tip-d*(i+.5)*4,dy-8,ult?18:10,tint,f*(ult?.61:.73),-6);
+        }
+      }
+    }
+    HKD.narutoBurst.draw=narFieldArt;
+    HKD.narutoRush.draw=narLaneArt;
+    HKD.narutoDisc.draw=o=>{
+      const d=o.a||1,y=o.y-o.z-6,f=narTail(o,6);
+      narRibbon(o.x-51*d,y+12,o.x,y,13,'#96e2fb',f*.75,7);
+      narPaint('disc',o.x,y,63,63,f,-o.t*.39*d);
+      if(o.t>4)narPaint('disc',o.x-18*d,y,55,55,f*.24,(-o.t*.39+1.1)*d);
+    };
+    const narCasts={debutNarClone:'seal',debutNarBall:'lunge',debutNarSwap:'feint',debutNarWind:'wind'};
+    HERO_ACT_POSE.naruto=p=>{
+      const k=p.state==='ult'?'cloak':narCasts[p.cast];
+      if(!k)return false;
+      const look=narPose(k,SPR_H*(k==='lunge'?.89:k==='cloak'?.95:1),1,k==='wind'&&p.t>=11?.14:0);
+      if(!look)return false;
+      if(k==='lunge'&&p.t<9)narPaint('ball',34,-52,28+p.t*2.6,28+p.t*2.6,.95,-p.t*.42);
+      if(k==='wind'&&p.t<12){
+        narPaint('disc',40,-74,40+p.t*2.5,40+p.t*2.5,.96,-p.t*.42);
+        narRibbon(8,-65,36,-74,7,'#e1faff',.78,-4);
+      }
+      return true;
+    };
+    if(typeof CINE_ART!=='undefined'){
+      CINE_PROFILE.naruto={beam:1.05,ult:1.70};
+      const cutIn=(p,c,g)=>{
+        const u=c.reducedMotion ? .68 : c.progress,d=p.face||1,x=p.x,y=p.y-p.z;
+        g.save();
+        if(c.slot==='beam'){
+          // Teamwork position silhouettes, not a clone crossfire or an extra F hit.
+          const far=1-u*.57,ax=clamp(x+d*42,94,W-94),ay=y-84;
+          g.fillStyle='rgba(9,27,43,.49)';g.fillRect(0,0,W,H);
+          for(let i=0;i<8;i++){
+            const k=(u*.43+i*.117)%1,dx=(18+i*13)*d,dy=(i%2===0?-1:1)*(14+i*13);
+            narRibbon(ax+dx*(1.9-k),ay+dy*(1.9-k),ax+dx*.45,ay+dy*.4,8,'#b7eaff',.43+k*.27,dy*.16);
+          }
+          narAt('run',x-d*56*far,y+9,d,102,.70,-.07);
+          narAt('seal',x+d*85*far,y+10,-d,91,.74,.055);
+          narPaint('smoke',x-d*49*far,y-12,109,57,.56,0,d);
+          narAt('wind',x,y,d,123,1,-.08+u*.11);
+          narPaint('disc',ax,ay,44+u*101,44+u*101,1,-.45-u*6.2);
+          for(let i=0;i<4;i++){
+            const a=i*1.5708+u*4.2,dx=Math.cos(a)*(31+52*u),dy=Math.sin(a)*(31+52*u);
+            narRibbon(ax+dx*1.54,ay+dy*1.46,ax+dx*.58,ay+dy*.59,10,'#e4faff',.74,dy*.25);
+          }
+        }else{
+          // Blood-orange den: the cloak and tail beast push outward from the real caster's stance.
+          const ax=clamp(x+d*76,134,W-134),ay=y-115,gloom=g.createLinearGradient(0,0,0,H);
+          gloom.addColorStop(0,'rgba(11,5,8,.84)');gloom.addColorStop(.72,'rgba(63,14,12,.44)');gloom.addColorStop(1,'rgba(7,3,7,.77)');
+          g.fillStyle=gloom;g.fillRect(0,0,W,H);
+          for(let i=0;i<9;i++){
+            const a=.49+i*.20,dx=Math.cos(a)*(135+i*4)*(1+u*.35),dy=Math.sin(a)*(123+i*6)*(1+u*.22);
+            narRibbon(ax-d*(14+i*9),y-38-i*3,ax-d*dx,ay-dy*.43,11+i*1.7,i%2?'#ff9857':'#ea573c',.37+u*.32,-14-i*2);
+          }
+          narPaint('fox',ax-d*39,ay-33,183+u*233,127+u*91,.76+u*.21,-.03,d);
+          narAt('cloak',x,y,d,120,1,-.07+u*.08);
+          for(let i=0;i<13;i++)narRibbon(ax-120+i*18,y-((i*11)%61),ax-122+i*18+d*13,y-15-((i*19)%90),4,i%2?'#ffdf9e':'#ff753c',.54);
+        }
+        g.restore();return true;
+      };
+      cutIn.sound=c=>{if(AC?.state==='running')sfxX(c.slot==='ult'?'nar-cine-tail':'nar-cine-wind',1);};
+      CINE_ART.naruto=cutIn;
+    }
+    Object.assign(HERO_SFX,{
+      sk_debutNarClone:()=>{noise(.12,.20,2240,.9,'bandpass',0,.06,880);tone('triangle',719,432,.12,.18);},
+      'nar-team-entry':()=>{noise(.15,.34,1700,.72,'bandpass',0,.09,740);tone('sine',146,95,.11,.23);},
+      'nar-team-cut':()=>{noise(.13,.29,3110,.98,'bandpass',0,.11,1250);tone('triangle',194,99,.16,.28);},
+      'nar-team-echo':()=>{tone('triangle',182,81,.14,.30);noise(.10,.18,2420,1.24,'bandpass',.016,.12,1580);},
+      sk_debutNarBall:()=>{tone('sine',198,471,.26,.22,0,.13);tone('triangle',396,785,.21,.12,.04,.17);},
+      'nar-ball-crack':()=>{noise(.24,.36,2380,.92,'bandpass',0,.11,438);tone('sine',177,34,.31,.38);},
+      sk_debutNarSwap:()=>{noise(.14,.26,3800,1.2,'bandpass',0,.09,1070);tone('triangle',454,247,.10,.15);},
+      'nar-log-spring':()=>{tone('triangle',512,281,.13,.28);noise(.18,.25,1090,2.1,'bandpass',.04,.04,626);},
+      sk_debutNarWind:()=>{noise(.22,.26,1549,1.65,'bandpass',0,.08,4575);tone('triangle',147,313,.22,.15);},
+      'nar-wind-throw':()=>noise(.29,.33,4300,1.3,'bandpass',0,.16,1290),
+      'nar-wind-catch':()=>tone('sine',825,1203,.11,.24,0,.12),
+      'nar-wind-tear':()=>{noise(.46,.40,1900,1.2,'bandpass',0,.21,245);tone('sine',155,33,.25,.31);},
+      'nar-den-ready':()=>{tone('sine',67,105,.56,.25,0,.26);noise(.47,.13,260,.94,'lowpass',0,.17,920);},
+      'nar-den-rake':()=>{noise(.27,.38,1700,1.4,'bandpass',0,.15,610);tone('triangle',153,66,.23,.31);},
+      'nar-den-split':()=>{tone('sine',112,30,.45,.63,0,.18);noise(.5,.52,610,.64,'lowpass',0,.18,1190);},
+      'nar-cine-wind':()=>{arp([392,523,784],.088,.20,.17,'triangle',.03,.2);noise(.59,.31,1290,1.35,'bandpass',.21,.21,4167);},
+      'nar-cine-tail':()=>{pad([58,87,116,146],1.35,.46,'triangle',0,.45);noise(.95,.33,413,1.05,'bandpass',.33,.28,112);},
+      'nar-thread':()=>{tone('triangle',622,892,.10,.14,0,.07);noise(.06,.13,2900,1.43,'bandpass',.014,.04);},
+    });
     const narDes=tr('Nine-Tails Rampage: charge down the lane, then detonate chakra where you stop.','九尾突进：沿一条线路冲刺，在停下的位置引爆查克拉。');
     const narTrait=tr('The first damaging active skill in each 6 s window restores a little energy.','每 6 秒内首次造成伤害的主动技能会回复少量能量。');
-    hkHero('naruto',{ult:'Nine-Tails Rampage',ud:narDes,sig:{name:'Never Give Up',desc:narTrait,reset:p=>{p.narEcho=null;p.narEnergyUntil=0;},hit:(p,e,a,d,blocked)=>{
-      if(d>0&&!blocked&&a.myth&&!(p.narEnergyUntil>G.frame)){p.narEnergyUntil=G.frame+360;gainMeter(p,5,true);}
-      const after=p.narEcho;
-      if(!(d>0)||blocked||!after||after.until<=G.frame||!ATK[a.id])return;
-      p.narEcho=null;
-      srcRun(after.src,()=>area('narutoBurst',p,e.x,e.y,46,30,9,after.dmg,colors.naruto,{attack:{myth:true}}));
-    }},sk:sk('naruto')});
+    const narField=(kind,p,x,y,r,ry,warm,dmg,mod,sound,details={})=>fx('narutoBurst',p,x,y,r,ry,warm,kind,warm+20,{...details,tick:o=>{
+      if(o.t!==warm)return;
+      const before=mod.pin?foes(p).map(e=>[e,e.pinUntil||0]):null;
+      hkArea(p,x,y,r,attack(dmg,'energy',mod),undefined,ry);
+      if(before){
+        const tgs=before.filter(([e,t])=>(e.pinUntil||0)>t&&pinned(e)).map(([e])=>e);
+        if(tgs.length)o.tgs=tgs;
+      }
+      sfx(sound);
+    }});
+    hkHero('naruto',{ult:'Nine-Tails Rampage',ud:narDes,sig:{
+      name:'Never Give Up',desc:narTrait,authoredCast:(p,ult)=>ult||!!narCasts[p.cast],
+      reset:p=>{p.narEcho=null;p.narEnergyUntil=0;},
+      hit:(p,e,a,d,blocked)=>{
+        if(d>0&&!blocked&&a.myth&&!(p.narEnergyUntil>G.frame)){
+          p.narEnergyUntil=G.frame+360;gainMeter(p,5,true);
+          fx('narutoBurst',p,e.x,e.y,0,0,0,NAR.thread,18);sfx('nar-thread');
+        }
+        const after=p.narEcho;
+        if(!(d>0)||blocked||!after||after.until<=G.frame||!ATK[a.id])return;
+        p.narEcho=null;
+        srcRun(after.src,()=>narField(NAR.echo,p,e.x,e.y,46,30,9,after.dmg,{myth:true},'nar-team-echo',{px:-(Math.sign(e.x-p.x)||p.face),py:e.y}));
+      },
+    },sk:sk('naruto')});
     HK.debutNarClone={at:4,dur:18,fn:(p,l)=>{
-      fx('narutoEcho',p,p.x,p.y,170,p.face,14,0,24);
-      lane('narutoRush',p,p.x,p.y,p.face,215,30,14,tier(l,9,2),colors.naruto,'energy',{attack:{myth:true}});
-      p.narEcho={until:G.frame+240,src:SRC,dmg:tier(l,8,2)};
+      lane('narutoRush',p,p.x,p.y,p.face,215,30,14,tier(l,9,2),colors.naruto,'energy',{attack:{myth:true},sound:'nar-team-cut'});
+      const after=p.narEcho={until:G.frame+240,src:SRC,dmg:tier(l,8,2)};
+      fx('narutoBurst',p,p.x,p.y,0,0,0,NAR.ready,240,{tick:o=>{
+        if(!live(p)||p.cls!=='naruto'||p.narEcho!==after||p.narEcho.until<=G.frame||!G.players.includes(p))o.dead=true;
+      }});
+      sfx('nar-team-entry');
     }};
     HK.debutNarBall={at:9,dur:24,move:true,fn:(p,l)=>{
-      const x=at(p,108),y=p.y;hkDash(p,x,y);
-      area('narutoBurst',p,x,y,84,51,13,tier(l,16,3),colors.naruto,{attack:{myth:true,kb:5}});
+      const x=at(p,108),y=p.y,sx=p.x;hkDash(p,x,y);
+      narField(NAR.ball,p,x,y,84,51,13,tier(l,16,3),{myth:true,kb:5},'nar-ball-crack',{px:sx,py:y,pts:[[sx,y],[p.x,p.y]]});
     }};
     HK.debutNarSwap={at:4,dur:19,move:true,fn:(p,l)=>{
-      const x=p.x,y=p.y;hkDash(p,at(p,-107),y);
-      fx('narutoEcho',p,x,y,20,p.face,23,0,38);
-      area('narutoBurst',p,x,y,75,47,26,tier(l,12,2),colors.naruto,{attack:{myth:true,pin:{}}});
+      const x=p.x,y=p.y,d=p.face;hkDash(p,at(p,-107),y);
+      narField(NAR.log,p,x,y,75,47,26,tier(l,12,2),{myth:true,pin:{}},'nar-log-spring',{px:d,py:y});
     }};
-    HK.debutNarWind={at:12,dur:30,fn:(p,l)=>hkShot(p,'narutoDisc',{x:at(p,28),y:p.y,z:20,vx:p.face*11,life:40,rad:23,
-      onHit:(o)=>area('narutoBurst',p,o.x,o.y,116,65,10,tier(l,36,7),colors.naruto,{attack:{myth:true,pin:{},kb:3}})})};
-    HULT.naruto={tick:(p,T,fire)=>{
+    HK.debutNarWind={at:12,dur:30,fn:(p,l)=>{
+      hkShot(p,'narutoDisc',{x:at(p,28),y:p.y,z:20,vx:p.face*11,a:p.face,life:40,rad:23,onHit:o=>{
+        narField(NAR.wind,p,o.x,o.y,116,65,10,tier(l,36,7),{myth:true,pin:{},kb:3},'nar-wind-tear',{px:o.a,py:o.y});
+        sfx('nar-wind-catch');
+      }});
+      sfx('nar-wind-throw');
+    }};
+    HULT.naruto={authoredDraw:true,draw:(p,T,k)=>{
+      if(k>=42)return;
+      const u=clamp(k/42,0,1),d=p.face,x=at(p,32),y=p.y-p.z;
+      narPaint('fox',x-d*23,y-72,122+u*71,102+u*24,.48+.39*u,-.04,d);
+    },tick:(p,T,fire)=>{
+      if(p.t===1)sfx('nar-den-ready');
       if(!fire)return;const x=p.x,y=p.y,d=p.face,tx=at(p,280);
-      lane('narutoRush',p,x,y,d,Math.abs(tx-x),43,17,tier(T,25,5),colors.naruto,'energy',{attack:{ult:true,noMeter:true},sound:'boom'});
-      hkDash(p,tx,y);area('narutoBurst',p,tx,y,160,85,34,tier(T,38,8),colors.naruto,{attack:{ult:true,noMeter:true,knockdown:true,kb:9}});
+      lane('narutoRush',p,x,y,d,Math.abs(tx-x),43,17,tier(T,25,5),colors.naruto,'energy',{attack:{ult:true,noMeter:true},sound:'nar-den-rake'});
+      hkDash(p,tx,y);
+      narField(NAR.den,p,tx,y,160,85,34,tier(T,38,8),{ult:true,noMeter:true,knockdown:true,kb:9},'nar-den-split',{px:d,py:y});
     }};
 
     // Only presentation is retimed: all five action, damage and control clocks are below.
