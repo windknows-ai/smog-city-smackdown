@@ -784,27 +784,273 @@
         sfx('wu-heaven-slam');
       }});sfx('wu-heaven-ready');
     }};
+    // Preserve the published zeusStorm kind and its geometry. Only its z field
+    // distinguishes the art: 1 bolt, 2–4 roll, 5 cloud, 10–21 circuit, 30–32 Olympus.
+    const zeusKeys=['pose-bolt','pose-roll','pose-drop','pose-gather','pose-conduct','pose-olympus','fork','crest','cloud','braid','canopy','sheet'];
+    for(const k of zeusKeys){
+      const im=new Image();im.src='fx/zeus-'+k+'.webp';FXI['zeus-'+k]=im;
+    }
+    delete DEBUT_FIELD_PAINT.zeusStorm;
+    const zpaint=(k,x,y,w,h,a=1,rot=0,d=1)=>drawWidePaint('zeus-'+k,x,y,w,h,a,rot,d);
+    const zfoot={bolt:.51,roll:.51,drop:.53,gather:.50,conduct:.50,olympus:.51};
+    function zground(k,x,y,w,h,a,tilt=0,d=1){
+      const im=FXI['zeus-'+k];if(!im?.naturalHeight)return;
+      zpaint(k,x,y-Math.min(h,w*im.naturalHeight/im.naturalWidth)*.5,w,h,a,tilt,d);
+    }
+    function zeusPose(k,h=SPR_H,a=1,rot=0){
+      const key='zeus-pose-'+k;if(!fxOk(key))return false;
+      const im=FXI[key],w=h*im.naturalWidth/im.naturalHeight;
+      ctx.save();ctx.rotate(rot);ctx.globalAlpha*=a;ctx.drawImage(im,-w*zfoot[k],-h,w,h);ctx.restore();
+      return true;
+    }
+    function zdrawPose(p,k,h,rot=0){
+      ctx.save();ctx.translate(p.x,p.y-p.z);ctx.scale(p.face||1,1);zeusPose(k,h,1,rot);ctx.restore();
+    }
+    function zline(pts,color,alpha,w){
+      if(alpha<=0||!pts.length)return;
+      ctx.save();ctx.globalAlpha*=alpha;ctx.strokeStyle=color;ctx.lineWidth=w;ctx.lineJoin='round';ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(...pts[0]);for(const pt of pts.slice(1))ctx.lineTo(...pt);ctx.stroke();ctx.restore();
+    }
+    function zdiamond(x,y,r,a,hot=false){
+      ctx.save();ctx.globalAlpha*=a;ctx.fillStyle=hot?'#fff1bc':'#b7f1ff';ctx.strokeStyle=hot?'#bc914d':'#427d9e';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r*.63,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r*.63,y);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();
+    }
+    function zfork(x,y,tx,ty,alpha,seed,w=2,lit='#c9f8ff'){
+      const pts=[[x,y]];
+      for(let i=1;i<6;i++){
+        const q=i/6,dev=Math.sin(seed*1.71+i*2.19)*(8+11*Math.sin(Math.PI*q));
+        pts.push([lerp(x,tx,q)+dev,lerp(y,ty,q)+dev*.14]);
+      }
+      pts.push([tx,ty]);zline(pts,lit,alpha,w);
+    }
+    function zbranch(x,y,r,depth,phase,f,color){
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3+phase*.024,dx=Math.cos(a)*r,dy=Math.sin(a)*depth;
+        const k=clamp(.46+phase*.045,.3,1);
+        zline([[x+dx*.09,y+dy*.11],[x+dx*.36,y+dy*.4-7],[x+dx*.52,y+dy*.49],[x+dx*k,y+dy*k]],color,f*.56,1.3+i%3*.66);
+      }
+    }
+    const zeusChargeShown=p=>NET.role==='guest'?(G.hk.find(o=>o.by===p&&o.kind==='zeusStorm'&&o.z===41)?.r||0):(p.zeusCharge||0);
+    function zeusFieldArt(o){
+      const {x,y,r,t}=o,z=o.z,p=o.by,warm=o.b||1,age=t-warm,u=clamp(t/warm,0,1),g=clamp((o.life-t)/11,0,1);
+      const range=r+(G.pvp?PT.w*.4:0), d=(o.px!==undefined&&o.py!==undefined&&z<5)?Math.sign(x-o.px)||1:(p?.face||1);
+      if(z===40||z===41){
+        if(!p||p.hp<=0)return;
+        const face=p.face||1,wx=p.x-face*28,wy=p.y-p.z-65;
+        if(z===41){
+          for(let i=0;i<3;i++)zdiamond(wx-face*i*7,wy-4+i*.8,i<r?3.9:2.5,i<r?.91:.25,i<r&&r===3);
+        }else{
+          const k=t/o.life,xx=lerp(x,wx,k),yy=lerp(y-20,wy,k)-19*Math.sin(k*Math.PI);
+          zfork(xx-9*face,yy-6,xx,yy,g*.85,5+t,1.45,r===3?'#ffe9a9':'#d7faff');
+          zdiamond(xx,yy,4.5+2*k,g,r===3);
+        }
+        return;
+      }
+      if(z===1){
+        if(age<=1)vfxRangeOval(x,y,range,o.a,'#83ddff',.57);
+        if(age<0){
+          const h=15+118*u*u;
+          zfork(x-3,y-9,x+11,y-h,.31+.52*u,19,1.2,'#c0f1ff');
+          zdiamond(x,y-6,4+3*u,.68+.18*u);
+        }else{
+          const f=g*clamp(1-age*.064,0,1);
+          zground('fork',x,y-3,85,180,f,-.035);zbranch(x,y-5,range,o.a,age,g,'#b8eeff');
+        }
+        return;
+      }
+      if(z>=2&&z<=4){
+        const ix=z-2,pow=1+ix*.12,near=clamp(1-(-age-6)/15,0,1);
+        if(age<=1)vfxRangeOval(x,y,range,o.a,'#8fdeef',.36+.20*near);
+        const tx=o.px??x,ty=o.py??y,f=age<0?.14+.44*near:g*.69;
+        zline([[tx,ty-4],[lerp(tx,x,.32),lerp(ty,y,.32)-10],[lerp(tx,x,.64),lerp(ty,y,.64)+3],[x,y-4]],'#7ac6e1',f,1.5);
+        const ride=age<0?clamp((age+18)/18,0,1):1,w=age<0?37+50*ride:Math.min(range*1.78,113+age*6);
+        const sx=lerp(tx,x,ride),sy=lerp(ty,y,ride)-12;
+        zpaint('crest',sx,sy,w,pow*(38+Math.max(age,0)*1.2),f*(age<0?.81:1.31),0,d);
+        if(age>=0)zbranch(x,y-3,range*.75,o.a*.62,age,g*.62,'#d0f3ff');
+        return;
+      }
+      if(z===5){
+        if(age<=1)vfxRangeOval(x,y,range,o.a,'#99cadd',.51);
+        const h=49+Math.sin(t*.132)*4,oY=y-h;
+        zpaint('cloud',x,oY,146+u*15,83,g*(age<0?.92:Math.max(0,1-age*.035)),.018*Math.sin(t*.125),o.px||1);
+        for(let i=0;i<13;i++){
+          const dx=(i%7-3)*15+Math.sin(i*11.2)*9,drop=(t*2.7+i*13)%35,rx=x+dx,ry=oY+16+drop;
+          zline([[rx,ry],[rx-4,ry+9+i%4]],'#abd5eb',g*(age<0?.29:.51),1.1);
+        }
+        if(age>=0){
+          const f=g*clamp(1-age*.068,0,1);
+          for(const side of [-1,1])zfork(x+side*40,oY+7,x+side*8,y-4,f,7+side,2.15);
+          zbranch(x,y-3,range*.9,o.a*.73,age,g,'#86c4e9');
+        }
+        return;
+      }
+      if(z>=10&&z<=21){
+        const k=Math.floor((z-10)/3),ix=(z-10)%3,tint=k>0?'#fff0b3':'#ccf7ff';
+        if(age<=1)vfxRangeOval(x,y,range,o.a,tint,.46+.13*u);
+        const high=y-128-ix*8,near=clamp(1-(-age-4)/20,0,1),a=age<0?.23+.54*near:g;
+        if(age<1){
+          const from=o.px??x,fy=o.py??y;
+          zfork(from,fy-105,x,high,.23+.44*near,ix+55,1.6,tint);
+          zdiamond(x,high,6+4*u,a,k>0);
+          for(let i=0;i<k;i++)zdiamond(x+Math.cos(i*2.09+t*.045)*21,high+Math.sin(i*2.09+t*.045)*12,3.2,a,true);
+        }
+        if(age>=0){
+          const f=g*clamp(1-age*.044,0,1);
+          zground('braid',x,y-3,110+8*k,173+k*5,f,(ix-1)*.035,d);
+          for(let i=0;i<k;i++)zfork(x+(i-1)*16,high-6,x+(i-1)*29,y-4,f*.56,5+i*9+ix,1.75,tint);
+          zbranch(x,y-4,range*.92,o.a*.76,age,g,tint);
+        }
+        return;
+      }
+      if(z>=30&&z<=32){
+        const ix=z-30,ny=y-145+(age<0?28*(1-u):Math.max(0,age)*.43);
+        if(age<=2)vfxRangeOval(x,y,range,o.a,'#ffe1aa',.53);
+        zpaint('canopy',x,ny,range*2.22,125,g*(.45+.36*u),ix%2?-.035:.025,o.px||1);
+        if(age<0){
+          const u0=clamp((age+13)/13,0,1);
+          zfork(x-36,ny+20,x+8,ny+31,.39+.47*u0,ix+13,2+.9*u0,'#fff1c0');
+          for(let i=0;i<12;i++){
+            const dx=(i-5.5)*22,sy=ny+23+((t*2+i*6)%34);
+            zline([[x+dx,sy],[x+dx-4,sy+12]],'#b9c9db',g*.28,1.4);
+          }
+        }else{
+          const f=g*clamp(1-age*.041,0,1);
+          zground('sheet',x,y-2,Math.min(225,range*1.38),236,f,(ix-1)*.045,o.px||1);
+          for(const side of [-1,1])zfork(x+side*37,ny+22,x+side*(49+ix*9),y-7,f*.67,ix*8+side,2.7,'#fff2bc');
+          zbranch(x,y-3,range,o.a*.86,age,g,'#fff2c7');
+        }
+      }
+    }
+    HKD.zeusStorm.draw=zeusFieldArt;
+    const zeusCasts={debutZeusBolt:'bolt',debutZeusRoll:'roll',debutZeusCloud:'drop',debutZeusCircuit:'gather'};
+    HERO_ACT_POSE.zeus=p=>{
+      const k=p.state==='ult'?'olympus':p.cast==='debutZeusCircuit'&&p.t>=10?'conduct':zeusCasts[p.cast];
+      if(!k)return false;
+      const h=SPR_H*(k==='roll'?.84:k==='drop'?.94:1);
+      return zeusPose(k,h,1,k==='drop'?-.069:k==='conduct'?.045:0);
+    };
+    if(typeof CINE_ART!=='undefined'){
+      CINE_PROFILE.zeus={beam:1.02,ult:1.78};
+      const cutIn=(p,c,g)=>{
+        const u=c.reducedMotion ? .69 : c.progress,x=p.x,y=p.y-p.z,d=p.face||1,k=zeusChargeShown(p);
+        g.save();
+        if(c.slot==='beam'){
+          const dy=y-160,tint=k?'#fff0bd':'#d0f5ff';
+          const grad=g.createLinearGradient(0,40,0,y+35);
+          grad.addColorStop(0,'rgba(9,37,63,.56)');grad.addColorStop(.65,'rgba(8,34,51,.29)');grad.addColorStop(1,'rgba(7,22,35,.62)');
+          g.fillStyle=grad;g.fillRect(0,0,W,H);
+          zdrawPose(p,u<.57?'gather':'conduct',121,u<.57?-.06:.04);
+          let ax=x+d*18,ay=y-75;
+          for(let i=0;i<3;i++){
+            const a=clamp(u*1.48-i*.18,.08,1),tx=clamp(x+d*(74+84*i),72,W-72);
+            const nx=lerp(x+d*18,tx,a),ny=lerp(y-76,dy-11*i+8*(i%2),a);
+            zfork(ax,ay,nx,ny,.48+.45*a,9+i*11,2.8,tint);
+            zdiamond(nx,ny,9+i*2,a,i<k);
+            if(i<k)zdiamond(nx+d*11,ny+7,4.4,a,true);
+            if(i>0&&a>.45){
+              const angle=Math.atan2(ny-ay,nx-ax)-Math.PI*.5;
+              zpaint('braid',(ax+nx)*.5,(ay+ny)*.5,100,Math.min(113,22+Math.hypot(nx-ax,ny-ay)),a*.53,angle,d);
+            }
+            ax=nx;ay=ny;
+          }
+        }else{
+          const ax=clamp(x+d*(115+58*u),159,W-159),sk=y-205;
+          const layer=g.createLinearGradient(0,0,0,H);
+          layer.addColorStop(0,'rgba(13,11,37,.91)');layer.addColorStop(.62,'rgba(23,29,47,.40)');layer.addColorStop(1,'rgba(13,20,36,.66)');
+          g.fillStyle=layer;g.fillRect(0,0,W,H);
+          for(let j=2;j>=0;j--){
+            const sx=ax+d*(j-1)*(137+u*29),sy=sk+17*j;
+            zpaint('canopy',sx,sy,352+u*160,128+j*13,.52+j*.17,-.04+j*.035,d);
+            for(let i=0;i<8;i++){
+              const xx=sx+(i-3)*34,yy=sy+38+((i*7+j*13+u*91)%28);
+              zline([[xx,yy],[xx-7*d,yy+22]],'#90b2c9',.18+j*.07,1.8);
+            }
+            zfork(sx-33,sy+17,sx+24,sy+28,.42+u*.34,12+j*8,2+j*.65,'#fff3c9');
+          }
+          zdrawPose(p,'olympus',125,-.032);
+          zdiamond(x+d*18,y-119,6+u*7,.85,true);
+        }
+        g.restore();return true;
+      };
+      cutIn.sound=c=>{if(AC?.state==='running')sfxX(c.slot==='ult'?'ze-cine-gale':'ze-cine-charge',1);};
+      CINE_ART.zeus=cutIn;
+    }
+    Object.assign(HERO_SFX,{
+      sk_debutZeusBolt:()=>tone('triangle',899,1384,.136,.167,0,.15),
+      'ze-needle':()=>{noise(.14,.33,5342,1.2,'bandpass',0,.08,1300);tone('sine',189,86,.22,.27,.045,.19);},
+      sk_debutZeusRoll:()=>noise(.15,.20,1370,1.4,'bandpass',0,.06,2210),
+      'ze-roller':k=>{tone('triangle',154+k*47,56+k*21,.17,.27);noise(.17,.28,760+k*552,1.12,'bandpass',0,.11,344);},
+      sk_debutZeusCloud:()=>noise(.25,.21,645,2.2,'bandpass',0,.14,265),
+      'ze-cloud-pop':()=>{noise(.30,.36,413,1.27,'bandpass',0,.16,1155);tone('sine',171,54,.23,.39);},
+      sk_debutZeusCircuit:()=>{tone('sine',106,242,.28,.29,0,.21,.08);tone('triangle',244,481,.21,.14,.065,.14);},
+      'ze-branch':k=>{noise(.25,.31,2682+k*315,1.15,'bandpass',0,.19,493);tone('sine',156+k*9,39,.32,.43);},
+      'ze-amp':k=>arp([520+80*k,810+130*k],.04,.15,.16,'sine',0,.16),
+      'ze-olympus-ready':()=>pad([71,107,141],.61,.31,'sine',0,.35),
+      'ze-front':i=>{tone('sine',105-i*16,27,.55,.53,0,.27);noise(.56,.43,548-i*64,.77,'lowpass',.018,.29,256);},
+      'ze-cine-charge':()=>{arp([129,193,258,387],.082,.31,.19,'triangle',0,.25);noise(.46,.30,1980,1.07,'bandpass',.29,.19,4240);},
+      'ze-cine-gale':()=>{pad([56,84,111],1.28,.42,'sine',0,.45);noise(1.13,.22,536,.87,'lowpass',.29,.34,286);},
+    });
     const zeusUd=tr('Call three large, staggered lightning bolts along the field. Each strike has a ground warning.','沿前方依次落下三道大闪电，每道闪电都提前标出落点。');
     const zeusTrait=tr('Landing Q or E builds one charge, up to three. F spends the stored charges to power its storm.','Q 或 E 命中可积蓄一层雷电，最多三层；F 消耗层数强化雷暴。');
-    hkHero('zeus',{ult:'Wrath of Olympus',ud:zeusUd,sig:{name:'Static Charge',desc:zeusTrait,reset:p=>{p.zeusCharge=0;},hit:(p,e,a,d,blocked)=>{
-      if(!a.charge||!(d>0)||blocked||a.charge.spent)return;
-      a.charge.spent=true;p.zeusCharge=Math.min(3,(p.zeusCharge||0)+1);hkPop(p,'⚡ '+p.zeusCharge,colors.zeus);
-    }},sk:sk('zeus')});
-    HK.debutZeusBolt={at:8,dur:24,fn:(p,l)=>area('zeusStorm',p,at(p,135),p.y,99,56,19,tier(l,18,4),colors.zeus,{attack:{charge:{}}})};
+    const zeusMark=(p,x,y,r,ry,warm,dmg,z,mod,sound,volume=1,meta={})=>fx('zeusStorm',p,x,y,r,ry,warm,z,warm+20,{...meta,tick:o=>{
+      if(o.t!==warm)return;
+      hkArea(p,x,y,r,attack(dmg,'energy',mod),undefined,ry);
+      sfx(sound,volume);
+    }});
+    function zeusPips(p){
+      if(!p.zeusCharge){
+        if(p.zeusPips)p.zeusPips.dead=true;p.zeusPips=null;return;
+      }
+      if(!p.zeusPips||p.zeusPips.dead||!G.hk?.includes(p.zeusPips)){
+        p.zeusPips=fx('zeusStorm',p,p.x,p.y,p.zeusCharge,0,0,41,1e7,{tick:o=>{
+          if(p.zeusPips!==o||!p.zeusCharge||p.cls!=='zeus'||p.hp<=0||!G.players.includes(p)){o.dead=true;return;}
+          o.x=p.x;o.y=p.y;o.r=p.zeusCharge;
+        }});
+      }else p.zeusPips.r=p.zeusCharge;
+    }
+    hkHero('zeus',{ult:'Wrath of Olympus',ud:zeusUd,sig:{
+      name:'Static Charge',desc:zeusTrait,authoredCast:(p,ult)=>ult||!!zeusCasts[p.cast],
+      reset:p=>{p.zeusCharge=0;p.zeusPips=null;},
+      tick:p=>{if(p.zeusCharge&&p.hp>0&&(!p.zeusPips||p.zeusPips.dead||!G.hk?.includes(p.zeusPips)))zeusPips(p);},
+      hit:(p,e,a,d,blocked)=>{
+        if(!a.charge||!(d>0)||blocked||a.charge.spent)return;
+        a.charge.spent=true;
+        const was=p.zeusCharge||0;
+        p.zeusCharge=Math.min(3,was+1);
+        if(p.zeusCharge>was){zeusPips(p);fx('zeusStorm',p,e.x,e.y,p.zeusCharge,0,0,40,16);sfx('ze-amp',p.zeusCharge);}
+      }
+    },sk:sk('zeus')});
+    HK.debutZeusBolt={at:8,dur:24,fn:(p,l)=>
+      zeusMark(p,at(p,135),p.y,99,56,19,tier(l,18,4),1,{charge:{}},'ze-needle')};
     HK.debutZeusRoll={at:9,dur:26,fn:(p,l)=>{
-      const charge={};
-      for(let i=0;i<3;i++)area('zeusStorm',p,at(p,75+91*i),clamp(p.y+([0,43,-43])[i],GT,GB),71,45,13+11*i,tier(l,12,2),colors.zeus,{attack:{charge}});
+      const charge={};let px=p.x,py=p.y;
+      for(let i=0;i<3;i++){
+        const x=at(p,75+91*i),y=clamp(p.y+[0,43,-43][i],GT,GB);
+        zeusMark(p,x,y,71,45,13+11*i,tier(l,12,2),2+i,{charge},'ze-roller',i+1,{px,py});px=x;py=y;
+      }
     }};
     HK.debutZeusCloud={at:5,dur:22,move:true,fn:(p,l)=>{
-      const x=p.x,y=p.y;hkDash(p,at(p,-88),y);
-      area('zeusStorm',p,x,y,103,67,31,tier(l,13,3),colors.zeus,{attack:{stun:36}});
+      const x=p.x,y=p.y,d=p.face;hkDash(p,at(p,-88),y);
+      zeusMark(p,x,y,103,67,31,tier(l,13,3),5,{stun:36},'ze-cloud-pop',1,{px:d,py:y});
     }};
     HK.debutZeusCircuit={at:10,dur:29,fn:(p,l)=>{
-      const k=p.zeusCharge||0;p.zeusCharge=0;
-      for(let i=0;i<3;i++)area('zeusStorm',p,at(p,80+94*i),p.y,105,73,18+16*i,tier(l,16,4)+k*3,colors.zeus);
+      const k=p.zeusCharge||0, y=p.y;let px=p.x;
+      p.zeusCharge=0;zeusPips(p);
+      for(let i=0;i<3;i++){
+        const x=at(p,80+94*i);
+        zeusMark(p,x,y,105,73,18+16*i,tier(l,16,4)+k*3,10+i+3*k,undefined,'ze-branch',k+1,{px,py:y});px=x;
+      }
     }};
-    HULT.zeus={tick:(p,T,fire)=>{
-      if(fire)for(let i=0;i<3;i++)area('zeusStorm',p,at(p,40+142*i),p.y,170,112,24+i*22,tier(T,34,8),colors.zeus,{attack:{ult:true,noMeter:true,kb:5}});
+    HULT.zeus={authoredDraw:true,draw:(p,T,t)=>{
+      if(t>=42)return;
+      const u=clamp(t/42,0,1),x=at(p,78),y=p.y-p.z-169,d=p.face;
+      zpaint('canopy',x,y,178+u*154,87+u*27,.33+.48*u,.025,d);
+      if(u>.5)zfork(x+d*38,y+12,x+d*65,y+24,.71*u,13+T,2,'#fff0b8');
+    },tick:(p,T,fire)=>{
+      if(p.t===1)sfx('ze-olympus-ready');
+      if(fire)for(let i=0;i<3;i++){
+        zeusMark(p,at(p,40+142*i),p.y,170,112,24+i*22,tier(T,34,8),30+i,{ult:true,noMeter:true,kb:5},'ze-front',i,{px:p.face,py:p.y});
+      }
     }};
 
     const odinUd=tr('Raise three matching rune circles. After a warning, the runes burst and briefly pin enemies.','升起三座卢恩法阵。预警结束后，法阵爆发并短暂定身。');
