@@ -23,6 +23,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/newton-cinema.js"></script>
 <script src="heroes/ronaldo-cinematic.js"></script>
 <script src="heroes/mendeleev-art.js"></script>
+<script src="heroes/ranger-visual.js"></script>
 <script>
 try{ for(const key of ['ssm_run','ssm_run_best','ssm_solo','ssm_meta']){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
@@ -1989,6 +1990,7 @@ function heroFxPulse(p, ult=false){
   if(p.cls==='mbappe'&&(ult||p.cast==='mbappFinish')&&typeof MB_CINE!=='undefined')return;
   const signature=sigOf(p);
   if(signature.authoredCastPulse?.(p,ult)||signature.authoredCast?.(p,ult))return;
+  if(p.cls==='ranger'&&(ult||['rgvine','rgseed','rgbark','rglance'].includes(p.cast)))return;
   if(p.cls==='wukong'&&(ult||['debutWuVault','debutWuStaff','debutWuStone','debutWuChange'].includes(p.cast)))return;
   if(p.cls==='ronaldo'&&(ult||['crstep','crknuckle','crsiu','crbicycle'].includes(p.cast)))return;
   if(p.cls==='confucius'&&(ult||['cfcart','cfslips','cfren','cfteach'].includes(p.cast))){
@@ -5058,7 +5060,7 @@ function hkDraw(top){
   if(!G.hk) return;
   for(const o of G.hk){
     if(o.kind==='boat'&&top){gwBoatFront(o);continue;}
-    const D = HKD[o.kind], above = o.kind==='sweep' ? o.by?.cls==='musk' : D?.top;
+    const D = HKD[o.kind], above = o.kind==='sweep' ? o.by?.cls==='musk' : o.kind==='bark'&&o.by?.cls==='ranger' ? true : D?.top;
     if(D && above===!!top){ ctx.save(); if(!drawDebutCombatPaint(o))D.draw(o); ctx.restore(); }
   }
 }
@@ -5300,7 +5302,7 @@ HK.tpray = {at:30, dur:56, ground:true, tick:(p, t) => { if(t < 30 && t % 4 === 
     hkFx({kind:'ray', by:p, x:p.x + p.face*30, y:p.y, z:p.z, a:p.face, b:band, life:lv >= 3 ? 48 : 18, tick:o => { if(o.a && lv >= 3 && o.t % 8 === 0 && o.t > 4) for(const e of foes(o.by)) if(live(e) && Math.sign(e.x - o.x) === o.a && Math.abs(e.y - o.y) < o.b) hkHit(o.by, e, {dmg:4, kb:0, stun:10, el:'energy', hs:0, shake:0}); }});
     G.shake = Math.max(G.shake, 10); G.flash = 0.3; sfx('beam'); hkPop(p, 'DEATH RAY!', '#9ff0ff');
   }};
-hkKind('ray', o => { const end=o.a>0 ? W+40 : -40, y=o.y-(o.z||0)-56; skillLine('lightning',o.x,y,end,y,Math.max(34,o.b*2),artFade(o,2,12)); }, true);
+hkKind('ray', o => { if(o.by?.cls==='ranger'){RANGER_VIS.ray(ctx,o);return;} const end=o.a>0 ? W+40 : -40, y=o.y-(o.z||0)-56; skillLine('lightning',o.x,y,end,y,Math.max(34,o.b*2),artFade(o,2,12)); }, true);
 HULT.tesla = {tick:(p, T, fire) => {
   if(!fire) return;
   for(const e of autoFoes(p)) zap(p.x, p.y-p.z-180, e.x, e.y-e.z-40, '#e8fcff');
@@ -6369,16 +6371,32 @@ function hkTaken(e){
 const mark = (e, k, T) => { e[k] = Math.max(e[k]||0, G.frame + T); };
 function hkPick(p, x, y, n){ const L = autoFoes(p, x, y); if(!G.pvp) L.sort((a, b) => Math.abs(a.x - x) + Math.abs(a.y - y) - Math.abs(b.x - x) - Math.abs(b.y - y)); return L.slice(0, n); }
 function hkLob(p, kind, tx, ty, T, end, ico){ return hkFx({kind, by:p, x:p.x, y:ty, a:tx, b:p.x, life:T, ico, tick:o => { o.x = o.b + (o.a - o.b)*o.t/T; o.z = Math.sin(Math.PI*o.t/T)*120 + 30; }, end}); }
-hkKind('lob', o => drawIco(o.ico||'gear',o.x,o.y-(o.z||0),38,o.t*.19,1,artFade(o,2,4)), true);
+hkKind('lob', o => {
+  if(o.by?.cls==='ranger'){ctx.save();ctx.globalAlpha*=artFade(o,2,4);RANGER_VIS.pod(ctx,o.x,o.y-o.z,.95,o.t*.16);ctx.restore();return;}
+  drawIco(o.ico||'gear',o.x,o.y-(o.z||0),38,o.t*.19,1,artFade(o,2,4));
+}, true);
 // saplings: block shots, heal whoever stands near
 function sapling(p, x, y, life){
   const trees = (G.hk||[]).filter(o => o.kind==='sapling' && o.by===p && !o.dead);
   if(trees.length >= 8) trees[0].dead = true;
   hkFx({kind:'sapling', by:p, x:clamp(x, 30, W-30), y:clamp(y, GT+10, GB), life:life || 600, block:[22, 30], tick:o => { if(o.t % 60 === 59) for(const q of allies(o.by)) if(q.hp > 0 && Math.hypot(q.x - o.x, (q.y - o.y)*1.6) < 80) healP(q, 2); if(o.shoot && o.t % 40 === 0){ const e = hkNear(o.by, o.x, o.y, 300); if(e){ zap(o.x, o.y - 60, e.x, e.y - e.z - 40, '#8dffb0'); hkHit(o.by, e, {dmg:3, kb:1, stun:8, el:'nature', hs:0, shake:0}); } } }});
 }
-hkKind('sapling', o => { const h=56*Math.min(1,(o.t+2)/30); skillArt('sapling',o.x,o.y-h/2,45,h,artFade(o,12,30)); });
+hkKind('sapling', o => { if(o.by?.cls==='ranger'){RANGER_VIS.sapling(ctx,o);return;} const h=56*Math.min(1,(o.t+2)/30); skillArt('sapling',o.x,o.y-h/2,45,h,artFade(o,12,30)); });
 
 /* ===================== ECO RANGER · trees and terrain ===================== */
+HERO_ACT_POSE.ranger=p=>RANGER_VIS.body(ctx,p);
+HERO_SFX['rg-vine']=()=>{noise(.13,.21,1370,1.7,'bandpass',0,.18,780);tone('triangle',168,91,.095,.14);};
+HERO_SFX['rg-seed']=()=>{tone('triangle',274,383,.10,.16);noise(.13,.11,2780,1.7,'bandpass',0,.08,1000);};
+HERO_SFX['rg-grow']=()=>{noise(.2,.24,430,1.5,'bandpass',0,.18,1100);arp([392,494,587],.032,.085,.11,'triangle');};
+HERO_SFX['rg-bark']=()=>{tone('triangle',116,62,.19,.24,0,.1);noise(.10,.29,580,1.7,'bandpass',0,.12,290);};
+HERO_SFX['rg-split']=()=>{noise(.089,.21,2270,1.9,'bandpass',0,.10,4380);tone('triangle',241,152,.08,.13);};
+HERO_SFX['rg-spear']=()=>{tone('triangle',349,551,.23,.30,0,.34);noise(.15,.23,1900,1.2,'bandpass',0,.19,660);};
+HERO_SFX['rg-forest']=()=>{noise(.36,.25,260,.9,'bandpass',0,.19,730);arp([196,294,392,587],.065,.20,.16,'sine',.05,.51);};
+const rgHealth=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0);
+const rgBodyPoint=e=>[e.x,e.y-e.z-fh(e)*.54];
+function rgVisual(p,code,x,y,z=0,meta={}){
+  return hkFx({kind:'ray',by:p,x,y,z,r:code,a:p.face,life:17,...meta});
+}
 hkHero('ranger', {heal:true, ult:'OVERNIGHT FOREST', ud:'The street grows a forest: roots bind every foe, shade heals you',
   sig:{name:'Park Patrol', desc:'The park ranger restores the streets. Defeating an enemy leaves a sapling that blocks hostile shots and heals nearby teammates.',
     descPvp:'Every sixth unblocked basic hit that deals damage plants a sapling at the ranger’s feet. It restores 0.52 HP per second to nearby teammates and the ranger.',
@@ -6387,7 +6405,7 @@ hkHero('ranger', {heal:true, ult:'OVERNIGHT FOREST', ud:'The street grows a fore
       if(G.pvp && ATK[a.id] && !blocked && d>0 && ++p.sigK%6===0) sapling(p, p.x, p.y);
     },
     hurt:(p, d) => p.barkT > G.frame ? d*0.4 : d,
-    preHurt:(p, d, dir, el, by) => { if(p.barkT > G.frame){ const e = hkCounterTarget(p, 140, by); if(e){ hkHit(p, e, {dmg:p.barkLv >= 3 ? 10 : 5, kb:5, stun:10, el:'nature', sig:true}); } if(p.barkLv >= 3) healP(p, 2); } return null; }},
+    preHurt:(p, d, dir, el, by) => { if(p.barkT > G.frame){ const e = hkCounterTarget(p, 140, by); if(e){ const hp=rgHealth(e),pt=rgBodyPoint(e); hkHit(p, e, {dmg:p.barkLv >= 3 ? 10 : 5, kb:5, stun:10, el:'nature', sig:true}); if(rgHealth(e)<hp){rgVisual(p,-14,e.x,e.y,e.z,{pts:[pt],a:Math.sign(e.x-p.x)||p.face,life:13});sfx('rg-split');} } if(p.barkLv >= 3) healP(p, 2); } return null; }},
   sk:[
     ['rgvine','Vine Swing',300,0,'Give a nearby teammate an 8 HP shield and swing to a foe or sapling to kick','MOVE',
       ['8 HP teammate shield for 3 s; swing up to 400 and kick for 10','13 damage','the kick launches and leaves a sapling']],
@@ -6399,32 +6417,48 @@ hkHero('ranger', {heal:true, ult:'OVERNIGHT FOREST', ud:'The street grows a fore
       ['18 damage, +4 per sapling (up to +24)','22 base','a wider lance that staggers bosses']]],
   tips:['Fight near your saplings: they heal you and stop shots.','Forest Lance hits harder with more saplings around.','Vine Swing works in the air too.']});
 HK.rgvine = {at:3, dur:20, move:true, fn:(p, lv) => {
-  supportBarrier(nearbyTeammate(p), 8);
+  const ally=nearbyTeammate(p),barrier=ally?.barrier||0;
+  supportBarrier(ally, 8);
+  if(ally&&ally.barrier>barrier)rgVisual(p,-12,ally.x,ally.y,ally.z);
+  const ox=p.x,oy=p.y,oz=p.z;
   let t = null, bd = 400; for(const o of G.hk||[]) if(o.kind==='sapling'){ const d = Math.abs(o.x - p.x) + Math.abs(o.y - p.y); if(d < bd && Math.sign(o.x - p.x) === p.face){ bd = d; t = {x:o.x, y:o.y, tree:true}; } }
   const e = hkNear(p, p.x + p.face*120, p.y, 400); if(e && (!t || Math.abs(e.x - p.x) < bd)) t = e;
-  if(!t){ hkDash(p, p.x + p.face*160, p.y); return; }
-  zap(p.x, p.y-p.z-80, t.x, (t.tree ? t.y - 50 : t.y - t.z - 60), '#7be07f'); hkDash(p, t.x - (t.tree ? 0 : p.face*(fw(t)*0.5 + 26)), t.y); p.z = Math.max(p.z, 40);
-  if(!t.tree){ hkHit(p, t, {dmg:lv >= 2 ? 13 : 10, kb:10, knockdown:lv < 3, launch:lv >= 3 ? 10 : 0, stun:30, el:'nature'}); if(lv >= 3) sapling(p, t.x, t.y); }
+  if(!t){ hkDash(p, p.x + p.face*160, p.y); rgVisual(p,-11,ox,oy,oz,{px:p.x,py:p.y,b:p.z});sfx('rg-vine');return; }
+  const anchor=[t.x,t.tree?t.y-50:t.y-t.z-60];
+  zap(p.x, p.y-p.z-80,anchor[0],anchor[1],'#7be07f'); hkDash(p, t.x - (t.tree ? 0 : p.face*(fw(t)*0.5 + 26)), t.y); p.z = Math.max(p.z, 40);
+  rgVisual(p,-11,ox,oy,oz,{px:p.x,py:p.y,b:p.z,pts:[anchor]});sfx('rg-vine');
+  if(!t.tree){ const hp=rgHealth(t),pt=rgBodyPoint(t);hkHit(p, t, {dmg:lv >= 2 ? 13 : 10, kb:10, knockdown:lv < 3, launch:lv >= 3 ? 10 : 0, stun:30, el:'nature'}); if(rgHealth(t)<hp)rgVisual(p,-14,t.x,t.y,t.z,{pts:[pt],life:12}); if(lv >= 3) sapling(p, t.x, t.y); }
   hkPop(p, 'VINE SWING!', '#8dffb0');
 }};
 HK.rgseed = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40, W-40);
   hkFx({kind:'lob', ico:'leaf', by:p, x:p.x, y:p.y, a:tx, b:p.x, life:22, tick:o => { o.x = o.b + (o.a - o.b)*o.t/22; o.z = Math.sin(Math.PI*o.t/22)*100 + 30; },
-    end:o => hkFx({kind:'thorns', by:p, x:o.a, y:o.y, r:lv >= 2 ? 110 : 90, life:lv >= 3 ? 180 : 40, tick:q => { if(q.t % 30 !== 1) return; for(const e of foes(q.by)) if(live(e) && Math.hypot(e.x - q.x, (e.y - q.y)*2) < q.r + fw(e)*0.3){ e.rooted = Math.max(e.rooted|0, 120); hkHit(q.by, e, {dmg:q.t < 2 ? 6 : 2, kb:0, stun:20, el:'nature', hs:0, shake:0}); } }})});
-  hkPop(p, 'SEED BOMB!', '#8dffb0'); }};
-hkKind('thorns', o => { if(o.by?.cls!=='mendeleev') skillZone(o,'thorn-bed',o.r||115,.46); });
-HK.rgbark = {at:4, dur:14, fn:(p, lv) => { const ally = nearbyTeammate(p); if(ally) healP(ally, 12); p.barkT = G.frame + (lv >= 2 ? 240 : 180); p.barkLv = lv; p.counterSrc = SRC; ring(p.x, p.y-p.z-44, 30, 4, 18, '#a07a4a', true); sfx('clang'); hkPop(p, 'BARK ARMOUR!', '#c8a070');
+    end:o => {sfx('rg-grow');hkFx({kind:'thorns', by:p, x:o.a, y:o.y, r:lv >= 2 ? 110 : 90, life:lv >= 3 ? 180 : 40, tick:q => {
+      if(q.t % 30 !== 1) return;
+      const pts=[];
+      for(const e of foes(q.by)) if(live(e) && Math.hypot(e.x - q.x, (e.y - q.y)*2) < q.r + fw(e)*0.3){
+        e.rooted = Math.max(e.rooted|0, 120); pts.push([e.x,e.y]);
+        hkHit(q.by, e, {dmg:q.t < 2 ? 6 : 2, kb:0, stun:20, el:'nature', hs:0, shake:0});
+      }
+      q.pts=pts.length?pts.slice(0,12):undefined;
+    }});}});
+  sfx('rg-seed');hkPop(p, 'SEED BOMB!', '#8dffb0'); }};
+hkKind('thorns', o => { if(o.by?.cls==='ranger'){RANGER_VIS.thorns(ctx,o);return;} if(o.by?.cls!=='mendeleev') skillZone(o,'thorn-bed',o.r||115,.46); });
+HK.rgbark = {at:4, dur:14, fn:(p, lv) => { const ally = nearbyTeammate(p); if(ally){ const hp=ally.hp;healP(ally, 12);if(ally.hp>hp)rgVisual(p,-12,ally.x,ally.y,ally.z); } p.barkT = G.frame + (lv >= 2 ? 240 : 180); p.barkLv = lv; p.counterSrc = SRC; sfx('rg-bark'); hkPop(p, 'BARK ARMOUR!', '#c8a070');
   hkFx({kind:'bark', by:p, x:p.x, y:p.y, life:lv >= 2 ? 240 : 180}); }};
-hkKind('bark', o => { const p = o.by; if(p) skillArt('vine-arch',p.x,p.y-p.z-76.5,126,153,artFade(o)); });
+hkKind('bark', o => { const p = o.by; if(p?.cls==='ranger'){RANGER_VIS.bark(ctx,o);return;} if(p) skillArt('vine-arch',p.x,p.y-p.z-76.5,126,153,artFade(o)); });
 HK.rglance = {at:14, dur:34, ground:true, fn:(p, lv) => { const n = (G.hk||[]).filter(o => o.kind==='sapling').length, band = lv >= 3 ? 46 : 30, d = (lv >= 2 ? 22 : 18) + Math.min(24, 4*n);
-  for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.y - p.y) < band) hkHit(p, e, {dmg:d, kb:10, stun:30, stagger:lv >= 3 ? 80 : 0, el:'nature', hs:4, shake:6}, p.face);
-  hkFx({kind:'ray', by:p, x:p.x + p.face*30, y:p.y, z:p.z, a:p.face, b:band, life:16}); sfx('beam'); hkPop(p, n ? `FOREST LANCE +${Math.min(24, 4*n)}` : 'FOREST LANCE!', '#8dffb0'); }};
+  const pts=[];
+  for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.y - p.y) < band){
+    const hp=rgHealth(e),pt=rgBodyPoint(e);hkHit(p, e, {dmg:d, kb:10, stun:30, stagger:lv >= 3 ? 80 : 0, el:'nature', hs:4, shake:6}, p.face);if(rgHealth(e)<hp)pts.push(pt);
+  }
+  hkFx({kind:'ray', by:p, x:p.x + p.face*30, y:p.y, z:p.z, a:p.face, b:band, life:16, pts:pts.length?pts.slice(0,12):undefined}); sfx('rg-spear'); hkPop(p, n ? `FOREST LANCE +${Math.min(24, 4*n)}` : 'FOREST LANCE!', '#8dffb0'); }};
 HULT.ranger = {tick:(p, T, fire) => { if(!fire) return;
   for(let i = 0; i < 6; i++) sapling(p, 120 + i*(W - 240)/5, rand(GT + 20, GB - 10), 720);
-  for(const e of autoFoes(p)){ e.rooted = Math.max(e.rooted|0, 180); e.stun = Math.max(e.stun|0, 60); }
-  ultHitAll(p, {dmg:20 + 10*(T-1), kb:4, stagger:80, el:'nature'}); healP(p, p.maxHp*0.3); for(let i = 0; i < 12; i++) leaves(rand(40, W-40), rand(GT, GB), 6); },
-  draw:(p,tier,t)=>{ const a=clamp(Math.min((t+1)/28,(ultDur(p)-t)/26),0,1);
-    upperBattlePaint('forest-fx-wide',W*.86,128,a*.76);
-  }
+  const pts=[];
+  for(const e of autoFoes(p)){ pts.push([e.x,e.y]); e.rooted = Math.max(e.rooted|0, 180); e.stun = Math.max(e.stun|0, 60); }
+  ultHitAll(p, {dmg:20 + 10*(T-1), kb:4, stagger:80, el:'nature'}); healP(p, p.maxHp*0.3); for(let i = 0; i < 12; i++) leaves(rand(40, W-40), rand(GT, GB), 6);
+  rgVisual(p,-13,p.x,p.y,0,{pts:pts.length?pts.slice(0,12):undefined,life:34});sfx('rg-forest'); },
+  draw:(p,tier,t)=>RANGER_VIS.ultWorld(ctx,p,t)
 };
 
 /* ===================== MRBEAST · money, challenges, the audience ===================== */
@@ -11691,6 +11725,7 @@ function drawUltFx(p, lead=true){
     return;
   }
   if(lead){ ctx.fillStyle=hexA('#08101c',pre*tail*(.26+.045*tier)); ctx.fillRect(-20,-20,W+40,H+40); }
+  if(p.cls==='ranger'){HULT.ranger.draw(p,tier,k);return;}
   if(p.cls==='wukong'){
     if(k<42){
       const u=k/42,t=p.face||1;
@@ -11737,6 +11772,10 @@ function render(){
   if(G.shake>0 && SET.shake) ctx.translate(rand(-1,1)*G.shake, rand(-1,1)*G.shake);
   drawBackground();
   drawRoots();
+  for(const p of G.players)if(p.cls==='ranger'&&p.state==='cast'&&p.cast==='rglance'&&p.t<14){
+    const band=hkLv(p,'rglance')>=3?46:30;
+    vfxRangeRect(p.face>0?p.x:0,p.face>0?W:p.x,p.y-band,p.y+band,'#cbed78',.42);
+  }
   drawZones();
   drawSkillGuides();
   hkDraw(false);
@@ -12379,6 +12418,8 @@ for(const id of ['nwglide','nwprism','nwthird','nwgrav'])if(!CST.includes(id))CS
 for(const [id] of CLASSES.washington.sk) if(!CST.includes(id)) CST.push(id);
 for(const id of ['mdgas','mdvial','mdcat','mdreact'])if(!CST.includes(id))CST.push(id);
 for(const id of ['lnstride','lnspeech','lnhonest','lnaxe']) if(!CST.includes(id)) CST.push(id);
+// New Ranger gesture IDs only follow the published registry.
+CST.push('rgvine','rgseed','rgbark','rglance');
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
