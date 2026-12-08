@@ -18,6 +18,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/myth.js"></script>
 <script src="heroes/wukong-cinematic.js"></script>
 <script src="heroes/sport.js"></script>
+<script src="heroes/newton-cinema.js"></script>
 <script>
 try{ for(const key of ['ssm_run','ssm_run_best','ssm_solo','ssm_meta']){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
@@ -8288,6 +8289,18 @@ function nwDrawGravity(o){
   ctx.restore();
   drawWidePaint('newton-bob',x,bobY,58+(o.a?7:0),77,a,0,1);
   if(o.a){
+    // Low ground fault at the actual pendulum pivot, not an extra damage radius.
+    const fault=clamp(post*4,0,1),dust=a*(1-fault);
+    if(dust>.03){
+      ctx.save();ctx.globalAlpha*=dust;
+      for(const side of [-1,1]){
+        const c=ctx.createLinearGradient(x,y,x+side*46,y+9);
+        c.addColorStop(0,'#ffecbf');c.addColorStop(.34,'#e8ba78');c.addColorStop(1,'#95693900');
+        ctx.strokeStyle=c;ctx.lineWidth=2.4-fault;ctx.beginPath();ctx.moveTo(x,y-1);
+        ctx.lineTo(x+side*7,y+4);ctx.lineTo(x+side*17,y+2);ctx.lineTo(x+side*(23+20*fault),y+6);ctx.stroke();
+      }
+      ctx.restore();
+    }
     const n=FXQ<.7?4:9;for(let i=0;i<n;i++){
       const v=i%2?1:-1;
       nwChip(x,y-2,v*(20+i*7),-8-i*3,post,i,i%3?'#c79656':'#e8cd9c',a);
@@ -8345,7 +8358,19 @@ function nwDrawImpact(o){
       ctx.drawImage(im,s<0?0:iw/2,0,iw/2,ih,-7,-13,14,26);ctx.restore();
     }
     ctx.restore();
-    for(let i=0;i<5;i++)nwChip(x,y,(i-2)*9,-17+i*2,u,i,i%2?'#ec5245':'#ffdd76',a);
+    // Actual-hit only: flesh streak, juice droplets, and peel fan. Unlike dust from F,
+    // this burst follows the target's torso and does not draw a second stage marker.
+    const flare=clamp(1-u*3.1,0,1)*a;
+    if(flare>.03){
+      ctx.save();ctx.globalAlpha*=flare;ctx.fillStyle='#fff2b7';
+      ctx.beginPath();ctx.moveTo(x-22-9*u,y+5);ctx.quadraticCurveTo(x-1,y-10,x+17+14*u,y-7);
+      ctx.quadraticCurveTo(x+15,y-1,x+30+12*u,y+3);ctx.quadraticCurveTo(x+5,y+2,x+2,y+13);
+      ctx.quadraticCurveTo(x-9,y+3,x-22-9*u,y+5);ctx.fill();ctx.restore();
+    }
+    for(let i=0;i<(FXQ<.7?4:8);i++){
+      const dir=i%2===0?1:-1,v=7+(i%4)*4,dy=-13-i*2;
+      nwChip(x,y,dir*v,dy,u,i,i%3===0?'#ffefa0':i%3===1?'#f75444':'#ef994d',a);
+    }
   }else{
     const n=FXQ<.7?3:o.a===3?8:5;
     const col=o.a===3?'#f1d39a':o.a===1?'#f3bc6f':'#f5da96';
