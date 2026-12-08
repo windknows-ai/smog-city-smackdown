@@ -1229,7 +1229,7 @@ function hitPvP(q, a, dir){
   else if(a.launch){ q.state='down'; q.vz=a.launch*0.85*decay; q.vx=dir*0.8; q.juggle=(q.juggle||0)+1; q.rooted=0; }
   else if(a.knockdown){ q.state='down'; q.vz=Math.max(4.5*decay, q.vz); q.vx=dir*(a.kb||8)*0.6; q.juggle=(q.juggle||0)+1; q.rooted=0; }
   else if(air){ q.state='down'; q.vz=Math.max(q.vz, (a.lift||3.5)*decay); q.vx=dir*0.6; q.juggle=(q.juggle||0)+1; }
-  else { q.state='hurt'; q.stun = a.stun || 34; q.vx = dir*(a.kb||2)*0.8; }
+  else { q.state='hurt'; q.stun = a.stun || 34; q.vx = dir*(a.kb ?? 2)*0.8; }
   if(q.juggle>=5 && q.z>2) q.vz = Math.min(q.vz, -6);        // too long a juggle: they drop to the ground
   if(q.cbD >= q.maxHp*0.25){                                  // combo protection: blown clear, untouchable until they stand up
     q.cbD = 0; q.brk = true; q.state='down'; q.t=0; q.vz=7; q.vx=dir*9; q.juggle=0;
@@ -4269,7 +4269,7 @@ hkKind('coil', o => {
 HK.tpcage = {at:2, dur:14, fn:(p, lv) => {
   const T = lv >= 2 ? 150 : 120; if(!G.pvp) p.inv = Math.max(p.inv, T);
   hkFx({kind:'cage', by:p, x:p.x, y:p.y, life:T, a:lv, tick:o => { const q = o.by; o.x = q.x; o.y = q.y;
-    if(o.t % 15 === 0) for(const e of foes(q)) if(live(e) && Math.abs(e.x - q.x) < 70 + fw(e)*0.4 && Math.abs(e.y - q.y) < 40){ zap(q.x, q.y-q.z-60, e.x, e.y-50); hkHit(q, e, e.isP ? {dmg:4, kb:0, stun:0, chip:true, el:'energy', hs:0, shake:0} : {dmg:4, kb:7, stun:14, el:'energy', hs:0}); } },
+    if(o.t % 15 === 0) for(const e of foes(q)) if(live(e) && Math.abs(e.x - q.x) < (e.isP ? 95 : 70) + fw(e)*0.4 && Math.abs(e.y - q.y) < (e.isP ? 55 : 40)){ zap(q.x, q.y-q.z-60, e.x, e.y-50); if(e.isP){ hkHit(q, e, {dmg:4, kb:0, stun:0, chip:true, el:'energy', hs:0, shake:0}); slowE(e, 30); } else hkHit(q, e, {dmg:4, kb:7, stun:14, el:'energy', hs:0}); } },
     end:o => { if(o.a >= 3){ const q = o.by; ring(q.x, q.y-q.z-50, 30, 12, 24, '#9ff0ff', true); hkArea(q, q.x, q.y, 160, G.pvp ? {dmg:14, kb:0, stun:0, chip:true, el:'energy', hs:0} : {dmg:14, kb:10, knockdown:true, el:'energy'}); sfx('boom'); } }});
   sfx('clang'); hkPop(p, 'FARADAY CAGE!', '#9ff0ff');
 }};
@@ -5239,9 +5239,10 @@ HK.pmcall = {at:4, dur:12, rk:1, fn:(p, lv) => { G.hk = (G.hk||[]).filter(o => !
 hkKind('callpt', o => { ctx.fillStyle = '#5ad46a'; ctx.beginPath(); ctx.roundRect(o.x - 14, o.y - 70, 28, 46, 6); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(o.x - 10, o.y - 64, 20, 30); ring && (o.t % 30 === 0) && G.parts.push({type:'spark', x:o.x, y:o.y - 80, vx:0, vy:-1, life:16, max:16, color:'#5ad46a', w:3}); txt(Math.ceil((o.life - o.t)/60) + '', o.x, o.y - 76, 12, 900, '#5ad46a', 'center'); });
 HK.pmpacket = {at:6, dur:20, fn:(p, lv) => { const n = lv >= 3 ? 10 : lv >= 2 ? 8 : 6; const L = foes(p).filter(live).sort((a, b) => (b.friendBy === p) - (a.friendBy === p));
   if(!L.length){ hkPop(p, 'NO ONE TO SEND TO', '#ffe08a'); return; }
-  for(let i = 0; i < n; i++){ const e = L[i % L.length]; hkFx({kind:'packet', by:p, x:e.x + rand(-20, 20), y:e.y, life:20 + i*5, tg:e, end:o => { const t = o.tg; if(live(t) && Math.abs(t.x - o.x) < 60){ hkHit(o.by, t, {dmg:7, kb:2, stun:14, el:'flow', hs:1, shake:1}); gainMeter(o.by, 2, true); } }}); }
+  for(let i = 0; i < n; i++){ const e = L[i % L.length], d = Math.floor(i/L.length)*6 + (i % L.length)*2; hkFx({kind:'packet', by:p, x:e.x + rand(-14, 14), y:e.y, a:d, b:rand(-14, 14), life:d + 20, tg:e,
+    tick:o => { const t = o.tg; if(live(t) && o.t < o.a + 12){ o.x = t.x + o.b; o.y = t.y; } }, end:o => { const t = o.tg; if(live(t) && Math.abs(t.x - o.x) < 50 && Math.abs(t.y - o.y) < 40){ hkHit(o.by, t, {dmg:7, kb:2, stun:14, el:'flow', hs:1, shake:1}); gainMeter(o.by, 2, true); } }}); }
   hkPop(p, 'RED PACKET RAIN!', '#ff3a3a'); }};
-hkKind('packet', o => { const f = Math.min(1, o.t/18), y = o.y - 400*(1 - f) - 40; ctx.fillStyle = '#e83a3a'; ctx.fillRect(o.x - 10, y - 14, 20, 28); ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(o.x, y - 4, 4, 0, 7); ctx.fill(); }, true);
+hkKind('packet', o => { if(o.t < o.a) return; const f = Math.min(1, (o.t - o.a)/18), y = o.y - 400*(1 - f) - 40; ctx.fillStyle = '#e83a3a'; ctx.fillRect(o.x - 10, y - 14, 20, 28); ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(o.x, y - 4, 4, 0, 7); ctx.fill(); }, true);
 HK.pmfire = {at:8, dur:18, fn:(p, lv) => { const x = clamp(p.x + p.face*90, 40, W-40), d = p.face;
   hkFx({kind:'fwall', by:p, x, y:p.y, a:lv, life:lv >= 2 ? 300 : 240, block:[24, 90], tick:o => { if(o.a >= 3) o.x = clamp(o.x + d*0.6, 30, W-30);
     for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < 40 && Math.abs(e.y - o.y) < 90){ e.x = o.x + d*40; if(o.t % 20 === 0) hkHit(o.by, e, {dmg:3, kb:3, stun:10, el:'flow', hs:0, shake:0}, d); } }});
