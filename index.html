@@ -4180,7 +4180,12 @@ function hkNear(p, x, y, range, skip){
   for(const e of foes(p)){ if(!live(e) || (skip && skip.has(e))) continue; const d = Math.hypot(e.x-x, (e.y-y)*1.6); if(d < bd){ bd = d; t = e; } }
   return t;
 }
-function hkFx(o){ (G.hk = G.hk || []).push(Object.assign({t:0, life:60, r:0, a:0, b:0, z:0}, o)); return o; }
+function stunP(q, T){ if(!q || !q.isP || q.hp <= 0 || q.brk || ['down','ult','qte'].includes(q.state)) return;
+  if(q.state==='cast' || q.state==='charge' || q.state==='atk') releaseCast(q);
+  q.state = 'hurt'; q.t = 0; q.stun = Math.max(q.stun|0, T); q.vx = 0; q.running = false; }
+function slowE(e, T){ if(e.isP) e.slowZ = Math.max(e.slowZ|0, T); else e.tdil = Math.max(e.tdil|0, T); }
+const bossy = e => !!(e && e.T && e.T.boss), hugeE = e => !!(e && e.T && (e.T.boss || e.T.bossy));   // fighters have no T
+function hkFx(o){ const fx = Object.assign({t:0, life:60, r:0, a:0, b:0, z:0}, o); (G.hk = G.hk || []).push(fx); return fx; }   // return the live object: callers keep wiring it up
 function hkTick(){
   if(!G.hk) return;
   for(const o of G.hk){
@@ -4578,7 +4583,7 @@ HK.blfury = {at:1, dur:60, move:true, fn:() => {}, tick:(p, t, lv) => {
 }};
 HULT.brucelee = {tick:(p, T, fire) => {
   if(fire){ let t = null; for(const e of foes(p)) if(live(e) && (!t || e.hp > t.hp)) t = e; p.ultTg = t;
-    for(const e of foes(p)) if(live(e) && e !== t){ e.stun = Math.max(e.stun|0, 180); e.rooted = Math.max(e.rooted|0, 180); if(!e.isP){ e.state = 'hurt'; e.t = 0; } }
+    for(const e of foes(p)) if(live(e) && e !== t){ e.stun = Math.max(e.stun|0, 180); e.rooted = Math.max(e.rooted|0, 180); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } }
     if(t) hkFx({kind:'duel', by:p, x:t.x, y:t.y, life:ultDur(p) - 42}); }
   const t = p.ultTg; if(!t || !live(t) || p.t <= 42) return;
   const k = p.t - 42, end = ultDur(p) - 44;
@@ -4674,7 +4679,7 @@ hkHero('ronaldo', {ult:'BALLON D\'OR', ud:'Seven free kicks that home in; the la
 HK.crstep = {at:1, dur:12, move:true, fn:(p, lv) => {
   p.stepDir = -(p.stepDir || 1); const ox = p.x, oy = p.y;
   hkDash(p, p.x + p.face*90, clamp(p.y + p.stepDir*60, GT+10, GB)); p.inv = Math.max(p.inv, 16);
-  if(lv >= 3) for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - (oy + p.y)/2) < 60){ e.stun = Math.max(e.stun|0, 42); if(!e.isP){ e.state = 'hurt'; e.t = 0; } popText(e.x, e.y-e.z-fh(e)-20, 'NUTMEGGED', '#ff5a5a', 14, 26); }
+  if(lv >= 3) for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - (oy + p.y)/2) < 60){ e.stun = Math.max(e.stun|0, 42); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } popText(e.x, e.y-e.z-fh(e)-20, 'NUTMEGGED', '#ff5a5a', 14, 26); }
   dust(ox, oy, 4); sfx('swing');
 }};
 SIG.ronaldo && 0;
@@ -4718,7 +4723,7 @@ HULT.ronaldo = {tick:(p, T, fire) => {
 hkHero('einstein', {ult:'RELATIVITY', ud:'Time stops for 3 s; only he moves. All the damage lands at once',
   sig:{name:'E = mc²', desc:'Energy and mass are the same thing: every 50 energy he holds adds +4% damage (up to +40%). When he dashes, foes near him are caught in his frame of reference and slow to a crawl for a moment.',
     dmg:(p, e) => (1 + Math.min(0.4, p.meter/50*0.04))*(e.tdil > 0 && e.tdilBy === p && e.tdilLv >= 3 ? 1.25 : 1),
-    dash:p => { for(const e of foes(p)) if(live(e) && !e.isP && Math.abs(e.x - p.x) < 200 && Math.abs(e.y - p.y) < 80){ e.tdil = Math.max(e.tdil|0, 45); e.tdilBy = p; } }},
+    dash:p => { for(const e of foes(p)) if(live(e) && Math.abs(e.x - p.x) < 200 && Math.abs(e.y - p.y) < 80){ slowE(e, 45); e.tdilBy = p; } }},
   sk:[
     ['esjump','Spacetime Jump',300,0,'Fold space: reappear behind the crowd, leaving a wormhole that drags foes in','MOVE',
       ['warp behind the farthest foe; the wormhole pulls foes in for 0.7 s','the wormhole lasts longer and bites harder','a second wormhole opens where you land']],
@@ -4732,7 +4737,7 @@ hkHero('einstein', {ult:'RELATIVITY', ud:'Time stops for 3 s; only he moves. All
 HK.esjump = {at:4, dur:16, fn:(p, lv) => {
   let t = null, bd = 0; for(const e of foes(p)) if(live(e)){ const d = Math.abs(e.x - p.x); if(d < 520 && d > bd){ bd = d; t = e; } }
   const ox = p.x, oy = p.y, worm = (x, y) => hkFx({kind:'worm', by:p, x, y, a:lv, life:lv >= 2 ? 70 : 42, tick:o => {
-    for(const e of foes(o.by)) if(live(e) && !e.isP && !(e.T.boss) && Math.hypot(e.x - o.x, (e.y - o.y)*1.6) < 150){ e.x += Math.sign(o.x - e.x)*2.2; e.y += Math.sign(o.y - e.y)*1.2; }
+    for(const e of foes(o.by)) if(live(e) && !bossy(e) && Math.hypot(e.x - o.x, (e.y - o.y)*1.6) < 150){ e.x += Math.sign(o.x - e.x)*2.2; e.y += Math.sign(o.y - e.y)*1.2; }
     if(o.t % 10 === 0) hkArea(o.by, o.x, o.y, 80, {dmg:o.a >= 2 ? 4 : 3, kb:0, stun:12, hs:0, shake:0, el:'energy'}); }});
   worm(ox, oy);
   if(t){ const s = Math.sign(t.x - p.x) || p.face; hkDash(p, t.x + s*(fw(t)*0.5 + 40), t.y); p.face = -s; } else hkDash(p, p.x + p.face*220, p.y);
@@ -4821,7 +4826,7 @@ HK.nwthird = {at:4, dur:14, fn:(p, lv) => { p.reflN = lv >= 2 ? 4 : 3; p.reflT =
   hkFx({kind:'third', by:p, x:p.x, y:p.y, life:360, tick:o => { if(!(o.by.reflN > 0)) o.dead = true; }}); }};
 hkKind('third', o => { const q = o.by; if(!q) return; ctx.strokeStyle = 'rgba(155,229,100,0.7)'; ctx.lineWidth = 2; for(let i = 0; i < (q.reflN||0); i++){ const a = G.frame*0.06 + i*Math.PI*2/(q.reflN||1); ctx.beginPath(); ctx.arc(q.x + Math.cos(a)*40, q.y - q.z - 60 + Math.sin(a)*20, 7, 0, 7); ctx.stroke(); } });
 HK.nwgrav = {at:20, dur:44, tick:(p, t) => { if(t < 20){ const cx = clamp(p.x + p.face*160, 60, W-60);
-    for(const e of foes(p)) if(live(e) && !e.isP){ const k = e.T.boss || e.T.bossy ? 0.02 : 0.12; e.x = lerp(e.x, cx, k); e.y = lerp(e.y, p.y, k); }
+    for(const e of foes(p)) if(live(e)){ const k = hugeE(e) ? 0.02 : e.isP ? 0.08 : 0.12; e.x = lerp(e.x, cx, k); e.y = lerp(e.y, p.y, k); }
     if(t % 3 === 0) G.parts.push({type:'swirl', x:cx + rand(-200, 200), y:p.y - 60 + rand(-60, 60), life:20, max:20, tx:cx, ty:p.y - 40}); } },
   fn:(p, lv) => { const cx = clamp(p.x + p.face*160, 60, W-60);
     for(const e of foes(p)) if(live(e)) hkHit(p, e, {dmg:lv >= 2 ? 26 : 20, launch:8, kb:2, stun:lv >= 3 ? 90 : 30, el:'nature', hs:5, shake:8});
@@ -4871,7 +4876,7 @@ HK.mzserenade = {at:4, dur:12, fn:(p, lv) => { p.castBeat = onBeat(); p.serT = (
   hkFx({kind:'seren', by:p, x:p.x, y:p.y, life:p.serT, tick:o => { o.x = o.by.x; o.y = o.by.y; if(!(o.by.serT > 0)) o.dead = true; }}); }};
 hkKind('seren', o => { const q = o.by; if(!q) return; for(let i = 0; i < 3; i++){ const a = G.frame*0.05 + i*2.1; drawIco('note', q.x + Math.cos(a)*44, q.y - q.z - 90 + Math.sin(a*2)*16, 18, 0, 1); } hkGlow(q.x, q.y - q.z - 60, 70, '#ff9de0', 0.18); });
 HK.mzrequiem = {at:10, dur:26, fn:(p, lv) => { p.castBeat = onBeat(); const T = lv >= 3 ? 150 : 90, L = foes(p).filter(live);
-  for(const e of L){ e.rooted = Math.max(e.rooted|0, T); e.stun = Math.max(e.stun|0, T); if(!e.isP){ e.state = 'hurt'; e.t = 0; } releaseToken(e); }
+  for(const e of L){ e.rooted = Math.max(e.rooted|0, T); e.stun = Math.max(e.stun|0, T); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } releaseToken(e); }
   hkFx({kind:'chains', by:p, x:p.x, y:p.y, a:lv, life:T, tgs:L, end:o => { for(const e of o.tgs) if(live(e)) hkHit(o.by, e, {dmg:(o.a >= 3 ? 32 : o.a >= 2 ? 28 : 22)*mzK(o.by), kb:8, launch:6, el:'flow', hs:3, shake:4}); G.flash = 0.4; sfx('boom'); }});
   sfx('beam'); hkPop(p, 'REQUIEM', '#ff9de0'); }};
 hkKind('chains', o => { const q = o.by; if(!q || !o.tgs) return; const f = o.t/o.life; ctx.strokeStyle = hexA('#ff9de0', 0.4 + 0.5*f); ctx.lineWidth = 2 + 3*f;
@@ -4905,7 +4910,7 @@ HK.skexit = {at:2, dur:16, fn:(p, lv) => { skAct(p); const ox = p.x, oy = p.y, d
   hkDash(p, p.x - d*120, p.y); p.inv = Math.max(p.inv, 30); smogPuff(ox, oy - 40, 8);
   hkFx({kind:'bear', by:p, x:ox, y:oy, a:d, b:lv, life:60, tick:o => { o.x += o.a*10; o.hit = o.hit || new Set();
     for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 40 && Math.abs(e.y - o.y) < 44){ o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 15 : 12, kb:12, knockdown:true, el:'flow'}, o.a); } },
-    end:o => { if(o.b >= 3){ ring(o.x, o.y - 50, 20, 10, 20, '#ffcf8a', true); for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.x, (e.y - o.y)*1.6) < 130){ e.stun = Math.max(e.stun|0, 60); if(!e.isP){ e.state = 'hurt'; e.t = 0; } } popText(o.x, o.y - 120, 'ROAAAR!', '#ffcf8a', 22, 40); } }});
+    end:o => { if(o.b >= 3){ ring(o.x, o.y - 50, 20, 10, 20, '#ffcf8a', true); for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.x, (e.y - o.y)*1.6) < 130){ e.stun = Math.max(e.stun|0, 60); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } } popText(o.x, o.y - 120, 'ROAAAR!', '#ffcf8a', 22, 40); } }});
   sfx('heavy'); hkPop(p, 'EXIT, PURSUED BY A BEAR', '#ffcf8a'); }};
 hkKind('bear', o => { const x = o.x, y = o.y, b = Math.abs(Math.sin(o.t*0.5))*6; ctx.save(); ctx.translate(x, y - b); ctx.scale(o.a, 1);
   ctx.fillStyle = '#6a4a2e'; ctx.beginPath(); ctx.ellipse(0, -44, 50, 32, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(46, -62, 22, 0, 7); ctx.fill();
@@ -4913,8 +4918,8 @@ hkKind('bear', o => { const x = o.x, y = o.y, b = Math.abs(Math.sin(o.t*0.5))*6;
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(54, -66, 3, 0, 7); ctx.fill(); ctx.fillStyle = '#2a1a0a'; ctx.beginPath(); ctx.arc(66, -58, 4, 0, 7); ctx.fill(); ctx.restore(); });
 HK.sktongue = {at:6, dur:18, fn:(p, lv) => { skAct(p);
   hkFx({kind:'quill', by:p, x:p.x + p.face*20, y:p.y, z:56, a:p.face, b:lv >= 3 ? 2 : 1, life:60, tick:o => { o.x += o.a*14;
-    for(const e of foes(o.by)) if(live(e) && !e.isP && !(o.done && o.done.has(e)) && Math.abs(e.x - o.x) < fw(e)*0.5 + 10 && Math.abs(e.y - o.y) < 36){
-      (o.done = o.done || new Set()).add(e); hkHit(o.by, e, {dmg:5, kb:0, stun:10, el:'flow'}, o.a); skProvoke(o.by, e, lv >= 2 ? 420 : 300); if(o.done.size >= o.b){ o.dead = true; break; } } }});
+    for(const e of foes(o.by)) if(live(e) && !(o.done && o.done.has(e)) && Math.abs(e.x - o.x) < fw(e)*0.5 + 10 && Math.abs(e.y - o.y) < 36){
+      (o.done = o.done || new Set()).add(e); hkHit(o.by, e, {dmg:5, kb:0, stun:10, el:'flow'}, o.a); if(e.isP) stunP(e, lv >= 2 ? 110 : 90); else skProvoke(o.by, e, lv >= 2 ? 420 : 300); if(o.done.size >= o.b){ o.dead = true; break; } } }});
   sfx('throw'); hkPop(p, 'SHARP TONGUE!', '#ffcf8a'); }};
 function skProvoke(p, e, T){
   popText(e.x, e.y-e.z-fh(e)-30, pick(['"Thou art a boil!"', '"Thou clay-brained lout!"', '"Away, you three-inch fool!"']), '#ffcf8a', 14, 50);
@@ -4925,7 +4930,7 @@ hkKind('quill', o => { if(!drawIco('ink', o.x, o.y - o.z, 30, 0, o.a)){ ctx.fill
 hkKind('angry', o => { ctx.fillStyle = '#ff5a4a'; ctx.font = `900 20px ${UIF}`; ctx.textAlign = 'center'; ctx.fillText('💢', o.x + 18, o.y - (o.tg ? fh(o.tg) : 90) - 10 + Math.sin(G.frame*0.3)*3); }, true);
 HK.sktempest = {at:6, dur:16, fn:(p, lv) => { skAct(p); const T = lv >= 2 ? 240 : 180;
   hkFx({kind:'storm', by:p, x:p.x, y:p.y, a:lv, life:T, block:[150, 70], tick:o => { o.x = o.by.x; o.y = o.by.y;
-    for(const e of foes(o.by)) if(live(e) && !e.isP && !e.T.boss && Math.hypot(e.x - o.x, (e.y - o.y)*1.6) < 130){ e.x += Math.sign(e.x - o.x || 1)*3.5; }
+    for(const e of foes(o.by)) if(live(e) && !bossy(e) && Math.hypot(e.x - o.x, (e.y - o.y)*1.6) < 130){ e.x += Math.sign(e.x - o.x || 1)*3.5; }
     if(o.a >= 3 && o.t % 30 === 15){ const e = hkNear(o.by, o.x, o.y, 160); if(e){ zap(e.x, e.y - 300, e.x, e.y - e.z - 40, '#c8e0ff'); hkHit(o.by, e, {dmg:6, stun:20, kb:2, el:'flow'}); } } }});
   sfx('vac'); hkPop(p, 'THE TEMPEST!', '#9fd8ff'); }};
 hkKind('storm', o => { const q = o.by; const x = q ? q.x : o.x, y = q ? q.y - q.z : o.y; ctx.strokeStyle = 'rgba(180,220,255,0.55)'; ctx.lineWidth = 3;
@@ -4933,10 +4938,10 @@ hkKind('storm', o => { const q = o.by; const x = q ? q.x : o.x, y = q ? q.y - q.
   if(G.frame % 4 === 0) G.parts.push({type:'spark', x:x + rand(-120, 120), y:y - rand(20, 140), vx:rand(-3, 3), vy:4, life:12, max:12, color:'#c8e0ff', w:2}); }, true);
 HK.skbe = {at:12, dur:30, fn:(p, lv) => { skAct(p); let h = 0, t = 0;
   for(const e of foes(p).slice()) if(live(e)){ if(Math.random() < 0.5){ h++; hkHit(p, e, {dmg:lv >= 2 ? 38 : 30, kb:10, knockdown:true, el:'flow', hs:4}); popText(e.x, e.y-e.z-fh(e)-30, 'TO BE!', '#ffd84a', 16, 40); }
-    else { t++; if(lv >= 3) hkHit(p, e, {dmg:12, kb:0, stun:120, el:'flow'}); e.stun = Math.max(e.stun|0, 120); e.rooted = Math.max(e.rooted|0, 120); if(!e.isP){ e.state = 'hurt'; e.t = 0; } releaseToken(e); popText(e.x, e.y-e.z-fh(e)-30, 'NOT TO BE…', '#b9a6c9', 15, 50); } }
+    else { t++; if(lv >= 3) hkHit(p, e, {dmg:12, kb:0, stun:120, el:'flow'}); e.stun = Math.max(e.stun|0, 120); e.rooted = Math.max(e.rooted|0, 120); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } releaseToken(e); popText(e.x, e.y-e.z-fh(e)-30, 'NOT TO BE…', '#b9a6c9', 15, 50); } }
   sfx('boom'); hkPop(p, `TO BE ×${h} · NOT TO BE ×${t}`, '#ffcf8a'); }};
 HULT.shakespeare = {tick:(p, T, fire) => {
-  if(fire){ p.stage = foes(p).filter(live); for(const e of p.stage) if(!e.isP && !e.T.boss){ e.x = lerp(e.x, W/2, 0.5); e.stun = Math.max(e.stun|0, 120); e.state = 'hurt'; e.t = 0; } }
+  if(fire){ p.stage = foes(p).filter(live); for(const e of p.stage) if(e.isP){ e.x = lerp(e.x, W/2, 0.5); stunP(e, 120); } else if(!e.T.boss){ e.x = lerp(e.x, W/2, 0.5); e.stun = Math.max(e.stun|0, 120); e.state = 'hurt'; e.t = 0; } }
   if(p.t > 42 && p.stage && (p.t - 42) % 6 === 0){ const e = p.stage.shift(); if(e && live(e)){ hkFx({kind:'spot', by:p, x:e.x, y:e.y, life:16}); hkHit(p, e, {dmg:30 + 10*(T-1), kb:10, knockdown:true, stagger:80, ult:true, noMeter:true, el:'flow', hs:4, shake:5}); popText(e.x, e.y-e.z-fh(e)-40, pick(['ALAS!', 'EXEUNT!', 'ET TU?', 'O, I DIE!']), '#ffcf8a', 18, 40); } }
 }};
 HULT.shakespeare.draw = (p, T, k) => { const f = Math.min(1, k/20); ctx.fillStyle = '#7a1020'; ctx.fillRect(-20, -20, (W/2)*(1 - f) + 60, H + 40); ctx.fillRect(W - (W/2)*(1 - f) - 40, -20, W/2 + 60, H + 40); ctx.fillStyle = '#5a0a18'; ctx.fillRect(-20, -20, W + 40, 50); };
@@ -4958,7 +4963,7 @@ hkHero('trump', {ult:'THE TOWER', ud:'A golden tower drops on the crowd and stay
   tips:['Tariffs: hit a foe once and it hits you softer.','Build the Wall in front of the shooters.','Save You\'re Fired! for elites and bosses near the end.']});
 HK.trbull = {at:1, dur:40, move:true, fn:() => {}, tick:(p, t, lv) => {
   const L = lv >= 3 ? 30 : 20; if(t === 1 || !p.bull){ p.bull = new Set(); hkPop(p, 'BULLDOZER!', '#ffcf3a'); }
-  if(t <= L){ p.vx = p.face*10; for(const e of foes(p)) if(live(e) && !e.isP && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < fw(e)*0.5 + 40 && Math.abs(e.y - p.y) < 40){ p.bull.add(e); e.x = p.x + p.face*(fw(e)*0.5 + 34); e.state = 'hurt'; e.t = 0; e.stun = Math.max(e.stun|0, 10); } if(t % 3 === 0) dust(p.x, p.y, 1); }
+  if(t <= L){ p.vx = p.face*10; for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < fw(e)*0.5 + 40 && Math.abs(e.y - p.y) < 40){ p.bull.add(e); e.x = p.x + p.face*(fw(e)*0.5 + 34); if(e.isP) stunP(e, 10); else { e.state = 'hurt'; e.t = 0; e.stun = Math.max(e.stun|0, 10); } } if(t % 3 === 0) dust(p.x, p.y, 1); }
   if(t === L + 1){ for(const e of p.bull) if(live(e)) hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:12, knockdown:lv >= 3, stun:30, el:'steel', hs:4, shake:5}, p.face); p.vx = 0; sfx('heavy'); }
   if(t > L + 8){ p.state = 'idle'; p.t = 0; p.bull = null; }
 }};
@@ -4970,7 +4975,7 @@ HK.trgavel = {at:6, dur:18, fn:(p, lv) => { for(const dy of lv >= 3 ? [-30, 30] 
 hkKind('gavel', o => { ctx.save(); ctx.translate(o.x, o.y - o.z); ctx.rotate(o.t*0.5); ctx.fillStyle = '#7a4a1e'; ctx.fillRect(-3, -4, 26, 6); ctx.fillStyle = '#9a6a2e'; ctx.fillRect(-16, -12, 16, 22); ctx.fillStyle = '#ffcf3a'; ctx.fillRect(-16, -3, 16, 4); ctx.restore(); }, true);
 HK.trwall = {at:8, dur:20, fn:(p, lv) => { const x = clamp(p.x + p.face*80, 40, W-40);
   hkFx({kind:'wall', by:p, x, y:p.y, a:lv, life:lv >= 2 ? 360 : 240, block:[30, 90], tick:o => {
-    for(const e of foes(o.by)) if(live(e) && !e.isP && !e.T.boss){ const d = e.x - o.x; if(Math.abs(d) < 260 && Math.abs(e.y - o.y) < 90){ if(Math.abs(d) < 46){ e.x = o.x + Math.sign(d || -o.by.face)*46; e.stun = Math.max(e.stun|0, 6); } else e.x -= Math.sign(d)*1.2; } } },
+    for(const e of foes(o.by)) if(live(e) && !bossy(e)){ const d = e.x - o.x; if(Math.abs(d) < 260 && Math.abs(e.y - o.y) < 90){ if(Math.abs(d) < 46){ e.x = o.x + Math.sign(d || -o.by.face)*46; e.stun = Math.max(e.stun|0, 6); } else e.x -= Math.sign(d)*1.2; } } },
     end:o => { if(o.a >= 3) hkBoom(o.by, o.x, o.y, 140, 16, '#ffcf3a'); }});
   dust(x, p.y, 10); sfx('clang'); hkPop(p, 'BUILD THE WALL!', '#ffcf3a'); }};
 hkKind('wall', o => { const up = Math.min(1, o.t/10), x = o.x, y = o.y, h = 130*up;
@@ -4991,7 +4996,7 @@ HULT.trump = {tick:(p, T, fire) => {
   bx = clamp(bx, 80, W-80);
   hkFx({kind:'ttower', by:p, x:bx, y:(GT + GB)/2 + 20, a:T, life:40 + 480, block:[70, 120], tick:o => { if(o.t === 40){ G.shake = 24; G.flash = 0.5; sfx('boom'); dust(o.x, o.y, 20);
       for(const e of foes(o.by).slice()) if(live(e)){ const near = Math.abs(e.x - o.x) < 220; hkHit(o.by, e, {dmg:near ? 40 + 12*(o.a - 1) : 14, kb:near ? 14 : 4, knockdown:near, stagger:near ? 100 : 0, ult:true, noMeter:true, el:'steel'}); } }
-    if(o.t > 40) for(const e of foes(o.by)) if(live(e) && !e.isP && Math.abs(e.x - o.x) < 70 && Math.abs(e.y - o.y) < 110) e.x = o.x + Math.sign(e.x - o.x || 1)*70; }});
+    if(o.t > 40) for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < 70 && Math.abs(e.y - o.y) < 110) e.x = o.x + Math.sign(e.x - o.x || 1)*70; }});
 }};
 hkKind('ttower', o => { const f = Math.min(1, o.t/40), y = o.y - (1 - f*f)*700, x = o.x, a = Math.min(1, (o.life - o.t)/40); ctx.globalAlpha = a;
   ctx.fillStyle = '#c8a03a'; ctx.fillRect(x - 60, y - 300, 120, 300); ctx.fillStyle = '#e8c860'; ctx.fillRect(x - 60, y - 300, 20, 300);
@@ -5084,13 +5089,13 @@ hkKind('bill', o => { drawIco('cash', o.x, o.y - 12 - Math.abs(Math.sin(o.t*0.08
 HK.mbbox = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40, W-40);
   hkLob(p, 'lob', tx, p.y, 24, o => { const picks = shuffle(['boom', 'ice', 'pack']).slice(0, lv >= 3 ? 2 : 1);
     for(const k of picks){ if(k === 'boom') hkBoom(o.by, o.a, o.y, 100, lv >= 2 ? 26 : 20, '#7dff9b');
-      if(k === 'ice'){ ring(o.a, o.y - 30, 20, 9, 22, '#9fe8ff', true); for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.a, (e.y - o.y)*1.8) < 130){ e.stun = Math.max(e.stun|0, 120); e.rooted = Math.max(e.rooted|0, 120); if(!e.isP){ e.state = 'hurt'; e.t = 0; } } popText(o.a, o.y - 110, 'FROZEN!', '#9fe8ff', 18, 40); }
+      if(k === 'ice'){ ring(o.a, o.y - 30, 20, 9, 22, '#9fe8ff', true); for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.a, (e.y - o.y)*1.8) < 130){ e.stun = Math.max(e.stun|0, 120); e.rooted = Math.max(e.rooted|0, 120); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } } popText(o.a, o.y - 110, 'FROZEN!', '#9fe8ff', 18, 40); }
       if(k === 'pack'){ G.pickups.push({x:o.a, y:o.y, z:30, vz:4, t:0}); popText(o.a, o.y - 110, 'HEALTH PACK!', '#7dff9b', 18, 40); } } }, 'parcel');
   sfx('throw'); hkPop(p, 'MYSTERY BOX!', '#7dff9b'); }};
 HK.mbtrees = {at:8, dur:18, fn:(p, lv) => { const n = lv >= 2 ? 4 : 3; for(let i = 0; i < n; i++){ const a = i*Math.PI*2/n; sapling(p, p.x + Math.cos(a)*90, p.y + Math.sin(a)*40, 600); if(lv >= 3){ const s = G.hk[G.hk.length - 1]; if(s && s.kind === 'sapling') s.shoot = true; } }
   leaves(p.x, p.y - 30, 12); sfx('perk'); hkPop(p, '#TEAMTREES!', '#7dff9b'); }};
 HK.mblast = {at:8, dur:18, fn:(p, lv) => { const x = clamp(p.x + p.face*150, 120, W-120);
-  hkFx({kind:'circle', by:p, x, y:p.y, r:160, a:lv, life:120, tick:o => { if(o.a >= 3) for(const e of foes(o.by)) if(live(e) && !e.isP && !e.T.boss && Math.hypot(e.x - o.x, (e.y - o.y)*2.2) < o.r + 60){ e.x += Math.sign(o.x - e.x)*0.8; e.y += Math.sign(o.y - e.y)*0.4; } },
+  hkFx({kind:'circle', by:p, x, y:p.y, r:160, a:lv, life:120, tick:o => { if(o.a >= 3) for(const e of foes(o.by)) if(live(e) && !bossy(e) && Math.hypot(e.x - o.x, (e.y - o.y)*2.2) < o.r + 60){ e.x += Math.sign(o.x - e.x)*0.8; e.y += Math.sign(o.y - e.y)*0.4; } },
     end:o => { let n = 0; for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.x, (e.y - o.y)*2.2) < o.r){ n++; hkHit(o.by, e, {dmg:o.a >= 2 ? 50 : 40, kb:12, knockdown:true, el:'nature', hs:5, shake:6}); } G.shake = 10; sfx('boom'); popText(o.x, o.y - 140, n ? `${n} ELIMINATED!` : 'NOBODY STAYED', '#7dff9b', 22, 50); }});
   hkPop(p, 'LAST TO LEAVE WINS!', '#7dff9b'); }};
 hkKind('circle', o => { const f = o.t/o.life; ctx.strokeStyle = (o.t >> 3) % 2 && f > 0.7 ? '#ff5a4a' : '#7dff9b'; ctx.lineWidth = 4; ctx.setLineDash([12, 8]); ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r, o.r*0.45, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);
@@ -5118,12 +5123,12 @@ hkHero('greta', {ult:'FRIDAYS FOR FUTURE', ud:'Every smokestack stops; all the s
   tips:['Stand still to fill Resolve, then hit for double.','Hold the Line against shooters: their shots come back.','The Strike clears the whole street for a breather.']});
 HK.grmarch = {at:1, dur:96, move:true, fn:() => {}, tick:(p, t, lv) => {
   p.vx = p.face*2.6; p.inv = Math.max(p.inv, 2);
-  for(const e of foes(p)) if(live(e) && !e.isP && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < fw(e)*0.5 + 44 && Math.abs(e.y - p.y) < 40){ e.x = p.x + p.face*(fw(e)*0.5 + 40); if(t % 20 === 0) hkHit(p, e, {dmg:lv >= 2 ? 5 : 3, kb:2, stun:20, el:'nature', hs:0, shake:1}, p.face); if(t >= 90 && lv >= 3) hkHit(p, e, {dmg:2, kb:8, knockdown:true, el:'nature'}, p.face); }
+  for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < fw(e)*0.5 + 44 && Math.abs(e.y - p.y) < 40){ e.x = p.x + p.face*(fw(e)*0.5 + 40); if(t % 20 === 0) hkHit(p, e, {dmg:lv >= 2 ? 5 : 3, kb:2, stun:20, el:'nature', hs:0, shake:1}, p.face); if(t >= 90 && lv >= 3) hkHit(p, e, {dmg:2, kb:8, knockdown:true, el:'nature'}, p.face); }
   if(t === 1) hkPop(p, 'THE MARCH!', '#ffd84a');
 }};
 HK.grhowdare = {at:8, dur:24, fn:(p, lv) => { const T = lv >= 2 ? 180 : 120;
   for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < 280 && Math.abs(e.y - p.y) < 90){ hkHit(p, e, {dmg:6, kb:6, stun:10, el:'nature'}, p.face); if(lv >= 3){ e.fearK = 1.25; mark(e, 'fearT', T); }
-    if(!e.isP) hkFx({kind:'fear', by:p, x:e.x, y:e.y, a:p.face, life:T, tg:e, tick:o => { const t = o.tg; if(!live(t)){ o.dead = true; return; } t.x = clamp(t.x + o.a*2.2, 20, W-20); t.face = o.a; t.stun = Math.max(t.stun|0, 4); t.state = 'hurt'; o.x = t.x; o.y = t.y; }}); }
+    if(e.isP){ e.face = p.face; e.x = clamp(e.x + p.face*40, 20, W-20); stunP(e, 50); } else hkFx({kind:'fear', by:p, x:e.x, y:e.y, a:p.face, life:T, tg:e, tick:o => { const t = o.tg; if(!live(t)){ o.dead = true; return; } t.x = clamp(t.x + o.a*2.2, 20, W-20); t.face = o.a; t.stun = Math.max(t.stun|0, 4); t.state = 'hurt'; o.x = t.x; o.y = t.y; }}); }
   ring(p.x + p.face*40, p.y-p.z-60, 20, 10, 18, '#ffd84a', false); sfx('taunt'); hkPop(p, 'HOW DARE YOU!', '#ffd84a'); }};
 hkKind('fear', o => { ctx.fillStyle = '#9fd8ff'; ctx.font = `900 18px ${UIF}`; ctx.textAlign = 'center'; ctx.fillText('💦', o.x - o.a*20, o.y - (o.tg ? fh(o.tg) : 90) - 6); }, true);
 HK.grhold = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 240 : 180;
@@ -5134,7 +5139,7 @@ hkKind('hold', o => { const q = o.by; if(!q) return; ctx.strokeStyle = 'rgba(255
 hkKind('reflect', o => { hkGlow(o.x, o.y - o.z, 22, '#ffd84a', 0.9); });
 HK.grstrike = {at:10, dur:24, fn:(p, lv) => { const d = p.face;
   hkFx({kind:'crowd', by:p, x:d > 0 ? -100 : W + 100, y:p.y, a:d, b:lv, life:Math.round((W + 200)/12), tick:o => { o.x += o.a*12; o.hit = o.hit || new Set();
-    for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < 70){ if(!e.isP && !e.T.boss) e.x = clamp(o.x + o.a*60, 20, W-20); if(!o.hit.has(e)){ o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 20 : 15, kb:6, stun:o.b >= 3 ? 60 : 20, el:'nature', hs:2, shake:2}, o.a); } } }});
+    for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < 70){ if(!bossy(e)) e.x = clamp(o.x + o.a*60, 20, W-20); if(!o.hit.has(e)){ o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 20 : 15, kb:6, stun:o.b >= 3 ? 60 : 20, el:'nature', hs:2, shake:2}, o.a); } } }});
   sfx('taunt'); hkPop(p, 'GLOBAL CLIMATE STRIKE!', '#ffd84a'); }};
 hkKind('crowd', o => { for(let i = 0; i < 9; i++){ const x = o.x - o.a*(i % 3)*40 + Math.sin(o.t*0.4 + i)*4, y = GT + 10 + i*(GB - GT)/9, b = Math.abs(Math.sin(o.t*0.5 + i))*6;
   ctx.fillStyle = ['#3a5a8a','#8a3a3a','#3a7a4a','#7a6a3a'][i % 4]; ctx.fillRect(x - 10, y - 60 - b, 20, 44); ctx.fillStyle = '#e8c8a0'; ctx.beginPath(); ctx.arc(x, y - 70 - b, 10, 0, 7); ctx.fill();
@@ -5170,7 +5175,7 @@ HK.cntax = {at:10, dur:22, fn:(p, lv) => { const R = lv >= 3 ? 400 : 260, k = lv
   for(const e of foes(p)) if(live(e) && Math.hypot(e.x - p.x, (e.y - p.y)*1.6) < R){ let d = e.hp*k; if(e.isP || (e.T && (e.T.boss || e.T.bossy))) d = Math.min(d, 60); sum += d; hkHit(p, e, {dmg:Math.max(1, d), kb:2, stun:20, el:'flow', noMeter:true}); popText(e.x, e.y-e.z-fh(e)-30, 'TAXED', '#ff5a4a', 13, 30); }
   ring(p.x, p.y - 30, 30, R/14, 20, '#ff5a4a', true); sfx('pickup'); hkPop(p, `CARBON PRICE · ${Math.round(sum)} COLLECTED`, '#ff5a4a'); }};
 HULT.carney = {tick:(p, T, fire) => {
-  if(fire){ for(const e of foes(p)) if(live(e)){ if(!e.isP){ e.tdil = Math.max(e.tdil|0, 180); } mark(e, 'recT', 180); } popText(W/2, 220, 'RECESSION', '#9df0ff', 30, 70); }
+  if(fire){ for(const e of foes(p)) if(live(e)){ slowE(e, 180); mark(e, 'recT', 180); } popText(W/2, 220, 'RECESSION', '#9df0ff', 30, 70); }
   if(p.t === ultDur(p) - 2) hkFx({kind:'none', by:p, life:120, end:o => { const q = o.by; for(const k in q.cds) q.cds[k] = 0; q.chg = {}; ultHitAll(q, {dmg:20 + 8*(T-1), kb:6, stun:20, el:'flow'}); popText(W/2, 220, 'BOOM! COOLDOWNS RESET', '#7dff9b', 28, 70); G.flash = 0.4; sfx('combo'); }});
 }};
 
@@ -5193,7 +5198,7 @@ HK.jmparcel = {at:6, dur:16, rk:1, fn:(p, lv) => { const tx = clamp(p.x + p.face
   recall:(p, lv) => { const o = (G.hk||[]).find(o => o.kind === 'parcel' && o.by === p); if(!o) return; smogPuff(p.x, p.y - 40, 6); hkDash(p, o.x, o.y); o.dead = true; p.inv = Math.max(p.inv, 12); if(lv >= 3) hkBoom(p, p.x, p.y, 100, 10, '#ff9d3d'); hkPop(p, 'DELIVERED!', '#ff9d3d'); }};
 hkKind('parcel', o => drawIco('parcel', o.x, o.y - o.z - 14, 30, o.t < 24 ? o.t*0.3 : 0, 1) || (ctx.fillStyle = '#c88a3a', ctx.fillRect(o.x - 14, o.y - o.z - 28, 28, 24)));
 HK.jmcart = {at:6, dur:16, fn:(p, lv) => { hkFx({kind:'cart', by:p, x:p.x + p.face*40, y:p.y, a:p.face, b:lv, life:160, load:[], tick:o => { o.x += o.a*9;
-    for(const e of foes(o.by)) if(live(e) && !e.isP && !e.T.boss && !e.T.bossy && !o.load.includes(e) && Math.abs(e.x - o.x) < 40 && Math.abs(e.y - o.y) < 40) o.load.push(e);
+    for(const e of foes(o.by)) if(live(e) && !hugeE(e) && !o.load.includes(e) && Math.abs(e.x - o.x) < 40 && Math.abs(e.y - o.y) < 40) o.load.push(e);
     for(const e of o.load) if(!e.dead){ e.x = o.x; e.y = o.y; e.z = 30; e.state = 'hurt'; e.t = 0; e.stun = Math.max(e.stun|0, 6); }
     if(o.x < 30 || o.x > W - 30) o.life = o.t; },
     end:o => { const d = (o.b >= 2 ? 20 : 16) + 4*o.load.length; for(const e of o.load) if(!e.dead){ e.z = 0; hkHit(o.by, e, {dmg:d, kb:-o.a*8, knockdown:true, el:'steel'}); } if(o.b >= 3) hkBoom(o.by, o.x, o.y, 120, 12, '#ff9d3d'); else { sfx('heavy'); G.shake = 8; } popText(o.x, o.y - 110, o.load.length ? `CHECKOUT ×${o.load.length}` : 'CRASH!', '#ff9d3d', 18, 40); }});
@@ -5205,7 +5210,7 @@ HK.jmescrow = {at:4, dur:14, fn:(p, lv) => { p.escT = G.frame + (lv >= 3 ? 240 :
 hkKind('escrow', o => { const q = o.by; if(!q) return; ctx.strokeStyle = 'rgba(255,157,61,0.7)'; ctx.lineWidth = 3; ctx.strokeRect(q.x - 34, q.y - q.z - 130, 68, 130); txt('¥' + Math.round(q.escD||0), q.x, q.y - q.z - 138, 13, 900, '#ff9d3d', 'center'); });
 SIG.jackma.preHurt = (p, d) => { if(p.escT > G.frame){ p.escD += d; p.inv = Math.max(p.inv, 10); popText(p.x, p.y-p.z-110, 'HELD', '#ff9d3d', 13, 20); return 'miss'; } return null; };
 HK.jmsesame = {at:10, dur:20, fn:(p, lv) => { const x = clamp(p.x + p.face*180, 60, W-60), R = lv >= 3 ? 320 : 220;
-  hkFx({kind:'cave', by:p, x, y:p.y, r:R, a:lv, life:60, tick:o => { for(const e of foes(o.by)) if(live(e) && !e.isP && !e.T.boss && Math.abs(e.x - o.x) < o.r){ e.x = lerp(e.x, o.x, 0.12); e.y = lerp(e.y, o.y, 0.1); e.stun = Math.max(e.stun|0, 6); } },
+  hkFx({kind:'cave', by:p, x, y:p.y, r:R, a:lv, life:60, tick:o => { for(const e of foes(o.by)) if(live(e) && !bossy(e) && Math.abs(e.x - o.x) < o.r){ e.x = lerp(e.x, o.x, 0.12); e.y = lerp(e.y, o.y, 0.1); if(e.isP){ if(o.t % 12 === 0) stunP(e, 24); } else e.stun = Math.max(e.stun|0, 6); } },
     end:o => { for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < 90 && Math.abs(e.y - o.y) < 60) hkHit(o.by, e, {dmg:o.a >= 2 ? 30 : 24, launch:12, kb:8, el:'steel', hs:4, shake:6}); G.shake = 10; sfx('boom'); }});
   hkPop(p, 'OPEN SESAME!', '#ff9d3d'); }};
 hkKind('cave', o => { const f = Math.min(1, o.t/10); ctx.fillStyle = '#2a1a10'; ctx.beginPath(); ctx.ellipse(o.x, o.y - 10, 70*f, 40*f, 0, Math.PI, 0); ctx.fill(); hkGlow(o.x, o.y - 30, 60, '#ffd84a', 0.6*f); });
@@ -5239,7 +5244,7 @@ HK.pmpacket = {at:6, dur:20, fn:(p, lv) => { const n = lv >= 3 ? 10 : lv >= 2 ? 
 hkKind('packet', o => { const f = Math.min(1, o.t/18), y = o.y - 400*(1 - f) - 40; ctx.fillStyle = '#e83a3a'; ctx.fillRect(o.x - 10, y - 14, 20, 28); ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(o.x, y - 4, 4, 0, 7); ctx.fill(); }, true);
 HK.pmfire = {at:8, dur:18, fn:(p, lv) => { const x = clamp(p.x + p.face*90, 40, W-40), d = p.face;
   hkFx({kind:'fwall', by:p, x, y:p.y, a:lv, life:lv >= 2 ? 300 : 240, block:[24, 90], tick:o => { if(o.a >= 3) o.x = clamp(o.x + d*0.6, 30, W-30);
-    for(const e of foes(o.by)) if(live(e) && !e.isP && Math.abs(e.x - o.x) < 40 && Math.abs(e.y - o.y) < 90){ e.x = o.x + d*40; if(o.t % 20 === 0) hkHit(o.by, e, {dmg:3, kb:3, stun:10, el:'flow', hs:0, shake:0}, d); } }});
+    for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < 40 && Math.abs(e.y - o.y) < 90){ e.x = o.x + d*40; if(o.t % 20 === 0) hkHit(o.by, e, {dmg:3, kb:3, stun:10, el:'flow', hs:0, shake:0}, d); } }});
   sfx('clang'); hkPop(p, 'FIREWALL!', '#5ad46a'); }};
 hkKind('fwall', o => { const up = Math.min(1, o.t/10); ctx.fillStyle = 'rgba(20,40,20,0.75)'; ctx.fillRect(o.x - 14, o.y - 140*up, 28, 140*up); ctx.fillStyle = '#5ad46a'; ctx.font = `700 10px monospace`; ctx.textAlign = 'center';
   for(let i = 0; i < 10; i++) ctx.fillText(((G.frame + i*7) >> 2) % 2 ? '1' : '0', o.x + (i % 2 ? -5 : 5), o.y - 10 - ((i*14 + G.frame*2) % (140*up))); });
@@ -5248,7 +5253,7 @@ HK.pmall = {at:8, dur:20, fn:(p, lv) => { const L = foes(p).filter(live), n = L.
   sfx('perk'); hkPop(p, `@EVERYONE (${n})`, '#5ad46a'); }};
 hkKind('bubble', o => { const y = o.y - (o.tg ? fh(o.tg) : 90) - 30; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(o.x - 22, y - 16, 44, 26, 8); ctx.fill(); ctx.fillStyle = '#5ad46a'; ctx.font = `900 12px ${UIF}`; ctx.textAlign = 'center'; ctx.fillText('@ALL', o.x, y + 2); }, true);
 HULT.ponyma = {tick:(p, T, fire) => { if(!fire) return; p.dealt0 = p.dealt || 0; const L = foes(p).filter(live);
-  for(const e of L){ e.stun = Math.max(e.stun|0, 180); e.rooted = Math.max(e.rooted|0, 180); if(!e.isP){ e.state = 'hurt'; e.t = 0; } releaseToken(e); }
+  for(const e of L){ e.stun = Math.max(e.stun|0, 180); e.rooted = Math.max(e.rooted|0, 180); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } releaseToken(e); }
   hkFx({kind:'read', by:p, x:W/2, y:0, life:180, tgs:L, a:T, end:o => { const q = o.by, d = Math.min(150, ((q.dealt||0) - (q.dealt0||0))*0.6 + 20 + 8*(o.a - 1));
     for(const e of o.tgs) if(live(e)) hkHit(q, e, {dmg:d, kb:8, knockdown:true, stagger:80, ult:true, noMeter:true, el:'flow'}); G.flash = 0.4; sfx('boom'); popText(W/2, 220, `REPLIED: ${Math.round(d)} EACH`, '#5ad46a', 26, 60); }});
   p.state = 'idle'; p.t = 0; }};
@@ -5272,13 +5277,13 @@ hkHero('biden', {heal:true, ult:'HIGH-SPEED RAIL', ud:'A bullet train screams do
   tips:['Low on health? That is when he hits hardest.','He gets back up once per stage: play bold.','Amtrak sweeps the whole lane: wait until it is crowded.']});
 HK.bdtrain = {at:1, dur:200, move:true, fn:(p, lv) => { p.inv = Math.max(p.inv, 30);
   hkFx({kind:'train', by:p, x:p.x, y:p.y, a:p.face, b:lv, life:400, load:new Set(), tick:o => { const q = o.by; o.x += o.a*14; q.x = clamp(o.x, 30, W-30); q.y = o.y; q.face = o.a; q.inv = Math.max(q.inv, 6); q.t = Math.min(q.t, 100);
-    for(const e of foes(q)) if(live(e) && Math.abs(e.x - o.x) < 70 && Math.abs(e.y - o.y) < 46){ if(!o.load.has(e)){ o.load.add(e); hkHit(q, e, {dmg:o.b >= 2 ? 10 : 8, kb:0, stun:30, el:'steel'}, o.a); } if(!e.isP && !e.T.boss){ e.x = clamp(o.x + o.a*60, 20, W-20); e.stun = Math.max(e.stun|0, 6); } }
+    for(const e of foes(q)) if(live(e) && Math.abs(e.x - o.x) < 70 && Math.abs(e.y - o.y) < 46){ if(!o.load.has(e)){ o.load.add(e); hkHit(q, e, {dmg:o.b >= 2 ? 10 : 8, kb:0, stun:30, el:'steel'}, o.a); } if(!bossy(e)){ e.x = clamp(o.x + o.a*60, 20, W-20); if(!e.isP) e.stun = Math.max(e.stun|0, 6); } }
     if(o.x < 30 || o.x > W - 30){ o.dead = true; q.state = 'idle'; q.t = 0; if(o.b >= 3) for(const e of o.load) if(live(e)) hkHit(q, e, {dmg:2, kb:8, knockdown:true, el:'steel'}, o.a); } }});
   sfx('throw'); hkPop(p, 'ALL ABOARD AMTRAK!', '#ffcf3a'); }};
 hkKind('train', o => { const x = o.x, y = o.y; ctx.save(); ctx.translate(x, y); ctx.scale(o.a, 1); ctx.fillStyle = '#3a5aa8'; ctx.beginPath(); ctx.roundRect(-110, -70, 160, 56, 10); ctx.fill(); ctx.fillStyle = '#c8d0e0'; ctx.beginPath(); ctx.moveTo(50, -70); ctx.quadraticCurveTo(95, -60, 100, -14); ctx.lineTo(50, -14); ctx.fill();
   ctx.fillStyle = '#e83a3a'; ctx.fillRect(-110, -36, 210, 6); ctx.fillStyle = '#bfe0ff'; for(let i = 0; i < 4; i++) ctx.fillRect(-100 + i*36, -62, 26, 16); ctx.fillStyle = '#222'; for(const d of [-80, -30, 20]){ ctx.beginPath(); ctx.arc(d, -10, 10, 0, 7); ctx.fill(); } ctx.restore(); });
 HK.bdcone = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40, W-40);
-  hkLob(p, 'lob', tx, p.y, 22, o => hkFx({kind:'ice', by:p, x:o.a, y:o.y, r:lv >= 2 ? 120 : 95, a:lv, life:lv >= 2 ? 420 : 300, seen:new Set(), tick:q => { for(const e of foes(q.by)) if(live(e) && e.z < 20 && Math.hypot(e.x - q.x, (e.y - q.y)*2.2) < q.r){ if(e.isP) e.slowZ = Math.max(e.slowZ|0, 10); else e.tdil = Math.max(e.tdil|0, 10); if(q.a >= 3 && !q.seen.has(e)){ q.seen.add(e); e.stun = Math.max(e.stun|0, 42); if(!e.isP){ e.state = 'hurt'; e.t = 0; } } } }}), 'scoop');
+  hkLob(p, 'lob', tx, p.y, 22, o => hkFx({kind:'ice', by:p, x:o.a, y:o.y, r:lv >= 2 ? 120 : 95, a:lv, life:lv >= 2 ? 420 : 300, seen:new Set(), tick:q => { for(const e of foes(q.by)) if(live(e) && e.z < 20 && Math.hypot(e.x - q.x, (e.y - q.y)*2.2) < q.r){ if(e.isP) e.slowZ = Math.max(e.slowZ|0, 10); else e.tdil = Math.max(e.tdil|0, 10); if(q.a >= 3 && !q.seen.has(e)){ q.seen.add(e); e.stun = Math.max(e.stun|0, 42); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } } } }}), 'scoop');
   sfx('throw'); hkPop(p, 'ICE CREAM!', '#ffc0e0'); }};
 hkKind('ice', o => { const f = Math.min(1, o.t/10, (o.life - o.t)/30); ctx.fillStyle = `rgba(200,240,255,${0.45*f})`; ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r, o.r*0.42, 0, 0, 7); ctx.fill(); ctx.strokeStyle = `rgba(255,255,255,${0.7*f})`; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = `rgba(255,192,224,${0.6*f})`; ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r*0.25, o.r*0.1, 0, 0, 7); ctx.fill(); });
@@ -5360,12 +5365,12 @@ hkKind('pal', o => { const q = o.by; if(!q) return; const c = q.palC, cols = c =
   cols.forEach((cc, i) => { ctx.strokeStyle = hexA(cc, 0.7); ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(q.x, q.y - q.z - 60, 46 + i*6, 74 + i*6, 0, 0, 7); ctx.stroke(); }); });
 SIG.picasso.hurt = (p, d) => { if(p.palT > G.frame){ d *= 0.7; if(p.palC === 'red' || p.palC === 'all'){ const e = hkNear(p, p.x, p.y, 160); if(e) hkHit(p, e, {dmg:Math.max(3, d*0.5), kb:6, stun:12, el:'flow', sig:true}); } } return d; };
 HK.pcguernica = {at:10, dur:22, fn:(p, lv) => { const T = lv >= 3 ? 150 : 90, L = foes(p).filter(live);
-  for(const e of L){ e.rooted = Math.max(e.rooted|0, T); e.stun = Math.max(e.stun|0, T); if(!e.isP){ e.state = 'hurt'; e.t = 0; } releaseToken(e); }
+  for(const e of L){ e.rooted = Math.max(e.rooted|0, T); e.stun = Math.max(e.stun|0, T); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } releaseToken(e); }
   hkFx({kind:'grey', by:p, x:0, y:0, life:T, tgs:L, end:o => { for(const e of o.tgs) if(live(e)){ hkHit(o.by, e, {dmg:lv >= 2 ? 26 : 20, kb:6, stun:20, el:'flow'}); sparks(e.x, e.y - e.z - 40, 1, 8, true); } sfx('boom'); G.flash = 0.3; }});
   hkPop(p, 'GUERNICA', '#e8e8e8'); }};
 hkKind('grey', o => { const f = Math.min(1, o.t/8, (o.life - o.t)/8); ctx.fillStyle = `rgba(200,200,200,${0.35*f})`; ctx.globalCompositeOperation = 'saturation'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = `rgba(0,0,0,${0.15*f})`; ctx.fillRect(-20, -20, W + 40, H + 40); }, true);
 HULT.picasso = {tick:(p, T, fire) => { if(!fire) return; const L = foes(p).filter(live);
-  for(const e of L){ e.stun = Math.max(e.stun|0, 300); e.rooted = Math.max(e.rooted|0, 300); if(!e.isP){ e.state = 'hurt'; e.t = 0; } e.cubeK = 1.3; mark(e, 'cubeT', 300); }
+  for(const e of L){ e.stun = Math.max(e.stun|0, 300); e.rooted = Math.max(e.rooted|0, 300); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } e.cubeK = 1.3; mark(e, 'cubeT', 300); }
   hkFx({kind:'canvas', by:p, x:0, y:0, life:300, a:T, tgs:L, tick:o => { if(o.t % 20 === 10) for(const e of o.tgs) if(live(e)) hkHit(o.by, e, {dmg:4 + o.a, kb:0, stun:24, ult:true, noMeter:true, el:'flow', hs:0, shake:0}); }}); }};
 hkKind('canvas', o => { const f = Math.min(1, o.t/14, (o.life - o.t)/14); ctx.fillStyle = `rgba(255,240,220,${0.12*f})`; ctx.fillRect(-20, -20, W + 40, H + 40); if(!o.tgs) return;
   for(const e of o.tgs) if(!e.dead){ ctx.save(); ctx.translate(e.x, e.y - e.z - fh(e)*0.5); ctx.rotate(Math.sin(G.frame*0.05 + e.x)*0.4); ctx.strokeStyle = hexA(['#ff6ad0','#4f8aff','#ffd84a'][Math.floor(e.x) % 3], 0.8*f); ctx.lineWidth = 3; ctx.strokeRect(-fw(e)*0.6, -fh(e)*0.6, fw(e)*1.2, fh(e)*1.2); ctx.beginPath(); ctx.moveTo(-fw(e)*0.6, 0); ctx.lineTo(fw(e)*0.6, -fh(e)*0.3); ctx.stroke(); ctx.restore(); } }, true);
@@ -5384,7 +5389,7 @@ hkHero('confucius', {heal:true, ult:'GREAT HARMONY', ud:'Every foe lays down its
   tips:['Every 8 K.O.s he learns: he gets stronger all run.','Turn a crowd into students, then hit them hard.','The ox cart can\'t be stopped: use it to escape too.']});
 SIG.confucius.hurt = (p, d) => p.renT > G.frame ? d*0.6 : d;
 HK.cfcart = {at:1, dur:54, move:true, fn:() => {}, tick:(p, t, lv) => { if(t === 1){ p.cfHit = new Set(); hkPop(p, 'ON THE ROAD!', '#ffe9a8'); } if(!p.cfHit) p.cfHit = new Set();
-  if(t <= 40){ p.vx = p.face*6.5; p.inv = Math.max(p.inv, 2); for(const e of foes(p)) if(live(e) && !p.cfHit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 40 && Math.abs(e.y - p.y) < 40){ p.cfHit.add(e); if(!e.isP && !e.T.boss) e.y = clamp(e.y + (e.y >= p.y ? 50 : -50), GT, GB); hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:3, stun:lv >= 3 ? 60 : 20, el:'nature'}); } }
+  if(t <= 40){ p.vx = p.face*6.5; p.inv = Math.max(p.inv, 2); for(const e of foes(p)) if(live(e) && !p.cfHit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 40 && Math.abs(e.y - p.y) < 40){ p.cfHit.add(e); if(!bossy(e)) e.y = clamp(e.y + (e.y >= p.y ? 50 : -50), GT, GB); hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:3, stun:lv >= 3 ? 60 : 20, el:'nature'}); } }
   else if(t > 46){ p.state = 'idle'; p.t = 0; p.cfHit = null; } }};
 hkKind('oxcart', () => {});
 HK.cfslips = {at:8, dur:24, fn:(p, lv) => { const L = lv >= 3 ? 460 : 360;
@@ -5395,12 +5400,12 @@ hkKind('slips', o => { const reach = o.r*Math.min(1, o.t/24); for(let x = 0; x <
 HK.cfren = {at:6, dur:16, fn:(p, lv) => { healP(p, lv >= 2 ? 20 : 15); p.renT = G.frame + 180; if(lv >= 3) for(const q of allies(p)) if(q !== p && q.hp > 0 && Math.abs(q.x - p.x) < 220) healP(q, 12);
   ring(p.x, p.y-p.z-44, 30, 5, 20, '#ffe9a8', true); leaves(p.x, p.y - 40, 8); sfx('perk'); hkPop(p, '仁 · BENEVOLENCE', '#ffe9a8'); }};
 HK.cfteach = {at:10, dur:22, fn:(p, lv) => { const R = lv >= 2 ? 300 : 220, T = lv >= 3 ? 240 : 180; let n = 0;
-  for(const e of foes(p)) if(live(e) && Math.hypot(e.x - p.x, (e.y - p.y)*1.6) < R){ n++; mark(e, 'stuT', T); if(!e.isP && !e.T.boss){ e.stun = Math.max(e.stun|0, T); e.state = 'hurt'; e.t = 0; releaseToken(e); } else e.stun = Math.max(e.stun|0, 40);
+  for(const e of foes(p)) if(live(e) && Math.hypot(e.x - p.x, (e.y - p.y)*1.6) < R){ n++; mark(e, 'stuT', T); if(e.isP) stunP(e, T); else if(!e.T.boss){ e.stun = Math.max(e.stun|0, T); e.state = 'hurt'; e.t = 0; releaseToken(e); } else e.stun = Math.max(e.stun|0, 40);
     hkFx({kind:'student', by:p, x:e.x, y:e.y, life:T, tg:e, tick:o => { if(live(o.tg)){ o.x = o.tg.x; o.y = o.tg.y; } else o.dead = true; }}); }
   ring(p.x, p.y - 30, 30, R/14, 20, '#ffe9a8', true); sfx('perk'); hkPop(p, `TEACHING ${n} STUDENTS`, '#ffe9a8'); }};
 hkKind('student', o => { const y = o.y - (o.tg ? fh(o.tg) : 90) - 18; ctx.fillStyle = '#ffe9a8'; ctx.font = `900 16px ${UIF}`; ctx.textAlign = 'center'; ctx.fillText('📖', o.x, y); }, true);
 HULT.confucius = {tick:(p, T, fire) => { if(!fire) return; healP(p, p.maxHp*0.4);
-  for(const e of foes(p)) if(live(e)){ mark(e, 'stuT', 300); e.stun = Math.max(e.stun|0, e.T && e.T.boss ? 90 : 300); if(!e.isP){ e.state = 'hurt'; e.t = 0; } releaseToken(e); hkFx({kind:'student', by:p, x:e.x, y:e.y, life:300, tg:e, tick:o => { if(live(o.tg)){ o.x = o.tg.x; o.y = o.tg.y; } else o.dead = true; }}); }
+  for(const e of foes(p)) if(live(e)){ mark(e, 'stuT', 300); e.stun = Math.max(e.stun|0, e.T && e.T.boss ? 90 : 300); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } releaseToken(e); hkFx({kind:'student', by:p, x:e.x, y:e.y, life:300, tg:e, tick:o => { if(live(o.tg)){ o.x = o.tg.x; o.y = o.tg.y; } else o.dead = true; }}); }
   popText(W/2, 220, '天下大同 · GREAT HARMONY', '#ffe9a8', 28, 80); }};
 /* ---- batch 7: new heroes · Mendeleev, Edison, Bolt, Lincoln, Earhart, van Gogh, Turing ---- */
 // shared: a damage-taken mark, tags over foes, blindness, lines, shots, element blasts
@@ -5466,7 +5471,7 @@ hkKind('mdbadge', o => {
 HK.mdgas = {at:1, dur:16, move:true, fn:(p, lv) => {
   const ox = p.x, d = lv >= 2 ? 300 : 220; p.inv = Math.max(p.inv, 20); hkDash(p, p.x + p.face*d, p.y);
   if(lv >= 3) for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - p.y) < 50){ hkHit(p, e, {dmg:8, kb:2, stun:20, el:p.el}); blind(p, e, 90); }
-  hkFx({kind:'gas', by:p, x:(ox + p.x)/2, y:p.y, r:Math.max(40, Math.abs(p.x - ox)/2), life:lv >= 2 ? 120 : 40, tick:o => { if(o.t % 15) return; for(const e of foes(o.by)) if(live(e) && !e.isP && Math.abs(e.x - o.x) < o.r && Math.abs(e.y - o.y) < 50) e.tdil = Math.max(e.tdil|0, 30); }});
+  hkFx({kind:'gas', by:p, x:(ox + p.x)/2, y:p.y, r:Math.max(40, Math.abs(p.x - ox)/2), life:lv >= 2 ? 120 : 40, tick:o => { if(o.t % 15) return; for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < o.r && Math.abs(e.y - o.y) < 50) slowE(e, 30); }});
   sfx('vac'); hkPop(p, 'NOBLE GAS!', '#c08bff'); }};
 hkKind('gas', o => { const f = Math.max(0, Math.min(1, (o.life - o.t)/20)); for(let i = 0; i < 8; i++){ const x = o.x + (hsh(i) - 0.5)*o.r*2, y = o.y - 30 - hsh(i*3)*40 + Math.sin(o.t*0.05 + i)*6; hkGlow(x, y, 30, '#c08bff', 0.25*f); } });
 function mdVial(p, el, x, y, lv){
@@ -5630,7 +5635,7 @@ HK.lnstride = {at:4, dur:30, move:true, fn:(p, lv) => { const tx = clamp(p.x + p
   tick:(p, t, lv) => { if(t < 4 || p.lnTo === undefined) return; const k = Math.min(1, (t - 4)/18); p.x = lerp(p.lnFrom, p.lnTo, k); p.z = Math.sin(Math.PI*k)*90;
     if(k >= 1){ p.z = 0; p.lnTo = undefined; dust(p.x, p.y, 10); G.shake = 6; for(const e of foes(p)) if(live(e) && Math.hypot(e.x - p.x, (e.y - p.y)*1.8) < 90) hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:8, knockdown:lv >= 3, stun:24, el:'steel'}); sfx('heavy'); } }};
 HK.lnspeech = {at:8, dur:24, fn:(p, lv) => { p.speechT = G.frame + (lv >= 2 ? 300 : 240); p.speechLv = lv;
-  hkFx({kind:'speech', by:p, life:lv >= 2 ? 300 : 240, a:lv, tick:o => { const q = o.by; o.x = q.x; o.y = q.y; for(const e of foes(q)) if(live(e) && !e.isP && Math.hypot(e.x - q.x, (e.y - q.y)*1.8) < 200){ e.tdil = Math.max(e.tdil|0, 10); if(o.a >= 3 && o.t % 30 === 0) hkHit(q, e, {dmg:2, kb:0, stun:6, el:'steel', hs:0, shake:0}); } }});
+  hkFx({kind:'speech', by:p, life:lv >= 2 ? 300 : 240, a:lv, tick:o => { const q = o.by; o.x = q.x; o.y = q.y; for(const e of foes(q)) if(live(e) && Math.hypot(e.x - q.x, (e.y - q.y)*1.8) < 200){ slowE(e, 10); if(o.a >= 3 && o.t % 30 === 0) hkHit(q, e, {dmg:2, kb:0, stun:6, el:'steel', hs:0, shake:0}); } }});
   sfx('taunt'); hkPop(p, 'FOUR SCORE AND SEVEN YEARS AGO…', '#c8d0dc'); }};
 hkKind('speech', o => { const f = Math.min(1, o.t/10, (o.life - o.t)/20); ctx.strokeStyle = hexA('#c8d0dc', 0.45*f); ctx.lineWidth = 2; for(let i = 0; i < 3; i++){ const r = 200*((o.t*0.01 + i/3) % 1); ctx.beginPath(); ctx.ellipse(o.x, o.y, r, r/1.8, 0, 0, 7); ctx.stroke(); } });
 HK.lnhonest = {at:2, dur:14, fn:(p, lv) => { p.honestT = G.frame + (lv >= 2 ? 150 : 120); p.honestLv = lv; ring(p.x, p.y-p.z-60, 24, 4, 18, '#c8d0dc', false); sfx('clang'); hkPop(p, 'HONEST ABE', '#c8d0dc');
@@ -5667,7 +5672,7 @@ hkHero('earhart', {ult:'AROUND THE WORLD', ud:'She circles the globe: a sweep of
 HK.msnut = {at:4, dur:16, move:true, fn:(p, lv) => {
   const e = hkNear(p, p.x + p.face*80, p.y, lv >= 2 ? 300 : 220); if(!e){ hkDash(p, p.x + p.face*120, p.y); return; }
   const d = Math.sign(e.x - p.x) || p.face; hkDash(p, e.x + d*(fw(e)*0.5 + 30), e.y); p.face = -d; p.inv = Math.max(p.inv, 14);
-  if(!e.isP){ e.stun = Math.max(e.stun|0, 60); e.state = 'hurt'; e.t = 0; e.spin = 1; } if(lv >= 2) hkHit(p, e, {dmg:6, kb:0, stun:60, el:'flow'}); if(lv >= 3){ e.vulnK = 1.25; mark(e, 'vulnT', 180); }
+  if(e.isP) stunP(e, 60); else { e.stun = Math.max(e.stun|0, 60); e.state = 'hurt'; e.t = 0; e.spin = 1; } if(lv >= 2) hkHit(p, e, {dmg:6, kb:0, stun:60, el:'flow'}); if(lv >= 3){ e.vulnK = 1.25; mark(e, 'vulnT', 180); }
   popText(e.x, e.y-e.z-fh(e)-20, 'LOOP!', '#ff9a4a', 16, 30); sfx('swing'); }};
 HK.msthru = {at:8, dur:18, fn:(p, lv) => {
   const L = foes(p).filter(e => live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < 520).sort((a, b) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) - Math.abs(b.x - p.x) - Math.abs(b.y - p.y));
@@ -5697,7 +5702,7 @@ hkHero('vangogh', {heal:true, ult:'THE STARRY NIGHT', ud:'The whole street turns
   sig:{name:'Swirling Strokes', desc:'He painted the sky in swirls: his basic attacks leave paint whirls on the ground (up to 6) that slowly pull foes to their centre and sting them.',
     hit:(p, e, a) => { if(!ATK[a.id] || G.frame - (p.swirlF||-99) < 20) return; p.swirlF = G.frame;
       const L = (G.hk||[]).filter(o => o.kind === 'swirl' && o.by === p); if(L.length >= 6) L[0].dead = true;
-      hkFx({kind:'swirl', by:p, x:e.x, y:e.y, r:55, life:240, tick:o => { for(const t of foes(o.by)) if(live(t) && !t.isP && !t.T.boss && Math.hypot(t.x - o.x, (t.y - o.y)*1.8) < o.r){ t.x = lerp(t.x, o.x, 0.03); t.y = lerp(t.y, o.y, 0.03); if(o.t % 30 === 0) hkHit(o.by, t, {dmg:1, kb:0, stun:6, el:'nature', sig:true, noMeter:true, hs:0, shake:0}); } }}); }},
+      hkFx({kind:'swirl', by:p, x:e.x, y:e.y, r:55, life:240, tick:o => { for(const t of foes(o.by)) if(live(t) && !bossy(t) && Math.hypot(t.x - o.x, (t.y - o.y)*1.8) < o.r){ t.x = lerp(t.x, o.x, 0.03); t.y = lerp(t.y, o.y, 0.03); if(o.t % 30 === 0) hkHit(o.by, t, {dmg:1, kb:0, stun:6, el:'nature', sig:true, noMeter:true, hs:0, shake:0}); } }}); }},
   sk:[
     ['vgcrows','Wheatfield with Crows',300,0,'Burst into a flock of crows and fly ahead, pecking foes on the way','MOVE',
       ['fly 260 untouchable, 6 damage to foes passed','fly 340, 8 damage','the crows circle where you land and peck 3 times']],
@@ -5723,13 +5728,13 @@ hkKind('sflower', o => { const g = Math.min(1, o.t/20); ctx.strokeStyle = '#3a8a
 hkKind('seed', o => { ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.ellipse(o.x, o.y - o.z, 5, 3, 0, 0, 7); ctx.fill(); });
 HK.vgnight = {at:6, dur:16, fn:(p, lv) => {
   hkFx({kind:'night', by:p, x:p.x, y:p.y, r:160, a:lv, life:300, tick:o => { if(o.t % 30) return; for(const q of allies(o.by)) if(q.hp > 0 && Math.hypot(q.x - o.x, (q.y - o.y)*1.8) < o.r) healP(q, o.a >= 2 ? 3 : 2);
-    if(o.a >= 3) for(const e of foes(o.by)) if(live(e) && !e.isP && Math.hypot(e.x - o.x, (e.y - o.y)*1.8) < o.r) e.tdil = Math.max(e.tdil|0, 32); }});
+    if(o.a >= 3) for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.x, (e.y - o.y)*1.8) < o.r) slowE(e, 32); }});
   sfx('perk'); hkPop(p, 'STARRY NIGHT', '#4f7ad8'); }};
 hkKind('night', o => { const f = Math.min(1, o.t/20, (o.life - o.t)/30); ctx.fillStyle = `rgba(30,50,120,${0.35*f})`; ctx.beginPath(); ctx.ellipse(o.x, o.y - 170, o.r, 60, 0, 0, 7); ctx.fill();
   for(let i = 0; i < 9; i++){ const x = o.x + (hsh(i) - 0.5)*o.r*1.7, y = o.y - 170 + (hsh(i*3) - 0.5)*80; hkGlow(x, y, 12 + 4*Math.sin(o.t*0.1 + i), '#ffe46a', 0.8*f); }
   ctx.fillStyle = `rgba(255,228,106,${0.08*f})`; ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r, o.r/1.8, 0, 0, 7); ctx.fill(); });
 HK.vgvortex = {at:10, dur:24, fn:(p, lv) => { const x = clamp(p.x + p.face*180, 80, W-80), R = lv >= 3 ? 320 : 220;
-  hkFx({kind:'vortex', by:p, x, y:p.y, r:R, a:lv, life:90, tick:o => { for(const e of foes(o.by)) if(live(e) && !e.isP && !e.T.boss && Math.hypot(e.x - o.x, (e.y - o.y)*1.6) < o.r){ e.x = lerp(e.x, o.x, 0.08); e.y = lerp(e.y, o.y, 0.08); e.stun = Math.max(e.stun|0, 6); }
+  hkFx({kind:'vortex', by:p, x, y:p.y, r:R, a:lv, life:90, tick:o => { for(const e of foes(o.by)) if(live(e) && !bossy(e) && Math.hypot(e.x - o.x, (e.y - o.y)*1.6) < o.r){ e.x = lerp(e.x, o.x, e.isP ? 0.05 : 0.08); e.y = lerp(e.y, o.y, e.isP ? 0.05 : 0.08); if(!e.isP) e.stun = Math.max(e.stun|0, 6); }
     if(o.t % 15 === 0) for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.x, (e.y - o.y)*1.8) < 90) hkHit(o.by, e, {dmg:3, kb:0, stun:10, el:'nature', hs:0, shake:0}); },
     end:o => { for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.x, (e.y - o.y)*1.8) < 120) hkHit(o.by, e, {dmg:o.a >= 2 ? 22 : 16, kb:12, knockdown:true, el:'nature', hs:5, shake:6}); ring(o.x, o.y - 30, 20, 12, 22, '#ffd23a', true); sfx('boom'); }});
   sfx('vac'); hkPop(p, 'THE VORTEX!', '#4f7ad8'); }};
@@ -5748,7 +5753,7 @@ hkHero('turing', {ult:'TURING MACHINE', ud:'An endless tape crosses the screen; 
     hit:(p, e) => { if(e.isP) return; G.decoded = G.decoded || new Set(); if(!G.decoded.has(e.type)){ G.decoded.add(e.type); hkTag(p, e, 7, 60); } },
     dmg:(p, e) => !e.isP && G.decoded && G.decoded.has(e.type) ? 1.15 : 1,
     hurt:(p, d) => G.hurtBy && !G.hurtBy.isP && G.decoded && G.decoded.has(G.hurtBy.type) ? d*0.85 : d,
-    preHurt:(p, d) => { if(p.bombeT > G.frame){ p.bombeT = 0; p.inv = Math.max(p.inv, 20); popText(p.x, p.y-p.z-110, 'PREDICTED', '#7affc8', 16, 30); const e = G.hurtBy && live(G.hurtBy) ? G.hurtBy : hkNear(p, p.x, p.y, 200); if(e){ if(!e.isP){ e.stun = Math.max(e.stun|0, 90); e.state = 'hurt'; e.t = 0; } if(p.bombeLv >= 3) hkHit(p, e, {dmg:16, kb:6, stun:90, el:'energy', sig:true}); } return 'miss'; } return null; }},
+    preHurt:(p, d) => { if(p.bombeT > G.frame){ p.bombeT = 0; p.inv = Math.max(p.inv, 20); popText(p.x, p.y-p.z-110, 'PREDICTED', '#7affc8', 16, 30); const e = G.hurtBy && live(G.hurtBy) ? G.hurtBy : hkNear(p, p.x, p.y, 200); if(e){ if(e.isP) stunP(e, 90); else { e.stun = Math.max(e.stun|0, 90); e.state = 'hurt'; e.t = 0; } if(p.bombeLv >= 3) hkHit(p, e, {dmg:16, kb:6, stun:90, el:'energy', sig:true}); } return 'miss'; } return null; }},
   sk:[
     ['tudecoy','The Imitation Game',300,0,'Leave a walking copy of yourself for foes to chase while you slip away unseen','MOVE',
       ['a decoy for 2 s; you vanish and step back 160','3 s','the decoy blows up for 16 when it ends']],
@@ -5768,23 +5773,23 @@ hkKind('decoy', o => { const q = o.by, im = q && SPR[q.cls]; ctx.globalAlpha = 0
   ctx.globalAlpha = 1; txt('?', o.x, o.y - 130, 18, 900, '#7affc8', 'center'); });
 HK.tuenigma = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40, W-40);
   hkLob(p, 'lob', tx, p.y, 22, o => { const T = lv >= 2 ? 240 : 180; ring(o.a, o.y - 30, 20, 10, 20, '#7affc8', true);
-    for(const e of foes(o.by)) if(live(e) && !e.isP && !e.T.boss && Math.hypot(e.x - o.a, (e.y - o.y)*1.6) < 150){ e.encT = G.frame + T; e.encBy = o.by; hkTag(o.by, e, 1, T); if(lv >= 3){ hkHit(o.by, e, {dmg:8, kb:2, stun:10, el:'energy'}); blind(o.by, e, T + 60); } }
+    for(const e of foes(o.by)) if(live(e) && !bossy(e) && Math.hypot(e.x - o.a, (e.y - o.y)*1.6) < 150){ if(e.isP) stunP(e, 90); e.encT = G.frame + T; e.encBy = o.by; hkTag(o.by, e, 1, T); if(lv >= 3){ hkHit(o.by, e, {dmg:8, kb:2, stun:10, el:'energy'}); blind(o.by, e, T + 60); } }
     sfx('perk'); }, 'gear');
   sfx('throw'); hkPop(p, 'ENIGMA!', '#7affc8'); }};
 HK.tubombe = {at:2, dur:14, fn:(p, lv) => { p.bombeT = G.frame + (lv >= 2 ? 180 : 120); p.bombeLv = lv; sfx('perk'); hkPop(p, 'THE BOMBE: CALCULATING…', '#7affc8');
   hkFx({kind:'bombe', by:p, life:lv >= 2 ? 180 : 120, tick:o => { if(!(o.by.bombeT > G.frame)) o.dead = true; }}); }};
 hkKind('bombe', o => { const q = o.by; if(!q) return; for(let i = 0; i < 3; i++){ const x = q.x - 24 + i*24, y = q.y - q.z - 160; ctx.fillStyle = '#2a2a2a'; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill(); ctx.strokeStyle = '#7affc8'; ctx.lineWidth = 2; ctx.beginPath(); const a = o.t*(0.2 + i*0.1); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a)*8, y + Math.sin(a)*8); ctx.stroke(); } }, true);
 HK.tuhalt = {at:10, dur:20, fn:(p, lv) => { const e = hkNear(p, p.x + p.face*80, p.y, 500); if(!e){ hkPop(p, 'NO TARGET', '#7affc8'); return; } const T = lv >= 2 ? 270 : 240;
-  if(!e.isP){ e.stun = Math.max(e.stun|0, T); e.rooted = Math.max(e.rooted|0, T); e.state = 'hurt'; e.t = 0; }
+  if(e.isP) stunP(e, 24); else { e.stun = Math.max(e.stun|0, T); e.rooted = Math.max(e.rooted|0, T); e.state = 'hurt'; e.t = 0; }
   hkTag(p, e, 5, T);
-  hkFx({kind:'loop', by:p, tg:e, x:e.x, y:e.y, a:lv, life:T, h0:e.hp, tick:o => { const t = o.tg; if(!live(t)){ o.dead = true; return; } o.x = t.x; o.y = t.y; if(!t.isP){ t.stun = Math.max(t.stun|0, 2); t.state = 'hurt'; } },
+  hkFx({kind:'loop', by:p, tg:e, x:e.x, y:e.y, a:lv, life:T, h0:e.hp, tick:o => { const t = o.tg; if(!live(t)){ o.dead = true; return; } o.x = t.x; o.y = t.y; if(t.isP){ if(o.t < 90) stunP(t, 2); } else { t.stun = Math.max(t.stun|0, 2); t.state = 'hurt'; } },
     end:o => { const t = o.tg; if(!live(t)) return; let d = Math.max(0, o.h0 - t.hp)*(o.a >= 3 ? 1.5 : 1); if(t.isP || t.T.boss || t.T.bossy) d = Math.min(d, 80); if(d > 0) hkHit(o.by, t, {dmg:d, kb:6, knockdown:true, el:'energy', noMeter:true, hs:8, shake:8}); popText(o.x, o.y - fh(t) - 40, 'HALT', '#7affc8', 22, 40); }});
   sfx('perk'); hkPop(p, 'HALTING PROBLEM', '#7affc8'); }};
 hkKind('loop', o => { ctx.strokeStyle = 'rgba(122,255,200,0.7)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(o.x, o.y - 60, 46, 66, 0, o.t*0.2, o.t*0.2 + 5); ctx.stroke(); });
 HULT.turing = {tick:(p, T, fire) => { if(!fire) return;
   hkFx({kind:'tape', by:p, x:0, y:GT - 20, a:T, life:150, tick:o => { const cw = 48, n = Math.ceil(W/cw); const c = Math.floor((o.t - 20)/4); if(o.t < 20 || (o.t - 20) % 4 || c >= n) return;
     const x = c*cw + cw/2, bit = (c*7 + 3) % 3 === 0 ? 0 : 1; o.b = c;
-    for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - x) < cw*0.6){ if(bit){ hkHit(o.by, e, {dmg:18 + 8*(o.a - 1), kb:6, knockdown:true, el:'energy', ult:true, noMeter:true, hs:2, shake:4}); ring(e.x, e.y - 40, 10, 6, 14, '#7affc8', false); } else if(!e.isP){ e.stun = Math.max(e.stun|0, 120); e.rooted = Math.max(e.rooted|0, 120); e.state = 'hurt'; e.t = 0; } }
+    for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - x) < cw*0.6){ if(bit){ hkHit(o.by, e, {dmg:18 + 8*(o.a - 1), kb:6, knockdown:true, el:'energy', ult:true, noMeter:true, hs:2, shake:4}); ring(e.x, e.y - 40, 10, 6, 14, '#7affc8', false); } else if(e.isP) stunP(e, 120); else { e.stun = Math.max(e.stun|0, 120); e.rooted = Math.max(e.rooted|0, 120); e.state = 'hurt'; e.t = 0; } }
     if(c % 3 === 0) sfx(bit ? 'boom' : 'clang'); }}); }};
 hkKind('tape', o => { const cw = 48, n = Math.ceil(W/cw), y = 52, f = Math.min(1, o.t/20, (o.life - o.t)/20); ctx.globalAlpha = f;
   ctx.fillStyle = '#f2ead8'; ctx.fillRect(0, y, W, 40); ctx.strokeStyle = '#6a5a3a'; ctx.lineWidth = 1;
@@ -5825,7 +5830,7 @@ HK.jbkeynote = {at:8, dur:18, fn:(p, lv) => {
   sfx('perk'); hkPop(p, 'THE KEYNOTE', '#e8e8e8'); }};
 hkKind('screen', o => { const y = o.y - (o.z||100) - 70; ctx.fillStyle = 'rgba(20,20,24,0.85)'; ctx.fillRect(o.x - 34, y - 22, 68, 40); ctx.strokeStyle = '#e8e8e8'; ctx.lineWidth = 2; ctx.strokeRect(o.x - 34, y - 22, 68, 40); hkGlow(o.x, y - 2, 30, '#ffffff', 0.25); txt('▶', o.x, y + 6, 16, 900, '#e8e8e8', 'center'); }, true);
 HK.jbfield = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 300 : 240;
-  hkFx({kind:'rdf', by:p, x:p.x, y:p.y, a:lv, life:T, block:[150, 80], tick:o => { const q = o.by; o.x = q.x; o.y = q.y; if(o.a >= 3) for(const e of foes(q)) if(live(e) && !e.isP && Math.hypot(e.x - q.x, (e.y - q.y)*1.8) < 160) e.tdil = Math.max(e.tdil|0, 10); },
+  hkFx({kind:'rdf', by:p, x:p.x, y:p.y, a:lv, life:T, block:[150, 80], tick:o => { const q = o.by; o.x = q.x; o.y = q.y; if(o.a >= 3) for(const e of foes(q)) if(live(e) && Math.hypot(e.x - q.x, (e.y - q.y)*1.8) < 160) slowE(e, 10); },
     onBlock:(o, pr) => { G.parts.push({type:'spark', x:pr.x, y:(pr.y||o.y) - (pr.z||40), vx:0, vy:-3, life:14, max:14, color:'#e8e8e8', w:3}); }});
   sfx('perk'); hkPop(p, 'REALITY DISTORTION FIELD', '#e8e8e8'); }};
 hkKind('rdf', o => { const f = Math.min(1, o.t/10, (o.life - o.t)/20); ctx.strokeStyle = `rgba(232,232,232,${0.5*f})`; ctx.lineWidth = 2; for(let i = 0; i < 4; i++){ const r = 150 + Math.sin(o.t*0.08 + i)*10; ctx.beginPath(); ctx.ellipse(o.x, o.y - 60, r, 80 + i*4, Math.sin(o.t*0.03 + i)*0.15, 0, 7); ctx.stroke(); } });
@@ -5866,7 +5871,7 @@ HK.gtwindow = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 360 : 240;
   const A = gtPortal(p, p.x, p.y, T, lv), B = gtPortal(p, p.x + p.face*300, p.y, T, lv); A.twin = B; B.twin = A;
   for(const o of [A, B]) o.tick = w => { const out = w.twin; if(!out || out.dead) return;
     for(const q of allies(w.by)) if(q.hp > 0 && Math.abs(q.x - w.x) < 26 && Math.abs(q.y - w.y) < 24 && G.frame - (q.winF||-99) > 40){ q.winF = G.frame; q.ghosts && q.ghosts.push({x:q.x, y:q.y, z:q.z, face:q.face, life:12, lean:0, cyc:q.cyc}); q.x = out.x + (q.face||1)*30; q.y = out.y; q.inv = Math.max(q.inv, 10); sfx('vac'); }
-    if(w.a >= 3) for(const e of foes(w.by)) if(live(e) && !e.isP && !e.T.boss && Math.abs(e.x - w.x) < 26 && Math.abs(e.y - w.y) < 24 && G.frame - (e.winF||-99) > 60){ e.winF = G.frame; e.x = out.x; e.y = out.y; e.stun = Math.max(e.stun|0, 60); e.state = 'hurt'; e.t = 0; } };
+    if(w.a >= 3) for(const e of foes(w.by)) if(live(e) && !bossy(e) && Math.abs(e.x - w.x) < 26 && Math.abs(e.y - w.y) < 24 && G.frame - (e.winF||-99) > 60){ e.winF = G.frame; e.x = out.x; e.y = out.y; if(e.isP) stunP(e, 60); else { e.stun = Math.max(e.stun|0, 60); e.state = 'hurt'; e.t = 0; } } };
   sfx('perk'); hkPop(p, 'WINDOWS', '#5ad46a'); }};
 hkKind('window', o => { const f = Math.min(1, o.t/10, (o.life - o.t)/15), x = o.x, y = o.y; ctx.globalAlpha = f; hkGlow(x, y - 60, 50, '#5ad46a', 0.4);
   const c = ['#f25022', '#7fba00', '#00a4ef', '#ffb900']; for(let i = 0; i < 4; i++){ ctx.fillStyle = hexA(c[i], 0.85); ctx.fillRect(x - 26 + (i % 2)*27, y - 110 + (i >> 1)*45, 25, 43); } ctx.strokeStyle = '#ddd'; ctx.lineWidth = 3; ctx.strokeRect(x - 27, y - 111, 54, 92); });
@@ -5874,7 +5879,7 @@ HK.gtbsod = {at:8, dur:16, fn:(p, lv) => {
   const e = hkNear(p, p.x + p.face*100, p.y, 420); if(!e){ hkPop(p, 'NO TARGET', '#5aa0ff'); return; }
   const L = [e]; if(lv >= 3){ const o = hkNear(p, e.x, e.y, 220, new Set([e])); if(o) L.push(o); }
   const T = lv >= 2 ? 240 : 180;
-  for(const t of L){ hkHit(p, t, {dmg:lv >= 2 ? 14 : 10, kb:0, stun:T, el:'nature'}); if(!t.isP){ t.stun = Math.max(t.stun|0, T); t.rooted = Math.max(t.rooted|0, T); t.state = 'hurt'; t.t = 0; } hkTag(p, t, 2, T); hkFx({kind:'bsod', by:p, tg:t, x:t.x, y:t.y, z:fh(t), life:T, tick:o => { const q = o.tg; if(!live(q)){ o.dead = true; return; } o.x = q.x; o.y = q.y; o.z = fh(q); }}); }
+  for(const t of L){ hkHit(p, t, {dmg:lv >= 2 ? 14 : 10, kb:0, stun:T, el:'nature'}); if(t.isP) stunP(t, T); else { t.stun = Math.max(t.stun|0, T); t.rooted = Math.max(t.rooted|0, T); t.state = 'hurt'; t.t = 0; } hkTag(p, t, 2, T); hkFx({kind:'bsod', by:p, tg:t, x:t.x, y:t.y, z:fh(t), life:T, tick:o => { const q = o.tg; if(!live(q)){ o.dead = true; return; } o.x = q.x; o.y = q.y; o.z = fh(q); }}); }
   sfx('break'); hkPop(p, 'BLUE SCREEN', '#5aa0ff'); }};
 hkKind('bsod', o => { ctx.fillStyle = 'rgba(0,90,200,0.55)'; ctx.fillRect(o.x - 30, o.y - (o.z||90), 60, o.z||90); txt(':(', o.x, o.y - (o.z||90)*0.6, 18, 900, '#fff', 'center'); });
 HK.gtvax = {at:4, dur:14, fn:(p, lv) => { const T = 300;
@@ -5882,7 +5887,7 @@ HK.gtvax = {at:4, dur:14, fn:(p, lv) => { const T = 300;
   for(const q of L){ healP(q, lv >= 2 ? 20 : 15); q.steadyT = G.frame + T; ring(q.x, q.y-q.z-50, 20, 4, 18, '#5ad46a', false); }
   sfx('perk'); hkPop(p, 'VACCINATED', '#5ad46a'); }};
 HK.gtupdate = {at:10, dur:22, fn:(p, lv) => { const T = lv >= 3 ? 150 : 120, d = lv >= 3 ? 30 : lv >= 2 ? 24 : 18;
-  for(const e of foes(p)) if(live(e)){ if(!e.isP){ e.stun = Math.max(e.stun|0, T); e.rooted = Math.max(e.rooted|0, T); e.state = 'hurt'; e.t = 0; } hkTag(p, e, 3, T);
+  for(const e of foes(p)) if(live(e)){ if(e.isP) stunP(e, T); else { e.stun = Math.max(e.stun|0, T); e.rooted = Math.max(e.rooted|0, T); e.state = 'hurt'; e.t = 0; } hkTag(p, e, 3, T);
     hkFx({kind:'update', by:p, tg:e, x:e.x, y:e.y, z:fh(e), life:T, tick:o => { const q = o.tg; if(!live(q)){ o.dead = true; return; } o.x = q.x; o.y = q.y; o.z = fh(q); }, end:o => { if(live(o.tg)) hkHit(o.by, o.tg, {dmg:d, kb:6, knockdown:true, el:'nature', hs:3, shake:4}); }}); }
   sfx('perk'); hkPop(p, 'FORCED UPDATE', '#5ad46a'); }};
 hkKind('update', o => { const y = o.y - (o.z||90) - 34, k = o.t/o.life; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(o.x - 26, y, 52, 7); ctx.fillStyle = '#5ad46a'; ctx.fillRect(o.x - 26, y, 52*k, 7); }, true);
@@ -5960,7 +5965,7 @@ HK.ccblood = {at:6, dur:52, fn:() => {}, tick:(p, t, lv) => { const hits = [8, 1
   if(last && lv >= 3){ ring(p.x + p.face*50, p.y - 30, 20, 10, 18, '#c9a36a', true); hkArea(p, p.x + p.face*60, p.y, 120, {dmg:10, kb:10, knockdown:true, el:'steel'}); }
   popText(p.x + p.face*40, p.y-p.z-110, ['BLOOD!', 'TOIL!', 'TEARS!', 'AND SWEAT!'][i], '#c9a36a', last ? 22 : 16, 30); sfx(last ? 'heavy' : 'hit'); }};
 HULT.churchill = {tick:(p, T, fire) => { if(!fire) return;
-  for(const e of foes(p)) if(live(e) && !e.isP){ e.stun = Math.max(e.stun|0, 120); e.state = 'hurt'; e.t = 0; }
+  for(const e of foes(p)) if(live(e)){ if(e.isP) stunP(e, 120); else { e.stun = Math.max(e.stun|0, 120); e.state = 'hurt'; e.t = 0; } }
   ultHitAll(p, {dmg:18 + 8*(T-1), kb:6, stun:120, el:'steel'}); p.fhT = G.frame + 480; G.shake = 14;
   popText(W/2, 220, 'THIS WAS THEIR FINEST HOUR', '#c9a36a', 26, 80); }};
 HULT.churchill.draw = (p, T, k) => { for(let i = 0; i < 3; i++){ const r = ((k*8 + i*120) % 360); ctx.strokeStyle = `rgba(201,163,106,${0.6*(1 - r/360)})`; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(p.x, p.y - 40, r*1.6, r*0.7, 0, 0, 7); ctx.stroke(); } };
@@ -5988,7 +5993,7 @@ function yuanPaddy(p, x, y, life){ return hkFx({kind:'paddy', by:p, x:clamp(x, 4
 hkKind('paddy', o => { const g = Math.min(1, o.t/30), f = Math.min(1, (o.life - o.t)/30); ctx.globalAlpha = f; ctx.fillStyle = 'rgba(90,140,200,0.25)'; ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r, o.r/1.8, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = '#9ac83a'; ctx.lineWidth = 2; for(let i = 0; i < 12; i++){ const x = o.x + (hsh(i) - 0.5)*o.r*1.6, y = o.y + (hsh(i*3) - 0.5)*o.r*0.8, h = 22*g; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 3, y - h*0.6, x + 6 + Math.sin(G.frame*0.05 + i)*2, y - h); ctx.stroke(); ctx.fillStyle = '#e8d25a'; ctx.beginPath(); ctx.ellipse(x + 6, y - h, 2, 4, 0.4, 0, 7); ctx.fill(); } });
 HK.ylplant = {at:2, dur:18, move:true, fn:(p, lv) => { const ox = p.x, T = lv >= 2 ? 360 : 240; hkDash(p, p.x - p.face*160, p.y);
-  hkFx({kind:'seedrow', by:p, x:ox, y:p.y, a:p.face, life:T, block:[16, 70], tick:o => { for(const e of foes(o.by)) if(live(e) && !e.isP && !e.T.boss && Math.abs(e.x - o.x) < 26 && Math.abs(e.y - o.y) < 80){ e.x = o.x + o.a*28; } }});
+  hkFx({kind:'seedrow', by:p, x:ox, y:p.y, a:p.face, life:T, block:[16, 70], tick:o => { for(const e of foes(o.by)) if(live(e) && !bossy(e) && Math.abs(e.x - o.x) < 26 && Math.abs(e.y - o.y) < 80){ e.x = o.x + o.a*28; } }});
   if(lv >= 3) yuanPaddy(p, ox, p.y, T); sfx('perk'); hkPop(p, 'TRANSPLANTING', '#e8d25a'); }};
 hkKind('seedrow', o => { const g = Math.min(1, o.t/15); ctx.strokeStyle = '#6ab83a'; ctx.lineWidth = 3; for(let i = 0; i < 7; i++){ const y = o.y - 70 + i*23, h = 34*g; ctx.beginPath(); ctx.moveTo(o.x, y); ctx.lineTo(o.x - 4, y - h); ctx.moveTo(o.x, y); ctx.lineTo(o.x + 5, y - h*0.9); ctx.stroke(); } });
 HK.ylsickle = {at:10, dur:22, fn:(p, lv) => { let n = 0;
@@ -6003,7 +6008,7 @@ HK.ylharvest = {at:10, dur:24, fn:(p, lv) => { const L = (G.hk||[]).filter(o => 
     for(const q of allies(p)) if(q.hp > 0 && Math.hypot(q.x - o.x, (q.y - o.y)*1.8) < o.r + 20) healP(q, lv >= 2 ? 10 : 8); if(lv < 3) o.life = o.t + 20; }
   sfx('boom'); hkPop(p, `HARVEST ×${L.length}`, '#e8d25a'); }};
 HULT.yuan = {tick:(p, T, fire) => { if(!fire) return;
-  hkFx({kind:'fields', by:p, a:T, life:600, tick:o => { if(o.t % 30) return; for(const q of allies(o.by)) if(q.hp > 0) healP(q, q.maxHp*0.012*(1 + 0.25*(o.a - 1))); for(const e of foes(o.by)) if(live(e) && !e.isP) e.tdil = Math.max(e.tdil|0, 34); }});
+  hkFx({kind:'fields', by:p, a:T, life:600, tick:o => { if(o.t % 30) return; for(const q of allies(o.by)) if(q.hp > 0) healP(q, q.maxHp*0.012*(1 + 0.25*(o.a - 1))); for(const e of foes(o.by)) if(live(e)) slowE(e, 34); }});
   ultHitAll(p, {dmg:15 + 6*(T-1), kb:3, stun:30, el:'nature'}); popText(W/2, 220, 'NO ONE GOES HUNGRY', '#e8d25a', 26, 70); }};
 hkKind('fields', o => { const f = Math.min(1, o.t/30, (o.life - o.t)/40); ctx.globalAlpha = 0.45*f; ctx.fillStyle = '#c8a83a'; ctx.fillRect(0, GT - 10, W, GB - GT + 30); ctx.globalAlpha = f; ctx.strokeStyle = '#e8d25a'; ctx.lineWidth = 2;
   for(let i = 0; i < 70; i++){ const x = hsh(i)*W, y = GT + hsh(i*7)*(GB - GT + 10); ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 3, y - 12, x + 6 + Math.sin(o.t*0.06 + i)*3, y - 22); ctx.stroke(); } });
@@ -6026,7 +6031,7 @@ hkHero('washington', {ult:'CONTINENTAL ARMY', ud:'A company of Continental soldi
 HK.gwboat = {at:4, dur:30, move:true, fn:(p, lv) => { p.gwb = {hit:new Set(), to:clamp(p.x + p.face*(lv >= 2 ? 380 : 300), 40, W-40), from:p.x}; p.inv = Math.max(p.inv, 20); sfx('wave'); hkPop(p, 'CROSSING THE DELAWARE!', '#6fa8ff');
   hkFx({kind:'boat', by:p, life:24, tick:o => { o.x = o.by.x; o.y = o.by.y; o.a = o.by.face; }}); }, tick:(p, t, lv) => {
   const s = p.gwb; if(!s || t < 4 || t > 24) return; p.x = lerp(s.from, s.to, (t - 4)/20); p.inv = Math.max(p.inv, 4);
-  for(const e of foes(p)) if(live(e) && !s.hit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 40 && Math.abs(e.y - p.y) < 50){ s.hit.add(e); hkHit(p, e, {dmg:lv >= 2 ? 13 : 10, kb:8, knockdown:lv >= 3, stun:24, el:'steel'}, p.face); if(!e.isP && !e.T.boss) e.y = clamp(e.y + (e.y >= p.y ? 50 : -50), GT, GB); } }};
+  for(const e of foes(p)) if(live(e) && !s.hit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 40 && Math.abs(e.y - p.y) < 50){ s.hit.add(e); hkHit(p, e, {dmg:lv >= 2 ? 13 : 10, kb:8, knockdown:lv >= 3, stun:24, el:'steel'}, p.face); if(!bossy(e)) e.y = clamp(e.y + (e.y >= p.y ? 50 : -50), GT, GB); } }};
 hkKind('boat', o => { const d = o.a || 1; ctx.fillStyle = '#6a4a2a'; ctx.beginPath(); ctx.moveTo(o.x - 60*d, o.y - 30); ctx.lineTo(o.x + 60*d, o.y - 30); ctx.lineTo(o.x + 44*d, o.y - 4); ctx.lineTo(o.x - 50*d, o.y - 4); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(160,210,255,0.7)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(o.x - 70*d, o.y); ctx.lineTo(o.x - 110*d, o.y + 6); ctx.stroke(); }, true);
 HK.gwsword = {at:8, dur:18, fn:(p, lv) => { hkShot(p, 'swave', {x:p.x + p.face*40, y:p.y, z:60, vx:p.face*14, a:p.face, life:45, rad:20, pierce:lv >= 3, onHit:(q, e) => hkHit(q.by, e, {dmg:lv >= 2 ? 20 : 16, kb:7, stun:24, el:'steel', hs:3, shake:3}, Math.sign(q.vx))});
   sfx('swing'); hkPop(p, 'FOUNDING SWORD!', '#6fa8ff'); }};
