@@ -32,7 +32,14 @@ const ids='qin yuanzhang lubu guanyu hawking wright altman oppenheimer naruto go
           me.buf[slot]=5;
           let started=false, sum=0, sawPack=false;
           for(let j=0;j<435;j++){
-            const hp=foe.hp;step();sum+=Math.max(0,hp-foe.hp);if(j===0)me.buf[slot]=0;
+            const hp=foe.hp;step();
+            if(G.cine){
+              const frame=G.frame,d=G.cine.duration;
+              if(!versus||!(slot==='beam'||slot==='ult'))failures.push(id+' unexpected '+slot+' cinematic');
+              for(let cue=1;cue<d;cue++){step();if(G.frame!==frame){failures.push(id+' cinematic advanced battle');break;}}
+              step();if(G.cine)failures.push(id+' cinematic did not resume');
+            }
+            sum+=Math.max(0,hp-foe.hp);if(j===0)me.buf[slot]=0;
             started ||= me.state==='ult'||me.state==='qte'||me.state==='cast'||(slot!=='ult'&&(me.meter<499.9||me.cds[slot]>0));
             if(j===1&&versus&&me.state==='cast'&&me.cast===c.sk[i]?.[0])sawPack=buildSnap().P[0][16]===CST.indexOf(me.cast);
             if(j===4||j===30||j===70){ render(); for(const fx of G.hk||[])if(fx.by===me){const q=unpackSkillFx(packSkillFx(fx));if(q.kind!==fx.kind)failures.push(id+' '+fx.kind+' FX serialization');}}

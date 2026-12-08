@@ -1982,7 +1982,8 @@ function skillZone(o, name, radius, depth=0.42, alpha=artFade(o)){
   skillArt(name, o.x, o.y, radius*2, radius*2*depth, alpha, 0, 1, 'projection');
 }
 function heroFxPulse(p, ult=false){
-  if(sigOf(p).authoredCastPulse?.(p,ult))return;
+  const signature=sigOf(p);
+  if(signature.authoredCastPulse?.(p,ult)||signature.authoredCast?.(p,ult))return;
   if(p.cls==='wukong'&&(ult||['debutWuVault','debutWuStaff','debutWuStone','debutWuChange'].includes(p.cast)))return;
   if(p.cls==='ronaldo'&&(ult||['crstep','crknuckle','crsiu','crbicycle'].includes(p.cast)))return;
   if(p.cls==='confucius'&&(ult||['cfcart','cfslips','cfren','cfteach'].includes(p.cast))){
@@ -11643,6 +11644,8 @@ function drawUltFx(p, lead=true){
       drawWidePaint('wu-nimbus',x-24*t,p.y-6,128+44*u,39,.24+.5*u,0,t);
     }return;
   }
+  const authored=HULT[p.cls];
+  if(authored?.authoredDraw){ctx.save();try{authored.draw?.(p,tier,k);}finally{ctx.restore();}return;}
   if(lead && tier===5){
     const edge=36*Math.min(1,k/18)*tail; ctx.fillStyle='#000'; ctx.fillRect(0,0,W,edge); ctx.fillRect(0,H-edge,W,edge);
     const sprite=HERO_PAINT[p.cls], art=HERO_MOTIF_ART[p.cls];
@@ -12873,6 +12876,7 @@ function bgTick(){
 })();
 if(typeof CINE_PROFILE!=='undefined' && typeof CINE_ART!=='undefined'){
   CINE_PROFILE.wukong=WUKONG_CINEMA.profile;
+  if(CINE_ART.gojo) CINE_PROFILE.gojo={beam:.82,ult:1.62};
   CINE_ART.wukong=(p,cue,g)=>WUKONG_CINEMA.draw({
     g, w:W, h:H, actor:p, image:(...args)=>wukongCinemaImage(g,...args)
   },cue.slot,cue.progress);
@@ -12904,6 +12908,7 @@ if(new URLSearchParams(location.search).get('preview')==='wukong'){
 window.__G = () => G;
 window.__NET = NET;
 </script>
+<script src="heroes/qin-cinematic.js"></script>
 <script src="heroes/confucius-cinematic.js"></script>
 <script src="heroes/washington-cinematic.js"></script>
 </body>
