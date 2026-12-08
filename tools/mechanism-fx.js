@@ -41,7 +41,7 @@ for(const viewport of [{width:1280,height:720},{width:844,height:390}]){
   }
   const shields=[]; for(const [id,skill] of [['newton','nwthird'],['greta','grhold'],['lincoln','lnhonest']]){const a=reset(id,false);HK[skill].fn(a,1);for(let j=0;j<12;j++)step();shields.push([id,...state(a)]);}
   const n=reset('newton',false);HK.nwthird.fn(n,1);const before=statusFxMask(n);for(let i=0;i<3;i++){n.inv=0;hurtPlayer(n,6,-1,false,'flow');}const empty=statusFxMask(n);
-  const a=reset('picasso',false);HK.pcpalette.fn(a,3);a.x=200;a.y=380;const target=G.training.target;target.x=250;target.y=380;n.inv=0;const red=G.hk.length;SIG.picasso.hurt(a,10);const riposte=G.hk.slice(red).some(o=>o.kind==='palette-return');
+  const a=reset('picasso',false);HK.pcpalette.fn(a,3);a.x=200;a.y=380;const target=G.training.target;target.x=250;target.y=380;n.inv=0;const red=G.hk.length;SIG.picasso.hurt(a,10,target);const riposte=G.hk.slice(red).some(o=>o.kind==='palette-return');
   return {palette,adapt,reagents,boxes,shields,before,empty,riposte};
  });
  for(const [mode,local,remote,mask] of got.palette){
