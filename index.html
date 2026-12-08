@@ -1812,7 +1812,7 @@ const WIDE_PAINT = ['periodic-table-wide','market-chart-wide','economic-moat-wid
   'reagent-energy','reagent-flow','reagent-nature','reagent-steel','reagent-smog','mystery-blast','mystery-freeze','mystery-health',
   'greta-barricade','lincoln-counter','newton-prism','picasso-masterpiece',
   'mozart-note-field','turing-code-column','mendeleev-reaction','churchill-rampart','wu-nimbus','wu-staff','wu-basalt','wu-hair-cast','wu-double-rush','wu-heaven-raise','wu-heaven-slam',...DEBUT_ROSTER.map(({id})=>'debut-'+id)];
-WIDE_PAINT.push(...['cart','slip','sash','seat','tablet','gate','bell'].map(k=>'confucius-'+k));
+WIDE_PAINT.push(...['cart','slip','sash','seat','tablet','gate','bell','poses'].map(k=>'confucius-'+k));
 for(const key of WIDE_PAINT){ const im = new Image(); im.src='fx/'+key+'.webp'; FXI[key]=im; }
 function drawWidePaint(key, x, y, maxW, maxH, opacity=1, angle=0, facing=1){
   if(!fxOk(key) || opacity<=0) return;
@@ -1982,6 +1982,7 @@ function heroFxPulse(p, ult=false){
   if(sigOf(p).authoredCastPulse?.(p,ult))return;
   if(p.cls==='wukong'&&(ult||['debutWuVault','debutWuStaff','debutWuStone','debutWuChange'].includes(p.cast)))return;
   if(p.cls==='ronaldo'&&(ult||['crstep','crknuckle','crsiu','crbicycle'].includes(p.cast)))return;
+  if(p.cls==='confucius'&&(ult||['cfcart','cfslips','cfren','cfteach'].includes(p.cast)))return;
   const x = p.x + p.face*(ult ? 0 : 32), y = p.y-p.z-(ult ? 88 : 56), life = ult ? 30 : 21;
   pushHeroFx(p.cls, x, y, life, p.face);
   fxRec(['hf', p.cls, R1(x), R1(y), life, p.face]);
@@ -5033,7 +5034,11 @@ function hkDraw(top){
     skillArt('time-dial',W/2,255,250,172,.6,Math.sin(G.frame*.05)*.07);
     txt(String(Math.ceil(G.tstop/60)),W/2,279,44,900,'#ffe3a0','center');
   }
-  if(!top) for(const p of G.players) confWindup(p);
+  if(!top) for(const p of G.players){
+    confWindup(p);
+    if(p.cls==='confucius'&&p.state==='ult')HULT.confucius.draw(p,p.ultTier||1,p.t);
+  }
+  if(!top) for(const o of G.hk||[])if(o.kind==='confucius-act'&&o.a===CONF_ACT.gate)confGateArt(o.x-53*o.b,o.y-o.z,1,artFade(o,3,9)*.84);
   if(!G.hk) return;
   for(const o of G.hk){
     const D = HKD[o.kind], above = o.kind==='sweep' ? o.by?.cls==='musk' : D?.top;
@@ -6743,6 +6748,39 @@ function confStudent(p,e,life,kind){
     else o.dead=true;
   }});
 }
+// Cropped cel poses, same proportions, costume and inking as Confucius's playable base sprite.
+const CONF_BODY=[
+  [26,5,203,262,.47,108],    // seated with reins
+  [260,30,248,211,.365,114], // presses the bamboo unfurling against his front foot
+  [561,5,158,262,.43,111],   // formal hands-together bow
+  [18,277,219,262,.394,116], // drops the teaching tablet with open sleeve
+  [290,277,187,262,.50,127], // lifts the tassels to summon the gate
+  [517,277,246,262,.48,120], // both sleeves open at the bell
+];
+function confBodyCue(p){
+  if(p.cls!=='confucius'||!fxOk('confucius-poses'))return null;
+  const t=p.t, ramp=(a,b,c,d)=>clamp((t-a)/(b-a),0,1)*clamp((d-t)/(d-c),0,1);
+  if(p.state==='ult'){
+    if(t<42)return [4,ramp(3,11,40,43),-.018,0,0];
+    return [5,ramp(41,44,54,66),.025*Math.sin(t*.22),0,0];
+  }
+  if(p.state!=='cast')return null;
+  switch(p.cast){
+    case 'cfcart': return [0,ramp(1,7,41,48),.020*Math.sin(t*.52),Math.sin(t*.43)*1.4,0];
+    case 'cfslips': return [1,ramp(1,6,17,23),.036*Math.sin(t*.28),clamp((t-3)*1.2,0,7),0];
+    case 'cfren': return [2,ramp(0,5,9,15),.014*Math.sin(t*.53),0,0];
+    case 'cfteach': return [3,ramp(1,7,12,19),.055*clamp((t-7)/5,0,1),0,0];
+    default:return null;
+  }
+}
+function drawConfBody(c){
+  const [i,alpha,r,dx,dy]=c,[sx,sy,sw,sh,ax,h]=CONF_BODY[i],w=sw*h/sh;
+  ctx.save(); ctx.globalAlpha*=alpha; ctx.translate(dx,dy); ctx.rotate(r);
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(FXI['confucius-poses'],sx,sy,sw,sh,-ax*w,-h,w,h);
+  ctx.restore();
+}
+
 const confCart = p => (G.hk||[]).find(o=>o.kind==='oxcart'&&o.by===p&&!o.dead&&o.t<o.life);
 function confCartArt(o, x, y, step, face, alpha=1){
   const im=FXI['confucius-cart'];
@@ -6816,13 +6854,12 @@ function drawConfuciusAct(o){
       break;
     }
     case CONF_ACT.lesson:
-      drawWidePaint('confucius-tablet',o.x+24*o.b,o.y-o.z-72+17*k,44,57,f,(-.30+.52*k)*o.b,o.b);
+      if(!fxOk('confucius-poses'))drawWidePaint('confucius-tablet',o.x+24*o.b,o.y-o.z-72+17*k,44,57,f,(-.30+.52*k)*o.b,o.b);
       if(o.t<11)drawWidePaint('confucius-seat',o.x,o.y-2,99,45,.73*f,-.08);
       break;
     case CONF_ACT.gate: {
-      confGateArt(o.x-39*o.b,o.y-o.z,1,f*.84);
       // Warm chime washes down from the doorway; only stamped targets get the impact treatment.
-      ctx.save();ctx.translate(o.x-39*o.b,o.y-o.z-103);
+      ctx.save();ctx.translate(o.x-53*o.b,o.y-o.z-103);
       drawWidePaint('confucius-bell',3*Math.sin(k*13),8+4*k,50-12*k,59-10*k,f,.32*Math.sin(k*19)*(1-k));
       ctx.restore();
       break;
@@ -6945,7 +6982,7 @@ HULT.confucius = {tick:(p,T,fire)=>{
 HULT.confucius.draw=(p,T,k)=>{
   if(k<7||k>=42)return;
   const a=clamp((k-7)/10,0,1),open=clamp((k-7)/35,0,1);
-  confGateArt(p.x-39*p.face,p.y-p.z,open,a*.84);
+  confGateArt(p.x-53*p.face,p.y-p.z,open,a*.84);
 };
 /* ---- batch 7: new heroes · Mendeleev, Edison, Bolt, Lincoln, Earhart, van Gogh, Turing ---- */
 // shared: a damage-taken mark, tags over foes, blindness, lines, shots, element blasts
@@ -9493,9 +9530,8 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     else if(p.cast==='debutWuStaff'){rot=fr===1?-.055:.095;}
     else rot = fr===1 ? -0.03 : 0.03;
   }
-  if(p.cls==='confucius' && st==='cast' && p.cast==='cfren'){
-    const bow=Math.sin(Math.PI*clamp(p.t/15,0,1));rot=.23*bow;dx=bow*5;
-  }
+  const cfPose=!ghost&&p.cls==='confucius'?confBodyCue(p):null;
+  if(cfPose&&cfPose[1]>0)rot=0;
   // walk frame (fractional: blends into the next frame)
   const WF = SPRW[p.cls], WM = SPRWM[p.cls];
   let wf = -1;
@@ -9514,13 +9550,18 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const bodyW = (j, al) => { const M = WM[j], im2 = WF[j], h2 = SPR_H*1.0*M[1], w2 = im2.width*h2/im2.height; if(al < 1){ ctx.save(); ctx.globalAlpha *= al; } drawWuPose(wuWard,im2, -M[0]*w2, -h2 + M[2]*SPR_H + bob*0.6, w2, h2); if(al < 1) ctx.restore(); };
   const bodyS = () => { ctx.save(); ctx.scale(fl, 1); ctx.translate(0, bob); ctx.scale(1, br); drawWuPose(wuWard,im, -ax, -h, w, h); ctx.restore(); };
   const bodyK = f => { const M = KM[f], im2 = KF[f], h2 = SPR_H*M[1], w2 = im2.width*h2/im2.height; drawWuPose(wuWard,im2, -M[0]*w2, -h2 + M[2]*SPR_H, w2, h2); };
-  const body = () => {
+  const bodyBase = () => {
     if(!ghost&&!wuWard&&(st==='cast'||st==='ult')&&HERO_ACT_POSE[p.cls]?.(p))return;
     if(fr){ bodyK(fr); return; }
     if(wf >= 0){ const j = wf|0, t = wf - j; bodyW(j, 1); if(t > 0.55) bodyW((j + 1) % 4, (t - 0.55)/0.45); return; }
     bodyS();
   };
-  if(xf){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
+  const body=()=>{
+    if(!cfPose||cfPose[1]<=0){bodyBase();return;}
+    if(cfPose[1]<1){ctx.save();ctx.globalAlpha*=1-cfPose[1];bodyBase();ctx.restore();}
+    drawConfBody(cfPose);
+  };
+  if(xf&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
   if(fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1]){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
@@ -9555,7 +9596,7 @@ function drawAura(p){
   }
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
   else if(p.odT > 0){ fxDraw('flare', p.x, y0 - 46, 110, 110, G.frame*0.04, C.col, 0.35 + 0.15*Math.sin(G.frame*0.4)); }
-  if(p.state==='ult'){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
+  if(p.state==='ult'&&p.cls!=='confucius'){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
 }
 function drawChargeArt(p){
   const combo = p.state==='qte', q = p.qte, tick = combo ? G.frame : p.t;
@@ -9651,7 +9692,12 @@ function drawStatusFx(e){
     paintFx('status-protection',1,x,y-h*(ren?.32:.42),w*(ren?1.36:3.08),h*(ren?.55:1.18),ren?.13:.72+pulse*.13,0,1,'projection');
   }
   if(mask & S.shield && !wuStoneState(e) && !sigOf(e).ownsShieldPaint?.(e)) paintFx('status-protection', 0, x, y-h*0.43, w*(3.1+pulse*0.13), h*1.19, 0.72+pulse*0.14, 0, 1, 'projection');
-  if(mask & S.immune && adaptation!==ADAPT_FORMS.length) paintFx('status-protection', 2, x, y-h*0.41, w*3.5, h*1.24, 0.65+pulse*0.15, Math.sin(phase*0.62)*0.08, 1, 'projection');
+  if(mask & S.immune && adaptation!==ADAPT_FORMS.length){
+    const riding=e.cls==='confucius'&&e.state==='cast'&&e.cast==='cfcart'&&confCart(e), conducting=e.cls==='confucius'&&e.state==='ult';
+    if(riding)drawIco('spark',x-43*e.face,y-18,16+4*pulse,phase,e.face,.67);
+    else if(conducting)drawWidePaint('confucius-bell',x-51*e.face,y-h*.94,19,23,.66+pulse*.17,.16*pulse*e.face);
+    else paintFx('status-protection', 2, x, y-h*0.41, w*3.5, h*1.24, 0.65+pulse*0.15, Math.sin(phase*0.62)*0.08, 1, 'projection');
+  }
   if(palette) drawPaletteForm(e,palette,x,y,h,w,phase);
   if(adaptation) drawAdaptation(adaptation,x,y,h,w,phase);
   if(reflections){
@@ -11146,7 +11192,7 @@ function drawUltFx(p, lead=true){
   const x=p.x, y=p.y-p.z-108;
   if(p.cls==='confucius'){
     if(lead){ctx.save();ctx.fillStyle=hexA('#382415',pre*tail*.14);ctx.fillRect(-20,-20,W+40,H+40);ctx.restore();}
-    HULT.confucius.draw(p,tier,k);return;
+    return;
   }
   if(lead){ ctx.fillStyle=hexA('#08101c',pre*tail*(.26+.045*tier)); ctx.fillRect(-20,-20,W+40,H+40); }
   if(p.cls==='wukong'){
@@ -11824,6 +11870,8 @@ const ETK = Object.keys(ET), PRK = ['can','tire','barrel'], GSK = ['CO2','CH4','
 for(const c of DEBUT_ROSTER) for(const [id] of CLASSES[c.id].sk) if(!CST.includes(id)) CST.push(id);
 // Append legacy Ronaldo poses without renumbering any previously published cast ID.
 CST.push('crstep','crknuckle','crsiu','crbicycle');
+// Append only: stable indices for all legacy/debut casts; Confucius uses its own guest pose timelines.
+for(const [id] of CLASSES.confucius.sk) if(!CST.includes(id)) CST.push(id);
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];

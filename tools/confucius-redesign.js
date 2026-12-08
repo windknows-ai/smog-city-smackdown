@@ -15,8 +15,12 @@ async function online(b) {
  await new Promise(r=>setTimeout(r,900));await host.evaluate(()=>startRoom());
  await host.waitForFunction(()=>G.pvp?.st==='fight',{timeout:18000});
  await guest.waitForFunction(()=>G.players?.[0]?.cls==='confucius'&&G.players?.[1]?.cls==='ronaldo',{timeout:12000});
+ // Observe the guest actually painting each authored source cell, not just receiving an FX object.
+ await guest.evaluate(async()=>{const atlas=FXI['confucius-poses'];await atlas.decode();const draw=ctx.drawImage;window.confuciusGuestCells=new Set();ctx.drawImage=function(im,...args){if(im===atlas)window.confuciusGuestCells.add(args[0]+':'+args[1]);return draw.call(this,im,...args);};});
+ const cells={gale:['26:5'],root:['260:30'],vac:['561:5'],beam:['18:277'],ult:['290:277','517:277']};
  const specs=[['gale',400,'oxcart',1,false],['root',455,'slips',1,false],['vac',620,'confucius-act',1,false],['beam',440,'student',1,true],['ult',440,'student',2,true]];
  for(const [slot,x,kind,sub,linked] of specs){
+   await guest.evaluate(()=>window.confuciusGuestCells.clear());
    await host.evaluate(([slot,x])=>{
       const [p,e]=G.players,y=(GT+GB)/2;
       G.pvp.chaos=false;G.truck=null;
@@ -29,7 +33,8 @@ async function online(b) {
      (!linked||o.tg===G.players[1])&&(slot!=='gale'||o.b>10))&&
      (slot!=='ult'||G.hk.some(o=>o.kind==='confucius-act'&&o.a===4&&o.by===G.players[0])),{timeout:5500},[kind,sub,linked,slot])
      .catch(async e=>{const diag=await host.evaluate(()=>({mode:G.state,pvp:G.pvp?.st,p:G.players.map(q=>[q.cls,q.state,q.cast,q.x,q.inv,q.stun,q.hardStun,q.buf]),hk:G.hk.map(o=>[o.kind,o.a])}));throw new Error(slot+': '+e.message+' / '+JSON.stringify(diag));});
-   console.log('PASS guest receives '+slot+' authored entity'+(linked?' and target link':''));
+   await guest.waitForFunction(keys=>keys.every(k=>window.confuciusGuestCells.has(k)),{timeout:1800},cells[slot]);
+   console.log('PASS guest receives '+slot+' authored entity'+(linked?', target link':'')+' and paints dedicated body frames');
    if(screenshot){fs.mkdirSync(screenshot,{recursive:true});await guest.screenshot({path:path.join(screenshot,'guest-'+slot+'.png')});}
    await host.waitForFunction(()=>G.players[0]?.state==='idle',{timeout:5000});
  }
@@ -75,18 +80,31 @@ async function online(b) {
   if(mode==='--record'){fs.writeFileSync(baseline,JSON.stringify(out.bySlot,null,2));console.log('Recorded baseline mechanics',out.bySlot.length);return;}
   if(baseline)assert.deepEqual(out.bySlot, JSON.parse(fs.readFileSync(baseline,'utf8')),'Hp, x/y, costs and status durations changed from baseline');
   const broken=out.features.filter(a=>a.slot==='gale'?!(a.cart>300&&a.cartExpired):a.slot==='root'?!a.kind.includes('slips'):a.slot==='vac'?!(a.r&&a.wardExpired):a.slot==='ult'?!(a.u&&a.target):!a.target);
+  const bodyFrames=await page.evaluate(async()=>{
+    const art=FXI['confucius-poses'];if(!art)return null;await art.decode();
+    const captures=[],draw=ctx.drawImage;
+    ctx.drawImage=function(im,...args){if(im===art)captures.push(args.slice(0,4).join(':'));return draw.call(this,im,...args);};
+    const sample=(slot,t,st)=>{const {p}=setupConfuciusFixture(slot,true,1);for(let i=0;i<t;i++)step();if(st)p.state=st;
+      captures.length=0;render();return [...new Set(captures)];};
+    try{return [sample('gale',18),sample('root',11),sample('vac',7),sample('beam',12),sample('ult',36),sample('ult',49),sample('beam',3,'idle')];}
+    finally{ctx.drawImage=draw;}
+  });
+  assert.ok(bodyFrames,'dedicated battle pose atlas not loaded');
+  assert.ok(bodyFrames.slice(0,6).every(o=>o.length===1),'each active stage draws one painted body frame');
+  assert.equal(new Set(bodyFrames.slice(0,6).flat()).size,6,'generic body frame reused across skill stages');
+  assert.deepEqual(bodyFrames[6],[],'resting state should still use standard character art');
   assert.ok(out.fx,'purpose-built battle artwork missing');
   assert.deepEqual(broken,[],'cast visual entity/packet or timed cleanup omitted');
   if(screenshot){
     fs.mkdirSync(screenshot,{recursive:true});
-    for(const [slot,frames] of Object.entries({gale:[2,17,42],root:[6,25,42],vac:[5,20],beam:[8,16,135],ult:[40,46,59]})){
+    for(const [slot,frames] of Object.entries({gale:[2,12,17,42],root:[6,11,25,42],vac:[5,7,20],beam:[8,12,16,135],ult:[36,40,46,49,59]})){
       for(const t of frames){
-        await page.evaluate(([slot,t])=>{setupConfuciusFixture(slot,true,1);for(let i=0;i<t;i++)step();G.shake=0;G.flash=0;G.hurtFlash=0;render();},[slot,t]);
+        await page.evaluate(([slot,t])=>{const {e}=setupConfuciusFixture(slot,true,1);if(slot==='gale')e.x=585;for(let i=0;i<t;i++)step();G.shake=0;G.flash=0;G.hurtFlash=0;render();},[slot,t]);
         await page.screenshot({path:path.join(screenshot,slot+'-'+t+'.png')});
       }
     }
   }
   assert.deepEqual(err,[]);
-  console.log('Verified all five Confucius casts in PvP and three PvE tiers, local placement, packet round-trip, effect expiry'+(baseline?', and baseline combat equality':''));
+  console.log('Verified all five Confucius casts in PvP and three PvE tiers, six distinct painted body frames, local placement, packet round-trip, effect expiry'+(baseline?', and baseline combat equality':''));
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
