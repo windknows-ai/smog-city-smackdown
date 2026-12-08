@@ -1,7 +1,7 @@
 const puppeteer = require('puppeteer-core');
 const URL = process.argv[2];
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new',
+  const browser = await puppeteer.launch({ executablePath: (process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe'), headless: 'new',
     args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--window-size=1280,720'] });
   const ctxH = await browser.createBrowserContext(), ctxG = await browser.createBrowserContext();
   const host = await ctxH.newPage(), guest = await ctxG.newPage(); const errs = [];

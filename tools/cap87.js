@@ -1,7 +1,7 @@
 // PvP per-cast damage for every hero: Q/E/R/F through a real key press, ult via startUlt(1); opponent pinned 150 px in front
 const puppeteer = require('puppeteer-core');
 (async () => {
-  const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
+  const b = await puppeteer.launch({ executablePath: (process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe'), headless: 'new' });
   const p = await b.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto((process.argv[2] || 'http://localhost:8765/index.html') + '?v=c87' + Math.random()); await new Promise(r => setTimeout(r, 1500));
   const r = await p.evaluate(() => {

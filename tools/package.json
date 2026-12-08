@@ -1,0 +1,6 @@
+{
+  "name": "smog-city-tools",
+  "private": true,
+  "type": "commonjs",
+  "dependencies": { "puppeteer-core": "^23.11.1", "esprima": "^4.0.1" }
+}

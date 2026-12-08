@@ -1,0 +1,6 @@
+tools/
+i18n/
+relay/
+shots/
+node_modules/
+*.md

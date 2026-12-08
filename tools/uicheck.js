@@ -3,7 +3,8 @@
 const puppeteer = require('puppeteer-core'), fs = require('fs');
 (async () => {
   const url = process.argv[2], lang = process.argv[3] || 'en', pre = process.argv[4] || ('uc_' + lang);
-  const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
+  require('fs').mkdirSync(__dirname + '/../shots', {recursive: true});
+  const b = await puppeteer.launch({ executablePath: (process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe'), headless: 'new' });
   const p = await b.newPage(); await p.setViewport({ width: 1280, height: 720 }); const errs = [];
   p.on('pageerror', e => errs.push(e.message));
   await p.evaluateOnNewDocument(l => { try{ localStorage.clear(); localStorage.setItem('ssm_lang', l); }catch(e){}
@@ -48,7 +49,7 @@ const puppeteer = require('puppeteer-core'), fs = require('fs');
     }
     if(LANG === 'zh') for(const q of r){ if(!q.ov) continue; const t = q.t.replace(/\b(Enter|Esc|Backspace|Space|Shift|Tab|Ctrl|Alt|Are you OK)\b/g, ''); const han = /[\u2e80-\u9fff]/.test(t); if(han ? /[A-Za-z]+ [a-z]{2,}/.test(t) : /\b[a-z]{3,}\b/.test(t)) bad.push({kind: 'english', t: q.t}); }
     const seen = new Set(), uniq = bad.filter(x => { const k = JSON.stringify([x.kind, x.a || x.t, x.b]); if(seen.has(k)) return false; seen.add(k); return true; });
-    if(uniq.length){ report.push({name, n: r.length, bad: uniq}); await p.screenshot({path: `../shots/${pre}_${name}.png`}); }
+    if(uniq.length){ report.push({name, n: r.length, bad: uniq}); await p.screenshot({path: `${__dirname}/../shots/${pre}_${name}.png`}); }
     else report.push({name, n: r.length});
   };
   const ids = await p.evaluate(() => CLASS_ORDER);

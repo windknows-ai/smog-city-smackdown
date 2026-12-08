@@ -1,4 +1,4 @@
-const puppeteer=require('puppeteer-core');(async()=>{const b=await puppeteer.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:'new',defaultViewport:{width:1280,height:720}});const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+const puppeteer=require('puppeteer-core');(async()=>{const b=await puppeteer.launch({executablePath:(process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe'),headless:'new',defaultViewport:{width:1280,height:720}});const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.goto((process.argv[2]||'http://localhost:8765/index.html')+'?v='+Date.now());await new Promise(r=>setTimeout(r,2500));
 for(const id of ['buffett','naiwa']){
  const r=await p.evaluate((id)=>{const out=[];localStorage.removeItem('ssm_run');SEL.i=CLASS_ORDER.indexOf(id);G.state='select';G.selMode='solo';menuPress('start');for(let i=0;i<60;i++)step();
