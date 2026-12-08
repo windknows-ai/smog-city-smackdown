@@ -1991,6 +1991,7 @@ function heroFxPulse(p, ult=false){
   const signature=sigOf(p);
   if(signature.authoredCastPulse?.(p,ult)||signature.authoredCast?.(p,ult))return;
   if(p.cls==='ranger'&&(ult||['rgvine','rgseed','rgbark','rglance'].includes(p.cast)))return;
+  if(p.cls==='leijun'&&typeof LEI_ART!=='undefined')return;
   if(p.cls==='wukong'&&(ult||['debutWuVault','debutWuStaff','debutWuStone','debutWuChange'].includes(p.cast)))return;
   if(p.cls==='ronaldo'&&(ult||['crstep','crknuckle','crsiu','crbicycle'].includes(p.cast)))return;
   if(p.cls==='confucius'&&(ult||['cfcart','cfslips','cfren','cfteach'].includes(p.cast))){
@@ -5047,6 +5048,7 @@ function hkTick(){
 }
 function hkDraw(top){
   if(!top&&typeof MB_CINE!=='undefined')MB_CINE.world();
+  if(!top&&typeof LEI_ART!=='undefined')for(const p of G.players)if(p.cls==='leijun'&&p.hp>0)LEI_ART.world(p);
   if(top && G.tstop>0){
     ctx.fillStyle='rgba(90,90,140,0.24)'; ctx.fillRect(-20,-20,W+40,H+40);
     skillArt('time-dial',W/2,255,250,172,.6,Math.sin(G.frame*.05)*.07);
@@ -5505,34 +5507,33 @@ HK.ljsu7 = {at:1, dur:200, move:true, fn:(p, lv) => {
   const finish = G.pvp ? clamp(p.x+p.face*(W*2/3),30,W-30) : null;
   hkFx({kind:'car', by:p, x:p.x, y:p.y, a:p.face, b:lv, life:400, tick:o => {
     const q = o.by; o.x = finish===null ? o.x+o.a*17 : o.a>0 ? Math.min(finish,o.x+17) : Math.max(finish,o.x-17); o.hit = o.hit || new Set(); if(pinned(q)){ o.dead = true; q.state = 'idle'; q.t = 0; return; } q.x = clamp(o.x, 30, W-30); q.y = o.y; q.face = o.a; q.inv = Math.max(q.inv, 6); q.t = Math.min(q.t, 100);
-    for(const e of foes(q)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < 60 && Math.abs(e.y - o.y) < (o.b >= 2 ? 55 : 40)){ o.hit.add(e); hkHit(q, e, {dmg:o.b >= 2 ? 18 : 14, launch:G.pvp ? 0 : 9, kb:10, stun:30, el:'energy', hs:4, shake:5}, o.a); }
-    if(G.frame % 2 === 0) dust(o.x - o.a*50, o.y, 1);
+    for(const e of foes(q)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < 60 && Math.abs(e.y - o.y) < (o.b >= 2 ? 55 : 40)){ o.hit.add(e); const hp=e.hp,barrier=e.barrier||0; hkHit(q, e, {dmg:o.b >= 2 ? 18 : 14, launch:G.pvp ? 0 : 9, kb:10, stun:30, el:'energy', hs:4, shake:5}, o.a); if(e.hp<hp||(e.barrier||0)<barrier){ LEI_ART.emit(LEI_ART.ACT.bump,q,14,{x:e.x,y:e.y,z:e.z});sfx('lj-contact'); } }
     if(finish!==null && o.x===finish){ o.dead=true; q.state='idle'; q.t=0; }
     else if(o.x < 20 || o.x > W - 20){ if(o.b >= 3 && !o.back){ o.back = true; o.a = -o.a; o.hit.clear(); } else { o.dead = true; q.state = 'idle'; q.t = 0; } }
   }});
-  sfx('throw'); hkPop(p, 'XIAOMI SU7!', '#ff9d3d');
+  sfx('lj-drive'); hkPop(p, 'XIAOMI SU7!', '#ff9d3d');
 }};
-hkKind('car', o => { hkSpr('su7',o.x,o.y+8,70,o.a<0); skillArt('wind-streak',o.x-(o.a||1)*112,o.y-29,104,36,.58,0,o.a||1); });
+hkKind('car', o => LEI_ART.car(o));
 HK.ljchip = {at:8, dur:22, fn:(p, lv) => {
   const targets = autoFoes(p);
   if(!G.pvp) targets.sort((a,b) => Math.abs(a.x-p.x)-Math.abs(b.x-p.x));
   const L = targets.slice(0, lv >= 3 ? 6 : lv >= 2 ? 5 : 4);
   if(!L.length){ hkPop(p, 'NO TARGETS', '#ffe08a'); return; }
-  L.forEach((e, i) => { zap(p.x, p.y-p.z-50, e.x, e.y-e.z-50, '#ff9d3d');
-    hkFx({kind:'chip', by:p, x:e.x, y:e.y, life:20 + i*12, tg:e, end:o => { const t = o.tg, x = live(t) ? t.x : o.x, y = live(t) ? t.y : o.y; hkBoom(o.by, x, y, lv >= 3 ? 80 : 60, 10, '#ff9d3d'); if(lv >= 3 && live(t)) t.stun = Math.max(t.stun|0, 30); },
+  sfx('lj-chip-send');
+  L.forEach((e, i) => {
+    hkFx({kind:'chip', by:p, x:e.x, y:e.y, a:i+1, r:lv>=3?80:60, px:p.x+p.face*23, py:p.y-p.z-69, life:20 + i*12, tg:e, end:o => { const t = o.tg, x = live(t) ? t.x : o.x, y = live(t) ? t.y : o.y; hkArea(o.by,x,y,o.r,{dmg:10,kb:10,knockdown:true,el:'energy',hs:4,shake:6}); G.shake=Math.max(G.shake,8); LEI_ART.emit(LEI_ART.ACT.chip,o.by,18,{x,y,z:0,r:o.r,tg:live(t)?t:null}); sfx('lj-chip-blast'); if(lv >= 3 && live(t)) t.stun = Math.max(t.stun|0, 30); },
       tick:o => { if(live(o.tg)){ o.x = o.tg.x; o.y = o.tg.y; o.z = o.tg.z + fh(o.tg)*0.6; } }}); });
   hkPop(p, 'CHIP STORM!', '#ff9d3d');
 }};
-hkKind('chip', o => skillProp(o,'chip-array',56,45,0), true);
+hkKind('chip', o => o.by?.cls==='leijun'?LEI_ART.liveChip(o):skillProp(o,'chip-array',56,45,0), true);
 HK.ljcharge = {at:1, dur:120, tick:(p, t, lv) => {
   if(t === 1){ p.chLv = lv; hkPop(p, 'FAST CHARGE…', '#7dff9b'); }
   p.vx = 0; p.vy = 0;
-  if(t % 10 === 5) healP(p, (lv >= 2 ? 28 : 20)/12);
-  if(t % 6 === 0) G.parts.push({type:'spark', x:p.x + rand(-26, 26), y:p.y - p.z - rand(10, 100), vx:0, vy:-2, life:18, max:18, color:'#7dff9b', w:3});
+  if(t % 10 === 5&&healP(p, (lv >= 2 ? 28 : 20)/12)>0){ LEI_ART.emit(LEI_ART.ACT.heal,p,12,{tg:p});sfx('lj-charge',.48); }
   if(t === 119){ let k = null; for(const s of SLOTS) if(s !== 'beam' && p.cds[s] > (k ? p.cds[k] : 0)) k = s;
     if(k){ p.cds[k] = 0; if(p.chg) delete p.chg[k]; }
     if(lv >= 3) gainMeter(p, 25, true);
-    ring(p.x, p.y-p.z-40, 26, 6, 20, '#7dff9b', true); sfx('perk'); hkPop(p, k ? 'FULLY CHARGED · ' + KEYLAB.solo[SLOTS.indexOf(k)] + ' READY' : 'FULLY CHARGED', '#7dff9b'); }
+    LEI_ART.emit(LEI_ART.ACT.ready,p,21,{tg:p}); sfx('lj-ready'); hkPop(p, k ? 'FULLY CHARGED · ' + KEYLAB.solo[SLOTS.indexOf(k)] + ' READY' : 'FULLY CHARGED', '#7dff9b'); }
 }, fn:() => {}};
 HK.ljeco = {at:10, dur:22, fn:(p, lv) => {
   const life = lv >= 2 ? 600 : 480, k = lv >= 3 ? 1.5 : 1;
@@ -5543,28 +5544,27 @@ HK.ljeco = {at:10, dur:22, fn:(p, lv) => {
   hkFx({kind:'mifan', eco:true, by:p, x:p.x - p.face*40, y:p.y - 20, a:p.face, life, tick:o => { o.x = lerp(o.x, o.by.x - o.by.face*50, 0.05); o.y = lerp(o.y, o.by.y - 20, 0.05); o.a = o.by.face;
     if(o.t % 20 === 0) for(const e of foes(o.by)) if(live(e) && Math.sign(e.x - o.x) === o.a && Math.abs(e.x - o.x) < 300 && Math.abs(e.y - o.y) < 60){ if(!G.pvp) e.x += o.a*14; hkHit(o.by, e, {dmg:2*k, kb:4, stun:8, el:'energy', hs:0, shake:0}, o.a); } }});
   hkFx({kind:'speaker', eco:true, by:p, x:p.x, y:p.y + 10, life, tick:o => {
-    if(o.t % 60 === 30){ ring(o.x, o.y - 30, 20, 9, 22, '#ff9d3d', true); hkArea(o.by, o.x, o.y, 120, {dmg:6*k, stun:20, kb:3, el:'energy'}); } }});
-  sfx('perk'); hkPop(p, 'MI ECOSYSTEM!', '#ff9d3d');
+    if(o.t % 60 === 30){ sfx('lj-speaker',.75);hkArea(o.by, o.x, o.y, 120, {dmg:6*k, stun:20, kb:3, el:'energy'}); } }});
+  sfx('lj-eco-ready'); hkPop(p, 'MI ECOSYSTEM!', '#ff9d3d');
 }};
-const ecoFade = o => Math.min(1, (o.life - o.t)/30, o.t/10);
-hkKind('robovac', o => { ctx.globalAlpha=ecoFade(o); hkSpr('robovac',o.x,o.y+4,34); });
-hkKind('mifan', o => skillProp(o,'amateur-propeller',83,79,39,artFade(o),o.t*.09,o.a||1));
-hkKind('speaker', o => skillProp(o,'chip-array',89,81,40.5));
+hkKind('robovac', o => LEI_ART.gadget(o));
+hkKind('mifan', o => LEI_ART.gadget(o));
+hkKind('speaker', o => LEI_ART.gadget(o));
 HULT.leijun = {tick:(p, T, fire) => {
-  if(fire){ for(const e of autoFoes(p)){ e.stun = Math.max(e.stun|0, 150 + 30*T); e.state = e.isP ? e.state : 'hurt'; e.t = 0; e.rooted = Math.max(e.rooted|0, 150 + 30*T); releaseToken(e); }
+  if(fire){
+    for(const e of autoFoes(p)){
+      e.stun = Math.max(e.stun|0, 150 + 30*T); e.state = e.isP ? e.state : 'hurt'; e.t = 0;
+      e.rooted = Math.max(e.rooted|0, 150 + 30*T); releaseToken(e);
+      LEI_ART.emit(LEI_ART.ACT.spot,p,Math.min(69,ultDur(p)-38),{tg:e,x:e.x,y:e.y,z:e.z});
+    }
+    G.flash=.23; sfx('lj-presentation');
   }
-  if(p.t === ultDur(p) - 4){ for(let i = 0; i < 8; i++) ring(rand(80, W-80), rand(60, 260), 10, 8, 26, pick(['#ff9d3d','#ffd84a','#7dff9b','#4fc3ff']), false);
-    ultHitAll(p, {dmg:30 + 12*(T-1), launch:10, stagger:120, el:'energy'}); G.flash = 0.6; sfx('boom'); }
+  if(p.t === ultDur(p) - 4){
+    const targets=autoFoes(p); ultHitAll(p, {dmg:30 + 12*(T-1), launch:10, stagger:120, el:'energy'});
+    for(const e of targets)LEI_ART.emit(LEI_ART.ACT.confetti,p,24,{x:e.x,y:e.y,z:e.z});
+    G.flash=.22; sfx('lj-finale');
+  }
 }};
-HULT.leijun.draw = (p, T, k) => {
-  if(k<42) return;
-  const f=Math.min(1,(k-42)/12,(ultDur(p)-k)/8);
-  for(const side of [-1,1]) skillArt('light-pillar',W/2+side*330,218,118,440,f*.5,side*.22);
-  skillArt('glass-panel',W/2,148,526,169,f*.96);
-  ctx.globalAlpha=f;
-  txt('Are you OK?',W/2,165,54,900,'#fff','center');
-  txt('Xiaomi · LAUNCH EVENT',W/2,205,14,900,'#ffbf6c','center');
-};
 
 /* ===================== BRUCE LEE · all close combat ===================== */
 hkHero('brucelee', {jumps:3, ult:'WAY OF THE DRAGON', ud:'One-on-one with the toughest foe; the rest freeze in awe',
@@ -9778,6 +9778,7 @@ function drawPortrait(cls, x, y, sc){
   ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); drawPlayer(fake); ctx.restore();
 }
 function drawPlayer(p, ghost, locked=false){
+  if(!ghost&&p.cls==='leijun'&&typeof LEI_ART!=='undefined'&&LEI_ART.mount(p))return;
   if(!ghost) drawAura(p);
   const SPI = sprOf(p);
   const wagon=!ghost&&p.cls==='confucius'&&p.cast==='cfcart'&&p.state==='cast'?confCart(p):null;
@@ -10126,7 +10127,7 @@ function drawAura(p){
   }
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
   else if(p.odT > 0){ fxDraw('flare', p.x, y0 - 46, 110, 110, G.frame*0.04, C.col, 0.35 + 0.15*Math.sin(G.frame*0.4)); }
-  if(p.state==='ult' && p.cls!=='confucius' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
+  if(p.state==='ult' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
 }
 function drawChargeArt(p){
   const combo = p.state==='qte', q = p.qte, tick = combo ? G.frame : p.t;
@@ -10224,7 +10225,7 @@ function drawStatusFx(e){
     paintFx('status-protection',1,x,y-h*(ren?.32:.42),w*(ren?1.36:3.08),h*(ren?.55:1.18),ren?.13:.72+pulse*.13,0,1,'projection');
   }
   if(mask & S.shield && !wuStoneState(e) && !sigOf(e).ownsShieldPaint?.(e) && !globalThis.ZHU_ART?.ownsShield?.(e)) paintFx('status-protection', 0, x, y-h*0.43, w*(3.1+pulse*0.13), h*1.19, 0.72+pulse*0.14, 0, 1, 'projection');
-  if(mask & S.immune && adaptation!==ADAPT_FORMS.length){
+  if(mask & S.immune && adaptation!==ADAPT_FORMS.length && !(e.cls==='leijun'&&typeof LEI_ART!=='undefined'&&LEI_ART.mount(e))){
     const riding=e.cls==='confucius'&&e.state==='cast'&&e.cast==='cfcart'&&confCart(e), conducting=e.cls==='confucius'&&e.state==='ult';
     if(riding)drawIco('spark',x-43*e.face,y-18,16+4*pulse,phase,e.face,.67);
     else if(conducting)drawWidePaint('confucius-bell',x-51*e.face,y-h*.94,19,23,.66+pulse*.17,.16*pulse*e.face);
@@ -10243,7 +10244,7 @@ function drawStatusFx(e){
 }
 function drawCutins(){
   for(const p of G.players){
-    if(p.state!=='ult' || p.t > 38 || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
+    if(p.state!=='ult' || p.t > 38 || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
     ctx.save(); ctx.globalAlpha = al;
@@ -11717,6 +11718,7 @@ function hsh(i){ const s = Math.sin(i*127.1 + 311.7)*43758.5453; return s - Math
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
 function drawUltFx(p, lead=true){
   if(p.cls==='mbappe'&&typeof MB_CINE!=='undefined')return;
+  if(p.cls==='leijun'&&typeof LEI_ART!=='undefined')return;
   const k=p.t, tier=clamp(p.ultTier||1,1,5), color=classOf(p).col;
   const pre=Math.min(1,k/42), tail=Math.max(0,1-(k-42)/Math.max(1,ultDur(p)-42));
   const x=p.x, y=p.y-p.z-108;
@@ -12420,6 +12422,8 @@ for(const id of ['mdgas','mdvial','mdcat','mdreact'])if(!CST.includes(id))CST.pu
 for(const id of ['lnstride','lnspeech','lnhonest','lnaxe']) if(!CST.includes(id)) CST.push(id);
 // New Ranger gesture IDs only follow the published registry.
 CST.push('rgvine','rgseed','rgbark','rglance');
+// Append only so existing guests' packed cast ids retain their meaning.
+for(const [id] of CLASSES.leijun.sk) if(!CST.includes(id)) CST.push(id);
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
@@ -13017,5 +13021,6 @@ window.__NET = NET;
 <script src="heroes/mbappe-cinematic.js"></script>
 <script src="heroes/lincoln-combat.js"></script>
 <script src="heroes/lincoln-cinematic.js"></script>
+<script src="heroes/leijun-performance.js"></script>
 </body>
 </html>
