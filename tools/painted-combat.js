@@ -155,7 +155,9 @@ const puppeteer = require('puppeteer-core');
     await seen('status-control');
     await seen('status-protection');
     const shield = await page.evaluate(() => {
-      const pixel = x => Array.from(ctx.getImageData(Math.round(x*RS), Math.round(42*RS), 1, 1).data).slice(0,3);
+      render();
+      const pos = v => 14+(v-14)*BATTLE_CARD_SCALE;
+      const pixel = x => Array.from(ctx.getImageData(Math.round(pos(x)*RS), Math.round(pos(42)*RS), 1, 1).data).slice(0,3);
       const p = G.players[0];
       return {white:pixel(25).every(channel=>channel>230), empty:pixel(240).some(channel=>channel<80),
         hp:p.hp===p.maxHp && p.barrier===35};

@@ -1744,7 +1744,7 @@ for(const n of ['slash','impact','ring','bolt','flare','smoke','fire','beam','pi
 const fxOk = n => { const im = FXI[n]; return im && im.complete && im.naturalWidth > 0; };
 const PAINTED_FX = {
   'status-protection':[2,2], 'status-control':[3,2], 'status-debuffs':[2,2], 'shakespeare-stage':[2,2],
-  'mendeleev-ultimate':[2,2],
+  'mendeleev-ultimate':[2,2], 'charge-aura':[1,1],
   'shakespeare-bear':[3,2], 'shakespeare-effects':[3,2],
   'hero-motifs-a':[3,3], 'hero-motifs-b':[3,3], 'hero-motifs-c':[3,3],
 };
@@ -2842,7 +2842,7 @@ function startQte(p, T){
   if(p.held){ p.held.state='hurt'; p.held.t=0; p.held.stun=10; p.held=null; }
   dropCarry(p);
   for(const k of QKEYS) p.buf[k] = 0;
-  sfx('charge'); ring(p.x, p.y-p.z-42, 50, -2, 20, classOf(p).col);
+  sfx('charge');
 }
 function qteTick(p){
   const q = p.qte; if(!q){ p.state='idle'; return; }
@@ -3455,7 +3455,7 @@ function updatePlayer(p){
     case 'charge':
       p.vx *= 0.7; p.vy *= 0.7; if(mx) p.face = mx;
       if(take('dash') && startDash(mx)) break;
-      if(p.t===26){ sfx('charge'); ring(p.x, p.y-p.z-40, 40, -1.8, 18, '#9dffb8'); }
+      if(p.t===26) sfx('charge');
       if(!p.inp.held.heavy || p.t>=60) startAtk(p.t>=26 ? 'HC' : 'H');
       break;
     case 'atk': {
@@ -8130,13 +8130,8 @@ function drawPlayer(p, ghost, locked=false){
   ctx.restore();
   drawPlayerFx(p, ghost);
   }
-  if(!ghost && p.state==='charge'){
-    const k = clamp(p.t/26,0,1);
-    ctx.strokeStyle = `rgba(140,255,170,${0.25+0.5*k})`; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.ellipse(p.x, p.y-p.z-40, 30+k*8, 48+k*8, 0, 0, 7); ctx.stroke();
-  }
+  if(!ghost && p.hp>0 && (p.state==='charge'||p.state==='qte')) drawChargeArt(p);
   if(!ghost && p.guard>0){ ctx.fillStyle='rgba(255,179,107,0.22)'; ctx.strokeStyle='rgba(255,205,150,0.9)'; ctx.lineWidth=3; ctx.beginPath(); ctx.ellipse(p.x+p.face*28, p.y-p.z-44, 13, 40, 0, 0, 7); ctx.fill(); ctx.stroke(); }
-  if(!ghost && p.state==='qte'){ ctx.strokeStyle = classOf(p).col; ctx.globalAlpha = 0.5+0.3*Math.sin(G.frame*0.4); ctx.lineWidth=4; ctx.beginPath(); ctx.ellipse(p.x, p.y-p.z-42, 38, 58, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
   if(!ghost && p.state==='cast' && p.cast==='vac'){
     ctx.strokeStyle='rgba(140,245,255,0.6)'; ctx.lineWidth=3;
     for(let i=0;i<3;i++){ ctx.beginPath(); ctx.arc(p.x, p.y-p.z-42, 30+i*22+(p.t*3%22), p.t*0.3+i, p.t*0.3+i+3.5); ctx.stroke(); }
@@ -8260,6 +8255,14 @@ function drawAura(p){
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
   else if(p.odT > 0){ fxDraw('flare', p.x, y0 - 46, 110, 110, G.frame*0.04, C.col, 0.35 + 0.15*Math.sin(G.frame*0.4)); }
   if(p.state==='ult'){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
+}
+function drawChargeArt(p){
+  const combo = p.state==='qte', q = p.qte, tick = combo ? G.frame : p.t;
+  const power = combo ? clamp(0.35 + 0.65*(q?.i||0)/Math.max(1,q?.seq?.length||1),0,1) : clamp(tick/26,0,1);
+  const pulse = Math.sin(tick*0.23);
+  const y = p.y-p.z;
+  paintFx('charge-aura',0,p.x,y-27,104+49*power,54+25*power,0.62+0.26*power,0.035*pulse,p.face);
+  if(power>0.55) paintFx('charge-aura',0,p.x,y-42,81+37*power,49+23*power,0.21+0.13*pulse,0.1*pulse,-p.face);
 }
 function drawPlayerFx(p, ghost){
   if(ghost || p.hp <= 0) return;
@@ -8542,7 +8545,7 @@ function drawEnemy(e){
   }
   if(!e.T.boss && !e.dead){
     const by = e.y-e.z-e.T.h-10;
-    if(e.hp<e.maxHp){ ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(e.x-20, by, 40, 5); ctx.fillStyle='#ff5a4a'; ctx.fillRect(e.x-20, by, 40*Math.max(0,e.hp/e.maxHp), 5); }
+    if(e.hp<e.maxHp || G.training?.target===e){ ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(e.x-20, by, 40, 5); ctx.fillStyle='#ff5a4a'; ctx.fillRect(e.x-20, by, 40*Math.max(0,e.hp/e.maxHp), 5); }
     if(visible && (e.hp<e.maxHp || e.elite || G.frame - (e.elPopT||-99) < 90)) elBadge(elOf(e), clamp(e.x-30, 12, W-12), by+2, 9);
     if(e.shield>0){ ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(e.x-20, by-7, 40, 4); ctx.fillStyle='#d0d0d0'; ctx.fillRect(e.x-20, by-7, 40*e.shield/e.T.shield, 4); }
   }
@@ -8739,6 +8742,17 @@ function drawHealthShield(p, x, y, w){
   ctx.fillStyle = 'rgba(10,18,19,0.9)'; ctx.fillRect(x, y, w, 4);
   ctx.fillStyle = '#f5fbff'; ctx.fillRect(x, y, Math.max(1,w*Math.min(1, amount/p.maxHp)), 4);
 }
+const BATTLE_CARD_SCALE = 0.7;
+function compactCard(x, y, draw){
+  ctx.save(); ctx.translate(x,y); ctx.scale(BATTLE_CARD_SCALE,BATTLE_CARD_SCALE); ctx.translate(-x,-y);
+  try { draw(); } finally { ctx.restore(); }
+}
+function drawBattleCards(){
+  G.players.forEach((p,i) => {
+    const right = i%2===1, x = right ? W-230 : 20, y = 12+Math.floor(i/2)*59;
+    compactCard(right ? W-14 : 14, y-4, () => drawPanel(p,x,y));
+  });
+}
 function drawPanel(p, x, y){
   const me = isMe(p);
   const C = classOf(p);
@@ -8763,7 +8777,7 @@ function drawPanel(p, x, y){
 function bleedLeft(p){ return NET.role==='guest' ? Math.max(0, p.bleedS|0) : Math.max(0, Math.ceil((BLEED-p.bleed)/60)); }
 function drawPvpHud(){
   const V = G.pvp;
-  G.players.forEach((p,i) => drawPanel(p, i%2===0 ? 20 : W-230, 12 + Math.floor(i/2)*84));
+  drawBattleCards();
   const secs = Math.max(0, Math.ceil(V.time/60)), hot = V.time>=0 && secs<=10 && !V.wait && V.st==='fight';
   panel(W/2-70, 8, 140, 72);
   txt(V.wait ? '--' : V.time<0 ? '∞' : String(secs), W/2, 50, 36, 900, hot ? ((G.frame>>3)%2 ? '#ff6a4a' : '#fff') : '#fff', 'center');
@@ -8781,6 +8795,7 @@ function drawPvpHud(){
 }
 function drawTrainingHud(){
   const p = G.players[0], t = G.training;
+  compactCard(14,14,() => {
   panel(14, 14, 283, 116);
   elBadge(elOf(p), 32, 31, 10);
   fitTxt(classOf(p).name, 50, 36, 180, 14, 900, '#fff');
@@ -8788,6 +8803,7 @@ function drawTrainingHud(){
   drawHealthShield(p, 23, 40, 264);
   meterBar(p, 23, 68, 264, 10);
   drawSkillRow(p, 23, 84, 34, 4, true);
+  });
 
   panel(312, 14, 233, 84);
   txt('TRAINING CAMP', 328, 36, 13, 900, UI.green);
@@ -8845,6 +8861,7 @@ function drawHUD(){
   const c = G.captured;
   if(!multi){
     const p = G.players[0];
+    compactCard(14,8,() => {
     elBadge(elOf(p), 30, 21, 11); ctx.font='900 14px '+UIF+''; ctx.textAlign='left'; ctx.fillStyle='#fff'; ctx.fillText(classOf(p).name, 46, 26);
     bar(20, 33, 230, 16, p.hp/p.maxHp, '#ff4a3a', '#ffb03a', `HP ${hpText(p.hp)}`);
     drawHealthShield(p, 20, 28, 230);
@@ -8856,12 +8873,13 @@ function drawHUD(){
     ctx.textAlign='left'; ctx.font='600 11px '+UIF+''; ctx.fillStyle='rgba(255,255,255,0.85)';
     ctx.fillText(`Captured  CO₂ ${c.CO2} · CH₄ ${c.CH4} · NO₂ ${c.NO2}    Escaped ${G.escaped}`, 20, 146);
     if(G.perks.length){ ctx.fillStyle='#ffe9a8'; ctx.fillText((G.run ? 'Blessings: ' : 'Upgrades: ') + G.perks.map(id => PERKS.find(q=>q.id===id).name).join(' · '), 20, 162); }
+    });
     ctx.textAlign='right'; ctx.font='900 20px '+UIF+''; ctx.fillStyle='#fff'; ctx.fillText(G.score.toLocaleString(), W-20, 30);
     ctx.font='700 12px '+UIF+''; ctx.fillStyle='#cfe'; ctx.fillText(`${G.run ? runTag()+' · ' : G.level>=0 ? 'LEVEL '+(G.level+1)+' · ' : ''}WAVE ${Math.max(1,G.wave+1)}/${waveTotal()} · ${waveName(G.wave)}`, W-20, 48);
     ctx.font='900 11px '+UIF+''; ctx.fillStyle=dif().col; ctx.fillText(dif().id, W-20, 64);
     if(G.run){ ctx.font='900 16px '+UIF; ctx.fillStyle='#ffd84a'; ctx.fillText(`${RUN.cr} CR`, W-20, 86); }
   } else {
-    G.players.forEach((p,i) => drawPanel(p, i%2===0 ? 20 : W-230, 12 + Math.floor(i/2)*84));
+    drawBattleCards();
     ctx.textAlign='center'; ctx.font='900 15px '+UIF+''; ctx.fillStyle='#fff';
     ctx.fillText(`${G.score.toLocaleString()}   ·   ${dif().id}   ·   ${G.run ? runTag()+' · ' : G.level>=0 ? 'LEVEL '+(G.level+1)+' · ' : ''}WAVE ${Math.max(1,G.wave+1)}/${waveTotal()} ${waveName(G.wave)}`, W/2, 76);
     ctx.font='600 11px '+UIF+''; ctx.fillStyle='rgba(255,255,255,0.85)';
@@ -9612,15 +9630,25 @@ function drawOverlay(){
   else if(G.state==='perk'){}
   else if(G.state==='over' || G.state==='win') drawResults();
 }
-const tagBaseY = p => p.y - p.z - (p.state==='down' ? 50 : (sprOf(p) ? 28 : 0) + (G.pvp ? 136 : 104));
+const tagBaseY = p => p.y - p.z - (p.state==='down' ? 50 : (sprOf(p) ? 28 : 0) + 136);
 const tagLabel = p => p.trainingAlly ? L('ALLY DUMMY') : p.trainingOpponent ?
   L(p.trainingDummy ? 'OPPONENT DUMMY' : 'SPARRING FIGHTER') : `P${p.idx+1} ${shortName(p.cls)}${isMe(p)?' · YOU':''}`;
-function layoutTags(list){   // lowest tag first; each later one moves up until it clears the ones already placed
-  ctx.font = '900 12px ' + UIF; const placed = [], hh = G.pvp ? 30 : 16;
-  for(const p of list.slice().sort((a, b) => tagBaseY(b) - tagBaseY(a))){
-    const w = Math.max(ctx.measureText(tagLabel(p)).width, G.pvp ? 68 : 0) + 8; let y = tagBaseY(p);
-    for(let k = 0; k < 6; k++){ const hit = placed.find(r => Math.abs(r.x - p.x) < (r.w + w)/2 && y > r.y - hh - 2 && y - hh < r.y + 2); if(!hit) break; y = hit.y - hh - 4; }
-    p.tagY = p.tagY === undefined || Math.abs(p.tagY - y) > 60 ? y : p.tagY + (y - p.tagY)*0.35; placed.push({x:p.x, y:p.tagY, w});
+function layoutTags(list){
+  ctx.font = '900 12px ' + UIF; const placed = [], hh = 42;
+  for(const p of list.slice().sort((a,b) => tagBaseY(b)-tagBaseY(a))){
+    const w = Math.max(ctx.measureText(tagLabel(p)).width,64)+10, half = w/2;
+    const baseX = clamp(p.x,half+8,W-half-8), baseY = Math.max(33,tagBaseY(p));
+    let x=baseX,y=baseY;
+    const hit = () => placed.find(r => Math.abs(r.x-x)<(r.w+w)/2+3 && Math.abs(y-r.y)<hh);
+    for(let k=0;k<8;k++){
+      const r=hit(); if(!r) break;
+      if(r.y-hh>=33) y=r.y-hh;
+      else { const left=r.x-(r.w+w)/2-5, right=r.x+(r.w+w)/2+5;
+        x = (p.x<=r.x && left>=half+8 || right>W-half-8) ? Math.max(half+8,left) : right;
+        y=baseY;
+      }
+    }
+    p.tagX=x; p.tagY=y; placed.push({x,y,w});
   }
 }
 function pvpViewers(){
@@ -9635,10 +9663,18 @@ function drawFightMarker(p, target){
   ctx.beginPath(); ctx.ellipse(p.x, p.y+2, target ? 31 : 39, target ? 9 : 12, 0, 0, 7);
   ctx.fill(); ctx.stroke(); ctx.restore();
 }
+function drawOverheadResources(p,x,y){
+  const w=64, left=x-w/2, f=clamp(p.hp/p.maxHp,0,1), u=ultCost(1,p);
+  const capacity=G.pvp ? u : MAXM;
+  ctx.fillStyle='rgba(0,0,0,0.78)'; ctx.beginPath(); ctx.roundRect(left-2,y-6,w+4,20,3); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,0.13)'; ctx.fillRect(left,y,w,6); ctx.fillRect(left,y+8,w,3);
+  ctx.fillStyle=f>0.5?'#7dff9b':f>0.25?'#ffd84a':'#ff5a4a'; if(f>0) ctx.fillRect(left,y,Math.max(1,w*f),6);
+  drawHealthShield(p,left,y-5,w);
+  ctx.fillStyle=p.meter>=u?'#e0ff6a':'#71dcc0'; ctx.fillRect(left,y+8,w*clamp(p.meter/capacity,0,1),3);
+  if(!G.pvp) { ctx.fillStyle='rgba(8,25,22,0.85)'; for(let n=u;n<capacity;n+=u) ctx.fillRect(left+w*n/capacity-.5,y+8,1,3); }
+}
 function drawPlayerTag(p, locked=false){
-  if(G.training && !p.trainingAlly && !p.trainingOpponent) return;
-  if(nP()<2 && !NET.role) return;
-  const y = p.tagY !== undefined ? p.tagY : tagBaseY(p);
+  const x = p.tagX ?? p.x, y = p.tagY ?? Math.max(33,tagBaseY(p));
   ctx.textAlign='center'; ctx.font='900 12px '+UIF+''; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.7)';
   const label = tagLabel(p);
   if(!G.pvp && NET.role && isMe(p) && p.hp>0){   // online co-op: your own fighter gets a ring and a bouncing arrow
@@ -9646,32 +9682,26 @@ function drawPlayerTag(p, locked=false){
     ctx.save(); ctx.globalAlpha = 0.16 + 0.1*pu; ctx.fillStyle = p.col.tag; ctx.beginPath(); ctx.ellipse(p.x, p.y+2, 38, 11, 0, 0, 7); ctx.fill();
     ctx.globalAlpha = 0.65 + 0.35*pu; ctx.strokeStyle = p.col.tag; ctx.lineWidth = 2.5; ctx.stroke();
     ctx.globalAlpha = 1; const ay = y - 22 - 5*pu;
-    ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x-9, ay-8); ctx.lineTo(p.x+9, ay-8); ctx.lineTo(p.x, ay+3); ctx.closePath(); ctx.stroke(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x-9, ay-8); ctx.lineTo(x+9, ay-8); ctx.lineTo(x, ay+3); ctx.closePath(); ctx.stroke(); ctx.fill();
     ctx.restore(); ctx.textAlign='center'; ctx.font='900 12px '+UIF; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.7)';
   }
   if(p.tauntBuff>0 && !G.pvp){ ctx.save(); ctx.globalAlpha = 0.35 + 0.25*Math.sin(G.frame*0.3); ctx.strokeStyle = '#ff5a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(p.x, p.y+2, 44, 13, 0, 0, 7); ctx.stroke(); ctx.restore(); ctx.textAlign='center'; ctx.font='900 12px '+UIF; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.7)'; }
   if(locked){
     const ay = y-15-Math.sin(G.frame*0.13)*3;
     ctx.strokeStyle = '#281014'; ctx.fillStyle = '#ff4c58'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(p.x-8, ay-7); ctx.lineTo(p.x+8, ay-7); ctx.lineTo(p.x, ay+4);
+    ctx.beginPath(); ctx.moveTo(x-8, ay-7); ctx.lineTo(x+8, ay-7); ctx.lineTo(x, ay+4);
     ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)';
   }
-  ctx.strokeText(label, p.x, y); ctx.fillStyle = locked ? '#ff737a' : p.col.tag; ctx.fillText(label, p.x, y);
-  if(!G.pvp){ ctx.fillStyle = p.col.tag; ctx.beginPath(); ctx.moveTo(p.x-5, y+3); ctx.lineTo(p.x+5, y+3); ctx.lineTo(p.x, y+8); ctx.fill(); }
-  if(G.pvp && p.hp>0){   // under the name: HP, then the 5-bar energy strip (well clear of the head)
-    const w = 64, f = clamp(p.hp/p.maxHp, 0, 1), by = y + 12, u = ultCost(1, p);
-    ctx.fillStyle='rgba(0,0,0,0.7)'; ctx.beginPath(); ctx.roundRect(p.x-w/2-2, by-2, w+4, 14, 3); ctx.fill();
-    ctx.fillStyle = f>0.5 ? '#7dff9b' : f>0.25 ? '#ffd84a' : '#ff5a4a'; ctx.fillRect(p.x-w/2, by, w*f, 6);
-    drawHealthShield(p, p.x-w/2, by-5, w);
-    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(p.x-w/2, by+8, w, 3);
-    ctx.fillStyle = p.meter>=u ? '#e0ff6a' : '#9cb848'; ctx.fillRect(p.x-w/2, by+8, w*Math.min(1, p.meter/u), 3);
-    if(G.pvp.teams && !G.training && !locked){ ctx.font='900 10px '+UIF+''; ctx.fillStyle = PCOL[p.idx%2].tag; ctx.fillText(p.idx%2 ? 'BLUE' : 'GREEN', p.x, y-16); }
+  ctx.strokeText(label, x, y); ctx.fillStyle = locked ? '#ff737a' : p.col.tag; ctx.fillText(label, x, y);
+  if(p.hp>0){
+    drawOverheadResources(p,x,y+10);
+    if(G.pvp?.teams && !G.training && !locked){ ctx.font='900 10px '+UIF; ctx.fillStyle=PCOL[p.idx%2].tag; ctx.fillText(p.idx%2?'BLUE':'GREEN',x,y-14); }
   }
   if(p.hp<=0 && !G.pvp){
     const k = p.out ? 0 : clamp(p.revive/REV_NEED, 0, 1);
     ctx.strokeStyle='rgba(0,0,0,0.5)'; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(p.x, p.y-30, 26, 0, 7); ctx.stroke();
     ctx.strokeStyle='#7dff9b'; ctx.beginPath(); ctx.arc(p.x, p.y-30, 26, -Math.PI/2, -Math.PI/2 + k*Math.PI*2); ctx.stroke();
-    ctx.font='900 13px '+UIF+''; ctx.fillStyle = p.out ? '#ff9a7a' : (G.frame>>4)%2 ? '#fff' : '#ffb36b'; ctx.fillText(p.out ? 'OUT' : `HELP! ${bleedLeft(p)}s`, p.x, y-14);
+    ctx.font='900 13px '+UIF+''; ctx.fillStyle = p.out ? '#ff9a7a' : (G.frame>>4)%2 ? '#fff' : '#ffb36b'; ctx.fillText(p.out ? 'OUT' : `HELP! ${bleedLeft(p)}s`, x, y-14);
   }
 }
 
@@ -9704,7 +9734,10 @@ function drawQte(p){
     return;
   }
   const lab = QLAB[p.keys] || QLAB.solo, n = q.seq.length, s = (nP()>1 || NET.role) ? 30 : 38, gap = 6;
-  const w = n*s + (n-1)*gap, x0 = clamp(p.x - w/2, 14, W-14-w), y = Math.max(76, p.y - p.z - 176);
+  const w = n*s + (n-1)*gap, tagY = p.tagY ?? tagBaseY(p), above = tagY-s-47;
+  const side = p.x < W/2 ? p.x+48 : p.x-w-48;
+  const x0 = clamp(above>=56 ? p.x-w/2 : side, 16, W-16-w);
+  const y = above>=56 ? above : clamp(tagY+20,64,H-s-38);
   ctx.fillStyle='rgba(0,0,0,0.66)'; ctx.beginPath(); ctx.roundRect(x0-12, y-30, w+24, s+56, 10); ctx.fill();
   ctx.strokeStyle = classOf(p).col; ctx.lineWidth = 2; ctx.stroke();
   const reach = Math.max(1, Math.min(q.T, q.i-1));
@@ -9810,7 +9843,7 @@ function render(){
   if(inGame){
     for(const e of G.enemies) drawStatusFx(e);
     for(const p of G.players) drawStatusFx(p);
-    if(nP() >= 2 || NET.role) layoutTags(G.training ? G.players.slice(1) : G.players);
+    layoutTags(G.players);
     for(const p of G.players) drawPlayerTag(p, targets.has(p));
   }
   drawTexts();
