@@ -161,6 +161,8 @@ const puppeteer = require('puppeteer-core');
         const caster = training('mendeleev',versus), target = G.training.target;
         if(scenario==='far'){ caster.x = 40; target.x = 895; }
         press('KeyI');
+        const presentationFrames=G.cine?.duration||0;
+        for(let tick=0;tick<presentationFrames&&G.cine;tick++)step();
         const warned = new Set();
         for(let i=0;i<300;i++){
           const tile = G.hk.find(o => o.kind==='ptable-cell' && o.t<18);
