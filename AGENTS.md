@@ -54,6 +54,7 @@ Chrome 路径默认 `C:/Program Files/Google/Chrome/Application/chrome.exe`，�
 | `node tools/pvpnet.js <url>` | 两个浏览器开房间+加入，联机 PvP 打一会儿 | `errs: []`，双方状态一致 |
 | `node tools/parry.js <url>` | PvE 截拳道、PvP 格挡和反击、使用受击前钩子的英雄 | 每项 `PASS` |
 | `node tools/roles-batch1.js <url>` | 疫苗和掩护的队友保护、首枚样机、碳定价区域 | 每项 `PASS` |
+| `node tools/traits-range.js <url>` | 37 个英雄被动代表性条件，PvE/PvP 自动索敌距离边界 | 每项 `PASS` |
 | `node tools/roles-solo.js <url>` | PvP 职业伤害和禁锢、PvE/PvP 队友技能、换轮清场、Solo x-4 存档奖励 | 每项 `PASS` |
 | `node tools/coopnet.js <url>` | 联机合作 | `errs: []` |
 | `node tools/fxnet95.js <url>` | 联机时客机在下一关/再来一局后还能收到音效特效 | 客机 `rx` 跟着主机 `fxSeq` 一起涨 |
