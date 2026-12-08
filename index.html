@@ -7406,7 +7406,7 @@ for(const group of DEBUT){
 }
 for(const c of DEBUT_ROSTER){
   const el=c.el||(c.id==='mbappe'?'flow':null), style=c.style||(c.id==='mbappe'?'kick':null), motif=c.motif||(c.id==='mbappe'?'ball':null);
-  if(el) HERO_EL[c.id]=el;
+  HERO_EL[c.id] = Object.hasOwn(ELC, el) ? el : 'flow';
   if(style) STYLE[c.id]=style;
   if(motif && ICO[motif]) THEME[c.id]=[motif,c.col];
   if(c.roleIndex===1) PVP_DPS_UTILITY[c.id]=c.utility||'vac';
