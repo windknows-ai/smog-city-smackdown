@@ -7794,12 +7794,13 @@ function drawEnemy(e){
     ctx.fillStyle = '#ffd84a'; ctx.strokeStyle = '#7a4a10'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(e.x-16, cy); ctx.lineTo(e.x-16, cy-14); ctx.lineTo(e.x-8, cy-6); ctx.lineTo(e.x, cy-18); ctx.lineTo(e.x+8, cy-6); ctx.lineTo(e.x+16, cy-14); ctx.lineTo(e.x+16, cy); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
+  const statusY = e.y - e.z - T.h - (e.state==='windup' ? (T.boss ? 67 : 39) : 22);
   if(e.affix && e.affix.length && !e.dead){ ctx.font = '900 11px ' + UIF; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.65)';
-    const lab = e.affix.map(k => (AFFIX[k] || ['?'])[0]).join(' · '), yy = e.y - e.z - e.T.h - (e.elite ? 28 : 12);
+    const lab = e.affix.map(k => (AFFIX[k] || ['?'])[0]).join(' · '), yy = statusY - (e.elite ? 18 : 0);
     ctx.strokeText(lab, e.x, yy); ctx.fillStyle = (AFFIX[e.affix[0]] || ['', '#fff'])[1]; ctx.fillText(lab, e.x, yy); }
   if(e.elite && !e.dead){
     ctx.fillStyle = `rgba(255,90,210,${0.24+0.1*Math.sin(t*0.15)})`; ctx.beginPath(); ctx.ellipse(e.x, e.y, T.w*0.9, 12, 0, 0, 7); ctx.fill();
-    ctx.font='900 15px '+UIF+''; ctx.textAlign='center'; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.6)'; ctx.strokeText('★ ELITE', e.x, e.y-e.z-T.h-10); ctx.fillStyle='#ff9df0'; ctx.fillText('★ ELITE', e.x, e.y-e.z-T.h-10);
+    ctx.font='900 15px '+UIF+''; ctx.textAlign='center'; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.6)'; ctx.strokeText('★ ELITE', e.x, statusY); ctx.fillStyle='#ff9df0'; ctx.fillText('★ ELITE', e.x, statusY);
   }
   const MS = monSpr(e);
   if(MS) drawMonSprite(e, MS);
