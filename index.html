@@ -496,7 +496,7 @@ const onBeat = () => { const m = G.frame % 40; return m < 7 || m > 35; };
 const sameSideOk = (a, b) => !G.pvp || sameSide(a, b);
 function sigUnit(p){ return sigOf(p).unit || 100; }
 function sigReset(p){ p.decoded = null; p.spd = 0; p.paddyStrike = 0; p.pinDash = null; p.pinHit = null; p.ylStill = 0; p.bfI = 0; p.moatT = 0; p.fgMilkT = 0; p.hideT = 0; p.decoy = null; p.steadyT = 0; p.spdK = 1; p.el = undefined; p.mdI = undefined; p.sweat = 0; p.sweatArm = false; p.lightT = 0; p.cupT = 0; p.fhT = 0; p.furyT = 0; p.nsT = 0; p.vfT = 0; p.coolT = 0; p.critNext = 0; p.gAcc = 0; p.gCr = undefined; p.adapt = {}; p.evoT = 0; p.tileHp = 0; p.tileT = 0; p.parryT = 0; p.apronT = 0; p.immT = 0; p.recall = null; p.landFx = null; p.sigN = 0; p.sigK = 0; p.sigS = 0; p.sigT = 0; p.sigLv = 0; p.sigBuff = 0; p.chg = {};
-  p.actT = -999; p.actBuf = false; p.barrelUntil = 0; p.reflN = 0; p.reflT = 0; p.reflLv = 0; p.paletteSrc=null; p.tileSrc=null; }
+  p.actT = -999; p.actBuf = false; p.barrelUntil = 0; p.reflN = 0; p.reflT = 0; p.reflLv = 0; p.paletteSrc=null; p.tileSrc=null; p.jetRecovery=null; p.falconRecovery=null; p.jetX=p.jetY=p.falX=p.falY=undefined; }
 function sigChg(p, k){ const n = (sigOf(p).chg || {})[k] || 0; if(n){ p.chg = p.chg || {}; if(p.chg[k] === undefined) p.chg[k] = n; } return n; }
 function sigDmg(by, e, a, blocked){
   const S = sigOf(by); let m = 1;
@@ -3101,7 +3101,7 @@ function trySkills(){
     const slot = SLOTS.indexOf(k), s = C.sk[slot], id = s[0], cost = s[3] || 0;
     if(pinned(p) && (HK[id]?.move || SKTYPE[id]==='MOVE')) continue;
     if(GROUND_ONLY.has(id) && p.z>0){ popText(p.x, p.y-p.z-110, 'GROUND ONLY', '#ffe08a', 15, 30); sfx('warn'); continue; }
-    if(p.recall && p.recall.k===k && G.frame - p.recall.t < 180 && HK[id] && HK[id].recall){ p.recall = null; srcRun(p.srcTok && p.srcTok.cast === id ? p.srcTok : null, () => HK[id].recall(p, hkLv(p, id))); p.cds[k] = Math.round(p.cds[k]*(HK[id].rk ?? 0.6)); if(!HK[id].rk) popText(p.x, p.y-p.z-130, 'RECOVERED!', '#c8d8ff', 18, 40); sfx('perk'); p.state='cast'; p.cast='recall'; p.t=0; return; }
+    if(p.recall && p.recall.k===k && G.frame - p.recall.t < 180 && HK[id] && HK[id].recall){ p.recall = null; const pending = srcRun(p.srcTok && p.srcTok.cast === id ? p.srcTok : null, () => HK[id].recall(p, hkLv(p, id))); p.cds[k] = Math.round(p.cds[k]*(HK[id].rk ?? 0.6)); if(!HK[id].rk) popText(p.x, p.y-p.z-130, 'RECOVERED!', '#c8d8ff', 18, 40); sfx('perk'); if(!(id==='mkjet' && pending)){p.state='cast'; p.cast='recall'; p.t=0;} return; }
     const chM = sigChg(p, k);
     if(!noCooldown && (chM ? p.chg[k]<=0 : p.cds[k]>0)){ popText(p.x, p.y-p.z-110, 'RECHARGING…', '#ffe08a', 15, 30); sfx('warn'); continue; }
     if(cost && p.meter < cost){ popText(p.x, p.y-p.z-110, `NEED ${cost} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); continue; }
@@ -5138,7 +5138,10 @@ hkHero('musk', {jumps:3, ult:'STARSHIP', ud:'Starship lifts off, then falls on t
       if(p.tileHp<=0)srcRun(p.tileSrc,()=>muskTiles(p));
       return d-absorbed;
     },
-    tick:p => { if(p.tileT > 0 && --p.tileT === 0 && p.tileHp > 0) p.tileHp = 0; }},
+    tick:p => { if(p.tileT > 0 && --p.tileT === 0 && p.tileHp > 0) p.tileHp = 0;
+      // Hit-stun, dashes or another cast can skip the ordinary jump landing transition.
+      const jet=p.jetRecovery;
+      if(jet && !jet.spot && p.hp>0 && p.z<=0 && p.vz<=0 && p.state!=='jump' && p.landFx===jet.land){p.landFx=null;jet.land(p);} }},
   sk:[
     ['mkjet','Jetpack',300,0,'Blast up and forward; the landing explodes','MOVE',
       ['a long jet jump, 10 damage where you land · recover: a second blast there','a bigger landing blast (13)','recovering drops two blasts']],
@@ -5149,23 +5152,46 @@ hkHero('musk', {jumps:3, ult:'STARSHIP', ud:'Starship lifts off, then falls on t
     ['mklink','Starlink',480,50,'A line of satellite beams sweeps the whole street','DAMAGE',
       ['a sweeping beam: 22 damage to every foe it passes · recover: it sweeps back at 60%','28 damage','two beams sweep at once']]]});
 function muskTiles(p){ const a = p.tileAbs || 0, lv = p.tileLv || 1; p.tileHp = 0; p.tileT = 0; hkBoom(p, p.x, p.y, lv >= 3 ? 210 : 140, 14 + a*0.3, '#ffcf8a'); popText(p.x, p.y-p.z-120, 'TILES OVERHEATED!', '#ff8a3d', 20, 40); }
+// Recovery can be requested before impact. Its drop belongs to this cast, never to a previous landing.
+function muskRecovery(kind, lv){return {kind,lv,src:SRC,armed:false,spent:false,spot:null};}
+function finishMuskRecovery(p,shot){
+  if(!shot || !shot.armed || !shot.spot || shot.spent || p.cls!=='musk' || p.hp<=0)return;
+  shot.spent=true;
+  const [x,y]=shot.spot, jet=shot.kind==='jet', times=jet?(shot.lv>=3?[20,50]:[20]):(shot.lv>=3?[30,60]:[30]);
+  srcRun(shot.src,()=>{for(const k of times)hkFx({kind:'drop',by:p,x,y,life:k,end:o=>hkBoom(o.by,o.x,o.y,110,jet?(shot.lv>=2?13:10):12,'#9fc8ff')});});
+  if(!jet)hkPop(p,'BOOSTER LANDING!','#9fc8ff');
+}
+function requestMuskRecovery(p,shot){
+  if(!shot)return false;
+  shot.armed=true;finishMuskRecovery(p,shot);
+  return !shot.spot;
+}
 HK.mkjet = {at:1, dur:4, move:true, fn:(p, lv) => {
   p.state = 'jump'; p.t = 0; p.vz = 13; p.vx = p.face*9; p.jumps = 2; p.airAtks = 0;
-  p.landFx = q => { hkBoom(q, q.x, q.y, lv >= 2 ? 130 : 100, lv >= 2 ? 13 : 10); q.jetX = q.x; q.jetY = q.y; };
+  const jet=p.jetRecovery=muskRecovery('jet',lv);
+  p.landFx=jet.land=q=>{
+    const x=clamp(q.x,30,W-30),y=clamp(q.y,GT+10,GB);
+    jet.spot=[x,y];q.jetX=x;q.jetY=y;
+    srcRun(jet.src,()=>hkBoom(q,x,y,lv>=2?130:100,lv>=2?13:10));
+    if(q.jetRecovery===jet)finishMuskRecovery(q,jet);
+  };
   for(let i = 0; i < 8; i++) G.parts.push({type:'spark', x:p.x - p.face*14, y:p.y-p.z-40, vx:-p.face*rand(1, 4), vy:rand(1, 4), life:16, max:16, color:'#ffb36b', w:4});
   sfx('jump'); hkPop(p, 'JETPACK!', '#9fc8ff');
-}, recall:(p, lv) => { const x = p.jetX ?? p.x, y = p.jetY ?? p.y;
-  for(const k of lv >= 3 ? [20, 50] : [20]) hkFx({kind:'drop', by:p, x, y, life:k, a:k, end:o => hkBoom(o.by, o.x, o.y, 110, lv >= 2 ? 13 : 10, '#9fc8ff')}); }};
+},recall:p=>requestMuskRecovery(p,p.jetRecovery)};
 hkKind('drop', o => { const progress=o.t/o.life; drawIco('rocket',o.x,o.y-360*(1-progress),58,Math.PI*.5,1); skillZone(o,'reticle',74,.36,.85); }, true);
 HK.mkfalcon = {at:6, dur:18, fn:(p, lv) => {
+  const falcon=p.falconRecovery=muskRecovery('falcon',lv);
   hkFx({kind:'rocket', by:p, x:p.x + p.face*30, y:p.y, z:50, a:p.face, life:60, tick:o => { o.x += o.a*12;
     if(o.t % 2 === 0) G.parts.push({type:'smoke', x:o.x - o.a*20, y:o.y - o.z, vx:-o.a, vy:-0.3, life:20, max:20, size:8});
     for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 14 && Math.abs(e.y - o.y) < 36){ o.life = o.t; break; }
     if(o.x < 0 || o.x > W) o.life = o.t; },
-    end:o => { hkBoom(o.by, o.x, o.y, lv >= 2 ? 110 : 90, lv >= 2 ? 18 : 14); o.by.falX = o.x; o.by.falY = o.y; }});
+    end:o => {
+      falcon.spot=[o.x,o.y];o.by.falX=o.x;o.by.falY=o.y;
+      hkBoom(o.by,o.x,o.y,lv>=2?110:90,lv>=2?18:14);
+      if(o.by.falconRecovery===falcon)finishMuskRecovery(o.by,falcon);
+    }});
   muzzle(p.x + p.face*30, p.y-p.z-50, '#9fc8ff'); sfx('throw'); hkPop(p, 'FALCON ROCKET!', '#9fc8ff');
-}, recall:(p, lv) => { const x = p.falX ?? p.x + p.face*200, y = p.falY ?? p.y;
-  for(const k of lv >= 3 ? [30, 60] : [30]) hkFx({kind:'drop', by:p, x, y, life:k, end:o => hkBoom(o.by, o.x, o.y, 110, 12, '#9fc8ff')}); hkPop(p, 'BOOSTER LANDING!', '#9fc8ff'); }};
+},recall:p=>requestMuskRecovery(p,p.falconRecovery)};
 hkKind('rocket', o => drawIco('rocket',o.x,o.y-(o.z||0)-0,65,0,o.a||1,artFade(o,2,5)), true);
 HK.mkshield = {at:4, dur:14, fn:(p, lv) => {
   p.tileHp = lv >= 2 ? 60 : 40; p.tileT = 240; p.tileAbs = 0; p.tileLv = lv; p.tileSrc=SRC;
@@ -6324,8 +6350,15 @@ hkHero('mendeleev', {ult:'THE PERIODIC TABLE', ud:'The table drops and five mark
     ['mdreact','Chemical Reaction',420,50,'Set off every element on the field at once: the more different elements, the bigger the blast','DAMAGE',
       ['12 + 8 per element present (foes, your vials, you) to every foe nearby','15 + 10 per element','the reaction also stuns for 1 s']]],
   tips:['Watch the badge: wait for the element that beats your target.','Throw different vials before Chemical Reaction: every new element adds damage.','Catalyst right after your big skills gets them back.']});
-hkKind('mdbadge', o => { const y=o.y-(o.z||0); paintFx('mendeleev-ultimate',3,o.x,y,34,34,0.86);
-  drawIco(MD_TILE_ICONS[o.a|0]||'volt',o.x,y,19,0,1); }, true);
+hkKind('mdbadge',o=>{
+  const i=clamp(o.a|0,0,4), next=(i+1)%MD_EL.length;
+  const x=clamp(o.x,36,W-48), y=o.y-(o.z||0)-7;
+  paintFx('mendeleev-ultimate',3,x-12,y,34,34,.96);
+  drawIco(MD_TILE_ICONS[i],x-12,y,23,0,1);
+  paintFx('mendeleev-ultimate',3,x+28,y,25,25,.77);
+  drawIco(MD_TILE_ICONS[next],x+28,y,16,0,1,.96);
+  ctx.strokeStyle='#f7f3e6';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(x+7,y-4);ctx.lineTo(x+11,y);ctx.lineTo(x+7,y+4);ctx.stroke();
+},true);
 HK.mdgas = {at:1, dur:16, move:true, fn:(p, lv) => {
   const ox = p.x, d = lv >= 2 ? 300 : 220; if(!G.pvp) p.inv = Math.max(p.inv, 20); hkDash(p, p.x + p.face*d, p.y);
   if(lv >= 3) for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - p.y) < 50){ hkHit(p, e, {dmg:8, kb:2, stun:20, el:p.el}); blind(p, e, 90); }
