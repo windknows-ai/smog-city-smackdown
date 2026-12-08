@@ -121,7 +121,7 @@
 
     hkHero('mbappe',{
       ult:'THE ONE-TWO',ud:'Mark two overlapping runs. The pass lands first; a later strike hits the second circle. They share one damage cap in PvP.',
-      sig:{name:'Open Lane',desc:'A hit with Q or E primes the next F for 25% more damage for 4 seconds. It does not stack.',hit:proc,tick:p=>badge(p,'mbapp-ready')},
+      sig:{name:'Open Lane',authoredCastPulse:(p,ult)=>fxOk('mbappe-ball')&&(ult||/^mbapp/.test(p.cast)),desc:'A hit with Q or E primes the next F for 25% more damage for 4 seconds. It does not stack.',hit:proc,tick:p=>badge(p,'mbapp-ready')},
       sk:[
         ['mbappCut','Pace Cut',270,0,'Cut forward and hit in a short lane. Hold up or down to angle the run.','MOVE',['Hit the lane once.','Damage rises.','Longer cut and more damage.']],
         ['mbappPass','Wall Pass',390,0,'Sidestep back and leave a delayed return pass in the lane you started in.','ZONE',['A marked circle hits after 0.4 seconds.','The return pass hits harder.','The circle widens.']],
