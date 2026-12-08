@@ -26,6 +26,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/ronaldo-cinematic.js"></script>
 <script src="heroes/mendeleev-art.js"></script>
 <script src="heroes/ranger-visual.js"></script>
+<script src="heroes/darwin-art.js"></script>
 <script>
 try{ for(const key of ['ssm_run','ssm_run_best','ssm_solo','ssm_meta']){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
@@ -5635,14 +5636,38 @@ HULT.brucelee = {tick:(p, T, fire) => {
 }};
 hkKind('duel', o => { const f = Math.min(1, o.t/10, (o.life - o.t)/10); ctx.fillStyle = `rgba(0,0,0,${0.45*f})`; ctx.fillRect(-20, -20, W + 40, 70); ctx.fillRect(-20, H - 50, W + 40, 70); });
 
-/* ===================== DARWIN · adapt and evolve, everything heals ===================== */
+/* ===================== DARWIN · adaptation as wearable, readable materials ===================== */
+const DW_POSES=['lift','flock','adapt','fossil','evolve','evolved'];
+for(const k of DW_POSES){const im=new Image();im.decoding='async';im.src='fx/darwin-pose-'+k+'.webp';FXI['darwin-pose-'+k]=im;}
+function dwMode(k){return Math.max(1,ADAPT_FORMS.indexOf(k)+1);}
+function dwDamage(o){return (o.hp||0)+(o.barrier||0)+(o.tileHp||0);}
+function dwAt(kind,by,target,opt={}){
+  return hkFx(Object.assign({kind,by,x:target.x,y:target.y,z:(target.z||0)+fh(target)*.56,life:22},opt));
+}
 hkHero('darwin', {heal:true, ult:'EVOLUTION', ud:'Evolve for 10 s: bigger, harder hits that heal',
   sig:{name:'Adaptation', desc:'Inspired by evolution through natural selection. Each hit builds 8% resistance to its element for the stage or match, up to five stacks per element.', pips:5,
-    hurt:(p, d) => { const k = p.lastEl || 'none'; p.adapt = p.adapt || {}; if(p.immT > 0 && (p.immAll || k === p.immEl)){ popText(p.x, p.y-p.z-110, 'IMMUNE', '#8dffb0', 15, 26); return 0; }
-      d *= 1 - 0.08*(p.adapt[k]||0); p.adapt[k] = Math.min(5, (p.adapt[k]||0) + 1); p.sigS = p.adapt[k]; return d; },
-    dmg:p => p.evoT > 0 ? 1.3 : 1,
-    hit:(p, e, a) => { if(p.evoT > 0 && !a.sig && ATK[a.id]){ healP(p, 2); const o = hkNear(p, e.x, e.y, 120, new Set([e])); if(o) hkHit(p, o, {dmg:3, kb:2, stun:10, sig:true, el:'nature', hs:0, shake:0}); } },
-    tick:p => { if(p.immT > 0) p.immT--; if(p.evoT > 0 && --p.evoT === 0) popText(p.x, p.y-p.z-110, 'DEVOLVED', '#8dffb0', 14, 30); }},
+    ownsShieldPaint:p=>!!p.barrier&&G.hk.some(o=>o.kind==='fossil-ward'&&o.by===p&&!o.dead),
+    hurt:(p,d)=>{
+      const k=p.lastEl||'none';p.adapt=p.adapt||{};
+      if(p.immT>0&&(p.immAll||k===p.immEl)){
+        dwAt('dw-sample',p,p,{a:dwMode(p.immAll?'all':k),b:1,r:p.adapt[k]||0,life:17});
+        popText(p.x,p.y-p.z-110,'IMMUNE','#8dffb0',15,26);return 0;
+      }
+      d*=1-.08*(p.adapt[k]||0);const n=Math.min(5,(p.adapt[k]||0)+1);
+      if(n>(p.adapt[k]||0))dwAt('dw-sample',p,p,{a:dwMode(k),r:n,life:18});
+      p.adapt[k]=n;p.sigS=n;return d;
+    },
+    dmg:p=>p.evoT>0?1.3:1,
+    hit:(p,e,a)=>{
+      if(p.evoT>0&&!a.sig&&ATK[a.id]){
+        const hp=p.hp;healP(p,2);if(p.hp>hp)dwAt('dw-seed',p,e,{life:22,a:2});
+        const o=hkNear(p,e.x,e.y,120,new Set([e]));
+        if(o){const d=dwDamage(o);hkHit(p,o,{dmg:3,kb:2,stun:10,sig:true,el:'nature',hs:0,shake:0});
+          if(dwDamage(o)<d)dwAt('dw-evo-hit',p,o,{a:1,px:e.x,py:e.y,life:19});}
+      }
+    },
+    tick:p=>{if(p.immT>0)p.immT--;if(p.evoT>0&&--p.evoT===0)popText(p.x,p.y-p.z-110,'DEVOLVED','#8dffb0',14,30);}
+  },
   sk:[
     ['dwfinch','Finch Lift',300,0,'A flock carries you forward; you heal when you land','MOVE',
       ['fly a short hop and heal 3.25 HP on landing','heal 4.55 HP','landing scatters the finches: 6 damage around you']],
@@ -5652,47 +5677,80 @@ hkHero('darwin', {heal:true, ult:'EVOLUTION', ud:'Evolve for 10 s: bigger, harde
       ['heal 7.8 HP and ignore the last element that hit you for 3 s','heal 10.4 HP, immunity lasts 4 s','heal 13 HP and ignore every element for 2 s']],
     ['dwselect','Survival of the Fittest',480,50,'Strike every foe; weak ones are weeded out and heal you','DAMAGE',
       ['12 damage to all. Each normal foe eliminated below 30% HP restores 2.6 HP.','each one heals 3.9 HP','the cut-off rises to 40%']]]});
-HK.dwfinch = {at:1, dur:4, move:true, fn:(p, lv) => {
-  p.state = 'jump'; p.t = 0; p.vz = 10; p.vx = p.face*7; p.jumps = 2; p.airAtks = 0;
-  p.landFx = q => { healP(q, lv >= 2 ? 7 : 5); leaves(q.x, q.y-30, 8); if(lv >= 3){ hkArea(q, q.x, q.y, 100, {dmg:6, kb:5, stun:20, el:'nature'}); ring(q.x, q.y-20, 20, 7, 18, '#e0c060', true); } };
-  hkFx({kind:'birds', by:p, x:p.x, y:p.y, life:40, tick:o => { o.x = o.by.x; o.y = o.by.y; o.z = o.by.z; }});
-  sfx('jump'); hkPop(p, 'FINCH LIFT!', '#e0c060');
+HK.dwfinch={at:1,dur:4,move:true,fn:(p,lv)=>{
+  p.state='jump';p.t=0;p.vz=10;p.vx=p.face*7;p.jumps=2;p.airAtks=0;
+  p.landFx=q=>{
+    const hp=q.hp;healP(q,lv>=2?7:5);leaves(q.x,q.y-30,8);
+    hkFx({kind:'dw-land',by:q,x:q.x,y:q.y,z:q.z,a:q.hp>hp?1:0,r:lv>=3?100:0,life:28});
+    if(lv>=3)hkArea(q,q.x,q.y,100,{dmg:6,kb:5,stun:20,el:'nature'});
+    sfx('dw-land');
+  };
+  hkFx({kind:'birds',by:p,x:p.x,y:p.y,a:p.face,life:40,tick:o=>{o.x=o.by.x;o.y=o.by.y;o.z=o.by.z;}});
+  sfx('dw-lift');hkPop(p,'FINCH LIFT!','#e0c060');
 }};
-hkKind('birds', o => { for(let i=0;i<5;i++){ const a=o.t*.25+i*Math.PI*.4; drawIco('finch',o.x+Math.cos(a)*33,o.y-(o.z||0)-118+Math.sin(a)*16,25,0,Math.cos(a)>0?1:-1,artFade(o)); } }, true);
-HK.dwflock = {at:6, dur:18, fn:(p, lv) => {
-  const n = lv >= 3 ? 5 : lv >= 2 ? 4 : 3;
-  for(let i = 0; i < n; i++) hkFx({kind:'finch', by:p, x:p.x, y:p.y + (i - n/2)*10, z:70 + i*8, a:p.face*(6 + i*0.5), b:rand(-2, 2), life:150, tick:o => {
-    const t = hkNear(o.by, o.x, o.y, 700);
-    if(t){ const dx = t.x - o.x, dy = t.y - o.y, dz = (t.z + fh(t)*0.5) - o.z, L = Math.hypot(dx, dy, dz) || 1; o.a = lerp(o.a, dx/L*9, 0.12); o.b = lerp(o.b, dy/L*9, 0.12); o.z += dz/L*4;
-      if(L < 30){ const hp0 = t.hp; hkHit(o.by, t, {dmg:7, kb:2, stun:16, el:'nature', hs:1, shake:1}); healP(o.by, Math.max(0, hp0 - t.hp)*(lv >= 3 ? 0.3 : 0.2)); o.dead = true; } }
-    o.x += o.a; o.y += o.b; }});
-  sfx('throw'); hkPop(p, 'FINCH FLOCK!', '#e0c060');
+hkKind('birds',o=>DARWIN_ART.lift(ctx,o),true);
+HK.dwflock={at:6,dur:18,fn:(p,lv)=>{
+  const n=lv>=3?5:lv>=2?4:3;
+  for(let i=0;i<n;i++)hkFx({kind:'finch',by:p,x:p.x,y:p.y+(i-n/2)*10,z:70+i*8,a:p.face*(6+i*.5),b:rand(-2,2),r:i,life:150,tick:o=>{
+    const t=hkNear(o.by,o.x,o.y,700);
+    if(t){const dx=t.x-o.x,dy=t.y-o.y,dz=(t.z+fh(t)*.5)-o.z,L=Math.hypot(dx,dy,dz)||1;
+      o.a=lerp(o.a,dx/L*9,.12);o.b=lerp(o.b,dy/L*9,.12);o.z+=dz/L*4;
+      if(L<30){
+        const hp0=t.hp,hp=o.by.hp,d=dwDamage(t);
+        hkHit(o.by,t,{dmg:7,kb:2,stun:16,el:'nature',hs:1,shake:1});
+        healP(o.by,Math.max(0,hp0-t.hp)*(lv>=3?.30:.20));
+        if(dwDamage(t)<d){dwAt('dw-peck',o.by,t,{a:o.r,b:Math.sign(o.a)||1,life:17});sfx('dw-peck');}
+        if(o.by.hp>hp)dwAt('dw-seed',o.by,t,{a:o.r,life:23});
+        o.dead=true;
+      }}
+    o.x+=o.a;o.y+=o.b;
+  }});
+  sfx('dw-flock');hkPop(p,'FINCH FLOCK!','#e0c060');
 }};
-hkKind('finch', o => drawIco('finch',o.x,o.y-(o.z||0)-0,38,0,o.a||1,artFade(o,2,5)), true);
-HK.dwshield = {at:6, dur:18, fn:(p, lv) => {
-  healP(p, lv >= 3 ? 20 : lv >= 2 ? 16 : 12); p.immEl = p.lastEl || 'none'; p.immAll = lv >= 3; p.immT = lv >= 3 ? 120 : lv >= 2 ? 240 : 180;
-  ring(p.x, p.y-p.z-44, 30, 6, 20, '#8dffb0', true); leaves(p.x, p.y-40, 10); sfx('perk');
-  hkPop(p, p.immAll ? 'ADAPTED TO EVERYTHING!' : 'ADAPTED: ' + (ELN[p.immEl] || 'PHYSICAL').toUpperCase(), '#8dffb0');
+hkKind('finch',o=>DARWIN_ART.flock(ctx,o),true);
+HK.dwshield={at:6,dur:18,fn:(p,lv)=>{
+  healP(p,lv>=3?20:lv>=2?16:12);p.immEl=p.lastEl||'none';p.immAll=lv>=3;p.immT=lv>=3?120:lv>=2?240:180;
+  hkFx({kind:'dw-shift',by:p,x:p.x,y:p.y,z:p.z,a:dwMode(p.immAll?'all':p.immEl),life:26});
+  sfx('dw-shift');hkPop(p,p.immAll?'ADAPTED TO EVERYTHING!':'ADAPTED: '+(ELN[p.immEl]||'PHYSICAL').toUpperCase(),'#8dffb0');
 }};
-HK.dwselect = {at:12, dur:30, fn:(p, lv) => {
-  if(G.pvp){
-    if(p.barrier<=18){ p.barrier=18; p.barrierT=Math.max(p.barrierT||0,240); }
-    hkFx({kind:'fossil-ward',by:p,x:p.x,y:p.y,life:240,tick:o=>{if(!(o.by.barrier>0))o.dead=true;}});
+HK.dwselect={at:12,dur:30,tick:(p,t)=>{
+  if(t===1){
+    hkFx({kind:'dw-select-preview',by:p,x:p.x,y:p.y,z:p.z,a:G.pvp?1:0,tgs:foes(p).filter(e=>live(e)&&(!e.isP||pvpHittable(e))),life:12,tick:o=>{if(p.state!=='cast'||p.cast!=='dwselect')o.dead=true;}});
+    sfx('dw-fossil-open');
   }
-  const cut = lv >= 3 ? 0.4 : 0.3; let n = 0;
-  for(const e of foes(p).slice()){ if(!live(e)) continue;
-    if(!e.isP && !e.T.boss && !e.T.bossy && !e.mini && !e.elite && e.hp - 12 < e.maxHp*cut){ e.hp = 0; hkHit(p, e, {dmg:1, kb:8, knockdown:true, el:'nature'}); n++; healP(p, lv >= 2 ? 6 : 4); popText(e.x, e.y-e.z-fh(e)-30, 'NOT FIT!', '#8dffb0', 15, 30); }
-    else hkHit(p, e, {dmg:12, kb:6, stun:30, el:'nature'}); }
-  for(let i = 0; i < 6; i++) leaves(rand(60, W-60), rand(GT, GB), 6);
-  G.flash = 0.3; sfx('boom'); hkPop(p, n ? `NATURAL SELECTION ×${n}` : 'SURVIVAL OF THE FITTEST', '#8dffb0');
+},fn:(p,lv)=>{
+  if(G.pvp&&p.barrier<=18){
+    p.barrier=18;p.barrierT=Math.max(p.barrierT||0,240);
+    for(const o of G.hk)if(o.kind==='fossil-ward'&&o.by===p)o.dead=true;
+    hkFx({kind:'fossil-ward',by:p,x:p.x,y:p.y,r:p.barrier,life:240,tick:o=>{
+      const d=o.by.barrier||0;
+      if(d<o.r){dwAt('dw-shell-flake',p,p,{a:d===0?1:0,b:o.r-d,life:23});sfx('dw-shell');}
+      o.r=d;if(!(d>0))o.dead=true;
+    }});
+  }
+  const cut=lv>=3?.4:.3;let n=0;
+  for(const e of foes(p).slice()){
+    if(!live(e))continue;
+    if(!e.isP&&!e.T.boss&&!e.T.bossy&&!e.mini&&!e.elite&&e.hp-12<e.maxHp*cut){
+      e.hp=0;hkHit(p,e,{dmg:1,kb:8,knockdown:true,el:'nature'});n++;healP(p,lv>=2?6:4);
+      dwAt('dw-select-hit',p,e,{a:1,life:21});popText(e.x,e.y-e.z-fh(e)-30,'NOT FIT!','#8dffb0',15,30);
+    }else{
+      const d=dwDamage(e);hkHit(p,e,{dmg:12,kb:6,stun:30,el:'nature'});
+      if(dwDamage(e)<d)dwAt('dw-select-hit',p,e,{a:0,life:20});
+    }
+  }
+  G.flash=.3;sfx('dw-fossil-close');hkPop(p,n?'NATURAL SELECTION ×'+n:'SURVIVAL OF THE FITTEST','#8dffb0');
 }};
-HULT.darwin = {tick:(p, T, fire) => {
-  if(!fire) return;
-  p.evoT = 600 + 60*(T-1); healP(p, p.maxHp*0.25);
-  ultHitAll(p, {dmg:20 + 10*(T-1), kb:10, knockdown:true, stagger:80, el:'nature'});
-  hkFx({kind:'evo', by:p, x:p.x, y:p.y, life:p.evoT, tick:o => { o.x = o.by.x; o.y = o.by.y; if(!(o.by.evoT > 0)) o.dead = true; }});
+HULT.darwin={tick:(p,T,fire)=>{
+  if(!fire)return;
+  p.evoT=600+60*(T-1);healP(p,p.maxHp*.25);
+  const old=autoFoes(p).map(e=>[e,dwDamage(e)]);
+  ultHitAll(p,{dmg:20+10*(T-1),kb:10,knockdown:true,stagger:80,el:'nature'});
+  for(const [e,d] of old)if(dwDamage(e)<d)dwAt('dw-evo-hit',p,e,{a:0,px:p.x,py:p.y,life:23});
+  hkFx({kind:'evo',by:p,x:p.x,y:p.y,life:p.evoT,tick:o=>{o.x=o.by.x;o.y=o.by.y;if(!(o.by.evoT>0))o.dead=true;}});
+  sfx('dw-evolve');
 }};
-hkKind('evo', o => { const p = o.by; if(p) skillArt('fossil-aura',p.x,p.y-p.z-73.5,139,147,artFade(o)); });
+hkKind('evo',o=>DARWIN_ART.evo(ctx,o));
 /* ---- batch 5 reworks: Ronaldo, Einstein, Newton, Mozart, Shakespeare, Trump ---- */
 // walls and storms that stop enemy shots
 function hkBlock(){
@@ -8346,7 +8404,7 @@ hkKind('mystery-reveal', o => {
   if(k===1) paintCombatFootprint(MYSTERY_ART[k],o.x,o.y,260,260/1.8,.75*f,1,true);
   drawWidePaint(MYSTERY_ART[k],o.x,o.y-(k===2?48+o.t*.6:40),k===2?76:208,k===2?77:128,f);
 }, true);
-hkKind('fossil-ward',o=>{const p=o.by;if(p&&p.barrier>0)skillArt('fossil-aura',p.x,p.y-p.z-8,107,77,artFade(o)*.52);},true);
+hkKind('fossil-ward',o=>DARWIN_ART.fossilWard(ctx,o),true);
 for(const group of DEBUT){
   group.install();
   for(const [en,zh] of group.zhPairs||[]) if(en&&zh){ I18N.s[en]=zh; I18N_LC.set(en.toLowerCase(),zh); }
@@ -10084,6 +10142,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const bodyK = f => { const M = KM[f], im2 = KF[f], h2 = SPR_H*M[1], w2 = im2.width*h2/im2.height; drawWuPose(wuWard,im2, -M[0]*w2, -h2 + M[2]*SPR_H, w2, h2); };
   const bodyBase = () => {
     if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
+    if(!ghost&&p.cls==='darwin'&&DARWIN_ART.pose(ctx,p,bob))return;
     if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||p.cls==='lincoln')&&HERO_ACT_POSE[p.cls]?.(p))return;
     if(fr){ bodyK(fr); return; }
     if(wf >= 0){ const j = wf|0, t = wf - j; bodyW(j, 1); if(t > 0.55) bodyW((j + 1) % 4, (t - 0.55)/0.45); return; }
@@ -10171,22 +10230,7 @@ function drawPaletteForm(e, mode, x, y, h, w, phase){
     drawWidePaint('palette-yellow',x-dir*(69+26*pulse),y-h*.15-7*pulse,w*4.2,h*.5,.37*(1-pulse),0,dir);
   }
 }
-function drawAdaptation(mode,x,y,h,w,phase){
-  const all=mode===ADAPT_FORMS.length, el=ADAPT_FORMS[mode-1];
-  if(!el) return;
-  drawWidePaint('adaptation-ward',x,y-h*.50,w*(all?4.3:3.5),h*1.15,.9);
-  if(all){
-    for(let i=0;i<MD_EL.length;i++){
-      const a=phase*.32+i*Math.PI*2/MD_EL.length;
-      drawIco(MD_TILE_ICONS[i],x+Math.cos(a)*w*1.65,y-h*.52+Math.sin(a)*h*.5,24,0,1,.95);
-    }
-  } else if(el==='none'){
-    drawWidePaint('reagent-steel',x+w*1.58,y-h*.7,30,37,.93);
-  } else {
-    drawWidePaint('reagent-'+el,x+w*1.58,y-h*.72,35,40,.94);
-    drawIco(MD_TILE_ICONS[MD_EL.indexOf(el)],x+w*1.58,y-h*.72,18,0,1,1);
-  }
-}
+function drawAdaptation(mode,x,y,h,w,phase){DARWIN_ART.ward(ctx,mode,x,y,h,w,phase);}
 function statusFxMask(e){
   if(e.dead || e.hp<=0 || e.state==='held') return 0;
   const f = G.frame, S = STATUS_FX;
@@ -10246,7 +10290,7 @@ function drawStatusFx(e){
 }
 function drawCutins(){
   for(const p of G.players){
-    if(p.state!=='ult' || p.t > 38 || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
+    if(p.state!=='ult' || p.t > 38 || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
     ctx.save(); ctx.globalAlpha = al;
@@ -12426,6 +12470,20 @@ for(const id of ['lnstride','lnspeech','lnhonest','lnaxe']) if(!CST.includes(id)
 CST.push('rgvine','rgseed','rgbark','rglance');
 // Append only so existing guests' packed cast ids retain their meaning.
 for(const [id] of CLASSES.leijun.sk) if(!CST.includes(id)) CST.push(id);
+for(const [id] of CLASSES.darwin.sk) if(!CST.includes(id)) CST.push(id);
+
+/* Darwin effects append after all released registrations (snapshot HKK indices). */
+document.addEventListener('DOMContentLoaded',()=>{
+for(const [name,draw,top] of [
+  ['dw-land',DARWIN_ART.land,false],['dw-peck',DARWIN_ART.peck,true],['dw-seed',DARWIN_ART.seed,true],
+  ['dw-shift',DARWIN_ART.shift,true],['dw-sample',DARWIN_ART.sample,true],
+  ['dw-select-preview',DARWIN_ART.selectionPreview,false],['dw-select-hit',DARWIN_ART.selectionHit,true],
+  ['dw-shell-flake',DARWIN_ART.shellFlake,true],['dw-evo-hit',DARWIN_ART.evoHit,true]
+])hkKind(name,o=>draw(ctx,o),top);
+},{once:true});
+Object.assign(HERO_SFX,DARWIN_ART.fxSounds);
+CINE_PROFILE.darwin=DARWIN_ART.profile;
+CINE_ART.darwin=DARWIN_ART.cinema;
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
