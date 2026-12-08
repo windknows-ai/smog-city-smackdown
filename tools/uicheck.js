@@ -72,7 +72,13 @@ const puppeteer = require('puppeteer-core'), fs = require('fs');
   await check('training_pause', () => { G.state = 'pause'; }, 300);
   await p.evaluate(() => toTitle());
   await check('heroes', () => { G.state = 'heroes'; }, 300);
-  for(const id of ids) for(const t of [0, 1, 2, 3]) await check(`dex_${id}_${t}`, ([id, t]) => { openDex(); DEX.i = DEX.y = CLASS_ORDER.indexOf(id); DEX.tab = t; G.dexTab = t; }, 250, [id, t]);
+  for(const versus of [false,true]) for(const id of ids) for(const tab of [0,1,2,3]){
+    await check(`dex_${versus ? 'pvp' : 'pve'}_${id}_${tab}`, ([id,tab,versus]) => {
+      openDex(); DEX.i = DEX.y = CLASS_ORDER.indexOf(id); DEX.tab = tab; DEX.versus = versus; DEX.sk = 3;
+    }, 170, [id,tab,versus]);
+  }
+  await check('dex_ultimate_pve', () => { DEX.versus = false; DEX.tab = 1; DEX.sk = DEX.tier = 4; }, 250);
+  await check('dex_ultimate_pvp', () => { DEX.versus = true; }, 250);
   for(let i = 0; i < 10; i++) await check('settings' + i, i => { G.state = 'settings'; G.setI = i; }, 250, i);
   await check('vault', () => { G.state = 'vault'; }, 300);
   await check('joincode', () => { G.state = 'joincode'; }, 300);
