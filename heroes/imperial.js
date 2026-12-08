@@ -3,16 +3,16 @@
   roster:[
     {id:'qin',name:'QIN SHI HUANG',zh:'秦始皇',roleIndex:3,arch:'warrior',hp:150,dmg:1,armor:.94,col:'#fbd375',el:'steel',motif:'gear',
       title:'The First Emperor',field:'Imperial Court',bio:'A defensive fighter who turns an empty lane into a formation.',
-      look:{body:'#282831',trim:'#b79a51',hair:'#17151b',hairStyle:'bun',skin:'#ebba93',eye:'#40353f',boot:'#201927',weapon:'scroll'}},
+      look:{body:'#282831',legs:'#332b32',shaft:'#ad8347',chest:'robe',trim:'#b79a51',hair:'#17151b',hairStyle:'bun',skin:'#ebba93',eye:'#40353f',boot:'#201927',weapon:'scroll'}},
     {id:'yuanzhang',name:'ZHU YUANZHANG',zh:'朱元璋',roleIndex:0,arch:'healer',hp:112,dmg:1,armor:1,col:'#ff9c78',el:'flame',motif:'cash',
       title:'The Hongwu Founder',field:'Ming Court',bio:'A support captain who turns a defensible encampment into recovery and supplies.',
-      look:{body:'#8f342a',trim:'#e69254',hair:'#241c25',hairStyle:'cap',capCol:'#391f2a',skin:'#e9ae8a',eye:'#39242b',boot:'#301c2a',beard:'short',weapon:'staff'}},
+      look:{body:'#8f342a',legs:'#502830',shaft:'#ad8347',chest:'robe',trim:'#e69254',hair:'#241c25',hairStyle:'cap',capCol:'#391f2a',skin:'#e9ae8a',eye:'#39242b',boot:'#301c2a',beard:'short',weapon:'staff'}},
     {id:'lubu',name:'LÜ BU',zh:'吕布',roleIndex:1,arch:'warrior',hp:126,dmg:1.06,armor:1,col:'#ee809f',el:'flame',motif:'spark',utility:'root',
       title:'The Flying General',field:'Three Kingdoms',bio:'A high-risk duelist who uses short combinations to set up one dangerous hit.',
-      look:{body:'#412b44',trim:'#be5376',hair:'#201627',hairStyle:'short',skin:'#e2a67d',eye:'#412b39',boot:'#251923',weapon:'staff'}},
+      look:{body:'#412b44',legs:'#35233d',shaft:'#8f647f',chest:'armor',trim:'#be5376',hair:'#201627',hairStyle:'short',skin:'#e2a67d',eye:'#412b39',boot:'#251923',weapon:'staff'}},
     {id:'guanyu',name:'GUAN YU',zh:'关羽',roleIndex:2,arch:'warrior',hp:139,dmg:1,armor:.96,col:'#63dab3',el:'flow',motif:'leaf',
       title:'The Jade General',field:'Three Kingdoms',bio:'A patient controller who shapes the lanes his team can fight in.',
-      look:{body:'#1e694e',trim:'#dfad65',hair:'#24232b',hairStyle:'cap',capCol:'#214c40',skin:'#ce8c75',eye:'#352721',boot:'#1e282b',beard:'long',weapon:'staff'}},
+      look:{body:'#1e694e',legs:'#213d34',shaft:'#a07848',chest:'robe',trim:'#dfad65',hair:'#24232b',hairStyle:'cap',capCol:'#214c40',skin:'#ce8c75',eye:'#352721',boot:'#1e282b',beard:'long',weapon:'staff'}},
   ],
   copy:{
     qiSentinel:'A marked sentinel strikes the same circle twice.',
@@ -140,7 +140,7 @@
     }};
 
     hkHero('yuanzhang',{
-      ult:'HONGWU MUSTER',ud:'Call in relief. Three spaced waves heal allies and damage foes in the marked camp.',
+      heal:true,ult:'HONGWU MUSTER',ud:'Call in relief. Three spaced waves heal allies and damage foes in the marked camp.',
       sig:{name:'Provisioner',desc:'Every fourth clean basic hit supplies energy to a nearby teammate, or to you if alone.',
         hit:(p,e,a,d,b)=>{if(!b&&d>0&&ATK[a.id]&&++p.sigK%4===0)gainMeter(team(p)[0]||p,G.pvp?5:8,true);}},
       sk:[
