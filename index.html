@@ -1982,7 +1982,10 @@ function heroFxPulse(p, ult=false){
   if(sigOf(p).authoredCastPulse?.(p,ult))return;
   if(p.cls==='wukong'&&(ult||['debutWuVault','debutWuStaff','debutWuStone','debutWuChange'].includes(p.cast)))return;
   if(p.cls==='ronaldo'&&(ult||['crstep','crknuckle','crsiu','crbicycle'].includes(p.cast)))return;
-  if(p.cls==='confucius'&&(ult||['cfcart','cfslips','cfren','cfteach'].includes(p.cast)))return;
+  if(p.cls==='confucius'&&(ult||['cfcart','cfslips','cfren','cfteach'].includes(p.cast))){
+    if(!ult&&(p.cast==='cfslips'||p.cast==='cfteach'))confGuideFx(p);
+    return;
+  }
   const x = p.x + p.face*(ult ? 0 : 32), y = p.y-p.z-(ult ? 88 : 56), life = ult ? 30 : 21;
   pushHeroFx(p.cls, x, y, life, p.face);
   fxRec(['hf', p.cls, R1(x), R1(y), life, p.face]);
@@ -6725,10 +6728,15 @@ hkHero('confucius', {heal:true, ult:'GREAT HARMONY', ud:'Silence nearby foes wit
       ['within 220: +30% damage taken for 3 s; stun monsters for 3 s or fighters for 1 s','reach 300','4 s']]],
   tips:['Every 8 K.O.s he learns: he gets stronger all run.','Turn a crowd into students, then hit them hard.','The ox cart can\'t be stopped: use it to escape too.']});
 SIG.confucius.hurt = (p, d) => p.renT > G.frame ? d*0.6 : d;
-const CONF_ACT={ren:1,mend:2,lesson:3,gate:4,wheel:5,slip:6,deflect:7};
+const CONF_ACT={ren:1,mend:2,lesson:3,gate:4,wheel:5,slip:6,deflect:7,guide:8};
 function confAct(a,p,life,x=p.x,y=p.y,z=p.z,rest={}){
   return hkFx({kind:'confucius-act',a,by:p,x,y,z,life,pvpRound:G.pvp?.round,...rest});
 }
+function confGuideFx(p){
+  const cast=p.cast;
+  confAct(CONF_ACT.guide,p,12,p.x,p.y,p.z,{b:hkLv(p,cast),tick:o=>{if(o.by.state!=='cast'||o.by.cast!==cast)o.dead=true;}});
+}
+const confGuideRank=p=>NET.role==='guest'?((G.hk||[]).find(o=>o.kind==='confucius-act'&&o.a===CONF_ACT.guide&&o.by===p)?.b||1):hkLv(p,p.cast);
 const confWard = p => (G.hk||[]).find(o=>o.kind==='confucius-act'&&o.a===CONF_ACT.ren && o.by===p && !o.dead && o.t<o.life);
 function confWardImpact(p, dir){
   const ward=confWard(p);
@@ -6823,7 +6831,7 @@ function confWindup(p){
   if(p.cls!=='confucius'||p.hp<=0)return;
   const {x,y,t}=p;
   if(p.state==='cast'){
-    const lv=NET.role==='guest'?1:hkLv(p,p.cast),a=.24+Math.min(t,10)*.057,d=p.face;
+    const lv=confGuideRank(p),a=.24+Math.min(t,10)*.057,d=p.face;
     if(p.cast==='cfcart'&&t<=40){
       // The collision check is at the actual moving fighter, not the wagon illustration's nose.
       const extent=40+(G.pvp?PT.w/2:0);vfxRangeRect(x-extent,x+extent,y-40,y+40,'#bd9c6d',.46*Math.min(1,(41-t)/5));

@@ -66,10 +66,13 @@ async function online(b) {
    const frames={gale:28,root:27,vac:12,beam:13,ult:48}, bySlot=[],features=[];
    for(const pvp of [false,true])for(const lv of pvp?[1]:[1,2,3])for(const slot of Object.keys(frames)){
     const {p,e}=setup(slot,pvp,lv), hp=e.hp, meter=p.meter;
-    run(frames[slot]);
+    run(1);
+    const guide=(G.hk||[]).find(o=>o.kind==='confucius-act'&&o.a===8&&o.by===p);
+    const rank=guide?unpackSkillFx(packSkillFx(guide)).b:null;
+    run(frames[slot]-1);
     const visual=(G.hk||[]).filter(x=>x.by===p);
     const serial=visual.map(o=>unpackSkillFx(packSkillFx(o)));
-    features.push({slot,pvp,lv,kind:[...new Set(visual.map(o=>o.kind))],cart:+(visual.find(o=>o.kind==='oxcart')?.x||0),r:visual.some(o=>o.kind==='confucius-act'&&o.a===1),u:visual.some(o=>o.kind==='confucius-act'&&o.a===4),target:serial.some(o=>o.kind==='student'&&o.tg===e),serial:serial.map(o=>[o.kind,o.a,o.b])});
+    features.push({slot,pvp,lv,rank,kind:[...new Set(visual.map(o=>o.kind))],cart:+(visual.find(o=>o.kind==='oxcart')?.x||0),r:visual.some(o=>o.kind==='confucius-act'&&o.a===1),u:visual.some(o=>o.kind==='confucius-act'&&o.a===4),target:serial.some(o=>o.kind==='student'&&o.tg===e),serial:serial.map(o=>[o.kind,o.a,o.b])});
     const hitData={slot,pvp,lv,hit:d(hp-e.hp),facing:p.face,x:d(p.x),targetY:d(e.y),spent:d(meter-p.meter),selfHp:d(p.hp),stun:e.stun||0,hard:Math.max(0,(e.hardStun||0)-G.frame),stu:Math.max(0,(e.stuT||0)-G.frame),ren:Math.max(0,(p.renT||0)-G.frame),cut:sigHurt(p,100),barrier:p.barrier||0};
     if(slot==='gale'){run(38);hitData.finished=[p.state,d(hp-e.hp),d(p.x)];features.at(-1).cartExpired=!(G.hk||[]).some(o=>o.kind==='oxcart'&&o.by===p);}
     if(slot==='vac'){run(180);hitData.reduceExpires=sigHurt(p,100);features.at(-1).wardExpired=!(G.hk||[]).some(o=>o.kind==='confucius-act'&&o.a===1);}
@@ -79,6 +82,7 @@ async function online(b) {
   });
   if(mode==='--record'){fs.writeFileSync(baseline,JSON.stringify(out.bySlot,null,2));console.log('Recorded baseline mechanics',out.bySlot.length);return;}
   if(baseline)assert.deepEqual(out.bySlot, JSON.parse(fs.readFileSync(baseline,'utf8')),'Hp, x/y, costs and status durations changed from baseline');
+  assert.deepEqual(out.features.filter(o=>o.slot==='root'||o.slot==='beam').map(o=>o.rank),out.features.filter(o=>o.slot==='root'||o.slot==='beam').map(o=>o.lv),'guest telegraph level did not survive its packet');
   const broken=out.features.filter(a=>a.slot==='gale'?!(a.cart>300&&a.cartExpired):a.slot==='root'?!a.kind.includes('slips'):a.slot==='vac'?!(a.r&&a.wardExpired):a.slot==='ult'?!(a.u&&a.target):!a.target);
   const bodyFrames=await page.evaluate(async()=>{
     const art=FXI['confucius-poses'];if(!art)return null;await art.decode();
