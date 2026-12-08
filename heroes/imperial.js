@@ -28,6 +28,30 @@
     gyGate:'Strike the marked lane. A ward remains for 2 s and pins each opponent briefly on first contact.',
   },
   zhPairs:[
+    ['Standing still for 1.25 s reduces incoming damage by 18% until you move.','站定 1.25 秒后获得 18% 减伤，移动后失效。'],
+    ['Every fourth clean basic hit supplies energy to a nearby teammate, or to you if alone.','每第 4 次未被格挡的普攻为附近队友提供能量；单人时供给自己。'],
+    ['Two clean basic hits prime the next damaging skill to deal 20% more damage, within the usual caps.','两次未被格挡的普攻为下一次伤害技能提供 20% 增伤，仍受原伤害上限约束。'],
+    ['Stand still for one second to prime your next heavy attack for 25% more damage.','站定一秒为下一次重击提供 25% 增伤。'],
+    ['Gain a shield. Three staggered attacks hit the marked court.','获得护盾，对标记的阵地进行三次间隔攻击。'],
+    ['Call in relief. Three spaced waves heal allies and damage foes in the marked camp.','召集援军，三次间隔脉冲治疗营地内的友军并伤害敌人。'],
+    ['Warn both lanes, swing toward each in turn, then strike the marked center.','标出两侧兵线，依次重击，最后攻击标记的中心区域。'],
+    ['Mark the pass and unleash three timed crescent impacts. Shield yourself and a nearby ally.','标出关口并释放三次间隔月牙冲击，同时为自己和附近的队友套盾。'],
+    ['Strike the lane in front with a bronze seal.','以铜符直击前方兵线。'],
+    ['Set a stone sentinel to claim nearby space.','放置兵马俑守卫以控制附近区域。'],
+    ['Raise a jade barrier.','架起一道玉色护盾。'],
+    ['Raise a shield and close the lane with a line of standards.','获得护盾并以旗阵封锁兵线。'],
+    ['Drop a pennant whose flare strikes after a short warning.','放下小旗，短暂预警后点燃烽火。'],
+    ['Share recovery with your closest nearby ally.','治疗自己与附近最近的队友。'],
+    ['Guard your nearest nearby ally and yourself.','为自己和附近最近的队友提供护盾。'],
+    ['Raise a camp that heals friends and strikes opponents twice.','建营治疗友军，并对敌人攻击两次。'],
+    ['Rush down a compact lane, hitting each grounded foe once.','沿短兵线突进，命中每个地面敌人一次。'],
+    ['Sweep a short area in front.','横扫前方较近区域。'],
+    ['Prepare your next clean basic hit.','强化下一次未被格挡的普攻。'],
+    ['Show a lane before striking it with a heavy hit.','先标记兵线，再蓄力重击。'],
+    ['Step forward and sweep the landing area.','前踏并横扫落脚点附近。'],
+    ['Send one crescent along the lane to briefly pin on contact.','沿兵线打出月牙，命中时短暂定身。'],
+    ['Raise a shield. If it shatters in PvE, briefly stagger a nearby foe.','获得护盾。护盾在 PvE 中破裂时，短暂打断一名附近怪物。'],
+    ['Strike a marked lane and establish a brief ward.','攻击标记的兵线并留下短暂封锁。'],
     ['The First Emperor','始皇'],['The Hongwu Founder','洪武开国者'],['The Flying General','飞将'],['The Jade General','青龙将军'],
     ['Imperial Court','秦廷'],['Ming Court','明廷'],['Three Kingdoms','三国'],
     ['IMPERIAL ARRAY','天下一阵'],['HONGWU MUSTER','洪武大集'],['SKY-SPLITTING STANDARD','飞将破阵'],['JADE DRAGON PASS','青龙过关'],
@@ -193,7 +217,7 @@
       sk:[
         sk('gyStep','Crossing Step',325,0,'Step forward and sweep the landing area.','MOVE','Step 105 and sweep.','Step farther.','The sweep grows.'),
         sk('gyCrescent','Jade Crescent',420,0,'Send one crescent along the lane to briefly pin on contact.','CONTROL','The first opponent hit is briefly pinned.','Longer reach.','Pierces one additional target.'),
-        sk('gyWard','Oath Ward',550,0,'Raise a shield that punishes its first breaker.','SHIELD','Gain a shield and briefly stun its first breaker in range.','Shield stronger.','Shield lasts longer.'),
+        sk('gyWard','Oath Ward',550,0,'Raise a shield. If it shatters in PvE, briefly stagger a nearby foe.','SHIELD','Gain a shield with a short interruption on break.','Shield stronger.','Shield lasts longer.'),
         sk('gyGate','Crescent Gate',520,50,'Strike a marked lane and establish a brief ward.','ZONE','Damage followed by single pins.','Ward is longer.','Stronger hit and longer ward.')
       ],tips:['Use the crescent to create time to step toward the enemy.','Use the gate to hold a lane for your teammate.']
     });
@@ -216,7 +240,7 @@
       zone('gy-ring',p,p.x,53,29,t,o=>{
         const q=o.by;if(!live(q)||q.gyWardUntil<=G.frame){o.dead=true;return;}
         o.x=q.x;o.y=q.y;if(q.barrier>0)return;
-        const e=actualCounterSource(q,q.gyBreaker);
+        const e=G.pvp ? actualCounterSource(q,q.gyBreaker) : hkNear(q,q.x,q.y,156);
         if(e&&targetDistance(q,e)<156){if(e.isP)stunP(e,27);else pinE(e,o,25,65);ring(e.x,e.y-47,17,6,20,jade,true);sfx('clang');}
         q.gyWardUntil=0;q.gyBreaker=null;o.dead=true;
       });sfx('clang');
