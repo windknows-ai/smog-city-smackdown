@@ -250,19 +250,21 @@
         fxDraw('impact',x,o.y+3,24+31*t,12+12*t,0,'#f8c079',a*.55);
       }
     }
-    function qinSentinel(o){
-      if(o.z===QIN_JADE||o.z===QIN_WARD){
-        const p=o.by;if(!p||p.hp<=0||p.barrier<=0)return;
+    function qinWardArt(p,skin,a,u,fade){
         const {x,y}=p, d=p.face||1, z=p.z||0;
-        const a=in01(o.a), u=.25+.75*ease(o.t/7), fade=Math.min(1,(o.life-o.t)/13)*u;
+        a=in01(a);
         const dy=(1-u)*16, py=y-z-67+dy;
-        if(o.z===QIN_JADE){
+        if(skin===QIN_JADE){
           qinProp('qin-jade',0,x+d*6,py,57+10*u,52+7*u,fade*(.76+.24*a),-.07*d,d);
           if(a<.78)qinProp('qin-jade',1,x+d*15,py+5,24+17*(1-a),32,a===0?0:fade*(1-a)*.82,-.10);
         }else{
           qinProp('qin-court',0,x+d*15,py,44,47,fade*(.36+.42*a),-.12*d,d);
         }
-        return;
+    }
+    function qinSentinel(o){
+      if(o.z===QIN_JADE||o.z===QIN_WARD){
+        const p=o.by;if(!p||p.hp<=0||p.barrier<=0)return;
+        const u=.25+.75*ease(o.t/7);qinWardArt(p,o.z,o.a,u,in01((o.life-o.t)/13)*u);return;
       }
       if(o.z===QIN_JADE_CHIPS){
         const t=in01(o.t/o.life), a=1-t, d=qinFace(o);
@@ -378,8 +380,12 @@
         tick:p=>{p.sigK=p.z<2&&Math.abs(p.vx)<.6&&Math.abs(p.vy)<.6&&['idle','walk'].includes(p.state)?Math.min(75,p.sigK+1):0;},
         hurt:(p,d)=>p.sigK>=75?d*.82:d,
         authoredCastPulse:(p,ult)=>fxOk(ult?'qin-court':({qiEdict:'qin-seal',qiSentinel:'qin-sentinel',qiJade:'qin-jade',qiWall:'qin-banner'})[p.cast]),
-        ownsShieldPaint:p=>G.hk?.some(o=>o.kind==='qi-sentinel'&&o.by===p&&!o.dead&&
-          ((o.z===QIN_JADE&&fxOk('qin-jade'))||(o.z===QIN_WARD&&fxOk('qin-court'))))},
+        // Ownership travels with the authoritative barrier, not the transient effect list.
+        qinShieldBits(p){const o=qinOwnedWard(p);return o?((o.z===QIN_JADE?1:2)<<QIN_SKIN_SHIFT)|(Math.min(13,p.barrierT|0)<<QIN_FADE_SHIFT):0;},
+        ownsShieldPaint:p=>!!qinWardSkin(p),
+        paintWardFallback(p){const skin=qinWardSkin(p);if(!skin||qinTrackedWard(p))return;
+          const remain=NET.role==='guest'?(p.netStatus>>QIN_FADE_SHIFT)&15:p.barrierT||0;
+          qinWardArt(p,skin,in01(p.barrier/(skin===QIN_JADE?13:10)),1,in01(remain/13));}},
       sk:[
         sk('qiEdict','Bronze Edict',320,0,'Strike the lane in front with a bronze seal.','DAMAGE','A short straight lane is struck.','Reach increased.','Strikes harder.'),
         sk('qiSentinel','Terracotta Sentinel',470,0,'Set a stone sentinel to claim nearby space.','SUMMON','Two strikes in a visible circle.','The circle grows.','Adds a third strike.'),
@@ -388,6 +394,14 @@
       ],tips:['Hold position to reduce incoming damage.','Place the sentinel ahead of the enemy.']
     });
     const qinWardFx=new WeakMap(),qinWindFx=new WeakMap();
+    function qinTrackedWard(p){return G.hk?.find(o=>o.kind==='qi-sentinel'&&o.by===p&&!o.dead&&(o.z===QIN_JADE||o.z===QIN_WARD)&&p.barrier<=o.r);}
+    function qinOwnedWard(p){const o=qinWardFx.get(p);return p.barrier>0&&p.barrierT>0&&o&&p.barrier<=o.r&&p.barrierT<=Math.max(1,o.life-o.t+2)?o:null;}
+    function qinWardSkin(p){
+      if(!(p.barrier>0)||p.hp<=0)return 0;
+      if(NET.role!=='guest')return qinOwnedWard(p)?.z||0;
+      const code=(p.netStatus>>QIN_SKIN_SHIFT)&3;
+      return code===1?QIN_JADE:code===2?QIN_WARD:qinTrackedWard(p)?.z||0;
+    }
     function qinWard(p,hp,dur,skin){
       if(p.barrier>hp)return false;
       const old=qinWardFx.get(p); if(old)old.dead=true;

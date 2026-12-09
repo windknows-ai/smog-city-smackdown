@@ -117,6 +117,26 @@ function drawPvpCinematic(localPass=false, cue=pvpCinematicView()){
   finally { ctx.restore(); }
 }
 
+function drawPvpSkillName(cue){
+  if(G.state!=='play'||G.pvp?.st!=='fight'||!cue)return;
+  const p=G.players.find(a=>a.idx===cue.player&&a.uid===cue.uid);
+  if(!p)return;
+  const hero=classOf(p), ult=cue.slot==='ult', title=L(ult?hero.ult:hero.sk[3]?.[1]);
+  if(!title)return;
+  const reduced=cue.reducedMotion, t=cue.progress;
+  const a=Math.min(1,.30+t*8,(1-t)*10+.08);
+  const x=14, y=(G.training?101:G.players.length>2?127:67)+(reduced?0:Math.round((1-Math.min(1,t*9))*3));
+  const accent=hero.col||'#d6e3cc',chip=ult?'ULT':'F';
+  ctx.save();ctx.globalAlpha*=a;ctx.font='800 15px '+UIF;
+  const w=Math.max(124,Math.min(272,Math.ceil(ctx.measureText(title).width)+58));
+  ctx.beginPath();ctx.roundRect(x,y,w,31,6);ctx.fillStyle='rgba(11,20,24,.91)';ctx.fill();
+  ctx.strokeStyle=hexA(accent,ult?.73:.52);ctx.lineWidth=1;ctx.stroke();
+  ctx.fillStyle=accent;ctx.beginPath();ctx.roundRect(x+5,y+6,ult?36:29,19,3);ctx.fill();
+  ctx.textBaseline='middle';ctx.textAlign='center';ctx.font='900 10px '+UIF;ctx.fillStyle='#142027';ctx.fillText(chip,x+(ult?23:19),y+16);
+  ctx.textAlign='left';ctx.font='800 15px '+UIF;ctx.fillStyle='#fff4db';ctx.fillText(title,x+(ult?49:42),y+16,w-(ult?57:50));
+  ctx.restore();
+}
+
 function cinePack(){
   const c=G.cine;
   return c ? [c.id,c.player,c.uid,c.slot==='ult'?1:0,c.elapsed,c.duration,c.skill] : 0;

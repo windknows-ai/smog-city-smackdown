@@ -10461,6 +10461,8 @@ const STATUS_FX = {root:1, ice:2, stun:4, shield:8, reduce:16, immune:32, apron:
 // Player mechanic descriptors ride in the high bits of the existing host snapshot mask.
 const PAL_FORMS = {red:1, blue:2, yellow:4, all:7}, ADAPT_FORMS = ['none', ...MD_EL, 'all'];
 const PAL_SHIFT=12, ADAPT_SHIFT=15, REFLECT_SHIFT=18;
+// Optional bits in the existing status word. Older peers simply ignore them.
+const QIN_SKIN_SHIFT=22,QIN_FADE_SHIFT=24;
 function drawPaletteForm(e, mode, x, y, h, w, phase){
   if(typeof PICASSO_BATTLE!=='undefined'){PICASSO_BATTLE.palette(e,mode,x,y,h,w,phase);return;}
   const pulse=.5+.5*Math.sin(phase), alpha=.8+.16*pulse;
@@ -10501,7 +10503,8 @@ function statusFxMask(e){
     (!e.isP && e.blindT>f ? S.blind : 0) |
     (e.cls==='picasso' && e.palT>f ? (PAL_FORMS[e.palC]||0)<<PAL_SHIFT : 0) |
     (e.cls==='darwin' && e.immT>0 ? (ADAPT_FORMS.indexOf(e.immAll?'all':(e.immEl||'none'))+1)<<ADAPT_SHIFT : 0) |
-    (e.cls==='newton' ? clamp(e.reflN|0,0,4)<<REFLECT_SHIFT : 0);
+    (e.cls==='newton' ? clamp(e.reflN|0,0,4)<<REFLECT_SHIFT : 0) |
+    (e.cls==='qin' ? (sigOf(e).qinShieldBits?.(e)||0) : 0);
 }
 function drawStatusFx(e){
   const S = STATUS_FX, mask = NET.role==='guest' ? e.netStatus : statusFxMask(e);
@@ -10519,7 +10522,11 @@ function drawStatusFx(e){
     if(e.cls==='buffett'&&typeof BF_ART!=='undefined'&&BF_ART.moatActive(e))BF_ART.protect(x,y,e);
     else if(!dav)paintFx('status-protection',1,x,y-h*(ren?.32:.42),w*(ren?1.36:3.08),h*(ren?.55:1.18),ren?.13:.72+pulse*.13,0,1,'projection');
   }
-  if(mask & S.shield && !wuStoneState(e) && !sigOf(e).ownsShieldPaint?.(e) && !globalThis.ZHU_ART?.ownsShield?.(e)) paintFx('status-protection', 0, x, y-h*0.43, w*(3.1+pulse*0.13), h*1.19, 0.72+pulse*0.14, 0, 1, 'projection');
+  if(mask & S.shield && (!e.isP||e.barrier>0||e.tileHp>0)){
+    const statusArt=sigOf(e);
+    if(statusArt.ownsShieldPaint?.(e))statusArt.paintWardFallback?.(e);
+    else if(!wuStoneState(e)&&!globalThis.ZHU_ART?.ownsShield?.(e))paintFx('status-protection',0,x,y-h*.43,w*(3.1+pulse*.13),h*1.19,.72+pulse*.14,0,1,'projection');
+  }
   if(mask & S.immune && adaptation!==ADAPT_FORMS.length && !(e.cls==='leijun'&&typeof LEI_ART!=='undefined'&&LEI_ART.mount(e))){
     const riding=e.cls==='confucius'&&e.state==='cast'&&e.cast==='cfcart'&&confCart(e), conducting=e.cls==='confucius'&&e.state==='ult';
     if(riding)drawIco('spark',x-43*e.face,y-18,16+4*pulse,phase,e.face,.67);
@@ -12143,6 +12150,7 @@ function render(){
   if(inGame && !localBeam) drawCutins();
   if(inGame && !localBeam) drawPvpCinematic(false,battleCue);
   if(inGame && G.state==='play') drawHUD();
+  if(inGame && battleCue) drawPvpSkillName(battleCue);
   drawOverlay();
   drawTip();
   // pointer cursor + a soft tick when the mouse moves onto something clickable
