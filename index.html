@@ -42,6 +42,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/biden-rail.js"></script>
 <script src="heroes/yuan-redesign.js"></script>
 <script src="heroes/shakespeare-stage.js"></script>
+<script src="heroes/vangogh-redesign.js"></script>
 <script>
 try{ for(const key of ['ssm_run','ssm_run_best','ssm_solo','ssm_meta']){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
@@ -3934,7 +3935,7 @@ const PVP_SKILL_COPY = {
   tudecoy:'Step back and leave a decoy. A fighter can still choose who to target.',
   tuenigma:'Throw an Enigma machine. Fighters caught in its burst can be stunned for up to 0.75 s.',
   tuhalt:'Mark one fighter for 4 s. The loop can stun during the first 1.5 s; when it ends, it replays lost HP as a new capped hit.',
-  vgnight:'For 5 s, restore 0.52 HP every half second to allies in the area.',
+  vgnight:VG_ART.rPvp,
   gtvax:'Restore 3.9 HP. For 5 s, the nearest ally resists one knockdown. Protects you if no ally is nearby.',
   ylhybrid:YUAN_DATA.rPvp,
   ylharvest:YUAN_DATA.fPvp,
@@ -5080,7 +5081,7 @@ function hkDraw(top){
     txt(String(Math.ceil(G.tstop/60)),W/2,279,44,900,'#ffe3a0','center');
   }
   if(top && G.state==='play')for(const p of G.players)if(p.cls==='einstein'&&p.hp>0)EIN_ART.meter(ctx,p);
-  if(!top) YUAN_DATA.drawWindups(ctx);
+  if(!top){YUAN_DATA.drawWindups(ctx);VG_ART.windup(ctx);}
   if(!top) for(const p of G.players){
     confWindup(p);
     if(p.cls==='confucius'&&p.state==='ult')HULT.confucius.draw(p,p.ultTier||1,p.t);
@@ -7993,49 +7994,15 @@ HULT.earhart = {tick:(p, T, fire) => {
 }};
 
 /* ===================== VAN GOGH · swirling paint ===================== */
-hkHero('vangogh', {heal:true, ult:'THE STARRY NIGHT', ud:'Recover health as swirling stars strike nearby foes.',
-  sig:{name:'Swirling Strokes', desc:'Inspired by his swirling brushwork. Basic hits leave up to six painted swirls that draw nearby foes toward their centres and deal damage over time.',
-    hit:(p, e, a) => { if(!ATK[a.id] || G.frame - (p.swirlF||-99) < 20) return; p.swirlF = G.frame;
-      const L = (G.hk||[]).filter(o => o.kind === 'swirl' && o.by === p); if(L.length >= 6) L[0].dead = true;
-      hkFx({kind:'swirl', by:p, x:e.x, y:e.y, r:55, life:240, tick:o => { for(const t of foes(o.by)) if(live(t) && !bossy(t) && Math.hypot(t.x - o.x, (t.y - o.y)*1.8) < o.r){ t.x = lerp(t.x, o.x, 0.03); t.y = lerp(t.y, o.y, 0.03); if(o.t % 30 === 0) hkHit(o.by, t, {dmg:1, kb:0, stun:6, el:'nature', sig:true, noMeter:true, hs:0, shake:0}); } }}); }},
-  sk:[
-    ['vgcrows','Wheatfield with Crows',300,0,'Fly forward as a flock of crows and peck foes along your path.','MOVE',
-      ['Fly 260 while invulnerable and deal 6 damage to foes along the way.','Travel distance increases to 340 and damage to 8.','The crows circle your landing spot and peck nearby foes three times.']],
-    ['vgsun','Sunflowers',360,0,'Shield a nearby teammate and plant a sunflower that shoots foes','DAMAGE',
-      ['8 HP teammate shield for 3 s; a 6 s sunflower fires for 4 every 1/2 s','8 s and 5 damage','plants two']],
-    ['vgnight','Starry Night',540,0,'A patch of starry sky over you: everyone under it heals','HEAL',
-      ['5 s: heal allies in the area for 1.3 HP every 1/2 s','1.95 HP every 1/2 s','briefly roots each foe on first entry']],
-    ['vgvortex','The Vortex',420,50,'A huge starry whirlpool drags foes in and tears at them','DAMAGE',
-      ['pulls foes in for 1.5 s (3 every 1/4 s), then bursts for 16','bursts for 22','a much wider pull']]],
-  tips:['Hit foes where your whirls are: they drag them together.','Plant Sunflowers behind you before a fight.','Starry Night is your heal: stand under it.']});
-hkKind('swirl', o => skillZone(o,'starry-vortex',o.r||125,.43));
-HK.vgcrows = {at:2, dur:22, move:true, fn:(p, lv) => { const ox = p.x, d = lv >= 2 ? 340 : 260; p.inv = Math.max(p.inv, 24); hkDash(p, p.x + p.face*d, p.y);
-  for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - p.y) < 60) hkHit(p, e, {dmg:lv >= 2 ? 8 : 6, kb:3, stun:20, el:'nature'});
-  hkFx({kind:'crows', by:p, x:ox, y:p.y, a:p.x, b:lv, life:lv >= 3 ? 90 : 24, tick:o => { if(o.b >= 3 && o.t > 20 && o.t % 20 === 0) for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.a, (e.y - o.y)*1.8) < 110) hkHit(o.by, e, {dmg:4, kb:0, stun:12, el:'nature', hs:0, shake:0}); }});
-  sfx('swing'); hkPop(p, 'WHEATFIELD WITH CROWS!', '#ffd23a'); }};
-hkKind('crows', o => { for(let i=0;i<10;i++){ const k=Math.min(1,o.t/18), x=o.t<20?lerp(o.x,o.a,Math.min(1,k+hsh(i)*.2)):o.a+Math.cos(o.t*.1+i)*70; skillArt('black-crow',x,o.y-70-hsh(i*3)*60+Math.sin(o.t*.3+i)*8,33,27,artFade(o),Math.sin(o.t*.6+i)*.3,o.a>=o.x?1:-1); } }, true);
-function vgFlower(p, x, y, lv){ hkFx({kind:'sflower', by:p, x:clamp(x, 30, W-30), y:clamp(y, GT+10, GB), life:lv >= 2 ? 480 : 360, tick:o => { if(o.t % 30 !== 15) return; const e = hkNear(o.by, o.x, o.y, 320); if(e){ const s = Math.sign(e.x - o.x) || 1; hkShot(o.by, 'seed', {x:o.x, y:o.y, z:56, vx:s*10, vy:(e.y - o.y)/Math.max(1, Math.abs(e.x - o.x)/10), a:s, life:40, onHit:(q, t) => hkHit(q.by, t, {dmg:lv >= 2 ? 5 : 4, kb:2, stun:10, el:'nature', hs:0, shake:0})}); } }}); }
-HK.vgsun = {at:8, dur:18, fn:(p, lv) => { supportBarrier(nearbyTeammate(p), 8); vgFlower(p, p.x + p.face*70, p.y - (lv >= 3 ? 40 : 0), lv); if(lv >= 3) vgFlower(p, p.x + p.face*70, p.y + 40, lv); leaves(p.x + p.face*70, p.y - 30, 6); sfx('perk'); hkPop(p, 'SUNFLOWERS!', '#ffd23a'); }};
-hkKind('sflower', o => { const h=86*Math.min(1,(o.t+2)/20); skillArt('sunflower',o.x,o.y-h/2,59,h,artFade(o)); });
-hkKind('seed', o => drawIco('leaf',o.x,o.y-(o.z||0)-0,16,o.t*.15,1,artFade(o,2,5)));
-HK.vgnight = {at:6, dur:16, fn:(p, lv) => {
-  hkFx({kind:'night', by:p, x:p.x, y:p.y, r:160, a:lv, life:300, tick:o => { if(o.t % 30) return; for(const q of allies(o.by)) if(q.hp > 0 && Math.hypot(q.x - o.x, (q.y - o.y)*1.8) < o.r) healP(q, o.a >= 2 ? 3 : 2);
-    if(o.a >= 3) for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.x, (e.y - o.y)*1.8) < o.r) pinE(e, o); }});
-  sfx('perk'); hkPop(p, 'STARRY NIGHT', '#4f7ad8'); }};
-hkKind('night', o => skillArt('starry-vortex',o.x,o.y-125,2*(o.r||175),160,artFade(o)*.75));
-HK.vgvortex = {at:10, dur:24, fn:(p, lv) => { const x = clamp(p.x + p.face*180, 80, W-80), R = lv >= 3 ? 320 : 220;
-  hkFx({kind:'vortex', by:p, x, y:p.y, r:R, a:lv, life:90, tick:o => { for(const e of foes(o.by)) if(live(e) && !bossy(e) && Math.hypot(e.x - o.x, (e.y - o.y)*1.6) < o.r){ e.x = lerp(e.x, o.x, e.isP ? 0.05 : 0.08); e.y = lerp(e.y, o.y, e.isP ? 0.05 : 0.08); if(!e.isP) e.stun = Math.max(e.stun|0, 6); }
-    if(o.t % 15 === 0) for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.x, (e.y - o.y)*1.8) < 90) hkHit(o.by, e, {dmg:3, kb:0, stun:10, el:'nature', hs:0, shake:0}); },
-    end:o => { for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.x, (e.y - o.y)*1.8) < 120) hkHit(o.by, e, {dmg:o.a >= 2 ? 22 : 16, kb:12, knockdown:true, el:'nature', hs:5, shake:6}); ring(o.x, o.y - 30, 20, 12, 22, '#ffd23a', true); sfx('boom'); }});
-  sfx('vac'); hkPop(p, 'THE VORTEX!', '#4f7ad8'); }};
-hkKind('vortex', o => skillProp(o,'starry-vortex',278,174,65,artFade(o),o.t*.04));
-HULT.vangogh = {tick:(p, T, fire) => {
-  if(fire){ healP(p, p.maxHp*0.4); popText(W/2, 220, 'THE STARRY NIGHT', '#ffd23a', 28, 70); }
-  if(p.t > 20 && p.t % 6 === 0){ const e = autoPick(autoFoes(p)); if(e){ hkHit(p, e, {dmg:5 + 2*(T-1), kb:2, stun:16, ult:true, noMeter:true, el:'nature', hs:1, shake:2}); ring(e.x, e.y - fh(e)*0.5, 10, 6, 14, '#ffe46a', false); } } }};
-HULT.vangogh.draw = (p,T,k) => {
-  const f=Math.min(1,k/20);
-  for(let i=0;i<5;i++) skillArt('starry-vortex',96+i*(W-192)/4,93+(i%2)*49,182,126,f*.87,k*.06+i);
-};
+hkHero('vangogh',VG_ART.kit);
+hkKind('swirl',VG_ART.swamp);
+hkKind('crows',VG_ART.groundCrows);
+hkKind('sflower',VG_ART.roots);
+hkKind('seed',VG_ART.seed,true);
+hkKind('night',VG_ART.night);
+hkKind('vortex',VG_ART.vortexGround);
+Object.assign(HK,VG_ART.casts);
+HULT.vangogh=VG_ART.ult;
 
 /* ===================== TURING — a mechanical sequential computer ===================== */
 const TU_ULT_DESC='A reader scans the arena one column at a time: 0 stuns, 1 bursts. Hold Down as the tape starts to scan right to left instead.';
@@ -12315,7 +12282,7 @@ function drawQte(p){
 function hsh(i){ const s = Math.sin(i*127.1 + 311.7)*43758.5453; return s - Math.floor(s); }
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
 function drawUltFx(p, lead=true){
-  if(p.cls==='yuan'&&YUAN_DATA.ready())return;
+  if(p.cls==='yuan'&&YUAN_DATA.ready()||p.cls==='vangogh'&&VG_ART.ready())return;
   if(p.cls==='wright'&&typeof WR_ART!=='undefined')return;
   if(p.cls==='buffett'&&typeof BF_ART!=='undefined')return;
   if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')return;
@@ -13763,5 +13730,6 @@ document.addEventListener('DOMContentLoaded',()=>{
   HKD['mz-gesture'].foreground=o=>MOZART_ART.strike(ctx,o,true);
 },{once:true});
 </script>
+<script>VG_ART.install();</script>
 </body>
 </html>
