@@ -62,8 +62,9 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 const SOLO_ROOM_SAMPLE = new URLSearchParams(location.search).get('soloRooms')==='1';
 const SOLO_ROUTE_SAMPLE = SOLO_ROOM_SAMPLE || new URLSearchParams(location.search).get('soloRoutes')==='1';
 const SOLO_CONNECTED = new URLSearchParams(location.search).get('soloConnected')==='1';
-const soloRouteKey = key => SOLO_CONNECTED ? key + '_connected_sample' : SOLO_ROOM_SAMPLE ? key + '_district_sample' : SOLO_ROUTE_SAMPLE ? key + '_street_sample' : key;
-try{ for(const key of ((SOLO_ROUTE_SAMPLE || SOLO_CONNECTED) ? [] : ['ssm_run','ssm_run_best','ssm_solo','ssm_meta'])){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
+const SOLO_DUNGEON = new URLSearchParams(location.search).get('soloDungeon')==='1';
+const soloRouteKey = key => SOLO_DUNGEON ? key + '_dungeon_sample' : SOLO_CONNECTED ? key + '_connected_sample' : SOLO_ROOM_SAMPLE ? key + '_district_sample' : SOLO_ROUTE_SAMPLE ? key + '_street_sample' : key;
+try{ for(const key of ((SOLO_ROUTE_SAMPLE || SOLO_CONNECTED || SOLO_DUNGEON) ? [] : ['ssm_run','ssm_run_best','ssm_solo','ssm_meta'])){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
 /* =========================================================
    SMOG CITY SMACKDOWN — a sustainability beat-'em-up
@@ -72,7 +73,7 @@ try{ for(const key of ((SOLO_ROUTE_SAMPLE || SOLO_CONNECTED) ? [] : ['ssm_run','
    Every K.O. plants a tree and the skyline heals as you fight.
    ========================================================= */
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const W = 960, H = 540; let GT = 335, GB = 505;
+const H = 540; let W=960, GT=335, GB=505;
 const UIF = 'Bahnschrift, "Segoe UI Variable Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", sans-serif';   // clean, slightly condensed game-UI face
 let RS = 1;   // backing-store pixels per game pixel: keeps the canvas sharp on big and hi-DPI screens
 let RSCAP = 3, FXQ = 1;   // FXQ: particle density, lowered only while frames are slow // lowered step by step only if this computer cannot hold ~60 fps at full sharpness
@@ -2260,6 +2261,7 @@ function startWindup(e, move){
 function windupLen(e){ if(e.move && MSP[e.move]) return MSP[e.move]; if(e.T.boss) return Math.round((BOSS_WIND[e.move] || 34) * (e.enraged ? 0.85 : 1)); return e.T.windup; }
 
 function hitEnemy(e, a, dir){
+  if(window.DungeonWorld?.active() && DungeonWorld.blockHit(e,a)) return;
   if(e.ko) return;
   if(e.isP) return hitPvP(e, a, dir);
   const T = e.T, by = a.by !== undefined ? a.by : ME;   // which ranger gets the credit
@@ -3859,6 +3861,7 @@ function updateScarf(p){
 
 /* ---------------- PROJECTILES ---------------- */
 function updateProj(pr){
+  if(window.DungeonWorld?.active() && DungeonWorld.blockShot(pr.x,pr.y,pr.x+pr.vx,pr.y)){pr.life=0;return;}
   pr.x += pr.vx; pr.life--;
   if(pr.ret && pr.life===pr.ret) pr.vx = -pr.vx;
   if(pr.kind==='smog' && G.frame%3===0) G.parts.push({type:'smoke',x:pr.x,y:pr.y-pr.z,vx:-pr.vx*0.1,vy:-0.4,life:18,max:18,r:7,color:pr.owner==='player'?'rgba(120,255,200,':'rgba(70,66,60,'});
@@ -4317,7 +4320,7 @@ function runWaves(){
 function runLoot(e){
   let v = e.mini ? 15 : (RDROP[e.type] || 2); if(e.elite) v += 3;
   v = Math.round(v * RWK[RUN.world] * (RUN.co ? coK() : 1) * (1 + Math.max(0, ...G.players.map(q => gearV(q, 'magnet')))));
-  RUN.cr += v; G.runCr = (G.runCr || 0) + v;
+  if(!window.DungeonWorld?.active()||!DungeonWorld.loot(e,v)) RUN.cr += v; G.runCr = (G.runCr || 0) + v;
   popText(e.x, e.y - e.z - e.T.h - 64, `+${v} CR`, '#ffd84a', e.T.boss ? 26 : 15, 55);
   for(const p of RUN.co ? G.players : [G.players[0]])   // recovery bonus: heroes without a heal of their own get 2% max HP a K.O.
     if(p && p.hp > 0 && (runComp(p) || gearV(p, 'thermos'))) restoreHp(p, p.maxHp*((runComp(p) ? 0.02 : 0) + gearV(p, 'thermos')));
@@ -10088,16 +10091,19 @@ function pickNav(M){
 let INFO = false;   // the in-match skill / upgrade panel (online: does not pause anyone)
 function toTitle(){
   if(window.ConnectedSolo?.active()) window.ConnectedSolo.exit();
+  if(window.DungeonWorld?.active()) window.DungeonWorld.exit();
   RUNON = false; INFO = false; netLeave(); MODE = 'solo'; PVP = null; newGame('title');
 }
 function step(){
   pollPads(); mouseStep();
   const M = Object.assign({}, DEV.menu.pressed);
+  const world=window.DungeonWorld?.active() ? DungeonWorld : null;
   try {
+    if(world)world.scope();
     if(NET.role==='guest') guestStep(M);
     else { simStep(M); if(!G.cine) hpPops(); }
     if(NET.role==='host') netHostTick();
-  } finally { clearDevPresses(); }
+  } finally { if(world)world.unscope(); clearDevPresses(); }
 }
 // Float every HP change above the ranger's head: red for damage, green for healing.
 function hpPops(){
@@ -10148,7 +10154,7 @@ function simStep(M){
   if(G.state==='shop'){ G.frame++; shopStep(M); updateParts(); return; }
   if(G.state==='rclear'){ G.frame++; runClearStep(M); updateParts(); return; }
   if(G.state==='rfinal'){ G.frame++; runFinalStep(M); updateParts(); return; }
-  if(G.state==='over' && G.run && !G.runDead){ G.runDead = true; G.seedGain = metaGain(Math.floor(runN()/3) + 3*RUN.loop); runEnd(); }
+  if(G.state==='over' && G.run && !window.DungeonWorld?.active() && !G.runDead){ G.runDead = true; G.seedGain = metaGain(Math.floor(runN()/3) + 3*RUN.loop); runEnd(); }
   if(G.state==='over' || G.state==='win'){
     G.frame++;
     if(G.state==='win' && G.level>=0 && !G.lvSaved){ G.lvSaved = true; levelCleared(); }
@@ -10180,7 +10186,7 @@ function simStep(M){
   if(G.training && trainingInput(M)) return;
   if(!G.training && !cinStep) padDropIn();
   gatherInputs(!cinStep);
-  const connect = window.ConnectedSolo?.active() ? window.ConnectedSolo : null;
+  const connect = window.DungeonWorld?.active()?DungeonWorld : window.ConnectedSolo?.active() ? window.ConnectedSolo : null;
   if(connect) connect.input();
   if(G.training?.versus) trainingOpponentInput();
   if(G.pvp && G.pvp.st!=='fight') for(const p of G.players){ p.inp.held = {}; p.inp.runHold = 0; p.runPend = 0; for(const k in p.buf) p.buf[k] = 0; }
@@ -10201,7 +10207,7 @@ function simStep(M){
   THEME_P = null;
   ME = G.players[0];
   const ts = G.slow>0 ? 0.3 : 1; if(G.slow>0) G.slow--;
-  for(const e of G.enemies){ if(e.ko || G.tstop > 0) continue; e.acc += ts; while(e.acc>=1){ e.acc -= 1; updateEnemy(e); } }
+  for(const e of G.enemies){ if(e.ko || G.tstop > 0) continue; e.acc += ts; while(e.acc>=1){ e.acc -= 1; const at=connect?.enemyBound?[e.x,e.y]:null; updateEnemy(e); if(at)connect.enemyBound(e,at); } }
   for(const pr of G.proj){ if(pr.owner==='enemy'){ if(G.tstop > 0) continue; pr.acc=(pr.acc||0)+ts; while(pr.acc>=1){ pr.acc-=1; updateProj(pr); } } else { SRC = pr._src || null; updateProj(pr); SRC = null; } }
   G.proj = G.proj.filter(pr => pr.life>0);
   updateProps();
@@ -13045,7 +13051,7 @@ function render(){
   const battleCue=pvpCinematicView(), localBeam=battleCue?.slot==='beam';
   const skStage=battleCue?.slot==='ult'&&G.players.some(p=>p.idx===battleCue.player&&p.uid===battleCue.uid&&p.cls==='shakespeare');
   if(G.shake>0 && SET.shake && !localBeam) ctx.translate(rand(-1,1)*G.shake, rand(-1,1)*G.shake);
-  const connectedView=window.ConnectedSolo?.active() ? window.ConnectedSolo : null;
+  const connectedView=window.DungeonWorld?.active()?DungeonWorld : window.ConnectedSolo?.active() ? window.ConnectedSolo : null;
   if(connectedView) connectedView.paint(); else drawBackground();
   if(districtRoom()&&(G.state==='play'||G.state==='rclear'&&(RUN.route==='choose'||RUN.route.startsWith('room:'))))districtTravelSurface();
   drawRoots();
@@ -13104,6 +13110,7 @@ function render(){
     }
     for(const target of targets) drawFightMarker(target, true);
   }
+  if(connectedView?.depth)connectedView.depth(ents);
   ents.sort((a,b)=>a.y-b.y).forEach(o=>o.d());
   if(inGame) for(const p of G.players) drawBeam(p);
   drawHazards(true);
@@ -13129,8 +13136,9 @@ function render(){
     drawQueuedTargetMarks();
   }
   drawTexts();
-  if(inGame) for(const p of G.players) drawQte(p);
+  if(inGame&&!connectedView?.unpaint) for(const p of G.players) drawQte(p);
   ctx.restore();
+  if(connectedView?.unpaint){connectedView.unpaint(); if(inGame) for(const p of G.players) drawQte(p);}
   if(G.flash>0 && !localBeam){ ctx.fillStyle=`rgba(255,255,240,${G.flash})`; ctx.fillRect(0,0,W,H); }
   if(G.hurtFlash>0 && !localBeam){ ctx.strokeStyle=`rgba(255,40,40,${G.hurtFlash/12*0.7})`; ctx.lineWidth=24; ctx.strokeRect(0,0,W,H); }
   // PvP already names the cast in its synchronized, hero-themed cue.
@@ -14530,5 +14538,8 @@ document.addEventListener('DOMContentLoaded',()=>{
 </script>
 <script src="roster-picker.js"></script>
 <script src="solo-connected.js"></script>
+<script src="dungeon-world/map.js"></script>
+<script src="dungeon-world/scene.js"></script>
+<script src="dungeon-world/runtime.js"></script>
 </body>
 </html>
