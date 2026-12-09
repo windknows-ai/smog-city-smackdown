@@ -110,7 +110,7 @@ async function dodge(page,proof){
 async function main(b){
  const cur=await load(b,url,true),old=base?await load(b,base,false):null,rows=[];
  const wire=async p=>p.evaluate(()=>({hk:[...HKK],cs:[...CST]}));
- const newWire=await wire(cur.page);if(old)assert.deepEqual(newWire,await wire(old.page),'published IDs');
+ const newWire=await wire(cur.page);if(old){const released=await wire(old.page);for(const k of ['hk','cs'])assert.deepEqual(newWire[k].slice(0,released[k].length),released[k],'published '+k+' IDs');}
  for(const [pvp,lv] of [[false,1],[false,2],[false,3],[true,1]])for(const c of cases){
   const a=await duel(cur.page,c,pvp,lv,true),label=c.id+' '+(pvp?'PvP':'PvE'+lv);
   if(old){const z=await duel(old.page,c,pvp,lv,false);for(const key of ['hits','second','hurt','raw','move','cost','cd','duelTg','win'])
