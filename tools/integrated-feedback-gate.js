@@ -22,6 +22,8 @@ const tests=[
  ['darwin-redesign',[]],
  ['lubu-render-layers',[]],
  ['lubu-redesign',[]],
+ ['roster-idle-pose-audit',[path.join(out,'idle-poses.json'),'--strict']],
+ ['lincoln-redesign',net?['--online']:[]],
  ['bolt-multihit',['--expect-fixed']],
  ['jensen-ult-budget',[path.join(out,'jensen.json'),'--expect-35']]
 ];

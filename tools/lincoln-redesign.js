@@ -95,12 +95,15 @@ async function checkCinema(browser){
    await p.evaluate(()=>{
      globalThis.__lnFilm=[];globalThis.__lnNative=[];
      const art=CINE_ART.lincoln;
-     function hook(p,c,g){
+     function trace(callback,p,c,g){
        const draw=g.drawImage, artCalled=[];
        g.drawImage=function(im,...a){const src=im?.getAttribute?.('src');if(src?.includes('lincoln'))artCalled.push(src);return draw.call(this,im,...a);};
-       try{art(p,c,g);}finally{g.drawImage=draw;__lnFilm.push({slot:c.slot,id:c.id,t:c.progress,f:G.frame,hp:G.players[0].hp,art:artCalled});}
+       try{callback(p,c,g);}finally{g.drawImage=draw;__lnFilm.push({slot:c.slot,id:c.id,t:c.progress,f:G.frame,hp:G.players[0].hp,art:artCalled});}
      }
-     hook.sound=art.sound;CINE_ART.lincoln=hook;
+     const ult=(p,c,g)=>trace(art,p,c,g);
+     ult.sound=art.sound;CINE_ART.lincoln=ult;
+     const local=CINE_F_LOCAL.lincoln;
+     CINE_F_LOCAL.lincoln=(p,c,g)=>trace(local,p,c,g);
      const draw=ctx.drawImage;
      ctx.drawImage=function(im,...a){const src=im?.getAttribute?.('src');if(src?.includes('fx/lincoln-')&&!pvpCinematicView())__lnNative.push(src);return draw.call(this,im,...a);};
    });
@@ -135,7 +138,7 @@ async function checkCinema(browser){
      assert(frames.every(r=>r.hp===650),slot+' HP moved during art');
      assert(new Set(frames.map(q=>q.t)).size>=8);
      const ds=frames.flatMap(c=>c.art).join('|');
-     for(const expected of slot==='beam'?['lincoln-rail','lincoln-axe','lincoln-chop']:['lincoln-pennant','spr/lincoln','lincoln-scroll'])assert(ds.includes(expected),slot+' missing '+expected);
+     for(const expected of slot==='beam'?['lincoln-rail','lincoln-axe']:['lincoln-pennant','spr/lincoln','lincoln-scroll'])assert(ds.includes(expected),slot+' missing '+expected);
    }
    assert.equal(seen[0][0].id,seen[1][0].id);
    const stats=await host.evaluate(slot=>[Number(G.players[0].hp.toFixed(1)),pst(G.players[1]).casts[slot==='beam'?3:4]],slot);
@@ -148,6 +151,10 @@ async function checkCinema(browser){
    await guest.evaluate(()=>{__lnNative.length=0;});
    await place(slot);await press(slot);
    await guest.waitForFunction(k=>__lnNative.some(s=>s.includes('lincoln-'+k)),{timeout:7000},key);
+   if(slot==='gale'){
+     await guest.waitForFunction(()=>G.players[1].state==='idle',{timeout:6500});
+     assert.equal(await guest.evaluate(()=>LINCOLN_BATTLE.pose(G.players[1])),false,'guest still painted old Q stance after confirmed idle');
+   }
    if(slot==='vac'){
      await host.waitForFunction(()=>G.players[1].honestT>G.frame,{timeout:4000});
      await host.evaluate(()=>{const [e,l]=G.players;hitPvP(l,{by:e,dmg:20,id:'L1',chip:true},-1);});

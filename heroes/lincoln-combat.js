@@ -155,7 +155,7 @@ const LINCOLN_BATTLE=(()=>{
     return NET.role==='guest'?G.hk.some(o=>o.kind==='hold'&&o.by===p):p.honestT>G.frame;
   }
   function pose(p){
-    const c=p.cast,t=p.t||0;
+    const c=p.state==='cast'?p.cast:null,t=p.t||0;
     let key, turn=0, dx=0;
     if(c==='lnstride'){
       key=t<22?'stride':'land';turn=t<4?-.12:t<22?.045*Math.cos(t*.31):.035;dx=t<22?0:7;
