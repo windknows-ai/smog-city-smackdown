@@ -25,6 +25,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/sport.js"></script>
 <script src="heroes/newton-cinema.js"></script>
 <script src="heroes/ronaldo-cinematic.js"></script>
+<script src="heroes/einstein-art.js"></script>
 <script src="heroes/mendeleev-art.js"></script>
 <script src="heroes/ranger-visual.js"></script>
 <script src="heroes/darwin-art.js"></script>
@@ -5056,11 +5057,12 @@ function hkDraw(top){
   if(!top&&typeof BF_ART!=='undefined')for(const p of G.players)if(p.cls==='buffett'&&p.hp>0)BF_ART.world(p);
   if(!top&&typeof MB_CINE!=='undefined')MB_CINE.world();
   if(!top&&typeof LEI_ART!=='undefined')for(const p of G.players)if(p.cls==='leijun'&&p.hp>0)LEI_ART.world(p);
-  if(top && G.tstop>0){
+  if(top && G.tstop>0 && G.tstopBy?.cls!=='einstein'){
     ctx.fillStyle='rgba(90,90,140,0.24)'; ctx.fillRect(-20,-20,W+40,H+40);
     skillArt('time-dial',W/2,255,250,172,.6,Math.sin(G.frame*.05)*.07);
     txt(String(Math.ceil(G.tstop/60)),W/2,279,44,900,'#ffe3a0','center');
   }
+  if(top && G.state==='play')for(const p of G.players)if(p.cls==='einstein'&&p.hp>0)EIN_ART.meter(ctx,p);
   if(!top) for(const p of G.players){
     confWindup(p);
     if(p.cls==='confucius'&&p.state==='ult')HULT.confucius.draw(p,p.ultTier||1,p.t);
@@ -6067,65 +6069,116 @@ HULT.ronaldo = {tick:(p, T, fire) => {
   sfx('cr-series',n+1);
 }};
 
-/* ===================== EINSTEIN · time and space ===================== */
-hkHero('einstein', {ult:'RELATIVITY', ud:'Time stops for 3 s; only he moves. All the damage lands at once',
-  sig:{name:'E = mc²', desc:'Inspired by mass–energy equivalence. Each 50 energy held adds 4% damage, up to 40%. Dashing briefly roots nearby foes, once per foe every 2 s.',
-    dmg:(p, e) => (1 + Math.min(0.4, p.meter/50*0.04))*(e.dilateUntil > G.frame && e.dilateBy === p ? 1.25 : 1),
-    dash:p => { for(const e of foes(p)) if(live(e) && Math.abs(e.x - p.x) < 200 && Math.abs(e.y - p.y) < 80){ pinPassive(p, 'pinDash', e, 16, 28); } }},
+/* ===================== EINSTEIN · light, photographs and real clock state ===================== */
+for(const k of ['fold','photon','watch','rewind','relativity']){
+  const im=new Image();im.decoding='async';im.src='fx/einstein-pose-'+k+'.webp';FXI['einstein-pose-'+k]=im;
+}
+const esHealth=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)-(e.tsD||0);
+function esView(kind,p,e,opt={}){
+  return hkFx(Object.assign({kind,by:p,x:e.x,y:e.y,z:(e.z||0)+fh(e)*.56,tg:e,life:20},opt));
+}
+hkHero('einstein', {ult:'RELATIVITY', ud:'Monsters and hostile shots stop for 3 s. Stored damage lands when time resumes.',
+  sig:{name:'E = mc²',desc:'Inspired by mass–energy equivalence. Each 50 energy held adds 4% damage, up to 40%. Dashing briefly roots nearby foes, once per foe every 2 s.',
+    dmg:(p,e)=>(1+Math.min(.4,p.meter/50*.04))*(e.dilateUntil>G.frame&&e.dilateBy===p?1.25:1),
+    dash:p=>{for(const e of foes(p))if(live(e)&&Math.abs(e.x-p.x)<200&&Math.abs(e.y-p.y)<80){
+      const prev=e.pinUntil;pinPassive(p,'pinDash',e,16,28);
+      if(e.pinUntil!==prev&&pinned(e))esView('es-frame',p,e,{a:1,b:0,r:e.pinUntil-G.frame,life:e.pinUntil-G.frame});
+    }}},
   sk:[
     ['esjump','Spacetime Jump',300,0,'Fold space: reappear behind the crowd, leaving a wormhole that drags foes in','MOVE',
-      ['warp behind the farthest foe; the wormhole pulls foes in for 0.7 s','the wormhole lasts longer and bites harder','a second wormhole opens where you land']],
+     ['warp behind the farthest foe; the wormhole pulls foes in for 0.7 s','the wormhole lasts longer and bites harder','a second wormhole opens where you land']],
     ['eslight','Light-Speed Ball',330,0,'A ball of light that grows bigger and stronger the farther it flies','DAMAGE',
-      ['6 damage, +4 for every 100 it travels','grows twice as fast','it goes through everything']],
+     ['6 damage, +4 for every 100 it travels','grows twice as fast','it goes through everything']],
     ['esdilate','Time Dilation',540,0,'Briefly root foes around you','CONTROL',
-      ['root foes within 220 for 0.7 s in PvE or 0.47 s in PvP','300 reach, 0.87 s root in PvE','rooted foes take +25% from him for 4 s']],
-    ['esrewind','Time Rewind',480,50,'Mark an area: in 3 s, it replays all the damage foes took there','DAMAGE',
-      ['replays the damage taken inside the circle (up to 90 each)','replays 120%','a much bigger circle']]],
+     ['root foes within 220 for 0.7 s in PvE or 0.47 s in PvP','300 reach, 0.87 s root in PvE','rooted foes take +25% from him for 4 s']],
+    ['esrewind','Time Rewind',480,50,'Frames foes that enter the area. After 3 s it replays their net HP loss since entry, even outside the field.','DAMAGE',
+     ['records entrants and replays their net HP loss after 3 s (up to 90 base each)','replays 120%','a much bigger circle']]],
   tips:['Dash into a crowd to briefly root nearby foes.','Time Rewind first, then go all out inside the circle.','The ultimate freezes time: your hits pile up and land together.']});
-HK.esjump = {at:4, dur:16, fn:(p, lv) => {
-  let t = null, bd = 0; for(const e of foes(p)) if(live(e)){ const d = Math.abs(e.x - p.x); if(d < 520 && d > bd){ bd = d; t = e; } }
-  const ox = p.x, oy = p.y, worm = (x, y) => hkFx({kind:'worm', by:p, x, y, a:lv, life:lv >= 2 ? 70 : 42, tick:o => {
-    for(const e of foes(o.by)) if(live(e) && !bossy(e) && Math.hypot(e.x - o.x, (e.y - o.y)*1.6) < 150){ e.x += Math.sign(o.x - e.x)*2.2; e.y += Math.sign(o.y - e.y)*1.2; }
-    if(o.t % 10 === 0) hkArea(o.by, o.x, o.y, 80, {dmg:o.a >= 2 ? 4 : 3, kb:0, stun:12, hs:0, shake:0, el:'energy'}); }});
-  worm(ox, oy);
-  if(t){ const s = Math.sign(t.x - p.x) || p.face; hkDash(p, t.x + s*(fw(t)*0.5 + 40), t.y); p.face = -s; } else hkDash(p, p.x + p.face*220, p.y);
-  if(lv >= 3) worm(p.x, p.y);
-  p.inv = Math.max(p.inv, 12); sfx('vac'); hkPop(p, 'SPACETIME JUMP!', '#ffd84a');
+HK.esjump={at:4,dur:16,fn:(p,lv)=>{
+  let t=null,bd=0;for(const e of foes(p))if(live(e)){const d=Math.abs(e.x-p.x);if(d<520&&d>bd){bd=d;t=e;}}
+  const ox=p.x,oy=p.y,oz=p.z,oldFace=p.face,worm=(x,y,f)=>hkFx({kind:'worm',by:p,x,y,a:lv,b:f,life:lv>=2?70:42,tick:o=>{
+    for(const e of foes(o.by))if(live(e)&&!bossy(e)&&Math.hypot(e.x-o.x,(e.y-o.y)*1.6)<150){e.x+=Math.sign(o.x-e.x)*2.2;e.y+=Math.sign(o.y-e.y)*1.2;}
+    if(o.t%10===0)hkArea(o.by,o.x,o.y,80,{dmg:o.a>=2?4:3,kb:0,stun:12,hs:0,shake:0,el:'energy'});
+  }});
+  worm(ox,oy,oldFace);
+  if(t){const d=Math.sign(t.x-p.x)||p.face;hkDash(p,t.x+d*(fw(t)*.5+40),t.y);p.face=-d;}else hkDash(p,p.x+p.face*220,p.y);
+  if(lv>=3)worm(p.x,p.y,p.face);
+  hkFx({kind:'es-fold',by:p,x:ox,y:oy,z:oz,a:oldFace,b:p.face,px:p.x,py:p.y,life:22});
+  p.inv=Math.max(p.inv,12);sfx('es-fold');hkPop(p,'SPACETIME JUMP!','#ffd84a');
 }};
-hkKind('worm', o => skillProp(o,'space-warp',143,100,42,artFade(o),Math.sin(o.t*.12)*.12));
-HK.eslight = {at:6, dur:18, fn:(p, lv) => {
-  hkFx({kind:'light', by:p, x:p.x + p.face*30, y:p.y, z:50, a:p.face, b:lv, r:8, life:110, tick:o => {
-    o.x += o.a*10; o.d = (o.d||0) + 10; o.r = 8 + o.d/(o.b >= 2 ? 30 : 60); o.hit = o.hit || new Set();
-    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + o.r && Math.abs(e.y - o.y) < 30 + o.r*0.5){ o.hit.add(e);
-      hkHit(o.by, e, {dmg:6 + o.d/100*(o.b >= 2 ? 8 : 4), kb:6 + o.r*0.1, stun:24, el:'energy', hs:3}, o.a); if(o.b < 3){ o.dead = true; ring(o.x, o.y-o.z, o.r, 4, 14, '#fff3b0', false); break; } }
-    if(o.x < -40 || o.x > W + 40) o.dead = true; }});
-  sfx('beam'); hkPop(p, 'LIGHT-SPEED BALL!', '#ffd84a');
+hkKind('worm',o=>EIN_ART.worm(ctx,o));
+HK.eslight={at:6,dur:18,fn:(p,lv)=>{
+  const x=p.x+p.face*30;
+  hkFx({kind:'light',by:p,x,y:p.y,z:50,a:p.face,b:lv,r:8,px:x,py:p.y,life:110,tick:o=>{
+    o.x+=o.a*10;o.d=(o.d||0)+10;o.r=8+o.d/(o.b>=2?30:60);o.hit=o.hit||new Set();
+    for(const e of foes(o.by))if(live(e)&&!o.hit.has(e)&&Math.abs(e.x-o.x)<fw(e)*.5+o.r&&Math.abs(e.y-o.y)<30+o.r*.5){
+      o.hit.add(e);const old=esHealth(e);
+      hkHit(o.by,e,{dmg:6+o.d/100*(o.b>=2?8:4),kb:6+o.r*.1,stun:24,el:'energy',hs:3},o.a);
+      if(esHealth(e)<old)esView('es-optic-hit',o.by,e,{a:o.a,b:o.b>=3?1:0,r:o.r,life:18});
+      if(o.b<3){o.dead=true;break;}
+    }
+    if(o.x < -40||o.x>W+40)o.dead=true;
+  }});
+  sfx('es-photon');hkPop(p,'LIGHT-SPEED BALL!','#ffd84a');
 }};
-hkKind('light', o => drawWidePaint('einstein-photon',o.x,o.y-(o.z||0),Math.max(30,(o.r||8)*5),Math.max(18,(o.r||8)*2.5),artFade(o,2,4),0,o.a||1), true);
-HK.esdilate = {at:8, dur:20, fn:(p, lv) => {
-  const R = lv >= 2 ? 300 : 220;
-  for(const e of foes(p)) if(live(e) && Math.hypot(e.x - p.x, (e.y - p.y)*1.6) < R){ if(pinE(e, null, 28, lv >= 2 ? 52 : 42) && lv >= 3){ e.dilateUntil = G.frame + 240; e.dilateBy = p; } }
-  hkFx({kind:'clock', by:p, x:p.x, y:p.y, r:R, life:40}); sfx('vac'); hkPop(p, 'TIME DILATION!', '#ffd84a');
+hkKind('light',o=>EIN_ART.light(ctx,o),true);
+HK.esdilate={at:8,dur:20,fn:(p,lv)=>{
+  const R=lv>=2?300:220;
+  for(const e of foes(p))if(live(e)&&Math.hypot(e.x-p.x,(e.y-p.y)*1.6)<R&&pinE(e,null,28,lv>=2?52:42)){
+    if(lv>=3){e.dilateUntil=G.frame+240;e.dilateBy=p;}
+    const n=e.pinUntil-G.frame;
+    esView('es-frame',p,e,{a:0,b:lv>=3?1:0,r:n,life:lv>=3?240:n});
+  }
+  hkFx({kind:'clock',by:p,x:p.x,y:p.y,z:p.z,r:R,life:40});
+  sfx('es-clock');hkPop(p,'TIME DILATION!','#ffd84a');
 }};
-hkKind('clock', o => skillZone(o,'time-dial',o.r*(0.65+0.35*o.t/o.life),.44));
-HK.esrewind = {at:10, dur:22, fn:(p, lv) => {
-  const R = lv >= 3 ? 210 : 150, x = clamp(p.x + p.face*120, 60, W-60), y = p.y;
-  hkFx({kind:'rewind', by:p, x, y, r:R, a:lv, life:180, tick:o => { o.hp0 = o.hp0 || new Map(); for(const e of foes(o.by)) if(live(e) && !o.hp0.has(e) && Math.hypot(e.x - o.x, (e.y - o.y)*2) < o.r) o.hp0.set(e, e.hp); },
-    end:o => { let n = 0; for(const [e, h0] of o.hp0){ if(e.dead) continue; const d = Math.min(90, Math.max(0, h0 - e.hp))*(o.a >= 2 ? 1.2 : 1); if(d > 0){ hkHit(o.by, e, {dmg:d, kb:4, stun:30, el:'energy', hs:3}); n++; ring(e.x, e.y-e.z-40, 10, 5, 16, '#ffd84a', false); } }
-      sfx(n ? 'boom' : 'swing'); popText(o.x, o.y - 140, n ? 'REWIND!' : 'REWIND (nothing to replay)', '#ffd84a', 20, 40); }});
-  hkPop(p, 'TIME REWIND · 3 s', '#ffd84a');
+hkKind('clock',o=>EIN_ART.clock(ctx,o));
+HK.esrewind={at:10,dur:22,fn:(p,lv)=>{
+  const R=lv>=3?210:150,x=clamp(p.x+p.face*120,60,W-60),y=p.y;
+  hkFx({kind:'rewind',by:p,x,y,r:R,a:lv,life:180,tick:o=>{
+    o.hp0=o.hp0||new Map();
+    for(const e of foes(o.by))if(live(e)&&!o.hp0.has(e)&&Math.hypot(e.x-o.x,(e.y-o.y)*2)<o.r){
+      o.hp0.set(e,e.hp);
+      esView('es-negative',o.by,e,{px:o.x,py:o.y,life:25});
+    }
+    // Only for the room's visual footprints; the map continues to own capture/expiry.
+    o.tgs=[...o.hp0.keys()];
+  },end:o=>{
+    let n=0;
+    for(const [e,h0] of o.hp0){
+      if(e.dead)continue;
+      const d=Math.min(90,Math.max(0,h0-e.hp))*(o.a>=2?1.2:1);
+      if(d>0){
+        const old=esHealth(e);hkHit(o.by,e,{dmg:d,kb:4,stun:30,el:'energy',hs:3});n++;
+        if(esHealth(e)<old)esView('es-replay',o.by,e,{px:o.x,py:o.y,life:28});
+      }
+    }
+    sfx(n?'es-replay':'swing');popText(o.x,o.y-140,n?'REWIND!':'REWIND (nothing to replay)','#ffd84a',20,40);
+  }});
+  sfx('es-rewind');hkPop(p,'TIME REWIND · 3 s','#ffd84a');
 }};
-hkKind('rewind', o => { skillZone(o,'time-dial',o.r,.5,.78*artFade(o)); skillArt('time-fracture',o.x,o.y-30,62,65,.23+.5*o.t/o.life,-o.t*.025); });
-HULT.einstein = {tick:(p, T, fire) => {
-  if(!fire) return;
-  G.tstop = 180 + 30*(T-1); G.tstopBy = p; p.state = 'idle'; p.t = 0; p.inv = Math.max(p.inv, G.tstop);
-  if(G.pvp) hkFx({kind:'tsrel', by:p, life:G.tstop, end:o => { for(const e of foes(o.by)) if(live(e)){ zap(o.by.x, o.by.y-o.by.z-60, e.x, e.y-e.z-50, '#ffd84a'); hkHit(o.by, e, {dmg:48, kb:8, knockdown:true, ult:true, noMeter:true, el:'energy', hs:6, shake:8}); } popText(W/2, 200, 'TIME RESUMES', '#ffd84a', 34, 60); }});
-  popText(W/2, 200, 'TIME STOPS', '#ffd84a', 40, 90);
+hkKind('rewind',o=>EIN_ART.rewind(ctx,o));
+HULT.einstein={tick:(p,T,fire)=>{
+  if(!fire)return;
+  G.tstop=180+30*(T-1);G.tstopBy=p;p.state='idle';p.t=0;p.inv=Math.max(p.inv,G.tstop);
+  hkFx({kind:'es-relativity',by:p,x:p.x,y:p.y,a:G.pvp?1:0,life:G.tstop});
+  if(G.pvp)hkFx({kind:'tsrel',by:p,life:G.tstop,end:o=>{
+    for(const e of foes(o.by))if(live(e)){
+      const old=esHealth(e);hkHit(o.by,e,{dmg:48,kb:8,knockdown:true,ult:true,noMeter:true,el:'energy',hs:6,shake:8});
+      if(esHealth(e)<old)esView('es-release',o.by,e,{px:o.by.x,py:o.by.y-o.by.z-60,life:28});
+    }
+    popText(W/2,200,'TIME RESUMES','#ffd84a',34,60);
+  }});
+  sfx('es-ult');popText(W/2,200,G.pvp?'3 s UNTIL RELEASE':'TIME STOPS','#ffd84a',38,82);
 }};
 function tstopEnd(){
-  const p = G.tstopBy; G.tstopBy = null; let n = 0;
-  for(const e of G.enemies.slice()) if(e.tsD > 0 && !e.dead){ const d = e.tsD*1.2; e.tsD = 0; n++; hkHit(p, e, {dmg:d, tsRel:true, kb:10, knockdown:true, stagger:100, ult:true, noMeter:true, el:'energy', hs:6, shake:8}); }
-  G.flash = 0.7; G.shake = 16; sfx('boom'); popText(W/2, 200, n ? 'TIME RESUMES!' : 'TIME RESUMES', '#ffd84a', 32, 60);
+  const p=G.tstopBy;G.tstopBy=null;let n=0;
+  for(const e of G.enemies.slice())if(e.tsD>0&&!e.dead){
+    const d=e.tsD*1.2;e.tsD=0;n++;const old=esHealth(e);
+    hkHit(p,e,{dmg:d,tsRel:true,kb:10,knockdown:true,stagger:100,ult:true,noMeter:true,el:'energy',hs:6,shake:8});
+    if(p?.cls==='einstein'&&esHealth(e)<old)esView('es-release',p,e,{px:p.x,py:p.y-p.z-60,life:27});
+  }
+  G.flash=.7;G.shake=16;sfx(p?.cls==='einstein'?'es-replay':'boom');popText(W/2,200,n?'TIME RESUMES!':'TIME RESUMES','#ffd84a',32,60);
 }
 
 /* ===================== NEWTON · force, gravity, inertia ===================== */
@@ -10373,7 +10426,7 @@ function drawStatusFx(e){
 function drawCutins(){
   for(const p of G.players){
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
-    if(p.state!=='ult' || p.t > 38 || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
+    if(p.state!=='ult' || p.t > 38 || p.cls==='einstein' || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
     ctx.save(); ctx.globalAlpha = al;
@@ -12576,6 +12629,26 @@ for(const [id] of CLASSES.carney.sk) if(!CST.includes(id)) CST.push(id);
 // Buffett's authored guest pose inputs are appended to the published catalog.
 for(const [id] of CLASSES.buffett.sk) if(!CST.includes(id)) CST.push(id);
 for(const id of ['pcsmear','pccubism','pcpalette','pcguernica'])if(!CST.includes(id))CST.push(id);
+for(const [id] of CLASSES.einstein.sk) if(!CST.includes(id)) CST.push(id);
+
+function installEinsteinKit(){
+/* Only append new roles to the released HKK registry. */
+for(const [name,draw,top] of [
+ ['es-fold',EIN_ART.fold,true],['es-optic-hit',EIN_ART.opticHit,true],['es-frame',EIN_ART.frame,true],
+ ['es-negative',EIN_ART.negative,true],['es-replay',EIN_ART.replay,true],
+ ['es-relativity',EIN_ART.relativity,true],['es-release',EIN_ART.release,true]
+])hkKind(name,o=>draw(ctx,o),top);
+Object.assign(HERO_SFX,EIN_ART.fxSounds);
+HERO_ACT_POSE.einstein=p=>EIN_ART.pose(ctx,p);
+CINE_PROFILE.einstein=EIN_ART.profile;
+CINE_ART.einstein=EIN_ART.cinema;
+if(typeof CINE_F_LOCAL!=='undefined')CINE_F_LOCAL.einstein=EIN_ART.cinemaF;
+for(const [en,cn] of [
+ ['Monsters and hostile shots stop for 3 s. Stored damage lands when time resumes.','怪物和敌方飞弹停下 3 秒，期间储存的伤害在恢复后结算。'],
+ ['Frames foes that enter the area. After 3 s it replays their net HP loss since entry, even outside the field.','记录进入区域时敌人的生命值。3 秒后重放其净生命损失，即使敌人已离开区域。'],
+ ['records entrants and replays their net HP loss after 3 s (up to 90 base each)','记录进场目标，3 秒后重放其净生命损失（每个目标基础上限 90）']
+]){I18N.s[en]=cn;I18N_LC.set(en.toLowerCase(),cn);}
+}
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
@@ -13155,6 +13228,7 @@ if(typeof CINE_PROFILE!=='undefined' && typeof CINE_ART!=='undefined'){
     }
   };
 }
+document.addEventListener('DOMContentLoaded',installEinsteinKit,{once:true});
 const previewQuery=new URLSearchParams(location.search), previewHero=previewQuery.get('preview');
 if(previewHero)document.addEventListener('DOMContentLoaded',()=>{
   if(!Object.hasOwn(CINE_PROFILE,previewHero)||!CINE_ART[previewHero]||!CLASSES[previewHero])return;
