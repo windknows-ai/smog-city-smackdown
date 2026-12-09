@@ -7954,6 +7954,9 @@ const inPaddy = q => (G.hk||[]).some(o => o.kind === 'paddy' && !o.dead && sameS
 for(const key of ['swipe','remote','lens','trim','reveal','laptop']){
   const im=new Image();im.decoding='async';im.src='fx/jobs-pose-'+key+'.webp';FXI['jobs-pose-'+key]=im;
 }
+for(const key of ['tablet','laptop','remote','lens','swipe','refract','stage']){
+  const im=new Image();im.decoding='async';im.src='fx/jobs-paint-'+key+'.webp';FXI['jobs-paint-'+key]=im;
+}
 function jbDirection(p){
   const h=p.inp?.held;if(!h||Boolean(h.up)===Boolean(h.down))return 0;
   return h.up?-1:1;

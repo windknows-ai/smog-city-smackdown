@@ -13,6 +13,25 @@ const url=process.argv[2]||'http://127.0.0.1:51938/';
   const p=await open(false),assets=['swipe','remote','lens','trim','reveal','laptop'];
   assert.deepEqual(await p.evaluate(()=>CINE_PROFILE.jobs),{beam:.80,ult:1.72},'Jobs opts into the clock with local-only F');
   assert.ok(await p.evaluate(()=>typeof JOBS_ART.fLocal==='function'&&CLASSES.jobs.sk.every(([k])=>CST.includes(k))));
+  const art=['tablet','laptop','remote','lens','swipe','refract','stage'];
+  assert.ok(await p.evaluate(keys=>keys.every(k=>Object.hasOwn(FXI,'jobs-paint-'+k)),art),'finished Jobs set registers all independent painted materials');
+  await p.waitForFunction(keys=>keys.every(k=>fxOk('jobs-paint-'+k)),{timeout:15000},art);
+  const transparency=await p.evaluate(keys=>keys.slice(0,-1).every(k=>{
+   const c=document.createElement('canvas'),im=FXI['jobs-paint-'+k];c.width=im.naturalWidth;c.height=im.naturalHeight;const g=c.getContext('2d');g.drawImage(im,0,0);
+   const alpha=[g.getImageData(0,0,1,1).data[3],g.getImageData(c.width-1,0,1,1).data[3],g.getImageData(0,c.height-1,1,1).data[3],g.getImageData(c.width-1,c.height-1,1,1).data[3]];
+   return alpha.every(a=>a<12);
+  }),art);
+  assert.ok(transparency,'painted effects use actual alpha, not backdrop rectangles');
+  const display=await p.evaluate(()=>{
+   toTitle();startTraining('jobs',true);const p=G.players[0],old=ctx.drawImage,calls=new Set();
+   ctx.drawImage=function(im,...a){for(const k of ['tablet','laptop','remote','lens','swipe','refract','stage'])if(FXI['jobs-paint-'+k]===im)calls.add(k);return old.call(this,im,...a);};
+   try{
+    JOBS_ART.fLocal(p,{slot:'beam',progress:.65},ctx);JOBS_ART.cinema(p,{slot:'ult',progress:.88},ctx);
+    const o={by:p,x:p.x,y:p.y,z:35,life:22,t:7,a:1,b:1,r:6,pts:[[p.x-70,p.y],[p.x,p.y]]};
+    JOBS_ART.focus(ctx,o);JOBS_ART.field(ctx,o);JOBS_ART.track(ctx,o);JOBS_ART.refract(ctx,o);JOBS_ART.product(ctx,{...o,a:2});
+   }finally{ctx.drawImage=old;}return [...calls].sort();
+  });
+  assert.deepEqual(display,[...art].sort(),'actual renderer paints the authored material sprites, not just preloading them');
   await p.waitForFunction(keys=>keys.every(k=>fxOk('jobs-pose-'+k)),{timeout:15000},assets);
   const status=await p.evaluate(()=>{
    const run=n=>{while(n-->0)step();},kind=k=>G.hk.find(o=>o.kind===k);
