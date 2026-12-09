@@ -19,6 +19,32 @@ const ROSTER_MATCHUPS=Object.freeze([
  ['brucelee','gates','vac','root','parry'],
  ['turing','musk','vac','root','stun'],
  ['turing','confucius','vac','root','stun'],
+ ['greta','lubu','vac','beam','half-front'],
+ ['greta','mbappe','vac','root','half-front'],
+ ['gojo','naruto','vac','root','mitigate'],
+ ['odin','wukong','vac','root','shield'],
+ ['qin','hawking','vac','root','shield'],
+ ['carney','oppenheimer','vac','beam','shield'],
+ ['davinci','curie','vac','root','front'],
+ ['churchill','washington','vac','gale','mitigate'],
+ ['lincoln','shakespeare','vac','root','timed-reflect'],
+ ['picasso','vangogh','vac','root','mitigate'],
+ ['darwin','ronaldo','beam','root','shield'],
+ ['qin','ranger','vac','gale','shield'],
+ ['odin','mrbeast','vac','gale','shield'],
+ ['lincoln','jackma','vac','root','timed-reflect'],
+ ['turing','ponyma','vac','root','stun'],
+ ['greta','trump','vac','root','first-front'],
+ ['gojo','biden','vac','beam','mitigate'],
+ ['davinci','einstein','vac','root','front'],
+ ['lincoln','mozart','vac','root','timed-reflect'],
+ ['turing','earhart','vac','root','stun'],
+ ['gojo','yuan','vac','root','mitigate'],
+ ['qin','naiwa','vac','root','shield'],
+ ['odin','yuanzhang','vac','gale','shield'],
+ ['greta','guanyu','vac','root','half-front'],
+ ['turing','wright','vac','gale','stun'],
+ ['carney','altman','vac','gale','shield'],
 ].map(Object.freeze));
 const ROSTER_PICKER=(()=>{
  const root=document.createElement('section');root.id='smog-roster';root.hidden=true;root.setAttribute('aria-label','Fighter selection');
@@ -147,6 +173,9 @@ const ROSTER_PICKER=(()=>{
  function matchupReason([strong,weak,defense,attack,style]){
   const a=moveTitle(strong,defense),b=moveTitle(weak,attack);
   if(style==='reflect')return tr(a+' reflects '+b+' while a charge remains.',a+'有剩余次数时，可反弹'+b+'。');
+  if(style==='half-front'||style==='first-front')return tr(a+' halves one frontal hit from '+b+' while its charge is active. Rear hits bypass it.',a+'的防守仍有效时，可将'+b+'的一次正面伤害减半；背后攻击不被减免。');
+  if(style==='mitigate')return tr(a+' reduces damage from '+b+' during its active window; the hit still connects.',a+'生效期间可减轻'+b+'的伤害，但不会阻止命中。');
+  if(style==='shield')return tr(a+' can absorb '+b+' with an unused shield. Its absorb pool is finite.',a+'可用尚未消耗的护盾吸收'+b+'；护盾吸收量有限。');
   if(style==='front')return tr(a+' stops '+b+' from the front. Rear hits bypass it.',a+'可挡住正面'+b+'；背后命中仍有效。');
   if(style==='rear')return tr(a+' can land behind '+b+' and bypass its front guard.',a+'落在'+b+'背后时，可绕过正面防护。');
   if(style==='timed-reflect')return tr(a+' can return '+b+' during its short active window.',a+'在短暂生效期间可以挡住并反弹'+b+'。');
