@@ -151,7 +151,12 @@ try{
    if(slot==='beam'||slot==='ult'){
     const cueId=await host.waitForFunction((s,i)=>G.cine?.slot===s&&G.cine.player===i&&G.cine.id,{timeout:12000},slot,id).then(x=>x.jsonValue());
     for(const pg of both){
-     await pg.waitForFunction(id=>tsProof.rows.some(r=>r[0]===id&&r[2]>.76),{timeout:10000},cueId);
+     await pg.waitForFunction(id=>tsProof.rows.some(r=>r[0]===id&&r[2]>.76),{timeout:10000,polling:100},cueId).catch(async e=>{
+      const context=await pg.evaluate(id=>({visibility:document.visibilityState,frame:G.frame,
+       active:pvpCinematicView()?.id,matching:tsProof.rows.filter(row=>row[0]===id).slice(-3),
+       last:tsProof.rows.slice(-3),audio:tsProof.audio}),cueId);
+      console.error('Tesla cue wait:',pg===host?'host':'guest',slot,cueId,JSON.stringify(context));throw e;
+     });
      const seen=await pg.evaluate(id=>({rows:tsProof.rows.filter(r=>r[0]===id),audio:tsProof.audio.filter(r=>r[0]===id)}),cueId);
      assert.ok(seen.rows.length>=4);assert.equal(new Set(seen.rows.map(r=>r[3])).size,1);
      assert.ok(seen.rows.every(r=>r[4].every(x=>x===650)));
