@@ -6833,6 +6833,12 @@ HK.dvvitruv = {at:8, dur:30, fn:(p, lv) => { const n = lv >= 3 ? 3 : 2;
 hkKind('vitru', o => { const p = o.by; if(p) skillArt('flying-machine',p.x,p.y-p.z-107.5,255,215,artFade(o)); }, true);
 
 /* ===================== PICASSO · paint, distortion, colour ===================== */
+const pcMass=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0)+(e.ward||0);
+function pcMark(p,e,b,life,a=0){
+  if(typeof PICASSO_BATTLE==='undefined')return;
+  if(b===0)for(const o of G.hk)if(o.kind==='cubed'&&o.by===p&&o.tg===e&&o.b===0)o.dead=true;
+  return hkFx({kind:'cubed',by:p,tg:e,x:e.x,y:e.y,z:e.z,a,b,life,pvpRound:G.pvp?.round});
+}
 hkHero('picasso', {heal:true, ult:'MASTERPIECE', ud:'The whole street becomes his canvas: foes are painted into twisted shapes and keep taking damage',
   sk:[
     ['pcsmear','Smear',300,0,'Become paint and slide through foes, leaving a sticky trail','MOVE',
@@ -6846,37 +6852,77 @@ hkHero('picasso', {heal:true, ult:'MASTERPIECE', ud:'The whole street becomes hi
   tips:['Blue Period roots briefly, Rose Period heals: plan around the switch.','Cubism first, then everything else hits harder.','Guernica freezes nearby foes before its delayed hit.']});
 HK.pcsmear = {at:1, dur:14, move:true, fn:(p, lv) => { const ox = p.x; hkDash(p, p.x + p.face*220, p.y); p.inv = Math.max(p.inv, 12);
   for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - p.y) < 44) hkHit(p, e, {dmg:6, kb:3, stun:16, el:'flow'});
-  hkFx({kind:'paint', by:p, x:(ox + p.x)/2, y:p.y, r:Math.abs(p.x - ox)/2 + 10, a:lv, life:lv >= 2 ? 360 : 240, tick:o => { for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < o.r && Math.abs(e.y - o.y) < 26){ pinE(e, o); if(o.a >= 3 && o.t % 20 === 0) hkHit(o.by, e, {dmg:2, kb:0, stun:4, el:'flow', hs:0, shake:0}); } }});
-  sfx('swing'); hkPop(p, 'SMEAR!', '#ff6ad0'); }};
-hkKind('paint', o => skillZone(o,'paint-trail',o.r||76,.30));
+  hkFx({kind:'paint', by:p, x:(ox + p.x)/2, y:p.y, r:Math.abs(p.x - ox)/2 + 10, a:lv,b:Math.sign(p.x-ox)||p.face,life:lv>=2?360:240,tick:o=>{
+    for(const e of foes(o.by)) if(live(e)&&Math.abs(e.x-o.x)<o.r&&Math.abs(e.y-o.y)<26){
+      if(pinE(e,o))pcMark(o.by,e,1,e.pinUntil-G.frame);
+      if(o.a>=3&&o.t%20===0)hkHit(o.by,e,{dmg:2,kb:0,stun:4,el:'flow',hs:0,shake:0});
+    }
+  }});
+  sfx('swing');sfx('picasso-wet');hkPop(p, 'SMEAR!', '#ff6ad0'); }};
+hkKind('paint',o=>typeof PICASSO_BATTLE==='undefined'?skillZone(o,'paint-trail',o.r||76,.30):PICASSO_BATTLE.trail(o));
 HK.pccubism = {at:6, dur:16, fn:(p, lv) => { hkFx({kind:'cube', by:p, x:p.x + p.face*30, y:p.y, z:50, a:p.face*12, b:lv, life:70, tick:o => { o.x += o.a; o.hit = o.hit || new Set();
-    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 12 && Math.abs(e.y - o.y) < 36){ o.hit.add(e); e.cubeK = o.b >= 2 ? 1.3 : 1.2; mark(e, 'cubeT', 300); hkHit(o.by, e, {dmg:10, kb:4, stun:20, el:'flow'}, Math.sign(o.a)); popText(e.x, e.y-e.z-fh(e)-20, 'CUBED', '#ff6ad0', 14, 30); if(o.b < 3){ o.dead = true; break; } }
-    if(o.x < -20 || o.x > W + 20) o.dead = true; }}); sfx('throw'); hkPop(p, 'CUBISM!', '#ff6ad0'); }};
-hkKind('cube', o => skillProp(o,'cubist-crystal',58,55,0,artFade(o,2,6),o.t*.16), true);
-hkKind('cubed', () => {});
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 12 && Math.abs(e.y - o.y) < 36){
+      o.hit.add(e); e.cubeK = o.b >= 2 ? 1.3 : 1.2; mark(e,'cubeT',300);
+      pcMark(o.by,e,0,e.cubeT-G.frame,o.b);
+      hkHit(o.by, e, {dmg:10, kb:4, stun:20, el:'flow'}, Math.sign(o.a));
+      sfx('picasso-fold');popText(e.x, e.y-e.z-fh(e)-20, 'CUBED', '#ff6ad0', 14, 30);
+      if(o.b < 3){ o.dead = true; break; }
+    }
+    if(o.x < -20 || o.x > W + 20) o.dead = true; }});sfx('throw');hkPop(p, 'CUBISM!', '#ff6ad0'); }};
+hkKind('cube',o=>typeof PICASSO_BATTLE==='undefined'?skillProp(o,'cubist-crystal',58,55,0,artFade(o,2,6),o.t*.16):PICASSO_BATTLE.cube(o),true);
+hkKind('cubed',o=>{if(typeof PICASSO_BATTLE!=='undefined')PICASSO_BATTLE.marks(o);},true);
 HK.pcpalette = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 300 : 240; p.palI = ((p.palI|0) + 1) % 3; p.palC = lv >= 3 ? 'all' : ['red','blue','yellow'][p.palI]; p.palT = G.frame + T; p.paletteSrc=SRC;
-  hkFx({kind:'pal', by:p, x:p.x, y:p.y, life:T, tick:o => { const q = o.by, c = q.palC; if((c === 'blue' || c === 'all') && o.t % 10 === 0) for(const e of foes(q)) if(live(e) && Math.abs(e.x - q.x) < 160 && Math.abs(e.y - q.y) < 60){ pinE(e, o); } if(c === 'yellow' || c === 'all') q.vx *= 1.06; }});
-  sfx('perk'); hkPop(p, 'PALETTE: ' + p.palC.toUpperCase(), p.palC === 'red' ? '#ff4a4a' : p.palC === 'blue' ? '#4f8aff' : '#ffd84a'); }};
-hkKind('pal', () => {});  // Palette art follows live player status, not this mechanical tick object.
+  hkFx({kind:'pal',by:p,x:p.x,y:p.y,life:T,tick:o=>{
+    const q=o.by,c=q.palC;
+    if((c==='blue'||c==='all')&&o.t%10===0)for(const e of foes(q))if(live(e)&&Math.abs(e.x-q.x)<160&&Math.abs(e.y-q.y)<60){
+      if(pinE(e,o)){pcMark(q,e,2,e.pinUntil-G.frame);sfx('picasso-blue');}
+    }
+    if(c==='yellow'||c==='all')q.vx*=1.06;
+  }});
+  sfx('perk');
+  if(p.palC==='all'){sfx('picasso-red');sfx('picasso-blue');sfx('picasso-yellow');}
+  else sfx('picasso-'+p.palC);
+  hkPop(p, 'PALETTE: ' + p.palC.toUpperCase(), p.palC === 'red' ? '#ff4a4a' : p.palC === 'blue' ? '#4f8aff' : '#ffd84a'); }};
+hkKind('pal',o=>{if(typeof PICASSO_BATTLE!=='undefined')PICASSO_BATTLE.ceramics(o);});
 SIG.picasso.hurt=(p,d,by,attack)=>{
   if(!(p.palT>G.frame && d>0))return d;
   d*=.7;
   const e=!attack?.paletteReturn && (p.palC==='red'||p.palC==='all')?actualCounterSource(p,by):null;
   if(e)srcRun(p.paletteSrc,()=>{
-    hkFx({kind:'palette-return',by:p,x:e.x,y:e.y,z:e.z,a:Math.sign(e.x-p.x)||p.face,life:18});
+    const mass=pcMass(e);
+    const ink=hkFx({kind:'palette-return',by:p,x:e.x,y:e.y,z:e.z,a:Math.sign(e.x-p.x)||p.face,px:p.x,py:p.y-p.z-66,life:18});
     hkHit(p,e,{dmg:Math.max(3,d*.5),paletteReturn:true,kb:6,stun:12,el:'flow',sig:true,noMeter:true});
+    ink.r=pcMass(e)<mass?1:0;
+    if(ink.r)sfx('picasso-red');
   });
   return d;
 };
 HK.pcguernica = {at:10, dur:22, fn:(p, lv) => { const T = lv >= 3 ? 150 : 90, L = autoFoes(p);
   for(const e of L){ e.rooted = Math.max(e.rooted|0, T); e.stun = Math.max(e.stun|0, T); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } releaseToken(e); }
-  hkFx({kind:'grey', by:p, x:0, y:0, life:T, tgs:L, end:o => { for(const e of o.tgs) if(live(e)){ hkHit(o.by, e, {dmg:lv >= 2 ? 26 : 20, kb:6, stun:20, el:'flow'}); sparks(e.x, e.y - e.z - 40, 1, 8, true); } sfx('boom'); G.flash = 0.3; }});
-  hkPop(p, 'GUERNICA', '#e8e8e8'); }};
-hkKind('grey', o => { const f = Math.min(1, o.t/8, (o.life - o.t)/8); ctx.fillStyle = `rgba(200,200,200,${0.35*f})`; ctx.globalCompositeOperation = 'saturation'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = `rgba(0,0,0,${0.15*f})`; ctx.fillRect(-20, -20, W + 40, H + 40); }, true);
+  hkFx({kind:'grey',by:p,x:0,y:0,life:T,tgs:L,end:o=>{
+    for(const e of o.tgs)if(live(e)){
+      const mass=pcMass(e);
+      hkHit(o.by,e,{dmg:lv>=2?26:20,kb:6,stun:20,el:'flow'});
+      sparks(e.x,e.y-e.z-40,1,8,true);
+      if(pcMass(e)<mass)pcMark(o.by,e,3,19);
+    }
+    sfx('boom');sfx('picasso-paper');G.flash=.3;
+  }});
+  sfx('picasso-paper');hkPop(p, 'GUERNICA', '#e8e8e8'); }};
+hkKind('grey',o=>{if(typeof PICASSO_BATTLE!=='undefined')PICASSO_BATTLE.graphite(o);},true);
 HULT.picasso = {tick:(p, T, fire) => { if(!fire) return; const L = autoFoes(p);
   for(const e of L){ e.stun = Math.max(e.stun|0, 300); e.rooted = Math.max(e.rooted|0, 300); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } e.cubeK = 1.3; mark(e, 'cubeT', 300); }
-  hkFx({kind:'canvas', by:p, x:0, y:0, life:300, a:T, tgs:L, tick:o => { if(o.t % 20 === 10) for(const e of o.tgs) if(live(e)) hkHit(o.by, e, {dmg:4 + o.a, kb:0, stun:24, ult:true, noMeter:true, el:'flow', hs:0, shake:0}); }}); }};
-hkKind('canvas', o => { for(const e of o.tgs||[]) if(live(e)) drawWidePaint('picasso-masterpiece',e.x,e.y-e.z-fh(e)*.46,122,142,artFade(o)*.85,Math.sin(o.t*.08)*.11); }, true);
+  hkFx({kind:'canvas',by:p,x:0,y:0,life:300,a:T,tgs:L,tick:o=>{
+    if(o.t%20===10)for(const e of o.tgs)if(live(e)){
+      const mass=pcMass(e);
+      hkHit(o.by,e,{dmg:4+o.a,kb:0,stun:24,ult:true,noMeter:true,el:'flow',hs:0,shake:0});
+      if(pcMass(e)<mass)pcMark(o.by,e,4,12);
+    }
+  }});sfx('picasso-canvas'); }};
+hkKind('canvas',o=>{
+  if(typeof PICASSO_BATTLE!=='undefined')PICASSO_BATTLE.gallery(o);
+  else for(const e of o.tgs||[])if(live(e))drawWidePaint('picasso-masterpiece',e.x,e.y-e.z-fh(e)*.46,122,142,artFade(o)*.85,Math.sin(o.t*.08)*.11);
+},true);
 
 /* ===================== CONFUCIUS · teaching, ritual, growth ===================== */
 hkHero('confucius', {heal:true, ult:'GREAT HARMONY', ud:'Silence nearby foes with a lesson and restore your own health.',
@@ -8355,7 +8401,7 @@ hkKind('skmask', o => {
   paintFx('shakespeare-effects', o.a ? 4 : 5, o.x, o.y-13*k, size, size, Math.min(1, (1-k)*4), Math.sin(k*7)*0.13);
 }, true);
 hkKind('ptable-cell', drawPeriodicCell, true);
-hkKind('palette-return', o => drawWidePaint('palette-red',o.x,o.y-(o.z||0)-51,125,105,artFade(o,2,14),o.a*.22,o.a), true);
+hkKind('palette-return',o=>typeof PICASSO_BATTLE==='undefined'?drawWidePaint('palette-red',o.x,o.y-(o.z||0)-51,125,105,artFade(o,2,14),o.a*.22,o.a):PICASSO_BATTLE.returnInk(o),true);
 hkKind('reagent-lob',o=>MEND_ART.lob(ctx,o),true);
 hkKind('reagent-impact',o=>MEND_ART.impact(ctx,o),true);
 hkKind('picasso-period', o => {
@@ -10216,6 +10262,7 @@ const STATUS_FX = {root:1, ice:2, stun:4, shield:8, reduce:16, immune:32, apron:
 const PAL_FORMS = {red:1, blue:2, yellow:4, all:7}, ADAPT_FORMS = ['none', ...MD_EL, 'all'];
 const PAL_SHIFT=12, ADAPT_SHIFT=15, REFLECT_SHIFT=18;
 function drawPaletteForm(e, mode, x, y, h, w, phase){
+  if(typeof PICASSO_BATTLE!=='undefined'){PICASSO_BATTLE.palette(e,mode,x,y,h,w,phase);return;}
   const pulse=.5+.5*Math.sin(phase), alpha=.8+.16*pulse;
   if(mode & 2){
     // Paint the blue lock zone on the ground; its actual extent is 160 x 60 on either side.
@@ -10290,7 +10337,7 @@ function drawStatusFx(e){
 }
 function drawCutins(){
   for(const p of G.players){
-    if(p.state!=='ult' || p.t > 38 || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
+    if(p.state!=='ult' || p.t > 38 || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
     ctx.save(); ctx.globalAlpha = al;
@@ -12457,6 +12504,7 @@ hkKind('md-reaction',o=>MEND_ART.reaction(ctx,o));
 hkKind('md-reaction-hit',o=>MEND_ART.hit(ctx,o),true);
 const ETK = Object.keys(ET), PRK = ['can','tire','barrel'], GSK = ['CO2','CH4','NO2'], CST = ['gale','root','vac','beam','taunt','slam','guard','charge','crush','bloom','garden','pollen','regrow','sunbeam','turbine','orb','photon','freeze','cyclone','cage','sink','blink','kunai','smoke','clone','turret','shock','drone','emp'], SKK = ['gale','root','vac','beam'];
 for(const c of DEBUT_ROSTER) for(const [id] of CLASSES[c.id].sk) if(!CST.includes(id)) CST.push(id);
+for(const id of ['pcsmear','pccubism','pcpalette','pcguernica'])if(!CST.includes(id))CST.push(id);
 // Append legacy Ronaldo poses without renumbering any previously published cast ID.
 CST.push('crstep','crknuckle','crsiu','crbicycle');
 // Append only: stable indices for all legacy/debut casts; Confucius uses its own guest pose timelines.
@@ -13082,5 +13130,7 @@ window.__NET = NET;
 <script src="heroes/lincoln-combat.js"></script>
 <script src="heroes/lincoln-cinematic.js"></script>
 <script src="heroes/leijun-performance.js"></script>
+<script src="heroes/picasso-combat.js"></script>
+<script src="heroes/picasso-cinematic.js"></script>
 </body>
 </html>
