@@ -42,6 +42,32 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
     if(above)check(d*(order[art][1]-p.x)>=20&&d*(order[art][1]-p.x)<=49,'body cue does not clear the torso: '+name);
     output.push({name,order,shot:ctx.canvas.toDataURL()});
    }
+   toTitle();startTraining('lubu',true);
+   {
+    const p=G.players[0];p.buf.vac=5;
+    let casting=false;
+    for(let i=0;i<110;i++){
+     step();
+     if(p.state==='cast'&&p.cast==='lbTempo')casting=true;
+     if(casting&&p.state==='idle')break;
+    }
+    check(casting&&p.state==='idle','missing actual Lü Bu cast/recovery');
+    check(!HERO_ACT_POSE.lubu(p),'old skill pose reappears as Lü Bu returns to idle');
+   }
+   const modes=LUBU_ART.mode;
+   for(const [phase,age,tile] of [[modes.fracture,29,5],[modes.ultFirst,18,8],[modes.ultBack,43,1]]){
+    for(const d of [-1,1]){
+     const o={z:phase,t:age,x:470,y:420,r:186,b:36,a:d,life:81};
+     const old=[ctx.strokeRect,ctx.lineTo,ctx.drawImage],rows=[];let segments=0;
+     ctx.strokeRect=function(...v){rows.push(['guide',...v]);return old[0].call(this,...v);};
+     ctx.lineTo=function(...v){segments++;return old[1].call(this,...v);};
+     ctx.drawImage=function(im,...v){if(im.src?.endsWith('lb-props.webp'))rows.push(['paint',v[0]/v[2],ctx.globalAlpha]);return old[2].call(this,im,...v);};
+     try{HKD['lb-lane'].draw(o);}finally{[ctx.strokeRect,ctx.lineTo,ctx.drawImage]=old;}
+     const guide=rows.find(a=>a[0]==='guide'),pad=PT.w*.5;
+     check(guide?.[1]===(d>0?o.x-pad:o.x-o.r)&&guide[2]===o.y-o.b&&guide[3]===o.r+pad&&guide[4]===o.b*2,'warning no longer matches existing lane');
+     check(!segments&&rows.some(a=>a[0]==='paint'&&a[1]===tile),'pre-hit lane must use painted cues instead of loose chevrons: '+JSON.stringify({phase,d,segments,rows}));
+    }
+   }
    return output;
   });
   if(process.env.LUBU_LAYER_SHOTS){

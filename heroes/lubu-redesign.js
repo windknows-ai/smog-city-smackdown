@@ -25,7 +25,7 @@
     const spawn=(kind,z,by,spec)=>hkFx({kind,z,by,...spec});
     const bronze='#ecb478',red='#d87463',iron='#795957';
     HERO_ACT_POSE.lubu=p=>{
-      const s=shot[p.state==='ult'?'ultimate':p.cast];
+      const s=p.state==='ult'?shot.ultimate:p.state==='cast'?shot[p.cast]:null;
       if(!s||p.t>=s[3])return false;
       const strike=p.t>=s[2];
       return art(ctx,'acts',s[strike?1:0],0,0,s[strike?5:4],1);
@@ -57,10 +57,6 @@
           spawn('lb-circle',mode.load,p,{x:p.x,y:p.y,life:17,r:p.sigK,a:p.face});sfx('lb-primed');
         }
       };
-    }
-    function path(color,w,points){
-      ctx.beginPath();ctx.moveTo(points[0],points[1]);for(let i=2;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1]);
-      ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke();
     }
     function trace(x,y,w,h,d,a,high){
       ctx.save();ctx.translate(x,y);ctx.scale(d,1);ctx.globalAlpha*=a;
@@ -104,11 +100,10 @@
         const age=t-33,wind=unit(t/32);
         if(age<0){
           lane(o,f*(.49+.35*wind),bronze,G.pvp?PT.w*.5:0);
-          for(let i=0;i<7;i++){
-            const at=i/7,l=unit((wind-at)*3.11),px=x+d*r*(.07+i*.139);
-            if(!l)continue;
-            ctx.save();ctx.globalAlpha*=f*l;
-            path(bronze,1.5,[px-4,y+4,px+3,y-6,px+11,y+3]);ctx.restore();
+          // Moving ground warmth, not another measure of hit reach.
+          for(let i=0;i<4;i++){
+            const at=i*.18,l=unit((wind-at)*3.0),px=x+d*r*(.16+i*.20);
+            paint(5,px,y+5,24+3*i,f*l*.42,-d*.24,d,.64);
           }
           paint(0,x+d*(28+35*wind),y-12,107,f*.74,d*(-.22+wind*.42),d);
         }else{
@@ -126,12 +121,10 @@
         const ahead=o.z===mode.ultFirst,when=ahead?22:48,age=t-when,due=unit(1+age/16),fade=(1-ease(Math.max(0,age)/14))*f;
         if(age<0){
           lane(o,(.19+.64*due)*f,ahead?bronze:'#ee9185',G.pvp?PT.w*.5:0);
-          const hy=y-9-7*due;
-          for(let i=0;i<3;i++){
-            const px=x+d*r*(.27+i*.24);
-            ctx.save();ctx.globalAlpha*=f*due;
-            path(ahead?bronze:red,1.7,[px-d*6,hy-7,px+d*4,hy,px-d*6,hy+7]);ctx.restore();
-          }
+          const crest=x+d*r*(.28+.48*due);
+          // First approach shows a small ember glint, return stroke his painted sash.
+          // The dashed frame remains the only mechanical guide.
+          paint(ahead?8:1,crest,y+7,ahead?31:35,f*due*(ahead?.38:.45),d*(ahead?.27:.22),d,ahead?.63:.55);
         }else if(fade>0){
           const progress=ease(age/10),tip=x+d*r*(.15+.70*progress);
           if(ahead){
