@@ -7474,6 +7474,7 @@ function hkTag(p, e, k, T){
 const TAG_ART=['reticle','paper-tape','blue-screen','chip-array','glass-panel','cipher-rotor','lion-standard','light-pillar'];
 hkKind('tag', o => {
   const k=o.a|0;
+  if(o.by?.cls==='turing'&&TU_ART.tag(o))return;
   if(k===6&&o.by?.cls==='lincoln'&&typeof LINCOLN_BATTLE!=='undefined'){LINCOLN_BATTLE.tag(o);return;}
   skillProp(o,TAG_ART[k]||'reticle',36,34,26,artFade(o,4,10)*.96,k===5?o.t*.06:0);
   txt(TAGS[k]||'',o.x,o.y-(o.z||0)-8,10,900,TAGC[k]||'#fff','center');
@@ -8003,20 +8004,38 @@ HULT.vangogh.draw = (p,T,k) => {
   for(let i=0;i<5;i++) skillArt('starry-vortex',96+i*(W-192)/4,93+(i%2)*49,182,126,f*.87,k*.06+i);
 };
 
-/* ===================== TURING · codebreaking and computation ===================== */
-hkHero('turing', {ult:'TURING MACHINE', ud:'An endless tape crosses the screen; the head writes 0 (freeze) or 1 (explode) under every foe',
+/* ===================== TURING — a mechanical sequential computer ===================== */
+const TU_ULT_DESC='A reader scans the arena one column at a time: 0 stuns, 1 bursts. Hold Down as the tape starts to scan right to left instead.';
+hkHero('turing', {ult:'TURING MACHINE', ud:TU_ULT_DESC,
   sig:{name:'Codebreaker', desc:'Inspired by the Enigma team at Bletchley Park. On his first hit, Turing decodes that monster type or fighter for the stage or match. He deals 15% more damage to decoded foes and takes 15% less from them.',
-    hit:(p, e, a, d, blocked) => {
-      if(d <= 0 || blocked) return;
-      const key = e.isP ? e.cls : e.type, decoded = p.decoded ||= new Set();
-      if(!decoded.has(key)){ decoded.add(key); hkTag(p, e, 7, 60); }
+    authoredCastPulse:()=>true,
+    hit:(p,e,a,d,blocked)=>{
+      if(d<=0||blocked)return;
+      const key=e.isP?e.cls:e.type,decoded=p.decoded||=new Set();
+      if(!decoded.has(key)){decoded.add(key);hkTag(p,e,7,60);sfx('tu-decode');}
     },
-    dmg:(p, e) => p.decoded?.has(e.isP ? e.cls : e.type) ? 1.15 : 1,
-    hurt:(p, d, by) => {
-      const e = by || (!G.pvp ? G.hurtBy : null);
-      return e && p.decoded?.has(e.isP ? e.cls : e.type) ? d*0.85 : d;
+    dmg:(p,e)=>p.decoded?.has(e.isP?e.cls:e.type)?1.15:1,
+    hurt:(p,d,by)=>{
+      const e=by||(!G.pvp?G.hurtBy:null);
+      return e&&p.decoded?.has(e.isP?e.cls:e.type)?d*.85:d;
     },
-    preHurt:(p, d, dir, el, by) => { if(p.bombeT > G.frame){ p.bombeT = 0; p.inv = Math.max(p.inv, 20); popText(p.x, p.y-p.z-110, 'PREDICTED', '#7affc8', 16, 30); const e = by && hkCounterTarget(p, 200, by); if(e){ if(e.isP) stunP(e, 90); else { e.stun = Math.max(e.stun|0, 90); e.state = 'hurt'; e.t = 0; } if(p.bombeLv >= 3) hkHit(p, e, {dmg:16, kb:6, stun:90, el:'energy', sig:true}); } return 'miss'; } return null; }},
+    preHurt:(p,d,dir,el,by)=>{
+      if(!(p.bombeT>G.frame))return null;
+      p.bombeT=0;
+      p.inv=Math.max(p.inv,20);
+      popText(p.x,p.y-p.z-110,'PREDICTED','#f2d49b',16,30);
+      const e=by&&hkCounterTarget(p,200,by);
+      if(e){
+        if(e.isP)stunP(e,90);
+        else{e.stun=Math.max(e.stun|0,90);e.state='hurt';e.t=0;}
+        if(p.bombeLv>=3)hkHit(p,e,{dmg:16,kb:6,stun:90,el:'energy',sig:true});
+      }
+      const stopped=e&&(!e.isP||e.state==='hurt');
+      TU_ART.emit(stopped?TU_ART.KIND.answer:TU_ART.KIND.empty,p,p.x,p.y,
+        {z:p.z,px:stopped?e.x:undefined,py:stopped?e.y-e.z:undefined,life:23});
+      sfx('tu-answer');
+      return 'miss';
+    }},
   sk:[
     ['tudecoy','The Imitation Game',300,0,'Leave a walking copy of yourself for foes to chase while you slip away unseen','MOVE',
       ['a decoy for 2 s; you vanish and step back 160','3 s','the decoy blows up for 16 when it ends']],
@@ -8027,42 +8046,98 @@ hkHero('turing', {ult:'TURING MACHINE', ud:'An endless tape crosses the screen; 
     ['tuhalt','Halting Problem',420,50,'Trap a foe in an infinite loop: it cannot move, then takes all that damage again','CONTROL',
       ['the nearest foe is stuck for 4 s, then takes again the damage it took (bosses: up to 80)','stuck for 4.5 s','takes 1.5× again']]],
   tips:['Hit every kind of foe once early: decrypted foes are easier.','Throw Enigma into a crowd and let them fight each other.','Halting Problem, then unload everything on the looping foe.']});
-HK.tudecoy = {at:2, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 180 : 120;
-  const d = hkFx({kind:'decoy', by:p, x:p.x, y:p.y, a:p.face, b:lv, life:T, tick:o => { o.x = clamp(o.x + o.a*1.6, 30, W - 30); if(o.x <= 30 || o.x >= W - 30) o.a = -o.a; const q = o.by; if(q.decoy === o) q.decoy = {x:o.x, y:o.y, ref:o}; },
-    end:o => { if(o.b >= 3) hkBlast(o.by, o.x, o.y, 100, {dmg:16, el:'energy'}, '#7affc8'); }});
-  p.decoy = {x:d.x, y:d.y, ref:d}; p.hideT = G.frame + T; hkDash(p, p.x - p.face*160, p.y); p.inv = Math.max(p.inv, 12);
-  sfx('vac'); hkPop(p, 'THE IMITATION GAME', '#7affc8'); }};
-hkKind('decoy', o => { const p=o.by, im=sprOf(p); if(im) drawSpritePlayer({...p,x:o.x,y:o.y,z:0,face:o.a||p.face},artFade(o)*2,im); skillProp(o,'cipher-rotor',106,108,54,artFade(o)*.36); });
-HK.tuenigma = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40, W-40);
-  hkLob(p, 'lob', tx, p.y, 22, o => { const T = lv >= 2 ? 240 : 180; ring(o.a, o.y - 30, 20, 10, 20, '#7affc8', true);
-    for(const e of foes(o.by)) if(live(e) && !bossy(e) && Math.hypot(e.x - o.a, (e.y - o.y)*1.6) < 150){ if(e.isP) stunP(e, 90); e.encT = G.frame + T; e.encBy = o.by; hkTag(o.by, e, 1, T); if(lv >= 3){ hkHit(o.by, e, {dmg:8, kb:2, stun:10, el:'energy'}); blind(o.by, e, T + 60); } }
-    sfx('perk'); }, 'gear');
-  sfx('throw'); hkPop(p, 'ENIGMA!', '#7affc8'); }};
-HK.tubombe = {at:2, dur:14, fn:(p, lv) => { p.bombeT = G.frame + (lv >= 2 ? 180 : 120); p.bombeLv = lv; p.counterSrc = SRC; sfx('perk'); hkPop(p, 'THE BOMBE: CALCULATING…', '#7affc8');
-  hkFx({kind:'bombe', by:p, life:lv >= 2 ? 180 : 120, tick:o => { if(!(o.by.bombeT > G.frame)) o.dead = true; }}); }};
-hkKind('bombe', o => { const p = o.by; if(p) skillArt('cipher-rotor',p.x,p.y-p.z-65.5,128,131,artFade(o)); }, true);
-HK.tuhalt = {at:10, dur:20, fn:(p, lv) => { const e = hkNear(p, p.x + p.face*80, p.y, 500); if(!e){ hkPop(p, 'NO TARGET', '#7affc8'); return; } const T = lv >= 2 ? 270 : 240;
-  if(e.isP) stunP(e, 24); else { e.stun = Math.max(e.stun|0, T); e.rooted = Math.max(e.rooted|0, T); e.state = 'hurt'; e.t = 0; }
-  hkTag(p, e, 5, T);
-  hkFx({kind:'loop', by:p, tg:e, x:e.x, y:e.y, a:lv, life:T, h0:e.hp, tick:o => { const t = o.tg; if(!live(t)){ o.dead = true; return; } o.x = t.x; o.y = t.y; if(t.isP){ if(o.t < 90) stunP(t, 2); } else { t.stun = Math.max(t.stun|0, 2); t.state = 'hurt'; } },
-    end:o => { const t = o.tg; if(!live(t)) return; let d = Math.max(0, o.h0 - t.hp)*(o.a >= 3 ? 1.5 : 1); if(t.isP || t.T.boss || t.T.bossy) d = Math.min(d, 80); if(d > 0) hkHit(o.by, t, {dmg:d, kb:6, knockdown:true, el:'energy', noMeter:true, hs:8, shake:8}); popText(o.x, o.y - fh(t) - 40, 'HALT', '#7affc8', 22, 40); }});
-  sfx('perk'); hkPop(p, 'HALTING PROBLEM', '#7affc8'); }};
-hkKind('loop', o => skillProp(o,'cipher-rotor',129,149,68,artFade(o),o.t*.04));
-HULT.turing = {tick:(p, T, fire) => { if(!fire) return;
-  hkFx({kind:'tape', by:p, x:0, y:GT - 20, a:T, life:150, tick:o => { const cw = 48, n = Math.ceil(W/cw); const c = Math.floor((o.t - 20)/4); if(o.t < 20 || (o.t - 20) % 4 || c >= n) return;
-    const x = c*cw + cw/2, bit = (c*7 + 3) % 3 === 0 ? 0 : 1; o.b = c;
-    for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - x) < cw*0.6){ if(bit){ hkHit(o.by, e, {dmg:18 + 8*(o.a - 1), kb:6, knockdown:true, el:'energy', ult:true, noMeter:true, hs:2, shake:4}); ring(e.x, e.y - 40, 10, 6, 14, '#7affc8', false); } else if(e.isP) stunP(e, 120); else { e.stun = Math.max(e.stun|0, 120); e.rooted = Math.max(e.rooted|0, 120); e.state = 'hurt'; e.t = 0; } }
-    if(c % 3 === 0) sfx(bit ? 'boom' : 'clang'); }}); }};
-hkKind('tape', o => {
-  const a=artFade(o), col=Math.floor((o.t-20)/4), n=Math.ceil(W/48);
-  upperBattlePaint('turing-tape-wide',W*.83,104,a*.95);
-  for(let c=Math.max(0,col);c<=Math.min(n-1,Math.max(0,col+3));c++){
-    const bit=(c*7+3)%3!==0, center=c*48+24, strength=c<=col?1:c===col+1?.62:.32;
-    if(c<=col || c===col+1) paintCombatFootprint('turing-code-column',center,(GT+GB)/2,57.6,GB-GT,a*(c<=col?.64:.28),1,false,bit?0:-78);
-    vfxRangeRect(center-28.8,center+28.8,GT,GB,bit?'#72ffd8':'#ffdf85',a*strength);
-    txt(bit?'1':'0',center,GT+16,11,900,bit?'#baffee':'#ffe4a0','center');
-  }
-}, true);
+HK.tudecoy={at:2,dur:14,fn:(p,lv)=>{
+  const T=lv>=2?180:120;
+  const d=hkFx({kind:'decoy',by:p,x:p.x,y:p.y,a:p.face,b:lv,life:T,tick:o=>{
+    o.x=clamp(o.x+o.a*1.6,30,W-30);
+    if(o.x<=30||o.x>=W-30)o.a=-o.a;
+    // The AI follows the live copy, not the starting coordinates.
+    const ref=o.by.decoy;
+    if(ref?.ref===o){ref.x=o.x;ref.y=o.y;}
+  },end:o=>{
+    if(o.b>=3)hkBlast(o.by,o.x,o.y,100,{dmg:16,el:'energy'},'#e4c17c');
+    TU_ART.emit(TU_ART.KIND.decoySpent,o.by,o.x,o.y,{b:o.a,life:22});
+    if(o.b>=3)sfx('tu-halt');
+  }});
+  p.decoy={x:d.x,y:d.y,ref:d};p.hideT=G.frame+T;
+  hkDash(p,p.x-p.face*160,p.y);p.inv=Math.max(p.inv,12);
+  TU_ART.emit(TU_ART.KIND.decoyBirth,p,d.x,d.y,{px:p.x,py:p.y,life:20});
+  sfx('tu-fold');hkPop(p,'THE IMITATION GAME','#f2d49b');
+}};
+hkKind('decoy',o=>{}); // dedicated body is depth-sorted with fighters
+HK.tuenigma={at:8,dur:18,fn:(p,lv)=>{
+  const tx=clamp(p.x+p.face*200,40,W-40);
+  hkLob(p,'tu-lob',tx,p.y,22,o=>{
+    const T=lv>=2?240:180;
+    TU_ART.emit(TU_ART.KIND.keyStrike,o.by,o.a,o.y,{b:o.a>=o.b?1:-1,life:20});
+    for(const e of foes(o.by))if(live(e)&&!bossy(e)&&Math.hypot(e.x-o.a,(e.y-o.y)*1.6)<150){
+      if(e.isP)stunP(e,90);
+      e.encT=G.frame+T;e.encBy=o.by;hkTag(o.by,e,1,T);
+      if(lv>=3){hkHit(o.by,e,{dmg:8,kb:2,stun:10,el:'energy'});blind(o.by,e,T+60);}
+    }
+    sfx('tu-key');
+  });
+  sfx('tu-throw');hkPop(p,'ENIGMA!','#f2d49b');
+}};
+HK.tubombe={at:2,dur:14,fn:(p,lv)=>{
+  p.bombeT=G.frame+(lv>=2?180:120);p.bombeLv=lv;p.counterSrc=SRC;
+  sfx('tu-wind');hkPop(p,'THE BOMBE: CALCULATING…','#f2d49b');
+  hkFx({kind:'bombe',by:p,x:p.x,y:p.y,life:lv>=2?180:120,tick:o=>{
+    if(!(o.by.bombeT>G.frame))o.dead=true;
+  }});
+}};
+hkKind('bombe',o=>TU_ART.ward(o)); // prop behind actor, no shield/HP modifier
+HK.tuhalt={at:10,dur:20,fn:(p,lv)=>{
+  const e=hkNear(p,p.x+p.face*80,p.y,500);
+  if(!e){hkPop(p,'NO TARGET','#f2d49b');return;}
+  const T=lv>=2?270:240;
+  if(e.isP)stunP(e,24);
+  else{e.stun=Math.max(e.stun|0,T);e.rooted=Math.max(e.rooted|0,T);e.state='hurt';e.t=0;}
+  hkTag(p,e,5,T);
+  hkFx({kind:'loop',by:p,tg:e,x:e.x,y:e.y,a:lv,b:e.state==='hurt'?1:0,life:T,h0:e.hp,tick:o=>{
+    const t=o.tg;
+    if(!live(t)){o.dead=true;return;}
+    o.x=t.x;o.y=t.y;o.r=Math.max(0,o.h0-t.hp);
+    if(t.isP){if(o.t<90)stunP(t,2);o.b=o.t<90&&t.state==='hurt'?1:0;}
+    else{t.stun=Math.max(t.stun|0,2);t.state='hurt';}
+  },end:o=>{
+    const t=o.tg;if(!live(t))return;
+    let d=Math.max(0,o.h0-t.hp)*(o.a>=3?1.5:1);
+    if(t.isP||t.T.boss||t.T.bossy)d=Math.min(d,80);
+    const hp=t.hp;
+    if(d>0)hkHit(o.by,t,{dmg:d,kb:6,knockdown:true,el:'energy',noMeter:true,hs:8,shake:8});
+    TU_ART.emit(TU_ART.KIND.halt,o.by,o.x,o.y,{z:t.z,r:Math.max(0,hp-t.hp),life:23});
+    sfx('tu-halt');popText(o.x,o.y-fh(t)-40,'HALT','#f2d49b',22,40);
+  }});
+  sfx('tu-lock');hkPop(p,'HALTING PROBLEM','#f2d49b');
+}};
+hkKind('loop',o=>TU_ART.loopGround(o));
+HKD.loop.foreground=o=>TU_ART.loopFront(o);
+HULT.turing={authoredDraw:true,draw:(p,T,t)=>TU_ART.ultWorld(p,T,t),tick:(p,T,fire)=>{
+  if(!fire)return;
+  // Snapshot held Down at the real write start (t=42), not in the cut-in.
+  // Only traversal order changes. The bit belongs to its world column.
+  hkFx({kind:'tape',by:p,x:0,y:GT-20,a:T,b:TU_ART.direction(p),life:150,tick:o=>{
+    const i=Math.floor((o.t-20)/4);
+    if(o.t<20||(o.t-20)%4||i>=TU_ART.ncols())return;
+    const c=TU_ART.column(i,o.b),x=c*48+24,one=TU_ART.bit(c);
+    for(const e of foes(o.by))if(live(e)&&Math.abs(e.x-x)<48*.6){
+      if(one){
+        const hp=e.hp;
+        hkHit(o.by,e,{dmg:18+8*(o.a-1),kb:6,knockdown:true,el:'energy',ult:true,noMeter:true,hs:2,shake:4});
+        if(e.hp<hp)TU_ART.emit(TU_ART.KIND.writeOne,o.by,e.x,e.y,{z:e.z,life:18});
+      }else{
+        if(e.isP)stunP(e,120);
+        else{e.stun=Math.max(e.stun|0,120);e.rooted=Math.max(e.rooted|0,120);e.state='hurt';e.t=0;}
+        if(!e.isP||(e.state==='hurt'&&e.stun>=120))TU_ART.emit(TU_ART.KIND.writeZero,o.by,e.x,e.y,{z:e.z,life:18});
+      }
+    }
+    if(!one||c%3===1)sfx(one?'tu-one':'tu-zero');
+  }});
+  sfx('tu-feed');
+}};
+hkKind('tape',o=>{TU_ART.tapeGround(o);TU_ART.tapeTop(o);});
+HKD.tape.foreground=o=>TU_ART.tapeCodes(o);
 /* ---- batch 8: new heroes · Jobs, Gates, Jensen Huang, Churchill, Yuan Longping, Washington ---- */
 const inPaddy = q => (G.hk||[]).some(o => o.kind === 'paddy' && !o.dead && sameSideOk(o.by, q) && Math.hypot(q.x - o.x, (q.y - o.y)*1.8) < o.r);
 
@@ -10607,7 +10682,7 @@ function drawAura(p){
   }
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
   else if(p.odT > 0){ fxDraw('flare', p.x, y0 - 46, 110, 110, G.frame*0.04, C.col, 0.35 + 0.15*Math.sin(G.frame*0.4)); }
-  if(p.state==='ult' && p.cls!=='bolt' && p.cls!=='biden' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
+  if(p.state==='ult' && p.cls!=='bolt' && p.cls!=='biden' && p.cls!=='turing' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
 }
 function drawChargeArt(p){
   const combo = p.state==='qte', q = p.qte, tick = combo ? G.frame : p.t;
@@ -10708,6 +10783,7 @@ function drawStatusFx(e){
     else if(e.cls==='buffett'&&typeof BF_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&e.cast==='bfdip'))BF_ART.immune(e,pulse);
     else if(e.cls==='earhart'&&typeof EAR_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&['msnut','msdribble'].includes(e.cast)))EAR_ART.immune(e,pulse);
     else if(e.cls==='biden'&&BIDEN_ART.immune(ctx,e,pulse)){}
+    else if(e.cls==='turing'&&(e.state==='ult'||e.state==='cast'&&e.cast==='tudecoy'))TU_ART.immune(e,pulse);
     else if(e.cls==='guanyu'&&e.state==='ult'&&GUAN_ART.hasWard(e))drawIco('spark',x-31*e.face,y-15,12+3*pulse,0,e.face,.60);
     else paintFx('status-protection', 2, x, y-h*0.41, w*3.5, h*1.24, 0.65+pulse*0.15, Math.sin(phase*0.62)*0.08, 1, 'projection');
   }
@@ -10729,7 +10805,7 @@ function drawCutins(){
     if(p.cls==='bolt'||p.cls==='biden')continue;
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())continue;
-    if(p.cls==='jobs')continue;
+    if(p.cls==='jobs'||p.cls==='turing')continue;
     if(p.state!=='ult' || p.t > 38 || p.cls==='musk' || (p.cls==='davinci'&&typeof DV_BATTLE!=='undefined') || p.cls==='einstein' || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
@@ -12290,6 +12366,10 @@ function render(){
     if(sprite&&(p.cls!=='bolt'||(p.state==='dash'&&!p.running))) for(const g of p.ghosts) ents.push({y:g.y-0.1, d:()=>drawSpritePlayer({...p,...g}, g.life/14, sprite)});
     ents.push({y:p.y, d:()=>drawPlayer(pvpLocalBeamActor(p,battleCue), 0, targets.has(p))});
   }
+  for(const o of G.hk||[]){
+    if(o.kind==='decoy'&&o.by?.cls==='turing')ents.push({y:o.y-.15,d:()=>TU_ART.copy(o)});
+    if(o.kind==='tu-lob')ents.push({y:o.y+.10,d:()=>TU_ART.thrown(o)});
+  }
   for(const pr of G.props) ents.push({y:pr.y, d:()=>drawProp(pr)});
   for(const k of G.pickups) ents.push({y:k.y, d:()=>drawPickup(k)});
   for(const pr of G.proj) ents.push({y:pr.y, d:()=>drawProj(pr)});
@@ -13631,5 +13711,6 @@ document.addEventListener('DOMContentLoaded',()=>{
 },{once:true});
 </script>
 <script>YUAN_DATA.install();</script>
+<script src="heroes/turing-performance.js"></script>
 </body>
 </html>
