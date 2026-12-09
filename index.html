@@ -13124,7 +13124,6 @@ for(const [id] of CLASSES.jobs.sk) if(!CST.includes(id)) CST.push(id);
 for(const [id] of CLASSES.bolt.sk) if(!CST.includes(id)) CST.push(id);
 for(const [id] of CLASSES.biden.sk) if(!CST.includes(id)) CST.push(id);
 for(const [id] of CLASSES.musk.sk) if(!CST.includes(id)) CST.push(id);
-for(const [id] of CLASSES.curie.sk) if(!CST.includes(id)) CST.push(id);
 
 function installJobsKit(){
   for(const [name,draw,top] of [
@@ -13820,5 +13819,6 @@ document.addEventListener('DOMContentLoaded',()=>{
  ]){I18N.s[en]=cn;I18N_LC.set(en.toLowerCase(),cn);}
 },{once:true});
 </script>
+<script>document.addEventListener('DOMContentLoaded',()=>{ for(const [id] of CLASSES.curie.sk) if(!CST.includes(id)) CST.push(id); },{once:true});</script>
 </body>
 </html>
