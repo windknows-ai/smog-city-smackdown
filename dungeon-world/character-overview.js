@@ -100,13 +100,29 @@ function skillCard(box,p,c,index,key){
 }
 function statCard(box,p,c){
  const root=add(box,'div','','overview-core');
+ const gearDamage=1+gearV(p,'gloves'),metaDamage=1+.03*(mtOf().dmg|0),overdrive=p.odT>0?1.25:1;
+ const baseDmg=p.dmgK||1, factor=baseDmg*gearDamage*metaDamage*overdrive*(p.cls==='jackma'?.9:1);
+ const listed=(ids)=>ids.map(id=>number(ATK[id].dmg)).join(' / ')+' → '+ids.map(id=>number(ATK[id].dmg*factor)).join(' / ');
+ const moveK=(p.spdK||1)*(hasPerk('bike',p)?1.15:1)*(p.odT>0?1.2:1)*(p.slipT>0?.58:1);
+ const mask=Math.min(.45,gearV(p,'mask')), incoming=(p.armorK||1)*(1-mask)*(hasPerk('bark',p)?.75:1)*(p.guard>0?.3:1);
+ const energyFactor=(pvePolicy()?PVE_METER_FACTOR:1)*(sigOf(p).meterK?.(p)||1)*(1+gearV(p,'battery'));
  kv(root,[
   [tr('生命','Health'),number(p.hp)+' / '+number(p.maxHp)],
   [tr('能量','Energy'),number(p.meter)+' / '+number(MAXM)],
   [tr('当前护盾','Current shield'),number(p.barrier)],
   [tr('角色伤害系数','Character damage factor'),'×'+number(p.dmgK||1)],
   [tr('角色承伤系数','Character incoming factor'),'×'+number(p.armorK||1)],
-  [tr('装备伤害增益','Gear damage bonus'),'+'+number(100*gearV(p,'gloves'))+'%']
+  [tr('装备伤害增益','Gear damage bonus'),'+'+number(100*gearV(p,'gloves'))+'%'],
+  [tr('普攻三段：基础 → 中性估计','Light combo: base → neutral estimate'),listed(['L1','L2','L3'])],
+  [tr('重击 / 蓄满：基础 → 中性估计','Heavy / charged: base → neutral estimate'),listed(['H','HC'])],
+  [tr('通用伤害倍率（不含条件）','Shared damage multiplier (before conditions)'),'×'+number(factor)],
+  [tr('地面步行 X / Y（每刻）','Ground walk X / Y per tick'),'3.7 / 2.5 → '+number(3.7*moveK)+' / 2.5'],
+  [tr('冲刺距离（无遮挡）','Dash travel (no obstacle)'),'155.25 → '+number(155.25*(sigOf(p).dashK||1))],
+  [tr('基础动作时长：普攻 / 重击','Native action length: light / heavy'),number(ATK.L1.dur/60)+'s / '+number(ATK.H.dur/60)+'s'],
+  [tr('有效常规防御层（不含护盾、克制）','Active shared mitigation (before shield / elements)'),number((1-incoming)*100)+'%'],
+  [tr('装备冷却减免（上限 30%）','Cooldown gear reduction (30% cap)'),number(Math.min(.3,gearV(p,'watch'))*100)+'%'],
+  [tr('当前常规能量倍率（无大招后衰减）','Regular energy factor (before post-Ult penalty)'),'×'+number(energyFactor)],
+  [tr('通用治疗系数（技能另有公式）','Shared healing factor (individual skills vary)'),'×'+number(HEAL_BOOST)]
  ]);
  const skills=add(box,'div','','overview-skills');
  SLOTS.forEach((k,i)=>skillCard(skills,p,c,i,k));
@@ -211,7 +227,7 @@ function mount(shell){
 }
 addEventListener('keydown',e=>{
  if(e.code!=='KeyC'&&e.code!=='Escape')return;
- if(!isOpen()&&!canOpen())return;
+ if(!isOpen()&&(e.code==='Escape'||!canOpen()))return;
  e.preventDefault();e.stopImmediatePropagation();
  if(e.repeat)return;
  if(isOpen())close();else show(document.getElementById('dngCharacter'));

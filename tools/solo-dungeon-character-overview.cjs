@@ -14,7 +14,7 @@ const base=process.argv[2]||'http://127.0.0.1:54399',out=process.argv[3];
  await p.keyboard.press('Escape');await p.waitForSelector('#dngCharacterSheet[open]',{hidden:true});await p.waitForFunction(n=>G.frame>n,{},before.n);
  assert.equal(await p.evaluate(()=>G.players[0].cds.gale),0,'paused Q leaked into game');
  await p.evaluate(()=>{const p=G.players[0];RUN.sk.gale=2;RUN.gear={watch:2,gloves:3};RUN.perks=['turbine'];RUN.ult=true;Object.assign(p,{meter:79,odT:240,pinUntil:G.frame+90,guard:90,barrier:21,barrierT:90,pveUltCD:220});p.cds.gale=180});
- await p.keyboard.press('Escape');await open();
+ await p.keyboard.press('c');await open();
  const texts=await p.$eval('#dngCharacterSheet',x=>x.innerText);assert.match(texts,/II/);
  const q=await p.$eval('[data-skill=gale]',x=>x.innerText);assert.ok(q.includes('II'));assert.match(q,/EN/);assert.equal(await p.$eval('[data-skill=ult]',x=>x.dataset.locked),'false');
  await p.click('[data-open-skill=gale]');assert.match(await p.$eval('[data-skill-details=gale]',x=>x.innerText),/条件|condition/i);
