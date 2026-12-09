@@ -28,6 +28,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/newton-cinema.js"></script>
 <script src="heroes/ronaldo-cinematic.js"></script>
 <script src="heroes/einstein-art.js"></script>
+<script src="heroes/jobs-art.js"></script>
 <script src="heroes/mendeleev-art.js"></script>
 <script src="heroes/ranger-visual.js"></script>
 <script src="heroes/darwin-art.js"></script>
@@ -7949,62 +7950,121 @@ hkKind('tape', o => {
 /* ---- batch 8: new heroes · Jobs, Gates, Jensen Huang, Churchill, Yuan Longping, Washington ---- */
 const inPaddy = q => (G.hk||[]).some(o => o.kind === 'paddy' && !o.dead && sameSideOk(o.by, q) && Math.hypot(q.x - o.x, (q.y - o.y)*1.8) < o.r);
 
-/* ===================== STEVE JOBS · design, keynotes, one more thing ===================== */
-hkHero('jobs', {ult:'ONE MORE THING…', ud:'A keynote blast strikes nearby foes. A stronger wave follows after a pause.',
-  sig:{name:'One More Thing', desc:'Inspired by his keynote surprise reveals. After Simplicity finishes, there is a 25% chance to repeat it without extra energy or cooldown.',
-    afterCast:(p, id) => {
-      if(id!=='jbcut' || Math.random() >= 0.25) return;
-      HK[id].fn(p, hkLv(p, id));
-      popText(p.x, p.y-p.z-140, 'ONE MORE THING…', '#ffffff', 16, 50);
+/* ===================== STEVE JOBS · select, focus, remove the rest ===================== */
+for(const key of ['swipe','remote','lens','trim','reveal','laptop']){
+  const im=new Image();im.decoding='async';im.src='fx/jobs-pose-'+key+'.webp';FXI['jobs-pose-'+key]=im;
+}
+function jbDirection(p){
+  const h=p.inp?.held;if(!h||Boolean(h.up)===Boolean(h.down))return 0;
+  return h.up?-1:1;
+}
+function jbMarked(p,e){return e.keynoteBy===p&&e.keynoteUntil>G.frame;}
+function jbTarget(p,x,y,range,ignore,filter){
+  const skip=new Set(ignore||[]);
+  if(filter)for(const e of foes(p))if(!filter(e))skip.add(e);
+  return hkNear(p,x,y,range,skip);
+}
+const jbHealth=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)-(e.tsD||0);
+hkHero('jobs',{ult:'ONE MORE THING…',ud:'Two reveals around Jobs, the second based on where he is when it goes off.',
+  sig:{name:'One More Thing',desc:'Inspired by his keynote surprise reveals. After Simplicity finishes, there is a 25% chance to repeat it without extra energy or cooldown.',
+    afterCast:(p,id)=>{
+      if(id!=='jbcut'||Math.random()>=.25)return;
+      HK[id].fn(p,hkLv(p,id),true);
+      popText(p.x,p.y-p.z-140,'ONE MORE THING…','#ffffff',16,50);
     }},
   sk:[
     ['jbslide','Slide to Unlock',300,0,'Slide fast in a straight line; hold up or down to swipe once in a new direction','MOVE',
       ['a fast 260 slide, can turn once','7 damage to foes in the way','untouchable while sliding, 12 damage']],
-    ['jbkeynote','Keynote',360,0,'Mark a foe so your own attacks hit it harder','DAMAGE',
-      ['the foe takes +30% damage from you for 6 s','+40%','two more foes nearby go on screen too']],
-    ['jbfield','Reality Distortion Field',540,0,'Shots bend away from you','SHIELD',
+    ['jbkeynote','Keynote',360,0,'Mark an opponent. Hold Up or Down to select that side of the lane.','DAMAGE',
+      ['Neutral picks the nearest; an empty chosen lane misses. Your hits gain +30% for 6 s.','+40%','two more foes nearby go on screen too']],
+    ['jbfield','Reality Distortion Field',540,0,'Enemy stage projectiles bend away from you. It is not a damage shield.','SHIELD',
       ['4 s: enemy shots near you swerve off','5 s','briefly roots each foe on first entry']],
-    ['jbcut','Simplicity',420,50,'One clean white line: huge damage to a single foe','DAMAGE',
-      ['45 damage to one foe','58 damage','it staggers, and non-boss foes under 20% are cut down']]],
+    ['jbcut','Simplicity',420,50,'One clean line. Hold Up to prefer one of your marked opponents in reach.','DAMAGE',
+      ['45 damage to one foe. If no mark is in reach, picks the nearest as usual.','58 damage','it staggers, and non-boss foes under 20% are cut down']]],
   tips:['Mark the toughest foe with Keynote, then follow up with your own attacks.','Simplicity is for one target: save it for the elite.','Stand in the Distortion Field against shooters.']});
-HK.jbslide = {at:1, dur:22, move:true, fn:(p, lv) => { p.jbs = {vx:p.face*13, vy:0, turned:false, hit:new Set()}; sfx('swing'); hkPop(p, 'SLIDE TO UNLOCK', '#e8e8e8'); }, tick:(p, t, lv) => {
-  const s = p.jbs; if(!s) return; const h = p.inp && p.inp.held;
-  if(!s.turned && t > 4 && h && (h.up || h.down)){ s.turned = true; s.vy = (h.up ? -1 : 1)*9; s.vx *= 0.6; ring(p.x, p.y - 40, 10, 6, 12, '#e8e8e8', false); }
-  const ox = p.x; hkDash(p, p.x + s.vx, p.y + s.vy); if(lv >= 3) p.inv = Math.max(p.inv, 4);
-  if(lv >= 2) for(const e of foes(p)) if(live(e) && !s.hit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 20 && Math.abs(e.y - p.y) < 40){ s.hit.add(e); hkHit(p, e, {dmg:lv >= 3 ? 12 : 7, kb:6, stun:20, el:'steel'}, Math.sign(s.vx) || p.face); }
-  if(t >= 21) p.jbs = null; }};
-HK.jbkeynote = {at:8, dur:18, fn:(p, lv) => {
-  const e = hkNear(p, p.x + p.face*120, p.y, 420); if(!e){ hkPop(p, 'NO TARGET', '#e8e8e8'); return; }
-  const L = [e].concat(lv >= 3 ? hkPick(p, e.x, e.y, 3).filter(o => o !== e).slice(0, 2) : []);
+HK.jbslide={at:1,dur:22,move:true,fn:(p,lv)=>{
+  const track=hkFx({kind:'jb-track',by:p,x:p.x,y:p.y,z:p.z,a:p.face,b:0,life:29,pts:[[p.x,p.y],[p.x,p.y]]});
+  p.jbs={vx:p.face*13,vy:0,turned:false,hit:new Set(),track,start:[p.x,p.y]};
+  sfx('jb-slide');hkPop(p,'SLIDE TO UNLOCK','#e8e8e8');
+},tick:(p,t,lv)=>{
+  const s=p.jbs;if(!s)return;
+  const h=p.inp&&p.inp.held;
+  if(!s.turned&&t>4&&h&&(h.up||h.down)){
+    s.turned=true;s.vy=(h.up?-1:1)*9;s.vx*=.6;s.bend=[p.x,p.y];sfx('jb-bend');
+  }
+  const ghosts=p.ghosts.length;
+  hkDash(p,p.x+s.vx,p.y+s.vy);
+  if(p.ghosts.length>ghosts)p.ghosts.pop(); // This cast has the real travelled swipe rail instead.
+  if(s.track){Object.assign(s.track,{r:Math.min(21,t),b:s.turned?1:0,px:p.x,py:p.y,pts:s.bend?[s.start,s.bend,[p.x,p.y]]:[s.start,[p.x,p.y]]});}
+  if(lv>=3)p.inv=Math.max(p.inv,4);
+  if(lv>=2)for(const e of foes(p))if(live(e)&&!s.hit.has(e)&&Math.abs(e.x-p.x)<fw(e)*.5+20&&Math.abs(e.y-p.y)<40){
+    s.hit.add(e);hkHit(p,e,{dmg:lv>=3?12:7,kb:6,stun:20,el:'steel'},Math.sign(s.vx)||p.face);
+  }
+  if(t>=21)p.jbs=null;
+}};
+HK.jbkeynote={at:8,dur:18,fn:(p,lv)=>{
+  const lane=jbDirection(p), x=p.x+p.face*120,y=p.y;
+  const e=jbTarget(p,x,y,420,null,lane?t=>lane*(t.y-y)>=16:null);
+  hkFx({kind:'jb-focus',by:p,tg:e||undefined,x:p.x,y:p.y,z:p.z,a:lane,b:p.face,px:e?.x??p.x+p.face*71,py:e?.y??p.y+lane*27,life:18});
+  if(!e){sfx('jb-miss');hkPop(p,'NO TARGET','#e8e8e8');return;}
+  const L=[e].concat(lv>=3?hkPick(p,e.x,e.y,3).filter(o=>o!==e).slice(0,2):[]);
   for(const t of L){
     t.keynoteK=lv>=2?1.4:1.3;t.keynoteBy=p;t.keynoteUntil=G.frame+360;
-    G.hk=(G.hk||[]).filter(o=>!(o.kind==='screen' && o.tg===t));
-    hkFx({kind:'screen',by:p,tg:t,x:t.x,y:t.y,life:360,tick:o=>{
+    G.hk=(G.hk||[]).filter(o=>!(o.kind==='screen'&&o.tg===t));
+    hkFx({kind:'screen',by:p,tg:t,x:t.x,y:t.y,b:t===e?1:0,life:360,tick:o=>{
       const q=o.tg;
       if(!live(q)||q.keynoteBy!==o.by||q.keynoteUntil<=G.frame){o.dead=true;return;}
       o.x=q.x;o.y=q.y;o.z=q.z;
     }});
   }
-  sfx('perk'); hkPop(p, 'THE KEYNOTE', '#e8e8e8'); }};
+  sfx('jb-click');hkPop(p,'THE KEYNOTE','#e8e8e8');
+}};
 hkKind('screen',o=>queueTargetMark(o.tg,'glass-panel','#d6efff',o),true);
-HK.jbfield = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 300 : 240;
-  hkFx({kind:'rdf', by:p, x:p.x, y:p.y, a:lv, life:T, block:[150, 80], tick:o => { const q = o.by; o.x = q.x; o.y = q.y; if(o.a >= 3) for(const e of foes(q)) if(live(e) && Math.hypot(e.x - q.x, (e.y - q.y)*1.8) < 160) pinE(e, o); },
-    onBlock:(o, pr) => { G.parts.push({type:'spark', x:pr.x, y:(pr.y||o.y) - (pr.z||40), vx:0, vy:-3, life:14, max:14, color:'#e8e8e8', w:3}); }});
-  sfx('perk'); hkPop(p, 'REALITY DISTORTION FIELD', '#e8e8e8'); }};
-hkKind('rdf', o => skillProp(o,'glass-panel',319,184,62,artFade(o)*.8,Math.sin(o.t*.075)*.05));
-HK.jbcut = {at:12, dur:28, fn:(p, lv) => {
-  const used = SRC?.p===p && SRC.used;
-  const capped = used && new Set([...used].filter(([, amount]) => SRC.cap - amount <= 0.05).map(([target]) => target));
-  const e = hkNear(p, p.x + p.face*160, p.y, 360, capped); if(!e){ hkPop(p, 'NO TARGET', '#e8e8e8'); return; }
-  hkFx({kind:'cut', by:p, x:e.x, y:e.y, z:fh(e)*0.5, a:p.face, life:20});
-  if(lv >= 3 && !e.isP && !e.T.boss && !e.T.bossy && e.hp < e.maxHp*0.2){ e.hp = 0; hkHit(p, e, {dmg:1, kb:10, knockdown:true, el:'steel'}); popText(e.x, e.y-e.z-fh(e)-30, 'SIMPLIFIED', '#ffffff', 18, 40); }
-  else hkHit(p, e, {dmg:lv >= 2 ? 58 : 45, kb:10, knockdown:true, stagger:lv >= 3 ? 120 : 0, breaker:true, el:'steel', hs:12, shake:8}, p.face);
-  G.flash = Math.max(G.flash, 0.15); sfx('heavy'); hkPop(p, 'SIMPLICITY.', '#ffffff'); }};
-hkKind('cut', o => skillProp(o,'arc-cut',225,119,48,artFade(o,2,10),o.t*.03,o.by?.face||1), true);
-HULT.jobs = {tick:(p, T, fire) => {
-  if(fire){ ultHitAll(p, {dmg:20 + 6*(T-1), kb:4, stun:40, el:'steel'}); }
-  if(p.t === ultDur(p) - 4) hkFx({kind:'omt', by:p, a:T, life:110, end:o => { ultHitAll(o.by, {dmg:34 + 10*(o.a - 1), kb:10, knockdown:true, el:'steel'}); G.flash = Math.max(G.flash, 0.5); G.shake = 14; sfx('boom'); }}); }};
-hkKind('omt', o => drawWidePaint('glass-screen-wide',W/2,H/2,W-32,248,artFade(o)*.76), true);
+HK.jbfield={at:4,dur:14,fn:(p,lv)=>{
+  const T=lv>=2?300:240;
+  hkFx({kind:'rdf',by:p,x:p.x,y:p.y,z:p.z,a:lv,life:T,block:[150,80],tick:o=>{
+    const q=o.by;o.x=q.x;o.y=q.y;o.z=q.z;
+    if(o.a>=3)for(const e of foes(q))if(live(e)&&Math.hypot(e.x-q.x,(e.y-q.y)*1.8)<160&&pinE(e,o)){
+      hkFx({kind:'jb-glass-pin',by:q,tg:e,x:e.x,y:e.y,z:e.z,life:20});
+    }
+  },onBlock:(o,pr)=>{
+    hkFx({kind:'jb-refraction',by:o.by,x:pr.x,y:pr.y,z:pr.z||40,a:Math.sign(pr.vx)||-o.by.face,r:Math.min(12,Math.hypot(pr.vx||0,pr.vy||0)),life:19});
+    sfx('jb-glass');
+  }});
+  sfx('jb-lens');hkPop(p,'REALITY DISTORTION FIELD','#e8e8e8');
+}};
+hkKind('rdf',o=>JOBS_ART.field(ctx,o));
+HK.jbcut={at:12,dur:28,fn:(p,lv,repeated=false)=>{
+  const src=SRC?.p===p?SRC:null;
+  const capped=src?.used&&new Set([...src.used].filter(([,amount])=>src.cap-amount<=.05).map(([t])=>t));
+  const prefer=repeated?(src?.jbPrefer??p.jbLastLink??false):jbDirection(p)===-1;
+  if(!repeated){p.jbLastLink=prefer;if(src)src.jbPrefer=prefer;}
+  const x=p.x+p.face*160;
+  const linked=prefer?jbTarget(p,x,p.y,360,capped,t=>jbMarked(p,t)):null;
+  const e=linked||jbTarget(p,x,p.y,360,capped);
+  if(!e){sfx('jb-miss');hkPop(p,'NO TARGET','#e8e8e8');return;}
+  const execute=lv>=3&&!e.isP&&!e.T.boss&&!e.T.bossy&&e.hp<e.maxHp*.2, before=jbHealth(e);
+  if(execute){e.hp=0;hkHit(p,e,{dmg:1,kb:10,knockdown:true,el:'steel'});popText(e.x,e.y-e.z-fh(e)-30,'SIMPLIFIED','#ffffff',18,40);}
+  else hkHit(p,e,{dmg:lv>=2?58:45,kb:10,knockdown:true,stagger:lv>=3?120:0,breaker:true,el:'steel',hs:12,shake:1},p.face);
+  hkFx({kind:'cut',by:p,tg:e,x:e.x,y:e.y,z:(e.z||0)+fh(e)*.5,a:p.face,b:repeated?1:0,r:linked?1:0,px:p.x+p.face*25,py:p.y-p.z-59,life:20,pts:[[jbHealth(e)<before?1:0,execute?1:0]]});
+  sfx(jbHealth(e)<before?'jb-cut':'jb-miss');hkPop(p,'SIMPLICITY.','#ffffff');
+}};
+hkKind('cut',o=>JOBS_ART.cut(ctx,o),true);
+function jbReveal(p,T,n){
+  const old=autoFoes(p).map(e=>[e,jbHealth(e)]);
+  hkFx({kind:'jb-product',by:p,x:p.x,y:p.y,z:p.z,a:n,b:p.face,life:n===2?27:24});
+  if(n===1)ultHitAll(p,{dmg:20+6*(T-1),kb:4,stun:40,el:'steel'});
+  else ultHitAll(p,{dmg:34+10*(T-1),kb:10,knockdown:true,el:'steel'});
+  for(const [e,d] of old)if(jbHealth(e)<d)hkFx({kind:'jb-wave-hit',by:p,tg:e,x:e.x,y:e.y,z:(e.z||0)+fh(e)*.53,a:n,b:p.face,px:p.x,py:p.y,life:23});
+  sfx(n===2?'jb-second':'jb-first');
+}
+HULT.jobs={tick:(p,T,fire)=>{
+  if(fire)jbReveal(p,T,1);
+  if(p.t===ultDur(p)-4)hkFx({kind:'omt',by:p,x:p.x,y:p.y,a:T,b:p.face,life:110,end:o=>{
+    jbReveal(o.by,o.a,2);G.flash=Math.max(G.flash,.5);G.shake=14;
+  }});
+}};
+hkKind('omt',o=>JOBS_ART.pending(ctx,o),true);
 
 /* ===================== BILL GATES · software and the foundation ===================== */
 hkHero('gates', {heal:true, ult:'SYSTEM RESTART', ud:'Charge a visible reset zone for 0.9 s. Active Windows project the reset from both exits. Foes still inside take damage; monsters also lose shields and affixes.',
@@ -10573,6 +10633,7 @@ function drawCutins(){
     if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')continue;
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())continue;
+    if(p.cls==='jobs')continue;
     if(p.state!=='ult' || p.t > 38 || (p.cls==='davinci'&&typeof DV_BATTLE!=='undefined') || p.cls==='einstein' || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
@@ -12804,6 +12865,28 @@ for(const [en,cn] of [
 for(const [id] of CLASSES.davinci.sk) if(!CST.includes(id)) CST.push(id);
 // Earhart animation metadata is appended, never inserted into published cast ids.
 for(const [id] of CLASSES.earhart.sk) if(!CST.includes(id)) CST.push(id);
+for(const [id] of CLASSES.jobs.sk) if(!CST.includes(id)) CST.push(id);
+
+function installJobsKit(){
+  for(const [name,draw,top] of [
+   ['jb-track',JOBS_ART.track,false],['jb-focus',JOBS_ART.focus,true],
+   ['jb-refraction',JOBS_ART.refract,true],['jb-glass-pin',JOBS_ART.glassPin,true],
+   ['jb-product',JOBS_ART.product,true],['jb-wave-hit',JOBS_ART.waveHit,true]
+  ])hkKind(name,o=>draw(ctx,o),top);
+  Object.assign(HERO_SFX,JOBS_ART.fxSounds);
+  HERO_ACT_POSE.jobs=p=>JOBS_ART.pose(ctx,p);
+  CINE_PROFILE.jobs=JOBS_ART.profile;
+  CINE_ART.jobs=JOBS_ART.cinema;
+  if(typeof CINE_F_LOCAL!=='undefined')CINE_F_LOCAL.jobs=JOBS_ART.fLocal;
+  for(const [en,cn] of [
+   ['Mark an opponent. Hold Up or Down to select that side of the lane.','标记对手。按住上或下，选择相应一侧的目标。'],
+   ['Neutral picks the nearest; an empty chosen lane misses. Your hits gain +30% for 6 s.','不按方向选最近目标；指定的一侧没人则落空。你对目标的伤害提高 30%，持续 6 秒。'],
+   ['One clean line. Hold Up to prefer one of your marked opponents in reach.','只切一人。按住上可优先选范围内由你标记的对手。'],
+   ['45 damage to one foe. If no mark is in reach, picks the nearest as usual.','对一名对手造成 45 点基础伤害。范围内没有你的标记时，照常选最近目标。'],
+   ['Two reveals around Jobs, the second based on where he is when it goes off.','两次发布围绕乔布斯进行，第二次按当时他所在的位置结算。'],
+   ['Enemy stage projectiles bend away from you. It is not a damage shield.','使场上的敌方飞弹偏离。它不是伤害护盾。']
+  ]){I18N.s[en]=cn;I18N_LC.set(en.toLowerCase(),cn);}
+}
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
@@ -13410,5 +13493,10 @@ window.__NET = NET;
 <script src="heroes/davinci-combat.js"></script>
 <script src="heroes/davinci-cinematic.js"></script>
 <script src="heroes/earhart-performance.js"></script>
+<script>
+CINE_PROFILE.jobs=JOBS_ART.profile;
+CINE_ART.jobs=JOBS_ART.cinema;
+document.addEventListener('DOMContentLoaded',installJobsKit,{once:true});
+</script>
 </body>
 </html>
