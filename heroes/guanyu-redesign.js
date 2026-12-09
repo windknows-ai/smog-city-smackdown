@@ -161,7 +161,10 @@
         const hitR=r-16+(G.pvp?PT.w*.4:0),wh=1-ease(Math.max(0,age)/13);
         const rise=ease((age+9)/9),sweep=ease((age+1)/9);
         const gx=x+d*hitR*(sweep*.63-.34),gy=y-10-(1-rise)*47;
-        c(index===1?5:0,gx,gy,index===1?99:105,f*wh,d*(index*.19-.42+sweep*.38),d);
+        // Keep the first crescent beyond the windup silhouette: the hit guide
+        // is still centered on the authoritative lane underneath.
+        const readX=gx+(index===0?d*13*(1-sweep*.55):0);
+        c(index===1?5:0,readX,gy+8,index===1?94:99,f*wh,d*(index*.19-.42+sweep*.38),d);
         if(age>=0){slash(gx,y-1,hitR*.61,47,d,wh*f*.81);chips(x,y,sweep,d,f*wh,9);}
       }
     };
