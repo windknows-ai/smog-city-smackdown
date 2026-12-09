@@ -34,6 +34,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/darwin-art.js"></script>
 <script src="heroes/carney-visual.js"></script>
 <script src="heroes/mrbeast-visual.js"></script>
+<script src="heroes/usain-visual.js"></script>
 <script>
 try{ for(const key of ['ssm_run','ssm_run_best','ssm_solo','ssm_meta']){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
@@ -1997,6 +1998,7 @@ function skillZone(o, name, radius, depth=0.42, alpha=artFade(o)){
   skillArt(name, o.x, o.y, radius*2, radius*2*depth, alpha, 0, 1, 'projection');
 }
 function heroFxPulse(p, ult=false){
+  if(p.cls==='bolt'&&(ult||['btblock','btbaton','btpose','btline'].includes(p.cast)))return;
   if(p.cls==='carney'&&(ult||['cnflight','cncoin','cnreserve','cntax'].includes(p.cast)))return;
   if(p.cls==='mrbeast'&&(ult||['mbcash','mbbox','mbtrees','mblast'].includes(p.cast)))return;
   if(p.cls==='mbappe'&&(ult||p.cast==='mbappFinish')&&typeof MB_CINE!=='undefined')return;
@@ -5077,7 +5079,7 @@ function hkDraw(top){
   if(!G.hk) return;
   for(const o of G.hk){
     if(o.kind==='boat'&&top){gwBoatFront(o);continue;}
-    const D = HKD[o.kind], above = o.kind==='sweep' ? o.by?.cls==='musk' : o.kind==='bark'&&o.by?.cls==='ranger' ? true : (o.kind==='carbon'&&o.by?.cls==='carney'&&(o.r===-22||o.r===-24)) ? true : (o.kind==='circle'&&o.by?.cls==='mrbeast'&&o.r<0) ? true : D?.top;
+    const D = HKD[o.kind], above = o.kind==='sweep' ? o.by?.cls==='musk' : o.kind==='bark'&&o.by?.cls==='ranger' ? true : (o.kind==='carbon'&&o.by?.cls==='carney'&&(o.r===-22||o.r===-24)) ? true : (o.kind==='circle'&&o.by?.cls==='mrbeast'&&o.r<0) ? true : (o.kind==='track'&&o.by?.cls==='bolt'&&o.r===-45) ? true : D?.top;
     if(D && above===!!top){ ctx.save(); if(!drawDebutCombatPaint(o))D.draw(o); ctx.restore(); }
     // Opt-in split: a single effect may leave its arena guide below actors and paint
     // its readable prop above them, before status tags and HUD.
@@ -7641,16 +7643,56 @@ HULT.edison.draw = (p,T,k) => {
 };
 
 /* ===================== BOLT · speed, every way it can be used ===================== */
-hkHero('bolt', {jumps:3, ult:'9.58', ud:'He runs the length of the street three times at world-record speed, bowling over everything in his lane',
-  sig:{name:'Lightning Bolt', desc:'Inspired by his sprint records. Running builds up to 30% extra movement speed. In PvE, reaching top speed knocks nearby monsters aside for 5 damage. He can triple-jump.',
-    descPvp:'Inspired by his sprint records. Sustained running builds up to 30% extra movement speed. He can triple-jump.',
-    tick:p => { const mv = Math.abs(p.vx) > 2 && p.hp > 0 && p.state !== 'cast'; p.spd = clamp((p.spd||0) + (mv ? 1 : -3), 0, 120); p.spdK = 1 + 0.3*Math.min(1, p.spd/120);
+const BT_LANE=18,BT_MOMENTUM=120,BT_STRIDE=1.5,BT_BRAKE=3,BT_CROSS=12,BT_LINK=24;
+const BT_ULT_COPY='Sprints between the two ends of the street, ploughing through foes in his lane on each pass until the clock ends.';
+const BT_SPRINT_COPY='Double-tap a direction to sprint. A steady straight sprint builds up to 30% movement speed. Turning, braking or leaving the lane sheds speed. He can triple-jump.';
+const BT_PVE_COPY=BT_SPRINT_COPY+' Reaching top speed also knocks nearby monsters aside for 5 damage.';
+const BT_Q_COPY='Hold to charge the dash. A charge of at least 0.4 s links into a sprint if you still hold forward, without changing its damage.';
+for(const [en,zh] of [
+  [BT_ULT_COPY,'在街道两端之间来回冲刺，每趟撞击同跑道敌人，直到大招时间结束。'],
+  [BT_SPRINT_COPY,'双击左右进入冲刺。持续直线冲刺最高增加 30% 移速；刹车、掉头或出跑道都会减速。可三段跳。'],
+  [BT_PVE_COPY,'双击左右进入冲刺。持续直线冲刺最高增加 30% 移速；刹车、掉头或出跑道都会减速。可三段跳。满速可撞开附近怪物，造成 5 点伤害。'],
+  [BT_Q_COPY,'按住蓄力再冲出。蓄力至少 0.4 秒并继续按住前进方向，落地接续冲刺，不改变伤害。']
+]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
+HERO_ACT_POSE.bolt=p=>USAIN_VIS.body(ctx,p);
+HERO_SFX['bt-block']=()=>{noise(.13,.21,950,1.8,'bandpass',0,.12,415);tone('triangle',175,111,.15,.21,0,.1);};
+HERO_SFX['bt-hand']=()=>{tone('triangle',648,382,.15,.17,0,.21);noise(.07,.12,2100,1.45,'bandpass',.015,.1,1040);};
+HERO_SFX['bt-toss']=()=>{tone('triangle',220,435,.17,.15,0,.13);noise(.10,.16,1600,2,'bandpass',0,.11,3250);};
+HERO_SFX['bt-pose']=()=>{tone('triangle',450,701,.17,.16,0,.28);tone('sine',392,441,.13,.10,.05,.26);};
+HERO_SFX['bt-slip']=()=>{noise(.14,.23,3550,1.9,'bandpass',0,.06,1940);tone('sine',174,293,.10,.13,0,.15);};
+HERO_SFX['bt-tape']=()=>{noise(.07,.29,2160,1.15,'bandpass',0,.14,760);tone('triangle',311,98,.13,.22,.025,.12);};
+HERO_SFX['bt-run']=()=>{tone('triangle',215,103,.08,.16,0,.08);noise(.10,.11,760,1.3,'bandpass',.015,.09,415);};
+const btHealth=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0);
+const btFx=(p,r,x,y,life,meta={})=>hkFx({kind:'track',by:p,x,y,r,a:p.face,life,pvpRound:G.pvp?.round,...meta});
+function btUpdateMomentum(p){
+  const held=p.inp.held,heading=(held.right?1:0)-(held.left?1:0),dx=p.x-(p.btPrevX??p.x);
+  const grounded=p.z<=0&&p.vz<=0, ready=p.running&&heading!==0&&p.runDir===heading&&grounded&&p.state==='walk';
+  const turn=!!heading&&!!p.btDir&&p.btDir!==heading;
+  const cross=Number.isFinite(p.btLaneY)&&Math.abs(p.y-p.btLaneY)>BT_LANE;
+  if(heading)p.btDir=heading;
+  if(turn||cross||!Number.isFinite(p.btLaneY))p.btLaneY=p.y;
+  const straight=ready&&!held.up&&!held.down&&Math.abs(p.vy)<.9&&dx*heading>1&&p.vx*heading>2;
+  p.btPrevX=p.x;
+  const before=p.spd||0;
+  p.spd=clamp(before+(straight?BT_STRIDE:-BT_BRAKE)-(turn||cross?BT_CROSS:0),0,BT_MOMENTUM);
+  p.spdK=1+.3*p.spd/BT_MOMENTUM;
+  const old=G.hk.find(o=>o.kind==='track'&&o.r===-42&&o.by===p&&!o.dead);
+  if(p.spd>0){
+    if(old){old.x=p.x;old.y=p.btLaneY;old.a=p.btDir||p.face;old.b=p.spd;old.t=0;}
+    else btFx(p,-42,p.x,p.btLaneY,8,{a:p.btDir||p.face,b:p.spd});
+  }else if(old)old.dead=true;
+  if(before<BT_MOMENTUM&&p.spd>=BT_MOMENTUM)sfx('bt-run');
+}
+hkHero('bolt', {jumps:3, ult:'9.58', ud:BT_ULT_COPY,
+  sig:{name:'Lightning Bolt', desc:BT_PVE_COPY,
+    descPvp:BT_SPRINT_COPY,
+    tick:p => { btUpdateMomentum(p);
       if(p.spd >= 120){
         for(const e of foes(p)) if(live(e) && !e.isP && Math.abs(e.x - p.x) < fw(e)*0.5 + 30 && Math.abs(e.y - p.y) < 30 && G.frame - (e.boltT||-99) > 30){ e.boltT = G.frame; hkHit(p, e, {dmg:5, kb:8, stun:20, el:'flow', hs:1, shake:1, sig:true}, Math.sign(p.vx) || p.face); }
-        if(G.frame % 5 === 0) G.parts.push({type:'spark', x:p.x - p.face*24, y:p.y - rand(20, 90), vx:-p.face*3, vy:0, life:12, max:12, color:'#3ad1ff', w:3}); } },
-    preHurt:(p, d, dir, el, by) => { if(p.poseT > G.frame){ p.inv = Math.max(p.inv, 20); popText(p.x, p.y-p.z-110, 'TOO FAST', '#3ad1ff', 15, 26); const e = hkCounterTarget(p, 160, by || (!G.pvp ? G.hurtBy : null)); if(e){ hkDash(p, e.x - (e.face||1)*(fw(e)*0.5 + 20), e.y); hkHit(p, e, {dmg:p.poseLv >= 3 ? 18 : 10, kb:8, stun:30, el:'flow', sig:true}); if(p.poseLv >= 3) gainMeter(p, 8, true); } return 'miss'; } return null; }},
+        if(G.frame%5===0){const seed=hsh(G.frame+p.idx*13);G.parts.push({type:'spark',x:p.x-p.face*24,y:p.y-(15+seed*16),vx:-p.face*3,vy:0,life:9,max:9,color:'#ffe45a',w:2});} } },
+    preHurt:(p, d, dir, el, by) => { if(p.poseT > G.frame){ p.inv = Math.max(p.inv, 20); popText(p.x, p.y-p.z-110, 'TOO FAST', '#3ad1ff', 15, 26); const e = hkCounterTarget(p, 160, by || (!G.pvp ? G.hurtBy : null)); if(e){const pt=[e.x,e.y-e.z-fh(e)*.51],d=Math.sign(e.x-p.x)||p.face,old=btHealth(e);hkDash(p,e.x-(e.face||1)*(fw(e)*.5+20),e.y);hkHit(p,e,{dmg:p.poseLv>=3?18:10,kb:8,stun:30,el:'flow',sig:true});if(btHealth(e)<old){btFx(p,-45,pt[0],pt[1],15,{a:d});sfx('bt-slip');}if(p.poseLv>=3)gainMeter(p,8,true);} return 'miss'; } return null; }},
   sk:[
-    ['btblock','Starting Blocks',300,0,'Crouch in the blocks: hold the key to charge, let go to explode forward','MOVE',
+    ['btblock','Starting Blocks',300,0,BT_Q_COPY,'MOVE',
       ['hold up to 2/3 s: a burst of up to 260, 8 damage to foes passed','up to 340 and 12 damage','the track behind you crackles: 3 damage every 1/4 s for 2 s']],
     ['btbaton','Relay Baton',330,0,'Throw the baton; it hands you over to whoever it hits','MOVE',
       ['12 damage, then you appear behind the foe it hit','15 damage','the foe is dazed for 1 s']],
@@ -7662,35 +7704,70 @@ hkHero('bolt', {jumps:3, ult:'9.58', ud:'He runs the length of the street three 
 HK.btblock = {at:99, dur:70, move:true, fn:() => {}, tick:(p, t, lv) => {
   if(t === 1){ p.btKey = SLOTS[classOf(p).sk.findIndex(s => s[0] === 'btblock')] || 'gale'; p.btGo = 0; p.btHit = new Set(); hkPop(p, 'ON YOUR MARKS…', '#3ad1ff'); }
   if(!p.btGo){ p.vx = 0; p.vy = 0; p.sy = 0.8; const held = p.inp && p.inp.held && p.inp.held[p.btKey];
-    if((!held && t > 6) || t >= 40){ p.btGo = t; p.btD = (lv >= 2 ? 340 : 260)*(0.45 + 0.55*Math.min(1, t/40)); p.btX = p.x; if(!G.pvp) p.inv = Math.max(p.inv, 16); sfx('swing'); hkPop(p, 'GO!', '#3ad1ff'); }
+    if((!held&&t>6)||t>=40){
+      p.btGo=t;p.btD=(lv>=2?340:260)*(.45+.55*Math.min(1,t/40));p.btX=p.x;
+      if(!G.pvp)p.inv=Math.max(p.inv,16);
+      p.btQFx=btFx(p,-41,p.x,p.y,25,{px:p.x,py:p.y,b:t});sfx('swing');sfx('bt-block');hkPop(p,'GO!','#3ad1ff');
+    }
     return; }
-  const k = t - p.btGo, ox = p.x; if(k > 12){ p.state = 'idle'; p.t = 0; return; }
-  hkDash(p, p.x + p.face*p.btD/12, p.y); hkLine(p, Math.min(ox, p.x) - 10, p.y, 1, Math.abs(p.x - ox) + 20, 46, {dmg:lv >= 2 ? 12 : 8, kb:7, stun:24, el:'flow'}, p.btHit);
+  const k=t-p.btGo,ox=p.x;
+  if(k>12){
+    const d=p.face, held=p.inp.held, forward=d>0?held.right:held.left;
+    if(p.btGo>=BT_LINK&&forward&&!(d>0?held.left:held.right)&&!held.up&&!held.down&&p.z<=0&&Math.abs(p.x-p.btX)>6){
+      p.running=true;p.runDir=d;p.btDir=d;p.btLaneY=p.y;p.btPrevX=p.x;
+    }
+    p.state='idle';p.t=0;return;
+  }
+  hkDash(p,p.x+p.face*p.btD/12,p.y);
+  if(p.btQFx){p.btQFx.px=p.x;p.btQFx.py=p.y;}
+  hkLine(p, Math.min(ox, p.x) - 10, p.y, 1, Math.abs(p.x - ox) + 20, 46, {dmg:lv >= 2 ? 12 : 8, kb:7, stun:24, el:'flow'}, p.btHit);
   if(lv >= 3 && k === 12) hkFx({kind:'track', by:p, x:(p.btX + p.x)/2, y:p.y, r:Math.abs(p.x - p.btX)/2, life:120, tick:o => { if(o.t % 15) return; for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < o.r && Math.abs(e.y - o.y) < 34) hkHit(o.by, e, {dmg:3, kb:0, stun:8, el:'flow', hs:0, shake:0}); }}); }};
-hkKind('track', o => skillZone(o,'wind-streak',o.r||103,.29));
+hkKind('track', o => {if(o.by?.cls==='bolt'){USAIN_VIS.track(ctx,o);return;}skillZone(o,'wind-streak',o.r||103,.29);});
 HK.btbaton = {at:6, dur:14, fn:(p, lv) => {
   hkShot(p, 'baton', {x:p.x + p.face*30, y:p.y, z:60, vx:p.face*15, a:p.face, life:40, onHit:(q, e) => { const b = q.by;
-    hkHit(b, e, {dmg:lv >= 2 ? 15 : 12, kb:3, stun:lv >= 3 ? 60 : 20, el:'flow'}, Math.sign(q.vx));
-    hkDash(b, e.x + Math.sign(q.vx)*(fw(e)*0.5 + 26), e.y); b.face = -Math.sign(q.vx); if(!G.pvp) b.inv = Math.max(b.inv, 10); hkPop(b, 'HANDOVER!', '#3ad1ff'); }});
-  sfx('throw'); }};
-hkKind('baton', o => skillProp(o,'relay-baton',58,21,0,artFade(o,2,5),o.t*.38));
-HK.btpose = {at:4, dur:20, fn:(p, lv) => { p.poseT = G.frame + (lv >= 2 ? 150 : 120); p.poseLv = lv; p.counterSrc = SRC; ring(p.x, p.y-p.z-60, 20, 6, 20, '#3ad1ff', false); sfx('taunt'); hkPop(p, 'TO DI WORLD!', '#3ad1ff');
+    const ox=b.x,oy=b.y,d=Math.sign(q.vx),hp=btHealth(e),pt=[e.x,e.y-e.z-fh(e)*.53];
+    hkHit(b,e,{dmg:lv>=2?15:12,kb:3,stun:lv>=3?60:20,el:'flow'},d);
+    hkDash(b,e.x+d*(fw(e)*.5+26),e.y);b.face=-d;
+    if(!G.pvp)b.inv=Math.max(b.inv,10);
+    btFx(b,-43,ox,oy,18,{px:b.x,py:b.y,a:d,pts:btHealth(e)<hp?[pt]:undefined});
+    sfx('bt-hand');hkPop(b,'HANDOVER!','#3ad1ff'); }});
+  sfx('bt-toss'); }};
+hkKind('baton', o => {if(o.by?.cls==='bolt'){USAIN_VIS.baton(ctx,o);return;}skillProp(o,'relay-baton',58,21,0,artFade(o,2,5),o.t*.38);},true);
+HK.btpose = {at:4, dur:20, fn:(p, lv) => { p.poseT = G.frame + (lv >= 2 ? 150 : 120); p.poseLv = lv; p.counterSrc = SRC; sfx('bt-pose'); hkPop(p, 'TO DI WORLD!', '#3ad1ff');
   hkFx({kind:'pose', by:p, life:lv >= 2 ? 150 : 120}); }};
-hkKind('pose', o => { const p = o.by; if(p) skillArt('wind-streak',p.x,p.y-p.z-71,106,142,artFade(o)); });
-HK.btline = {at:6, dur:60, move:true, fn:(p, lv) => { p.btHit = new Set(); p.btEnd = 0; hkPop(p, 'DIP AT THE LINE!', '#3ad1ff'); }, tick:(p, t, lv) => {
-  if(t < 6 || p.btEnd) return; const ox = p.x, nx = clamp(p.x + p.face*26, 40, W - 40);
-  hkDash(p, nx, p.y); p.inv = Math.max(p.inv, 4); hkLine(p, Math.min(ox, p.x) - 10, p.y, 1, Math.abs(p.x - ox) + 20, 46, {dmg:lv >= 2 ? 13 : 10, kb:6, stun:20, el:'flow'}, p.btHit);
-  if(nx === 40 || nx === W - 40 || t > 50){ p.btEnd = t; ring(p.x, p.y - 30, 30, 14, 22, '#3ad1ff', true); G.shake = 10; sfx('boom');
-    for(const e of foes(p)) if(live(e) && Math.hypot(e.x - p.x, (e.y - p.y)*1.8) < 160) hkHit(p, e, {dmg:lv >= 2 ? 26 : 20, kb:12, knockdown:lv < 3, launch:lv >= 3 ? 11 : 0, el:'flow', hs:5, shake:8}, -p.face);
-    p.face = -p.face; p.state = 'idle'; p.t = 0; } }};
-HULT.bolt = {tick:(p, T, fire) => {
-  if(fire){ p.u958 = {dir:p.x < W/2 ? 1 : -1, n:0, hit:new Set()}; p.x = p.u958.dir > 0 ? 40 : W - 40; }
-  const u = p.u958; if(!u || u.n >= 3 || p.t < 24) return;
-  p.inv = Math.max(p.inv, 4); p.ghosts.push({x:p.x, y:p.y, z:p.z, face:u.dir, life:12, lean:0.4, cyc:p.cyc});
-  const ox = p.x; p.x = clamp(p.x + u.dir*40, 40, W - 40); p.face = u.dir;
-  for(const e of foes(p)) if(live(e) && !u.hit.has(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - p.y) < 90){ u.hit.add(e); hkHit(p, e, {dmg:14 + 6*(T-1), kb:14, launch:9, el:'flow', ult:true, noMeter:true, hs:2, shake:4}, u.dir); }
-  if(p.x === 40 || p.x === W - 40){ u.n++; u.dir = -u.dir; u.hit.clear(); sfx('swing'); } }};
-HULT.bolt.draw = (p, T, k) => { if(k < 24) return; txt((Math.min(9.58, (k - 24)/50*9.58)).toFixed(2), W/2, 120, 54, 900, '#3ad1ff', 'center'); txt('WORLD RECORD', W/2, 146, 14, 900, '#fff', 'center'); };
+hkKind('pose', o => {const p=o.by;if(p?.cls==='bolt'){USAIN_VIS.supportPose(ctx,o);return;}if(p)skillArt('wind-streak',p.x,p.y-p.z-71,106,142,artFade(o));});
+HK.btline = {at:6,dur:60,move:true,fn:p=>{
+  p.btHit=new Set();p.btEnd=0;p.btFFx=btFx(p,-46,p.x,p.y,62,{px:p.x,py:p.y});sfx('bt-run');hkPop(p,'DIP AT THE LINE!','#3ad1ff');
+},tick:(p,t,lv)=>{
+  if(t<6||p.btEnd)return;const ox=p.x,nx=clamp(p.x+p.face*26,40,W-40);
+  hkDash(p,nx,p.y);p.inv=Math.max(p.inv,4);hkLine(p,Math.min(ox,p.x)-10,p.y,1,Math.abs(p.x-ox)+20,46,{dmg:lv>=2?13:10,kb:6,stun:20,el:'flow'},p.btHit);
+  if(p.btFFx){p.btFFx.px=p.x;p.btFFx.py=p.y;}
+  if(nx===40||nx===W-40||t>50){
+    p.btEnd=t;G.shake=10;sfx('bt-tape');const pts=[];
+    for(const e of foes(p))if(live(e)&&Math.hypot(e.x-p.x,(e.y-p.y)*1.8)<160){
+      const hp=btHealth(e),pt=[e.x,e.y-e.z-fh(e)*.42];
+      hkHit(p,e,{dmg:lv>=2?26:20,kb:12,knockdown:lv<3,launch:lv>=3?11:0,el:'flow',hs:5,shake:8},-p.face);
+      if(btHealth(e)<hp)pts.push(pt);
+    }
+    if(p.btFFx){p.btFFx.pts=pts.length?pts.slice(0,12):undefined;p.btFFx.life=p.btFFx.t+22;p.btFFx.b=1;}
+    p.face=-p.face;p.state='idle';p.t=0;
+  }
+}};
+HULT.bolt = {tick:(p,T,fire)=>{
+  if(p.t===1)p.u958=null; // No leftover lanes or early contacts from a previous ultimate.
+  if(fire){p.u958={dir:p.x<W/2?1:-1,n:0,hit:new Set()};p.x=p.u958.dir>0?40:W-40;}
+  const u=p.u958;if(!u||u.n>=3||p.t<24)return;
+  p.inv=Math.max(p.inv,4);p.ghosts.push({x:p.x,y:p.y,z:p.z,face:u.dir,life:12,lean:.4,cyc:p.cyc});
+  const ox=p.x;p.x=clamp(p.x+u.dir*40,40,W-40);p.face=u.dir;
+  if(!u.fx){u.fx=btFx(p,-47,ox,p.y,36,{px:p.x,py:p.y,a:u.dir,b:u.n});sfx('bt-run');}
+  const pts=[];
+  for(const e of foes(p))if(live(e)&&!u.hit.has(e)&&(e.x-ox)*(e.x-p.x)<=0&&Math.abs(e.y-p.y)<90){
+    u.hit.add(e);const hp=btHealth(e),pt=[e.x,e.y-e.z-fh(e)*.51];
+    hkHit(p,e,{dmg:14+6*(T-1),kb:14,launch:9,el:'flow',ult:true,noMeter:true,hs:2,shake:4},u.dir);if(btHealth(e)<hp)pts.push(pt);
+  }
+  u.fx.px=p.x;u.fx.py=p.y;if(pts.length)u.fx.pts=pts.slice(0,12);
+  if(p.x===40||p.x===W-40){u.n++;u.fx.b=u.n;u.fx.z=1;u.dir=-u.dir;u.hit.clear();u.fx=null;sfx('swing');sfx('bt-tape');}
+},draw:(p,T,k)=>USAIN_VIS.raceWorld(ctx,p,k)};
 
 /* ===================== LINCOLN · the rail-splitter who held the Union together ===================== */
 const lnMass=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0)+(e.ward||0);
@@ -10472,7 +10549,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const bodyBase = () => {
     if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
     if(!ghost&&p.cls==='darwin'&&DARWIN_ART.pose(ctx,p,bob))return;
-    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||p.cls==='lincoln'||p.cls==='davinci')&&HERO_ACT_POSE[p.cls]?.(p))return;
+    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||p.cls==='lincoln'||p.cls==='davinci'||p.cls==='bolt')&&HERO_ACT_POSE[p.cls]?.(p))return;
     if(fr){ bodyK(fr); return; }
     if(wf >= 0){ const j = wf|0, t = wf - j; bodyW(j, 1); if(t > 0.55) bodyW((j + 1) % 4, (t - 0.55)/0.45); return; }
     bodyS();
@@ -10512,12 +10589,12 @@ function drawAura(p){
   const C = classOf(p), y0 = p.y - p.z;
   if(p.hp <= 0) return;
   // afterimages while dashing or sprinting
-  if((p.state==='dash' || (p.running && Math.abs(p.vx) > 5)) && FXQ >= 0.5){
+  if(p.cls!=='bolt'&&(p.state==='dash' || (p.running && Math.abs(p.vx) > 5)) && FXQ >= 0.5){
     for(let k=1;k<=3;k++) drawPlayer(Object.assign({}, p, {x:p.x - p.vx*k*2.6, ghostCol:C.col, lean:p.lean}), (0.9 - k*0.25));
   }
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
   else if(p.odT > 0){ fxDraw('flare', p.x, y0 - 46, 110, 110, G.frame*0.04, C.col, 0.35 + 0.15*Math.sin(G.frame*0.4)); }
-  if(p.state==='ult' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
+  if(p.state==='ult' && p.cls!=='bolt' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
 }
 function drawChargeArt(p){
   const combo = p.state==='qte', q = p.qte, tick = combo ? G.frame : p.t;
@@ -10635,6 +10712,7 @@ function drawCutins(){
   for(const p of G.players){
     if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')continue;
     if(p.cls==='wright'&&typeof WR_ART!=='undefined')continue;
+    if(p.cls==='bolt')continue;
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())continue;
     if(p.cls==='jobs')continue;
@@ -12116,6 +12194,7 @@ function drawUltFx(p, lead=true){
   if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')return;
   if(p.cls==='mbappe'&&typeof MB_CINE!=='undefined')return;
   if(p.cls==='leijun'&&typeof LEI_ART!=='undefined')return;
+  if(p.cls==='bolt'){HULT.bolt.draw(p,p.ultTier||1,p.t);return;}
   if(p.cls==='carney'){HULT.carney.draw(p,p.ultTier||1,p.t);return;}
   if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())return;
   const k=p.t, tier=clamp(p.ultTier||1,1,5), color=classOf(p).col;
@@ -12191,7 +12270,7 @@ function render(){
   if(inGame) for(const p of G.players){
     shadow(p.x,p.y,p.z,34);
     const sprite = sprOf(p);
-    if(sprite) for(const g of p.ghosts) ents.push({y:g.y-0.1, d:()=>drawSpritePlayer({...p,...g}, g.life/14, sprite)});
+    if(sprite&&(p.cls!=='bolt'||(p.state==='dash'&&!p.running))) for(const g of p.ghosts) ents.push({y:g.y-0.1, d:()=>drawSpritePlayer({...p,...g}, g.life/14, sprite)});
     ents.push({y:p.y, d:()=>drawPlayer(pvpLocalBeamActor(p,battleCue), 0, targets.has(p))});
   }
   for(const pr of G.props) ents.push({y:pr.y, d:()=>drawProp(pr)});
