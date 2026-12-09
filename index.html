@@ -10133,6 +10133,7 @@ function toTitle(){
   RUNON = false; INFO = false; netLeave(); MODE = 'solo'; PVP = null; newGame('title');
 }
 function step(){
+  if(window.DungeonWorld?.active() && window.SoloCharacterPanel?.isOpen() && MODE==='solo' && !G.pvp && !NET.role) return;
   pollPads(); mouseStep();
   const M = Object.assign({}, DEV.menu.pressed);
   const world=window.DungeonWorld?.active() ? DungeonWorld : null;
@@ -14601,6 +14602,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 <script src="solo-connected.js"></script>
 <script src="dungeon-world/map.js"></script>
 <script src="dungeon-world/scene.js"></script>
+<script src="dungeon-world/character-overview.js"></script>
 <script src="dungeon-world/runtime.js"></script>
 </body>
 </html>

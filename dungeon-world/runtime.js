@@ -234,6 +234,7 @@ function resetFloor(seed,carry){
  S.legal.set(p,[x,y]);S.cam={x:x-480,y:y-270,at:performance.now()};refreshDoors();say(carry?'进入下一层试跑':'沿走廊探索；小地图只记走过的房间');
 }
 function begin(hero){
+ window.SoloCharacterPanel?.close(false);
  initAudio();MODE='solo';PVP=null;RUNON=true;LEVEL=0;SOLO_CLS=hero;
  RUN={v:1,hero,world:0,stage:0,loop:0,cr:0,gas:0,sk:Object.fromEntries(RANKS.map(k=>[k,1])),ult:false,perks:[],hp:1,meter:125,seed:93711,rr:0,diff:DIFF};
  newGame('play');
@@ -241,7 +242,7 @@ function begin(hero){
  S={game:G,map:null,floor:1,seed:seedSelected(),current:'start',msg:'',until:0,clock:0};
  resetFloor(S.seed,false);mount();
 }
-function exit(){if(shell)shell.remove();shell=null;if(overlay)overlay.remove();overlay=null;S=null;unscope();}
+function exit(){window.SoloCharacterPanel?.close(false);if(shell)shell.remove();shell=null;if(overlay)overlay.remove();overlay=null;S=null;unscope();}
 function refreshDoors(){
  S.closed=entryDoors().filter(d=>d.room===S.fighting||d.room==='exit'&&!S.rooms.boss.clear);
  const set=new Set(S.closed);if(!S.gates)S.gates=new Map();
@@ -432,7 +433,7 @@ function showEnd(failed=false){
 }
 function mount(){
  shell=document.createElement('aside');shell.id='dngControls';shell.innerHTML='<button id="dngReset">重开</button><div class="dng-mobile"><div id="dngStick"><i></i></div><div id="dngActions"></div></div>';
- document.body.append(shell);shell.querySelector('#dngReset').onclick=()=>begin(G.players[0].cls);
+ document.body.append(shell);window.SoloCharacterPanel?.mount(shell);shell.querySelector('#dngReset').onclick=()=>begin(G.players[0].cls);
  for(const [key,act] of [['J','light'],['K','heavy'],['L','dash'],['交互',null],['Q','gale'],['E','root'],['R','vac'],['F','beam'],['I','ult']]){
   const b=document.createElement('button');b.textContent=key;b.dataset.action=act||'interact';shell.querySelector('#dngActions').append(b);
   b.onpointerdown=e=>{e.preventDefault();if(!act){S.interact=true;return;}b.setPointerCapture(e.pointerId);devPress(DEV.solo,act);};b.onpointerup=b.onpointercancel=()=>{if(act)devRelease(DEV.solo,act);};
