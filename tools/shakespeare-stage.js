@@ -139,7 +139,7 @@ async function passive(page,v,view){
 async function gameplay(b){
  const cur=await load(b,url,true),old=baseline?await load(b,baseline,false):null,summary=[],blocked=[];
  const wire=async page=>page.evaluate(()=>({fx:[...HKK],cast:[...CST]}));
- const now=await wire(cur.p);if(old)assert.deepEqual(now,await wire(old.p),'published wire IDs');
+ const now=await wire(cur.p);if(old){const oldWire=await wire(old.p);for(const k of ['cast','fx'])assert.deepEqual(now[k].slice(0,oldWire[k].length),oldWire[k],'published '+k+' IDs');}
  for(const [v,l] of [[false,1],[false,3],[true,1]])for(const c of cases){
   const g=await battle(cur.p,c,v,l,true),n=c.name+' '+(v?'PvP':'PvE-'+l);
   if(old){const a=await battle(old.p,c,v,l,false);for(const k of ['hit','hit2','locks','pull','outcome','stun','actor','cd','debit','catch'])assert.deepEqual(g[k],a[k],n+' baseline '+k);}
