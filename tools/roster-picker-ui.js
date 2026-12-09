@@ -31,7 +31,7 @@ const url=process.argv[2]||'http://127.0.0.1:53054/',out=process.argv[3];const q
   const layouts=tab=>tab.evaluate(()=>Object.fromEntries(['.roster-spotlight','.roster-portrait','.roster-rail','.roster-panel','.roster-skill-text'].map(k=>{const e=document.querySelector(k),r=e.getBoundingClientRect();return [k,{x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom,clip:e.clientHeight<e.scrollHeight}]})));
   const desktopLayout=await layouts(p);
   const left=desktopLayout['.roster-spotlight'],railBox=desktopLayout['.roster-rail'],info=desktopLayout['.roster-panel'];
-  assert.ok(left.right<=railBox.x+.5&&railBox.right<=info.x+.5,'details must be on the far right, not over the portrait');
+  assert.ok(left.right<=info.x+.5&&info.right<=railBox.x+.5,'desktop order must be art, details, roster');
   assert.ok(info.h>=railBox.h-.5&&info.w>=320,'details need an independent tall, readable column');
   await p.$eval('.roster-card[data-hero="hawking"]',el=>el.scrollIntoView({block:'center'}));
   await p.click('.roster-card[data-hero="hawking"]');
@@ -125,7 +125,7 @@ const url=process.argv[2]||'http://127.0.0.1:53054/',out=process.argv[3];const q
    const boxes=await layouts(m), infoBox=boxes['.roster-panel'], artBox=boxes['.roster-spotlight'], railBox=boxes['.roster-rail'];
    assert.ok(artBox.right<=infoBox.x+.5,'mobile detail must not overlap art');
    if(label==='portrait')assert.ok(infoBox.bottom<=railBox.y+.5,'portrait phone stacks roster below hero and detail');
-   else assert.ok(railBox.right<=infoBox.x+.5,'landscape phone uses right column');
+   else assert.ok(infoBox.right<=railBox.x+.5,'landscape order must be art, details, roster');
    const heroRole=await m.evaluate(()=>pickRole('wukong'));
    await m.tap('.roster-rail-head [data-filter="'+heroRole+'"]');
    assert.deepEqual(await visibleCards(m),grouped[heroRole]);

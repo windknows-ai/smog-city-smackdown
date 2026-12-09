@@ -1,6 +1,6 @@
 /* Smog City selection display. Images never receive skew or stretch transforms. */
 #smog-roster[hidden]{display:none!important}
-#smog-roster{position:fixed;inset:0;margin:auto;width:min(100vw,177.7778dvh);height:min(100dvh,56.25vw);isolation:isolate;z-index:30;display:grid;grid-template-columns:minmax(0,28fr) minmax(0,45fr) minmax(0,27fr);grid-template-areas:"top top top" "art roster detail" "bottom bottom bottom";grid-template-rows:auto minmax(0,1fr) auto;box-sizing:border-box;overflow:hidden;color:#f3f7f2;background:#111817;font:600 14px/1.28 system-ui,"Microsoft YaHei",sans-serif;container-type:size;--hero:#9ee8bb}
+#smog-roster{position:fixed;inset:0;margin:auto;width:min(100vw,177.7778dvh);height:min(100dvh,56.25vw);isolation:isolate;z-index:30;display:grid;grid-template-columns:minmax(0,28fr) minmax(0,27fr) minmax(0,45fr);grid-template-areas:"top top top" "art detail roster" "bottom bottom bottom";grid-template-rows:auto minmax(0,1fr) auto;box-sizing:border-box;overflow:hidden;color:#f3f7f2;background:#111817;font:600 14px/1.28 system-ui,"Microsoft YaHei",sans-serif;container-type:size;--hero:#9ee8bb}
 #smog-roster *,#smog-roster *::before,#smog-roster *::after{box-sizing:border-box}
 #smog-roster button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #smog-roster button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
