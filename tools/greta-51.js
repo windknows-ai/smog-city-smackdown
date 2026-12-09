@@ -146,7 +146,13 @@ async function visual(p){
       depth=pix().map((a,i)=>a.reduce((s,n,j)=>s+Math.abs(n-yes[i][j]),0));
       G.hk=fx;render();
     }
-    return {changes,objs,depth,cue:pvpCinematicView()?.slot};
+    let copy=null;
+    if(id==='u-live'){
+      const saved=LANG, msg=G.texts.find(t=>t.str.startsWith('AIR FILTERED'))?.str;
+      setLang('en');const en=L(msg);
+      setLang('zh');copy=[en,L(msg)];setLang(saved);
+    }
+    return {changes,objs,depth,copy,cue:pvpCinematicView()?.slot};
   },id,slot,age);
   if(id==='f-local'){assert.equal(row.cue,'beam');assert.deepEqual(row.changes.slice(0,2),[0,0],'F changed distant camera pixels');}
   if(id==='u-station'){assert.equal(row.cue,'ult');assert.ok(row.changes[0]>70,'authored full U cut missing');}
@@ -158,7 +164,10 @@ async function visual(p){
   if(id==='f-contact')assert.ok(row.objs.some(o=>o[0]==='gr-gesture'&&o[1]===4),'real F hit event absent');
   if(id==='r-contact')assert.ok(row.objs.some(o=>o[0]==='reflect'),'real PvE reflect absent');
   if(id==='r-pvp-folded')assert.ok(row.objs.some(o=>o[0]==='hold')&&!row.objs.some(o=>o[0]==='reflect'),'R PvP legacy scope');
-  if(id==='u-live')assert.ok(row.objs.some(o=>o[0]==='gr-gesture'&&o[1]===5),'real U tap absent');
+  if(id==='u-live'){
+   assert.ok(row.objs.some(o=>o[0]==='gr-gesture'&&o[1]===5),'real U tap absent');
+   assert.deepEqual(row.copy,['AIR FILTERED · 3 CLOUDS','净化空气 · 3 团污染云'],'localize the real U event for each browser language');
+  }
   if(folder)await p.screenshot({path:path.join(folder,id+'.png')});
  }
  await p.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);

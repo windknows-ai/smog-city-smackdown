@@ -102,10 +102,14 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),pp=require('pup
    for(const text of report.copy.en)assert.match(text,/not Ultimate|Ultimate (cooldown is )?unchanged|does not shorten the Ultimate cooldown/);
  }
  for(const row of report.edison){
-   assert.equal(row.with.tokenWasEmpowered,true,'armed state reached the real source');
    if(row.slot==='gale'||row.slot==='vac'){
-     assert.equal(row.with.damage,0); assert.equal(row.with.stillArmed,false);
-   } else if(row.slot==='root') assert.ok(row.with.damage>row.without.damage);
+     assert.equal(row.with.damage,0);
+     assert.equal(row.with.tokenWasEmpowered,false);
+     assert.equal(row.with.stillArmed,true,'rank-I utility should keep Sweat for a damaging cast');
+   } else {
+     assert.equal(row.with.tokenWasEmpowered,true,'armed state reached the real damaging source');
+     if(row.slot==='root')assert.ok(row.with.damage>row.without.damage);
+   }
  }
  assert.equal(report.inventory.length,255);
  assert.equal(report.rows.length,27);
