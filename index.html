@@ -525,8 +525,9 @@ const SIG = {
         .sort((a,b) => dist(a)-dist(b)).slice(0,2);
       if(G.pvp && !nearby.length && pvpHittable(e)) nearby.push(e);
       const from = nearby[0]===e ? p : e;
+      if(nearby.length)sfx('ts-ac');
       for(const o of nearby){
-        zap(from.x, from.y-from.z-40, o.x, o.y-o.z-40, '#9ff0ff');
+        tsPath(p,6,[[from.x,from.y-from.z-40],[o.x,o.y-o.z-40]],14);
         hitEnemy(o, {dmg:5, kb:1, stun:16, hs:1, shake:1, noMeter:true, by:p, sig:true}, Math.sign(o.x-from.x)||1);
       }
     }},
@@ -5297,69 +5298,140 @@ const HKSPR = {};
 for(const n of ['su7','starship','robovac']){ const im = new Image(); im.onload = () => { HKSPR[n] = im; }; im.src = 'fx/' + n + '.webp'; }
 function hkSpr(n, x, y, h, flip, alpha){ const im = HKSPR[n]; if(!im) return false; const w = im.width*h/im.height; ctx.save(); ctx.translate(x, y); if(flip) ctx.scale(-1, 1); if(alpha !== undefined) ctx.globalAlpha *= alpha; ctx.drawImage(im, -w/2, -h, w, h); ctx.restore(); return true; }
 
-/* ===================== TESLA · current, transmission, coils ===================== */
+/* ===================== TESLA · AC phase relay / ground induction ===================== */
+// Alternating pairs are world points; the existing network packet needs no new fields.
+function tsPath(p,a,pts,life=17){
+  if(!pts.length) return;
+  hkFx({kind:'ts-path',by:p,x:pts[0][0],y:pts[0][1],a,pts,life});
+}
+function tsHit(p,e,a,fx,dir){
+  const hp=e.hp;
+  hkHit(p,e,a,dir);
+  if(e.hp<hp)hkFx({kind:'ts-contact',by:p,x:e.x,y:e.y-(e.z||0)-fh(e)*.53,a:fx,life:13});
+}
 HK.tpwire = {at:4, dur:20, fn:(p, lv) => {
-  let x = p.x, y = p.y; const hit = new Set();
+  let x = p.x, y = p.y; const hit = new Set(), pts=[];
   for(let k = 0; k < (lv >= 3 ? 2 : 1); k++){
     let t = null, bd = G.pvp ? 320 : lv >= 2 ? 560 : 420;
     for(const e of foes(p)){ if(!live(e) || hit.has(e)) continue; const d = Math.abs(e.x-x) + Math.abs(e.y-y)*1.6 - (Math.sign(e.x-x)===p.face ? 80 : 0); if(d < bd){ bd = d; t = e; } }
-    if(!t){ if(!k){ zap(p.x, p.y-p.z-50, p.x + p.face*200, p.y-p.z-50); hkDash(p, p.x + p.face*200, p.y); } break; }
+    if(!t){
+      if(!k){ const zz=p.z;hkDash(p,p.x+p.face*200,p.y);pts.push([x,y-zz-50],[p.x,p.y-zz-50]); }
+      break;
+    }
     hit.add(t); const d = t.x >= x ? 1 : -1, nx = t.x - d*(fw(t)*0.5 + 26);
-    for(const e of foes(p)) if(live(e) && !hit.has(e) && Math.abs(e.y - (y + t.y)/2) < 46 && (e.x - x)*(e.x - nx) < 0){ hit.add(e); hkHit(p, e, {dmg:6, stun:24, el:'energy'}); }
-    zap(x, y-p.z-50, nx, t.y-50, '#9ff0ff'); hkDash(p, nx, t.y); p.face = d;
-    hkHit(p, t, {dmg:lv >= 2 ? 11 : 9, stun:30, kb:2, el:'energy'}); x = nx; y = t.y;
+    for(const e of foes(p)) if(live(e) && !hit.has(e) && Math.abs(e.y - (y + t.y)/2) < 46 && (e.x - x)*(e.x - nx) < 0){ hit.add(e); tsHit(p,e,{dmg:6,stun:24,el:'energy'},1); }
+    const zz=p.z; hkDash(p,nx,t.y); p.face=d;
+    pts.push([x,y-zz-50],[p.x,p.y-zz-50]);
+    tsHit(p,t,{dmg:lv>=2?11:9,stun:30,kb:2,el:'energy'},1);
+    x=nx;y=t.y;
   }
-  p.inv = Math.max(p.inv, 16); sfx('beam'); hkPop(p, 'WIRELESS TRANSMISSION!', '#9ff0ff');
+  tsPath(p,1,pts,21);
+  p.inv=Math.max(p.inv,16);sfx('ts-wire');
 }};
-HK.tpcoil = {at:8, dur:20, fn:(p, lv) => {
+const tsAim=p=>(p.inp?.held?.down?1:0)-(p.inp?.held?.up?1:0);
+const tsJack=p=>[clamp(p.x+p.face*60,30,W-30),clamp(p.y+tsAim(p)*68,GT,GB)];
+HK.tpcoil = {at:8,dur:20,tick:(p,t)=>{
+  if(t===1){
+    const [x,y]=tsJack(p);
+    hkFx({kind:'ts-anchor',by:p,x,y,life:9,tick:o=>{[o.x,o.y]=tsJack(o.by);}});
+  }
+},fn:(p,lv)=>{
   G.hk = (G.hk || []).filter(o => !(o.kind==='coil' && o.by===p));
-  hkFx({kind:'coil', by:p, x:clamp(p.x + p.face*60, 30, W-30), y:p.y, life:lv >= 2 ? 480 : 360, a:lv, tick:o => {
-    const q = o.by, spin = o.a >= 3, sx = o.x, sy = o.y;
-    o.b = spin ? G.frame*0.05 : 0;
-    if(o.t % 26) return;
-    const segs = [[sx, sy, q.x, q.y]];
-    if(spin) segs.push([sx, sy, sx + Math.cos(o.b)*150, sy + Math.sin(o.b)*55]);
-    for(const e of foes(q)){ if(!live(e)) continue;
-      for(const [x1, y1, x2, y2] of segs){ const L2 = (x2-x1)**2 + (y2-y1)**2 || 1, f = clamp(((e.x-x1)*(x2-x1) + (e.y-y1)*(y2-y1))/L2, 0, 1);
-        if(Math.hypot(e.x - (x1 + (x2-x1)*f), (e.y - (y1 + (y2-y1)*f))*1.4) < 30 + fw(e)*0.3 && Math.hypot(x2-x1, y2-y1) < 520){ hkHit(q, e, {dmg:4, stun:18, kb:0, pin:o, el:'energy', hs:0, shake:0}); break; } } }
+  const aim=tsAim(p),[x,y]=tsJack(p);
+  hkFx({kind:'coil',by:p,x,y,life:lv>=2?480:360,a:lv,r:aim,tick:o=>{
+    const q=o.by,spin=o.a>=3,sx=o.x,sy=o.y;
+    o.b=spin ? G.frame*.05 : 0;
+    if(o.t%26) return;
+    const segs=[[sx,sy,q.x,q.y]], pts=[];
+    if(spin)segs.push([sx,sy,sx+Math.cos(o.b)*150,sy+Math.sin(o.b)*55]);
+    for(const e of foes(q)){
+      if(!live(e))continue;
+      for(const [x1,y1,x2,y2] of segs){
+        const L2=(x2-x1)**2+(y2-y1)**2||1,f=clamp(((e.x-x1)*(x2-x1)+(e.y-y1)*(y2-y1))/L2,0,1),xx=x1+(x2-x1)*f,yy=y1+(y2-y1)*f;
+        if(Math.hypot(e.x-xx,(e.y-yy)*1.4) < 30+fw(e)*.3 && Math.hypot(x2-x1,y2-y1)<520){
+          const hp=e.hp;
+          tsHit(q,e,{dmg:4,stun:18,kb:0,pin:o,el:'energy',hs:0,shake:0},2);
+          if(e.hp<hp)pts.push([xx,yy-15],[e.x,e.y-(e.z||0)-46]);
+          break;
+        }
+      }
+    }
+    if(pts.length){tsPath(q,2,pts);sfx('ts-bite');}
   }});
-  sfx('perk'); hkPop(p, 'COIL ARC!', '#9ff0ff');
+  sfx('ts-coil');
 }};
-hkKind('coil', o => skillProp(o,'tesla-coil',93,136,68));
+hkKind('coil',o=>TS_ART.coil(ctx,o));
+HKD.coil.foreground=o=>TS_ART.coilFront(ctx,o);
 HK.tpcage = {at:2, dur:14, fn:(p, lv) => {
-  const T = lv >= 2 ? 150 : 120; if(!G.pvp) p.inv = Math.max(p.inv, T);
-  hkFx({kind:'cage', by:p, x:p.x, y:p.y, life:T, a:lv, tick:o => { const q = o.by; o.x = q.x; o.y = q.y;
-    if(o.t % 21 === 0) for(const e of foes(q)) if(live(e) && Math.abs(e.x - q.x) < (e.isP ? 95 : 70) + fw(e)*0.4 && Math.abs(e.y - q.y) < (e.isP ? 55 : 40)){ zap(q.x, q.y-q.z-60, e.x, e.y-50); hkHit(q, e, {dmg:4, kb:e.isP ? 0 : 7, stun:14, chip:e.isP, pin:o, el:'energy', hs:0, shake:0}); } },
-    end:o => { if(o.a >= 3){ const q = o.by; ring(q.x, q.y-q.z-50, 30, 12, 24, '#9ff0ff', true); hkArea(q, q.x, q.y, 160, G.pvp ? {dmg:14, kb:0, stun:0, chip:true, el:'energy', hs:0} : {dmg:14, kb:10, knockdown:true, el:'energy'}); sfx('boom'); } }});
-  sfx('clang'); hkPop(p, 'FARADAY CAGE!', '#9ff0ff');
-}};
-hkKind('cage', o => { const p = o.by; if(p) skillArt('tesla-cage',p.x,p.y-p.z-82,148,164,artFade(o)); }, true);
-HK.tpray = {at:30, dur:56, ground:true, tick:(p, t) => { if(t < 30 && t % 4 === 0) G.parts.push({type:'spark', x:p.x + p.face*30 + rand(-20, 20), y:p.y-p.z-58 + rand(-20, 20), vx:-p.face*rand(1, 3), vy:rand(-1, 1), life:12, max:12, color:'#9ff0ff', w:3}); },
-  fn:(p, lv) => {
-    const band = lv >= 2 ? 46 : 30;
-    for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.y - p.y) < band + 10) hkHit(p, e, {dmg:26, kb:12, knockdown:true, stagger:60, el:'energy', hs:6, shake:8}, p.face);
-    hkFx({kind:'ray', by:p, x:p.x + p.face*30, y:p.y, z:p.z, a:p.face, b:band, life:lv >= 3 ? 48 : 18, tick:o => { if(o.a && lv >= 3 && o.t % 8 === 0 && o.t > 4) for(const e of foes(o.by)) if(live(e) && Math.sign(e.x - o.x) === o.a && Math.abs(e.y - o.y) < o.b) hkHit(o.by, e, {dmg:4, kb:0, stun:10, el:'energy', hs:0, shake:0}); }});
-    G.shake = Math.max(G.shake, 10); G.flash = 0.3; sfx('beam'); hkPop(p, 'DEATH RAY!', '#9ff0ff');
-  }};
-hkKind('ray', o => { if(o.by?.cls==='ranger'){RANGER_VIS.ray(ctx,o);return;} const end=o.a>0 ? W+40 : -40, y=o.y-(o.z||0)-56; skillLine('lightning',o.x,y,end,y,Math.max(34,o.b*2),artFade(o,2,12)); }, true);
-HULT.tesla = {tick:(p, T, fire) => {
-  if(!fire) return;
-  for(const e of autoFoes(p)) zap(p.x, p.y-p.z-180, e.x, e.y-e.z-40, '#e8fcff');
-  ultHitAll(p, {dmg:16 + 8*(T-1), stun:60, stagger:60, el:'energy'});
-  hkFx({kind:'tower', by:p, x:p.x, y:p.y, life:480, a:T, tick:o => {
-    if(o.t < 30 || o.t % 24) return;
-    const L = autoFoes(o.by, o.x, o.y); for(let i = 0; i < 2 && L.length; i++){ const e = autoPick(L); if(!e) break; L.splice(L.indexOf(e), 1);
-      zap(o.x, o.y-250, e.x, e.y-e.z-40, '#9ff0ff'); hkHit(o.by, e, {dmg:7 + 2*o.a, stun:24, kb:2, el:'energy', ult:true, noMeter:true}); }
+  const T=lv>=2?150:120;if(!G.pvp)p.inv=Math.max(p.inv,T);
+  hkFx({kind:'cage',by:p,x:p.x,y:p.y,life:T,a:lv,tick:o=>{
+    const q=o.by; o.x=q.x;o.y=q.y;
+    if(o.t%21)return;
+    const pts=[];
+    for(const e of foes(q))if(live(e)&&Math.abs(e.x-q.x)<(e.isP?95:70)+fw(e)*.4&&Math.abs(e.y-q.y)<(e.isP?55:40)){
+      // Native chip and root limits do not become PvP invulnerability.
+      tsHit(q,e,{dmg:4,kb:e.isP?0:7,stun:14,chip:e.isP,pin:o,el:'energy',hs:0,shake:0},3);
+      pts.push([q.x,q.y-q.z-57],[e.x,e.y-(e.z||0)-50]);
+    }
+    if(pts.length){tsPath(q,3,pts,12);sfx('ts-bite');}
+  },end:o=>{
+    if(o.a<3)return;
+    const q=o.by,pts=[];
+    for(let i=0;i<5;i++){const r=i*Math.PI*2/5;pts.push([q.x,q.y-q.z-49],[q.x+Math.cos(r)*102,q.y-25+Math.sin(r)*36]);}
+    tsPath(q,3,pts,19);
+    hkArea(q,q.x,q.y,160,G.pvp?{dmg:14,kb:0,stun:0,chip:true,el:'energy',hs:0}:{dmg:14,kb:10,knockdown:true,el:'energy'});
+    sfx('ts-release');
   }});
+  sfx('ts-cage');
 }};
-hkKind('tower', o => skillProp(o,'tesla-tower',118,268,134));
-hkHero('tesla', {ult:'WARDENCLYFFE TOWER', ud:'A radio tower rises and zaps foes for 8 s',
+hkKind('cage',o=>TS_ART.cageGround(ctx,o));
+HKD.cage.foreground=o=>TS_ART.cageFront(ctx,o);
+HK.tpray = {at:30,dur:56,ground:true,tick:(p,t,lv)=>{
+  if(t===1){ hkFx({kind:'ts-tell',by:p,x:p.x,y:p.y,r:(lv>=2?46:30)+10,life:30});sfx('ts-charge'); }
+},fn:(p,lv)=>{
+  const band=lv>=2?46:30;
+  for(const e of foes(p))if(live(e)&&Math.sign(e.x-p.x)===p.face&&Math.abs(e.y-p.y)<band+10)
+    tsHit(p,e,{dmg:26,kb:12,knockdown:true,stagger:60,el:'energy',hs:6,shake:G.pvp?0:8},4,p.face);
+  hkFx({kind:'ray',by:p,x:p.x+p.face*30,y:p.y,z:p.z,px:p.x,py:p.y,a:p.face,b:band,life:lv>=3?48:18,tick:o=>{
+    if(lv>=3&&o.a&&o.t%8===0&&o.t>4)for(const e of foes(o.by))if(live(e)&&Math.sign(e.x-o.x)===o.a&&Math.abs(e.y-o.y)<o.b)
+      tsHit(o.by,e,{dmg:4,kb:0,stun:10,el:'energy',hs:0,shake:0},4);
+  }});
+  if(!G.pvp)G.shake=Math.max(G.shake,10);sfx('ts-ray');
+}};
+hkKind('ray',o=>{
+  if(o.by?.cls==='tesla'){TS_ART.ray(ctx,o);return;}
+  if(o.by?.cls==='ranger'){RANGER_VIS.ray(ctx,o);return;}
+  const end=o.a>0?W+40:-40,y=o.y-(o.z||0)-56;
+  skillLine('lightning',o.x,y,end,y,Math.max(34,o.b*2),artFade(o,2,12));
+},true);
+HULT.tesla = {tick:(p,T,fire)=>{
+  if(!fire)return;
+  const initial=autoFoes(p),pts=[];
+  for(const e of initial)pts.push([p.x,p.y-p.z-180],[e.x,e.y-(e.z||0)-40]);
+  tsPath(p,5,pts,24);
+  ultHitAll(p,{dmg:16+8*(T-1),stun:60,stagger:60,el:'energy'});
+  hkFx({kind:'tower',by:p,x:p.x,y:p.y,life:480,a:T,tick:o=>{
+    if(o.t<30||o.t%24)return;
+    const L=autoFoes(o.by,o.x,o.y),out=[];
+    for(let i=0;i<2&&L.length;i++){
+      const e=autoPick(L);if(!e)break;
+      L.splice(L.indexOf(e),1);
+      out.push([o.x,o.y-218],[e.x,e.y-(e.z||0)-40]);
+      tsHit(o.by,e,{dmg:7+2*o.a,stun:24,kb:2,el:'energy',ult:true,noMeter:true},5);
+    }
+    if(out.length){tsPath(o.by,5,out,18);sfx('ts-tower');}
+  }});
+  sfx('ts-mount');
+}};
+hkKind('tower',o=>TS_ART.towerGround(ctx,o));
+HKD.tower.foreground=o=>TS_ART.towerFront(ctx,o);
+hkHero('tesla', {ult:'WARDENCLYFFE TOWER', ud:'Raise a fixed radio tower. It seeks nearby foes on every pulse for 8 s.',
   sk:[
     ['tpwire','Wireless Transmission',390,0,'Leap to a foe with lightning; locks on from a shorter distance in PvP','MOVE',
-      ['ride the lightning to the nearest foe (9 damage), zapping foes on the path','reaches farther (560) and hits harder (11)','chains on to a second foe after the first']],
-    ['tpcoil','Coil Arc',480,0,'Plant a coil: its arc shocks foes and briefly roots each on the first clean hit','CONTROL',
+      ['ride the lightning to the nearest foe (9 damage), zapping foes on the path','reaches farther (560 in PvE) and hits harder (11)','chains on to a second foe after the first']],
+    ['tpcoil','Coil Arc',480,0,'Plant a coil. Hold Up or Down on release to angle the tether into a different lane.','CONTROL',
       ['a 6 s arc wall between you and the coil, 4 damage every 0.43 s','lasts 8 s','a second arc spins around the coil like a lighthouse']],
-    ['tpcage','Faraday Cage',540,0,'Stand inside a cage that shocks and briefly roots on the first clean hit; invulnerable in PvE','SHIELD',
+    ['tpcage','Faraday Cage',540,0,'Carry a cage that shocks and briefly roots on the first clean hit. Invulnerability is PvE-only.','SHIELD',
       ['2 s cage shocks foes and briefly roots once per foe; PvE grants invulnerability and pushes foes','lasts 2.5 s','the cage discharges when it ends: 14 damage around you']],
     ['tpray','Death Ray',420,50,'Charge, then fire a beam across the whole street','DAMAGE',
       ['a screen-wide beam: 26 damage, staggers bosses','a thicker beam','the beam lingers and keeps burning for 0.8 s']]]});
@@ -10822,7 +10894,7 @@ function drawAura(p){
   }
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
   else if(p.odT > 0){ fxDraw('flare', p.x, y0 - 46, 110, 110, G.frame*0.04, C.col, 0.35 + 0.15*Math.sin(G.frame*0.4)); }
-  if(p.state==='ult' && p.cls!=='bolt' && p.cls!=='biden' && p.cls!=='turing' && p.cls!=='mozart' && p.cls!=='edison' && p.cls!=='greta' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
+  if(p.state==='ult' && p.cls!=='bolt' && p.cls!=='biden' && p.cls!=='turing' && p.cls!=='mozart' && p.cls!=='edison' && p.cls!=='greta' && p.cls!=='tesla' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
 }
 function drawChargeArt(p){
   const combo = p.state==='qte', q = p.qte, tick = combo ? G.frame : p.t;
@@ -10834,6 +10906,7 @@ function drawChargeArt(p){
 }
 function drawPlayerFx(p, ghost){
   if(ghost || p.hp <= 0) return;
+  if(p.cls==='tesla'&&p.state==='cast'&&p.cast==='tpray'&&p.t<30&&!pvpCinematicView())TS_ART.charge(ctx,p,p.t/30,.86);
   if(p.cls==='washington')gwCastTell(p);
   if(p.cls==='lincoln'&&typeof LINCOLN_BATTLE!=='undefined')LINCOLN_BATTLE.hint(p);
   if(p.cls==='davinci'&&typeof DV_BATTLE!=='undefined')DV_BATTLE.readyHint(p);
@@ -10933,6 +11006,7 @@ function drawStatusFx(e){
     else if(e.cls==='biden'&&BIDEN_ART.immune(ctx,e,pulse)){}
     else if(e.cls==='edison'&&(e.state==='ult'||e.state==='cast'&&e.cast==='recall'))ED_ART.immune(e,pulse);
     else if(e.cls==='turing'&&(e.state==='ult'||e.state==='cast'&&e.cast==='tudecoy'))TU_ART.immune(e,pulse);
+    else if(e.cls==='tesla'&&TS_ART.immune(ctx,e,pulse)){}
     else if(globalThis.CURIE_ART?.immune(e)){}
     else if(globalThis.CC_CIVIC?.immune(e)){}
     else if(e.cls==='guanyu'&&e.state==='ult'&&GUAN_ART.hasWard(e))drawIco('spark',x-31*e.face,y-15,12+3*pulse,0,e.face,.60);
@@ -10953,7 +11027,7 @@ function drawCutins(){
   for(const p of G.players){
     if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')continue;
     if(p.cls==='wright'&&typeof WR_ART!=='undefined')continue;
-    if(p.cls==='bolt'||p.cls==='biden'||p.cls==='mozart'||p.cls==='greta')continue;
+    if(p.cls==='bolt'||p.cls==='biden'||p.cls==='mozart'||p.cls==='greta'||p.cls==='tesla')continue;
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())continue;
     if(p.cls==='jobs'||p.cls==='turing'||p.cls==='edison'||(p.cls==='churchill'&&globalThis.CC_CIVIC?.ready())||(p.cls==='curie'&&globalThis.CURIE_ART?.ready()))continue;
@@ -12432,6 +12506,7 @@ function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>1
 function drawUltFx(p, lead=true){
   if(p.cls==='brucelee')return; // Rooftop lighting is below bodies; exact contact is above them.
   if(p.cls==='jensen'){JH_ART.nativeU(ctx,p);return;}
+  if(p.cls==='tesla'){TS_ART.nativeU(ctx,p);return;}
   if(p.cls==='yuan'&&YUAN_DATA.ready()||p.cls==='vangogh'&&VG_ART.ready()||p.cls==='gates'&&GATES_ART.ready())return;
   if(globalThis.CURIE_ART?.nativeUlt(p))return;
   if(globalThis.CC_CIVIC?.nativeUlt(p))return;
@@ -13927,5 +14002,28 @@ document.addEventListener('DOMContentLoaded',()=>{
 },{once:true});
 </script>
 <script>document.addEventListener('DOMContentLoaded',()=>{ for(const [id] of CLASSES.churchill.sk) if(!CST.includes(id)) CST.push(id); },{once:true});</script>
+<script src="heroes/tesla-art.js"></script>
+<script>
+HERO_ACT_POSE.tesla=p=>TS_ART.posed(ctx,p);
+Object.assign(HERO_SFX,TS_ART.sounds);
+CINE_PROFILE.tesla=TS_ART.profile;
+CINE_ART.tesla=TS_ART.cinema;
+CINE_F_LOCAL.tesla=TS_ART.localF;
+document.addEventListener('DOMContentLoaded',()=>{
+ for(const id of ['tpwire','tpcoil','tpcage','tpray'])if(!CST.includes(id))CST.push(id);
+ for(const [id,paint,top] of [
+  ['ts-path',TS_ART.trace,true],['ts-contact',TS_ART.contact,true],['ts-tell',TS_ART.rayGuide,false],['ts-anchor',TS_ART.coilAnchor,false]
+ ])hkKind(id,o=>paint(ctx,o),top);
+ for(const id of ['pose-wire','pose-coil','pose-cage','pose-ray','pose-raise','pose-conduct','coil','cage','lens','tower','arc','case','stage']){
+  const im=new Image();im.decoding='async';FXI['ts-auth-'+id]=im;im.src='fx/ts-auth-'+id+'.webp';
+ }
+ for(const [en,cn] of [
+  ['Raise a fixed radio tower. It seeks nearby foes on every pulse for 8 s.','架起固定无线电塔，八秒内每次脉冲都会重新寻找附近敌人。'],
+  ['Plant a coil. Hold Up or Down on release to angle the tether into a different lane.','架设线圈，放出时按住上或下，可以把电弧接到另一条纵深路线。'],
+  ['Carry a cage that shocks and briefly roots on the first clean hit. Invulnerability is PvE-only.','随身展开电笼，首次有效命中会短暂定身。只有 PvE 中无敌。'],
+  ['reaches farther (560 in PvE) and hits harder (11)','搜敌距离增加（PvE 为 560），伤害提升到 11']
+ ]){I18N.s[en]=cn;I18N_LC.set(en.toLowerCase(),cn);}
+},{once:true});
+</script>
 </body>
 </html>
