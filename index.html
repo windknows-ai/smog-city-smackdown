@@ -3222,7 +3222,11 @@ function trySkills(){
     p.state='cast'; p.cast=id; p.t=0; p.running=false; p.castF = G.frame; sfx('sk_' + id); p.srcTok = mkSrc(p, k); if(p.srcTok){ p.srcTok.cast = id; p.srcTok.f = G.frame; }
     heroFxPulse(p);
     p.recall = HK[id] && HK[id].recall ? {k, t:G.frame} : null;
-    if(p.recall) popText(p.x, p.y-p.z-142, HK[id].rk ? 'PRESS AGAIN TO TELEPORT' : 'PRESS AGAIN TO RECOVER', '#c8d8ff', 12, 50);
+    if(p.recall){
+      const delivery=id==='jmparcel';
+      popText(delivery?clamp(p.x+p.face*61,62,W-62):p.x,p.y-p.z-(delivery?104:142),
+        HK[id].rk?'PRESS AGAIN TO TELEPORT':'PRESS AGAIN TO RECOVER','#c8d8ff',12,50);
+    }
     return;
   }
 }
@@ -7026,44 +7030,151 @@ HULT.carney = {tick:(p, T, fire) => {
   }});
 },draw:(p,T,t)=>CARNEY_VIS.ultWorld(ctx,p,t)};
 
-/* ===================== JACK MA · e-commerce and logistics ===================== */
-hkHero('jackma', {heal:true, ult:'GLOBAL SHOPPING FESTIVAL', ud:'Giant parcels fall on foes in range and open rewards.',
+/* ===================== JACK MA — dispatch, checkout, escrow, auction ===================== */
+const JM_CART_PVP='The cart carries fighters to checkout. Time Parry just as the cart reaches you to refuse that ride without taking its checkout hit.';
+const JM_F_DESC='Open a freight gate. The wide intake pulls foes for 1 s; only the narrow marked dispatch area deals damage and launches when the doors close.';
+const JM_U_DESC='Select up to eight foes in reach. Their crates follow them and strike in sequence. Rewards go to the original shipping addresses.';
+hkHero('jackma',{heal:true,ult:'GLOBAL SHOPPING FESTIVAL',ud:JM_U_DESC,
   sk:[
     ['jmparcel','Express Delivery',300,0,'Toss a parcel; press again to teleport to it','MOVE',
-      ['the parcel lands 260 away for 8 damage · press again: teleport to it','10 damage, flies 340','arriving bursts for 10 damage around you']],
+      ['the parcel lands 260 away for 8 damage — press again: teleport to it','10 damage, flies 340','arriving bursts for 10 damage around you']],
     ['jmcart','Shopping Cart',360,0,'Push a cart that scoops up foes and smashes into the wall','DAMAGE',
       ['16 damage +4 for each foe in the cart','20 base','the crash explodes']],
     ['jmescrow','Escrow',540,0,'For 3 s, hold every hit in escrow; half of it comes back as health','HEAL',
       ['absorb all damage for 3 s, then heal 32.5% of it','heal 45.5% of the escrowed damage','lasts 4 s']],
-    ['jmsesame','Open Sesame',480,50,'Open the treasure cave: it swallows foes, then spits them out','CONTROL',
+    ['jmsesame','Open Sesame',480,50,JM_F_DESC,'CONTROL',
       ['pulls foes in for 1 s, then 24 damage and a launch','30 damage','a much wider pull']]],
   tips:['Double Eleven: every 11th hit refunds energy and cooldowns.','Express Delivery: throw first, teleport when it suits you.','Escrow right before a big hit: it turns into health.']});
-HK.jmparcel = {at:6, dur:16, rk:1, fn:(p, lv) => { const tx = clamp(p.x + p.face*(lv >= 2 ? 340 : 260), 40, W-40), ty = p.y;
-  G.hk = (G.hk||[]).filter(o => !(o.kind === 'parcel' && o.by === p));
-  hkFx({kind:'parcel', by:p, x:p.x, y:ty, a:tx, b:p.x, life:600, tick:o => { if(o.t <= 24){ o.x = o.b + (o.a - o.b)*o.t/24; o.z = Math.sin(Math.PI*o.t/24)*100; if(o.t === 24){ o.z = 0; hkArea(o.by, o.x, o.y, 70, {dmg:lv >= 2 ? 10 : 8, kb:6, stun:24, el:'steel'}); dust(o.x, o.y, 6); } } }});
-  sfx('throw'); hkPop(p, 'EXPRESS DELIVERY!', '#ff9d3d'); },
-  recall:(p, lv) => { const o = (G.hk||[]).find(o => o.kind === 'parcel' && o.by === p); if(!o) return; smogPuff(p.x, p.y - 40, 6); hkDash(p, o.x, o.y); o.dead = true; p.inv = Math.max(p.inv, 12); if(lv >= 3) hkBoom(p, p.x, p.y, 100, 10, '#ff9d3d'); hkPop(p, 'DELIVERED!', '#ff9d3d'); }};
-hkKind('parcel', o => drawIco('parcel',o.x,o.y-(o.z||0)-12,40,o.t<24?o.t*.23:0,1,artFade(o,2,5)));
-HK.jmcart = {at:6, dur:16, fn:(p, lv) => { hkFx({kind:'cart', by:p, x:p.x + p.face*40, y:p.y, a:p.face, b:lv, life:160, load:[], tick:o => { o.x += o.a*9;
-    for(const e of foes(o.by)) if(live(e) && !hugeE(e) && !o.load.includes(e) && Math.abs(e.x - o.x) < 40 && Math.abs(e.y - o.y) < 40) o.load.push(e);
-    for(const e of o.load) if(!e.dead){ e.x = o.x; e.y = o.y; e.z = 30; e.state = 'hurt'; e.t = 0; e.stun = Math.max(e.stun|0, 6); }
-    if(o.x < 30 || o.x > W - 30) o.life = o.t; },
-    end:o => { const d = (o.b >= 2 ? 20 : 16) + 4*o.load.length; for(const e of o.load) if(!e.dead){ e.z = 0; hkHit(o.by, e, {dmg:d, kb:-o.a*8, knockdown:true, el:'steel'}); } if(o.b >= 3) hkBoom(o.by, o.x, o.y, 120, 12, '#ff9d3d'); else { sfx('heavy'); G.shake = 8; } popText(o.x, o.y - 110, o.load.length ? `CHECKOUT ×${o.load.length}` : 'CRASH!', '#ff9d3d', 18, 40); }});
-  sfx('throw'); hkPop(p, 'SHOPPING CART!', '#ff9d3d'); }};
-hkKind('cart', o => skillProp(o,'courier-crate',123,95,46,artFade(o),0,o.a||1));
-HK.jmescrow = {at:4, dur:14, fn:(p, lv) => { p.escT = G.frame + (lv >= 3 ? 240 : 180); p.escLv = lv; p.escD = 0; sfx('perk'); hkPop(p, 'ESCROW', '#ff9d3d');
-  hkFx({kind:'escrow', by:p, x:p.x, y:p.y, life:lv >= 3 ? 240 : 180, end:o => { const q = o.by, h = healP(q, q.escD*(q.escLv >= 2 ? 0.7 : 0.5)); popText(q.x, q.y-q.z-130, `ESCROW RELEASED +${previewNumber(h)}`, '#7dff9b', 16, 50); }}); }};
-hkKind('escrow', o => { const p = o.by; if(p) skillArt('coin-ring',p.x,p.y-p.z-71.5,139,143,artFade(o)); });
-SIG.jackma.preHurt = (p, d) => { if(p.escT > G.frame){ p.escD += d; p.inv = Math.max(p.inv, 10); popText(p.x, p.y-p.z-110, 'HELD', '#ff9d3d', 13, 20); return 'miss'; } return null; };
-HK.jmsesame = {at:10, dur:20, fn:(p, lv) => { const x = clamp(p.x + p.face*180, 60, W-60), R = lv >= 3 ? 320 : 220;
-  hkFx({kind:'cave', by:p, x, y:p.y, r:R, a:lv, life:60, tick:o => { for(const e of foes(o.by)) if(live(e) && !bossy(e) && Math.abs(e.x - o.x) < o.r){ e.x = lerp(e.x, o.x, 0.12); e.y = lerp(e.y, o.y, 0.1); if(e.isP){ if(o.t % 12 === 0) stunP(e, 24); } else e.stun = Math.max(e.stun|0, 6); } },
-    end:o => { for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < 90 && Math.abs(e.y - o.y) < 60) hkHit(o.by, e, {dmg:o.a >= 2 ? 30 : 24, launch:12, kb:8, el:'steel', hs:4, shake:6}); G.shake = 10; sfx('boom'); }});
-  hkPop(p, 'OPEN SESAME!', '#ff9d3d'); }};
-hkKind('cave', o => skillProp(o,'courier-crate',153,92,46));
-HULT.jackma = {tick:(p, T, fire) => { if(!fire) return; const L = autoFoes(p).slice(0, 8);
-  L.forEach((e, i) => hkFx({kind:'bigbox', by:p, x:e.x, y:e.y, life:24 + i*6, tg:e, end:o => { const t = o.tg; if(live(t)) hkHit(o.by, t, {dmg:20 + 8*(T-1), kb:4, knockdown:true, stun:60, ult:true, noMeter:true, el:'steel'}); dust(o.x, o.y, 8); sfx('heavy');
-    const r = Math.floor(Math.random()*3); if(r === 0 && G.run && RUN){ RUN.cr += 2; popText(o.x, o.y - 120, '+2 CR', '#ffd84a', 16, 40); } else if(r === 1){ G.pickups.push({x:o.x, y:o.y, z:30, vz:4, t:0}); } else { gainMeter(o.by, 10, true); popText(o.x, o.y - 120, '+10 ENERGY', '#7dff9b', 16, 40); } }})); }};
-hkKind('bigbox', o => skillProp(o,'courier-crate',139,132,55), true);
+SIG.jackma.authoredCastPulse=()=>true;
+SIG.jackma.tick=p=>hkBadge(p,'jm-tally',(o,q)=>{o.a=(q.sigN|0)%11;});
+const JM_SALE_PROC=SIG.jackma.proc;
+SIG.jackma.proc=(p,e)=>{
+  JM_SALE_PROC(p,e);
+  JM_ART.emit(JM_ART.K.sale,p,p.x,p.y,{life:37});
+  sfx('jm-reward');
+};
+HK.jmparcel={at:6,dur:16,rk:1,fn:(p,lv)=>{
+  const tx=clamp(p.x+p.face*(lv>=2?340:260),40,W-40),ty=p.y;
+  G.hk=(G.hk||[]).filter(o=>!(o.kind==='parcel'&&o.by===p));
+  hkFx({kind:'parcel',by:p,x:p.x,y:ty,a:tx,b:p.x,life:600,tick:o=>{
+    const rec=o.by.recall;
+    o.r=rec?.k==='gale'?Math.max(0,180-(G.frame-rec.t)):0;
+    if(o.t<=24){
+      o.x=o.b+(o.a-o.b)*o.t/24;
+      o.z=Math.sin(Math.PI*o.t/24)*100;
+      if(o.t===24){
+        o.z=0;hkArea(o.by,o.x,o.y,70,{dmg:lv>=2?10:8,kb:6,stun:24,el:'steel'});
+        dust(o.x,o.y,6);
+        JM_ART.emit(JM_ART.K.parcelLand,o.by,o.x,o.y,{life:20});sfx('jm-land');
+      }
+    }
+  }});
+  sfx('jm-lift');hkPop(p,'EXPRESS DELIVERY!','#ff9d3d');
+},recall:(p,lv)=>{
+  const o=(G.hk||[]).find(o=>o.kind==='parcel'&&o.by===p);
+  if(!o)return;
+  const ox=p.x,oy=p.y,valid=!pinned(p);
+  smogPuff(ox,oy-40,6);hkDash(p,o.x,o.y);o.dead=true;p.inv=Math.max(p.inv,12);
+  JM_ART.emit(JM_ART.K.sign,p,p.x,p.y,{z:p.z,r:valid?1:0,px:ox,py:oy,life:23});
+  if(lv>=3)hkBoom(p,p.x,p.y,100,10,'#ff9d3d');
+  sfx('jm-sign');hkPop(p,'DELIVERED!','#ff9d3d');
+}};
+hkKind('parcel',o=>JM_ART.parcelGround(o)); // prop rendered at actor depth
+HK.jmcart={at:6,dur:16,fn:(p,lv)=>{
+  const load=[];
+  hkFx({kind:'cart',by:p,x:p.x+p.face*40,y:p.y,a:p.face,b:lv,life:160,load,tgs:load,refused:new WeakSet(),tick:o=>{
+    o.x+=o.a*9;
+    for(const e of foes(o.by)){
+      if(!live(e)||hugeE(e)||o.load.includes(e)||o.refused.has(e)||Math.abs(e.x-o.x)>=40||Math.abs(e.y-o.y)>=40)continue;
+      // A normal non-ultimate contact is already eligible for the native
+      // parry. Test at the first real capture; its grip must not overwrite
+      // an active parry before the delayed checkout can receive that rule.
+      if(G.pvp&&e.isP&&parryOn(e)){
+        o.refused.add(e);parryHit(e);
+        JM_ART.emit(JM_ART.K.refuse,o.by,e.x,e.y,{z:e.z,tg:e,life:19});
+        continue;
+      }
+      o.load.push(e);
+      JM_ART.emit(JM_ART.K.load,o.by,o.x,o.y,{b:o.a,tg:e,life:13});sfx('jm-load');
+    }
+    for(const e of o.load)if(!e.dead){
+      e.x=o.x;e.y=o.y;e.z=30;e.state='hurt';e.t=0;e.stun=Math.max(e.stun|0,6);
+    }
+    if(o.x<30||o.x>W-30)o.life=o.t;
+  },end:o=>{
+    const count=o.load.length,d=(o.b>=2?20:16)+4*count;
+    for(const e of o.load)if(!e.dead){e.z=0;hkHit(o.by,e,{dmg:d,kb:-o.a*8,knockdown:true,el:'steel'});}
+    if(o.b>=3)hkBoom(o.by,o.x,o.y,120,12,'#ff9d3d');else{sfx('heavy');G.shake=8;}
+    JM_ART.emit(JM_ART.K.checkout,o.by,o.x,o.y,{b:o.a,r:count,life:23});
+    popText(o.x,o.y-110,count?`CHECKOUT ×${count}`:'CRASH!','#ff9d3d',18,40);
+  }});
+  sfx('jm-cart');hkPop(p,'SHOPPING CART!','#ff9d3d');
+}};
+hkKind('cart',o=>JM_ART.cartFoot(o));
+HKD.cart.foreground=o=>JM_ART.trolley(o,true);
+HK.jmescrow={at:4,dur:14,fn:(p,lv)=>{
+  p.escT=G.frame+(lv>=3?240:180);p.escLv=lv;p.escD=0;
+  sfx('jm-escrow');hkPop(p,'ESCROW','#ff9d3d');
+  // FX numeric fields are integer-packed. Store centi-HP so a real tiny
+  // refund remains visible remotely without any wire schema change.
+  hkFx({kind:'escrow',by:p,x:p.x,y:p.y,life:lv>=3?240:180,tick:o=>{o.r=Math.round((o.by.escD||0)*100);},end:o=>{
+    const q=o.by,h=healP(q,q.escD*(q.escLv>=2?.7:.5));
+    JM_ART.emit(JM_ART.K.refund,q,q.x,q.y,{z:q.z,r:Math.round(h*100),life:32});
+    if(h>0)sfx('jm-refund');
+    popText(q.x,q.y-q.z-130,`ESCROW RELEASED +${previewNumber(h)}`,'#7dff9b',16,50);
+  }});
+}};
+hkKind('escrow',o=>JM_ART.escrow(o),true);
+SIG.jackma.preHurt=(p,d)=>{
+  if(!(p.escT>G.frame))return null;
+  p.escD+=d;p.inv=Math.max(p.inv,10);
+  JM_ART.emit(JM_ART.K.deposit,p,p.x,p.y,{z:p.z,r:Math.round(d*100),life:18});
+  sfx('jm-deposit');popText(p.x,p.y-p.z-110,'HELD','#ff9d3d',13,20);
+  return 'miss';
+};
+HK.jmsesame={at:10,dur:20,fn:(p,lv)=>{
+  const x=clamp(p.x+p.face*180,60,W-60),R=lv>=3?320:220;
+  hkFx({kind:'cave',by:p,x,y:p.y,r:R,a:lv,life:60,tick:o=>{
+    const caught=[];
+    for(const e of foes(o.by))if(live(e)&&!bossy(e)&&Math.abs(e.x-o.x)<o.r){
+      e.x=lerp(e.x,o.x,.12);e.y=lerp(e.y,o.y,.1);
+      if(e.isP){if(o.t%12===0)stunP(e,24);}else e.stun=Math.max(e.stun|0,6);
+      if(caught.length<16)caught.push(e);
+    }
+    o.tgs=caught.length?caught:undefined;
+  },end:o=>{
+    let confirmed=0;
+    for(const e of foes(o.by))if(live(e)&&Math.abs(e.x-o.x)<90&&Math.abs(e.y-o.y)<60){
+      const health=e.hp;hkHit(o.by,e,{dmg:o.a>=2?30:24,launch:12,kb:8,el:'steel',hs:4,shake:6});
+      if(e.hp<health)confirmed++;
+    }
+    JM_ART.emit(JM_ART.K.dispatch,o.by,o.x,o.y,{r:confirmed,life:23});
+    G.shake=10;sfx('boom');sfx('jm-dispatch');
+  }});
+  sfx('jm-open');hkPop(p,'OPEN SESAME!','#ff9d3d');
+}};
+hkKind('cave',o=>{JM_ART.caveGround(o);JM_ART.gateBase(o);});
+HKD.cave.foreground=o=>JM_ART.gate(o);
+HULT.jackma={authoredDraw:true,draw:(p,T,t)=>JM_ART.windup(p,T,t),tick:(p,T,fire)=>{
+  if(!fire)return;
+  const L=autoFoes(p).slice(0,8);
+  if(L.length)sfx('jm-auction');
+  L.forEach((e,i)=>hkFx({kind:'bigbox',by:p,x:e.x,y:e.y,b:i+1,life:24+i*6,tg:e,end:o=>{
+    const q=o.tg;
+    if(live(q)){
+      hkHit(o.by,q,{dmg:20+8*(T-1),kb:4,knockdown:true,stun:60,ult:true,noMeter:true,el:'steel'});
+      JM_ART.emit(JM_ART.K.delivered,o.by,q.x,q.y,{z:q.z,tg:q,life:20});
+    }
+    dust(o.x,o.y,8);sfx('heavy');
+    const r=Math.floor(Math.random()*3);
+    if(r===0&&G.run&&RUN){RUN.cr+=2;popText(o.x,o.y-120,'+2 CR','#ffd84a',16,40);}
+    else if(r===1)G.pickups.push({x:o.x,y:o.y,z:30,vz:4,t:0});
+    else{gainMeter(o.by,10,true);popText(o.x,o.y-120,'+10 ENERGY','#7dff9b',16,40);}
+    JM_ART.emit(JM_ART.K.reward,o.by,o.x,o.y,{r:r===0&&!(G.run&&RUN)?2:r,life:23});sfx('jm-reward');
+  }}));
+}};
+hkKind('bigbox',o=>JM_ART.bigBoxFloor(o));
+HKD.bigbox.foreground=o=>JM_ART.bigBox(o);
 
 /* ===================== PONY MA · the social network ===================== */
 hkHero('ponyma', {ult:'READ, NO REPLY', ud:'Every foe is left on read for 3 s; then each takes what you dealt meanwhile',
@@ -10896,7 +11007,7 @@ function drawAura(p){
   }
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
   else if(p.odT > 0){ fxDraw('flare', p.x, y0 - 46, 110, 110, G.frame*0.04, C.col, 0.35 + 0.15*Math.sin(G.frame*0.4)); }
-  if(p.state==='ult' && p.cls!=='bolt' && p.cls!=='biden' && p.cls!=='turing' && p.cls!=='mozart' && p.cls!=='edison' && p.cls!=='greta' && p.cls!=='tesla' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
+  if(p.state==='ult' && p.cls!=='bolt' && p.cls!=='jackma' && p.cls!=='biden' && p.cls!=='turing' && p.cls!=='mozart' && p.cls!=='edison' && p.cls!=='greta' && p.cls!=='tesla' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
 }
 function drawChargeArt(p){
   const combo = p.state==='qte', q = p.qte, tick = combo ? G.frame : p.t;
@@ -10910,6 +11021,7 @@ function drawPlayerFx(p, ghost){
   if(ghost || p.hp <= 0) return;
   if(p.cls==='tesla'&&p.state==='cast'&&p.cast==='tpray'&&p.t<30&&!pvpCinematicView())TS_ART.charge(ctx,p,p.t/30,.86);
   if(p.cls==='washington')gwCastTell(p);
+  if(p.cls==='jackma')JM_ART.basicTell(p);
   if(p.cls==='lincoln'&&typeof LINCOLN_BATTLE!=='undefined')LINCOLN_BATTLE.hint(p);
   if(p.cls==='davinci'&&typeof DV_BATTLE!=='undefined')DV_BATTLE.readyHint(p);
   const S = sigOf(p), y0 = p.y - p.z;
@@ -11006,6 +11118,7 @@ function drawStatusFx(e){
     else if(e.cls==='greta'&&e.state==='cast'&&e.cast==='grmarch')drawIco('spark',x-e.face*29,y-10,14+4*pulse,0,e.face,.82);
     else if(e.cls==='greta'&&e.state==='ult')GRETA_VIS.immunity(ctx,e,pulse);
     else if(e.cls==='biden'&&BIDEN_ART.immune(ctx,e,pulse)){}
+    else if(e.cls==='jackma'&&JM_ART.immunity(e,pulse)){}
     else if(e.cls==='edison'&&(e.state==='ult'||e.state==='cast'&&e.cast==='recall'))ED_ART.immune(e,pulse);
     else if(e.cls==='turing'&&(e.state==='ult'||e.state==='cast'&&e.cast==='tudecoy'))TU_ART.immune(e,pulse);
     else if(e.cls==='tesla'&&TS_ART.immune(ctx,e,pulse)){}
@@ -11032,7 +11145,7 @@ function drawCutins(){
     if(p.cls==='bolt'||p.cls==='biden'||p.cls==='mozart'||p.cls==='greta'||p.cls==='tesla')continue;
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())continue;
-    if(p.cls==='jobs'||p.cls==='turing'||p.cls==='edison'||(p.cls==='churchill'&&globalThis.CC_CIVIC?.ready())||(p.cls==='curie'&&globalThis.CURIE_ART?.ready()))continue;
+    if(p.cls==='jobs'||p.cls==='turing'||p.cls==='edison'||p.cls==='jackma'||(p.cls==='churchill'&&globalThis.CC_CIVIC?.ready())||(p.cls==='curie'&&globalThis.CURIE_ART?.ready()))continue;
     if(p.state!=='ult' || p.t > 38 || p.cls==='jensen' || p.cls==='musk' || (p.cls==='davinci'&&typeof DV_BATTLE!=='undefined') || p.cls==='einstein' || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
@@ -12585,7 +12698,10 @@ function render(){
     vfxRangeRect(p.face>0?p.x:0,p.face>0?W:p.x,p.y-band,p.y+band,'#cbed78',.42);
   }
   drawZones();
-  for(const p of G.players)if(p.cls==='edison')ED_ART.ultRange(p);
+  for(const p of G.players){
+    if(p.cls==='edison')ED_ART.ultRange(p);
+    if(p.cls==='jackma')JM_ART.ultBounds(p);
+  }
   drawSkillGuides();
   hkDraw(false);
   drawWarnings();
@@ -12609,6 +12725,8 @@ function render(){
     if(o.kind==='tu-lob')ents.push({y:o.y+.10,d:()=>TU_ART.thrown(o)});
     if(o.kind==='phono')ents.push({y:o.y-.15,d:()=>ED_ART.track(o)});
     if(o.kind==='ed-lob')ents.push({y:o.y+.15,d:()=>ED_ART.lob(o)});
+    if(o.kind==='parcel')ents.push({y:o.y+.10,d:()=>JM_ART.parcel(o)});
+    if(o.kind==='cart')ents.push({y:o.y-.06,d:()=>JM_ART.trolley(o)});
     if(o.kind==='grid')for(const side of [-1,1])ents.push({y:o.y+side*o.r/1.8*.735,d:()=>ED_ART.gridPost(o,side)});
     if(o.kind==='ed-street')ED_ART.cityLamps(o);
   }
@@ -14029,5 +14147,6 @@ document.addEventListener('DOMContentLoaded',()=>{
 },{once:true});
 </script>
 <script>OP_ART.install();</script>
+<script src="heroes/jackma-performance.js"></script>
 </body>
 </html>
