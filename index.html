@@ -21,6 +21,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/yuanzhang-cinematic.js"></script>
 <script src="heroes/guanyu-redesign.js"></script>
 <script src="heroes/guanyu-cinematic.js"></script>
+<script src="heroes/oppenheimer-redesign.js"></script>
 <script src="heroes/science.js"></script>
 <script src="heroes/hawking-performance.js"></script>
 <script src="heroes/hawking-cinematic.js"></script>
@@ -5092,6 +5093,7 @@ function hkDraw(top){
   }
   if(top && G.state==='play')for(const p of G.players)if(p.cls==='einstein'&&p.hp>0)EIN_ART.meter(ctx,p);
   if(!top){YUAN_DATA.drawWindups(ctx);VG_ART.windup(ctx);GATES_ART.preview(ctx);}
+  if(!top)OP_ART.forewarn(ctx);
   if(!top) for(const p of G.players){
     confWindup(p);
     if(p.cls==='confucius'&&p.state==='ult')HULT.confucius.draw(p,p.ultTier||1,p.t);
@@ -5117,7 +5119,7 @@ const DEBUT_FIELD_PAINT={
   gojoBlue:['gojo','mythOval',-65],gojoRed:['gojo','mythOval',66],gojoVoid:['gojo','mythOval'],gojoPurple:['gojo','mythLane'],
   wuPole:['wukong','mythLane'],wuCloud:['wukong','mythOval'],wuImages:['wukong','mythOval'],
   zeusStorm:['zeus','mythOval'],odinGlyph:['odin','mythOval'],odinSpear:['odin','mythLane'],odinBird:['odin','bird'],
-  'new-well':['hawking','science'],'new-glider':['wright','science'],'new-grid':['altman','science'],'new-star':['oppenheimer','science'],
+  'new-well':['hawking','science'],'new-glider':['wright','science'],'new-grid':['altman','science'],
   'mbapp-lane':['mbappe','sportLane'],'mbapp-wall':['mbappe','sportOval'],'mbapp-trap':['mbappe','sportOval'],'mbapp-ultimate':['mbappe','sportOval'],
 };
 function drawDebutCombatPaint(o){
@@ -12505,6 +12507,7 @@ function hsh(i){ const s = Math.sin(i*127.1 + 311.7)*43758.5453; return s - Math
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
 function drawUltFx(p, lead=true){
   if(p.cls==='brucelee')return; // Rooftop lighting is below bodies; exact contact is above them.
+  if(p.cls==='oppenheimer'&&OP_ART.ready())return;
   if(p.cls==='jensen'){JH_ART.nativeU(ctx,p);return;}
   if(p.cls==='tesla'){TS_ART.nativeU(ctx,p);return;}
   if(p.cls==='yuan'&&YUAN_DATA.ready()||p.cls==='vangogh'&&VG_ART.ready()||p.cls==='gates'&&GATES_ART.ready())return;
@@ -14025,5 +14028,6 @@ document.addEventListener('DOMContentLoaded',()=>{
  ]){I18N.s[en]=cn;I18N_LC.set(en.toLowerCase(),cn);}
 },{once:true});
 </script>
+<script>OP_ART.install();</script>
 </body>
 </html>

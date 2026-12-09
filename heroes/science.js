@@ -382,22 +382,7 @@
         }});
       }else p.altIteration.r=p.sigK%8;
     }
-    set('opquark',7,20,(p,l)=>shots(p,3,l,15));
-    set('oporbit',8,23,(p,l)=>{for(let i=0;i<(l===3?4:3);i++)
-      area(p,3,ahead(p,77+i*96),p.y,69,16+i*19,l>=2?18:14);
-    });
-    set('opveil',6,18,(p,l)=>{const x=p.x,y=p.y,r=l===3?106:83;
-      shield(p,4+l*2,3);hkDash(p,ahead(p,-110),y);
-      hkFx({kind:kinds[3],by:p,x,y,r,life:129,tick:o=>{
-        for(const e of foes(p))if(inZone(e,x,y,r))pinE(e,o,18,32);
-      }});sfx('vac');
-    },{move:true});
-    set('opnova',9,25,(p,l)=>{const m=p.scienceMotes||0;p.scienceMotes=0;
-      area(p,3,ahead(p,148),p.y,l>=2?166:142,34,25+m*(l===3?7:5),{kb:7});
-    });
-    HULT.oppenheimer={tick(p,T,fire){if(!fire)return;const x=ahead(p,150),y=p.y;
-      for(let i=0;i<3;i++)area(p,3,x,y,89+i*55,28+i*42,22+T*4,{ult:true,kb:3+i*2});
-    }};
+    Object.assign(HK,OP_ART.slots);HULT.oppenheimer=OP_ART.ult;
     const regular=a=>!!ATK[a.id]||!!ATK[a.id?.replace(/\*$/,'')];
     const activate=(p,a,d,b,n)=>d>0&&!b&&regular(a)&&(++p.sigK%n===0);
     const add=(id,ult,desc,sig,skills)=>{
@@ -449,11 +434,9 @@
     ]);
     add('oppenheimer',['BIRTH OF A STAR','恒星诞生'],['Three clearly marked rings expand from a miniature star. Leave the colored area before each pulse.','小恒星扩张三道明示星环。每次脉冲前可走出标记区域。'],
       [['Constellation','星图'],['Damaging clean Q and E hits grant up to three star motes. F consumes them for more damage.','Q/E 命中并造成伤害时积攒星尘，最多三层；F 消耗层数强化伤害。'],{
-        reset(p){p.scienceMotes=0;},
-        tick(p){if(p.scienceMotes>0)hkBadge(p,'new-motes',(o,q)=>{o.a=q.scienceMotes||0;});},
-        hit(p,e,a,d,b){if(d>0&&!b&&SRC?.p===p&&['gale','root'].includes(SRC.slot)&&!a.sig)p.scienceMotes=Math.min(3,(p.scienceMotes||0)+1);}
+        ...OP_ART.passive
       }],[
-      ['opquark',['Starlight Thread','星光丝'],300,['A fast ribbon of starlight can collect star motes.','向前释放快速星光，命中积攒星尘。'],'DAMAGE',
+      ['opquark',['Starlight Thread','星光丝'],300,['A fast ribbon of starlight can collect star motes. Hold Up or Down to bend its path.','向前释放快速星光，命中积攒星尘。'],'DAMAGE',
         [['One thread.','一道星光。'],['Increased thread damage.','星光伤害提高。'],['A second parallel thread.','平行路线额外放出一道。']]],
       ['oporbit',['Orbital Pattern','轨道图案'],380,['Star cells shine in sequence and collect star motes on hit.','星格依次闪耀；命中积攒星尘。'],'ZONE',
         [['Three sequential cells.','三个星格依次爆发。'],['The cells hit harder.','星格伤害提高。'],['Adds a fourth cell.','追加第四个星格。']]],
