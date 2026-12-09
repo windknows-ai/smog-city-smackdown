@@ -3,6 +3,7 @@
 const LEI_ART=(()=>{
   const atlas=new Image();atlas.src='fx/leijun-poses.webp';
   const devices=new Image();devices.src='fx/lei-device-materials.webp';
+  const keynotePhone=new Image();keynotePhone.src='fx/lei-keynote-phone.png';
   const DEVICE=[[144,17,384,648],[754,125,334,461],[13,681,582,555],[574,758,687,392]];
   function device(g,i,x,y,w,a=1,face=1,angle=0,base=.5,syk=1){
     if(!devices.naturalWidth||a<=0||w<=0)return;
@@ -260,7 +261,14 @@ const LEI_ART=(()=>{
     if(gate>.16){
       ctx.save();ctx.globalAlpha*=gate;
       round(586,112,185,225,12,'#242c41','#dfad80');
-      phone(682,213,75,139,pitch,.06);label('Are you OK?',680,302,20,'#ffc98f');
+      if(keynotePhone.naturalWidth){
+        const height=lerp(146,176,pitch),width=height*keynotePhone.naturalWidth/keynotePhone.naturalHeight;
+        ctx.save();ctx.translate(680,209+18*(1-pitch));ctx.rotate(.055*(1-pitch));
+        ctx.globalAlpha*=phase(k,.16,.50);ctx.imageSmoothingQuality='high';
+        ctx.drawImage(keynotePhone,-width/2,-height/2,width,height);
+        ctx.restore();
+      }
+      label('Are you OK?',680,302,20,'#ffc98f');
       ctx.restore();
     }
     const dx=still?0:lerp(-94,0,pitch);
@@ -289,7 +297,7 @@ const LEI_ART=(()=>{
   }
   const draw=(p,cue)=>{if(cue.slot==='beam')filmF(p,sat(cue.progress),cue.reducedMotion);else if(cue.slot==='ult')filmU(p,sat(cue.progress),cue.reducedMotion);};
   draw.sound=sound;
-  return {ACT,emit,scene,car,mount,liveChip,gadget,world,body,draw,localPair,loaded:()=>atlas.naturalWidth>0&&devices.naturalWidth>0};
+  return {ACT,emit,scene,car,mount,liveChip,gadget,world,body,draw,localPair,loaded:()=>atlas.naturalWidth>0&&devices.naturalWidth>0&&keynotePhone.naturalWidth>0};
 })();
 hkKind('lj-scene',LEI_ART.scene,true); // Append only: no legacy HKK position changes.
 HERO_ACT_POSE.leijun=LEI_ART.body;

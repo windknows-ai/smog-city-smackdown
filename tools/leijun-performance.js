@@ -22,6 +22,23 @@ const url=process.argv[2]||'http://127.0.0.1:52131/',baseline=process.argv.find(
    return p;
   };
   const p=await open(url);await p.waitForFunction(()=>typeof LEI_ART!=='undefined'&&LEI_ART.loaded());
+  const keynotePhone=await p.evaluate(()=>{
+    const old=ctx.drawImage,frames=[];
+    try{
+      const {p}=prepareLei(null,true,1);
+      for(const progress of [.55,.82]){
+        let asset=false;
+        ctx.drawImage=function(im,...args){
+          if(im.src?.endsWith('/fx/lei-keynote-phone.png'))asset=true;
+          return old.call(this,im,...args);
+        };
+        CINE_ART.leijun(p,{slot:'ult',progress},ctx);
+        frames.push(asset);
+      }
+    }finally{ctx.drawImage=old;}
+    return frames;
+  });
+  assert.deepEqual(keynotePhone,[true,true],'Ultimate keynote must paint its detailed phone asset during the reveal and payoff');
   const go=p=>p.evaluate(()=>{
    const a=CINE_PROFILE.leijun,out=[],round=f=>Math.round(f*1000)/1000;delete CINE_PROFILE.leijun;
    try{
