@@ -90,7 +90,11 @@ function pvpCinematicAdvance(){
 function pvpLocalBeamActor(p,cue){
   if(cue?.slot!=='beam'||p.idx!==cue.player||p.uid!==cue.uid)return p;
   const cast=cue.skill, wind=Math.max(1,HK[cast]?.at||8);
-  return {...p,state:'cast',cast,t:Math.max(1,Math.floor(cue.progress*wind)), vx:0,vy:0,lean:0,spinA:0,inv:0};
+  const actor={...p,state:'cast',cast,t:Math.max(1,Math.floor(cue.progress*wind)), vx:0,vy:0,lean:0,spinA:0,inv:0};
+  // Mbappe's authored pose uses the cue timeline. A battle-tick crossfade
+  // would stay frozen behind it and draw a second, unrelated body.
+  if(p.cls==='mbappe'){actor.kfKey=undefined;actor.kfFrom=undefined;}
+  return actor;
 }
 
 function drawPvpCinematic(localPass=false, cue=pvpCinematicView()){
