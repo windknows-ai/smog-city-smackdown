@@ -42,7 +42,9 @@ const url=process.argv[2]||'http://127.0.0.1:53053/';
     return r;
    };
   });
-  for(const [host,guest,winner] of [['beam','ult',1],['ult','beam',0],['beam','beam',0],['ult','ult',0]]){
+  const cases=[['beam','ult',1],['ult','beam',0],['beam','beam',0],['ult','ult',0]];
+  const selected=process.argv[3]===undefined?cases.slice(0,2):[cases[Number(process.argv[3])]];
+  for(const [host,guest,winner] of selected){
    await h.waitForFunction(()=>!G.cine&&G.frame>=(G.cineNext||0)&&G.players.every(p=>p.state==='idle'),{timeout:18000});
    const mark=await h.evaluate((host,guest)=>{
     const y=(GT+GB)/2;

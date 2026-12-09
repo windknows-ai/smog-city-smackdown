@@ -18,7 +18,7 @@ const ids=new Set((selector||'').split(',').filter(Boolean));
   const result=[];fs.mkdirSync(out,{recursive:true});
   for(const id of roster.filter(x=>!ids.size||ids.has(x))){
    const r=await p.evaluate(async ({id,fixture})=>{
-    const rows=[['Q','gale',false],['E','root',false],['R','vac',false],['F (PvP)','beam',true],['U (PvP)','ult',true],['F (PvE)','beam',false],['U (PvE)','ult',false]];
+    const rows=[['Q','gale',false],['E','root',false],['R','vac',false],['F (PvE)','beam',false],['U (PvE)','ult',false],['Q (PvP)','gale',true],['E (PvP)','root',true],['R (PvP)','vac',true],['F (PvP)','beam',true],['U (PvP)','ult',true]];
     const w=300,h=170, gap=20, sheet=document.createElement('canvas');sheet.width=w*6;sheet.height=gap+rows.length*(h+gap);
     const g=sheet.getContext('2d');g.fillStyle='#141818';g.fillRect(0,0,sheet.width,sheet.height);
     g.fillStyle='#fff';g.font='13px sans-serif';g.fillText(id+' | actual Canvas | facing '+fixture.face+(fixture.wall?' wall/near':' centre')+' | PvP training, not remote',6,14);
@@ -31,8 +31,8 @@ const ids=new Set((selector||'').split(',').filter(Boolean));
      Object.assign(a,{x,y,z:0,face:fixture.face,inv:0,hp:a.maxHp*.70,meter:slot==='ult'?ultCost(1,a):240});
      Object.assign(e,{x:x+fixture.face*fixture.delta,y,z:0,face:-fixture.face,inv:0,hp:1400,maxHp:1400});
      const req=performance.now();while(!sprOf(a)&&performance.now()-req<2000)await new Promise(r=>setTimeout(r,30));
-     a.buf[slot]=5;step();
-     const initial=pvpCinematicView()?.duration||0;let native=0,tick=0;
+     devRelease(DEV.solo,slot);devPress(DEV.solo,slot);step();
+     const initial=pvpCinematicView()?.duration||0;let native=0,tick=0,accepted=slot==='ult'?a.ultCool>0:a.cds[slot]>0;
      const wanted=initial?[Math.round(initial*.24),Math.round(initial*.66),initial+9]:[3,12,25];
      const frames=[], cy=gap+ix*(h+gap);
      function snap(col,event){
@@ -44,7 +44,7 @@ const ids=new Set((selector||'').split(',').filter(Boolean));
      }
      let lastHp=e.hp, lastOwner=a.hp, impacts=0, firstImpact=null, lastImpact=null, strongest=0, hpTouched=false;
      for(;tick<=initial+280;){
-      if(!pvpCinematicView())native++;step();tick++;
+      if(!pvpCinematicView())native++;step();tick++; accepted=accepted||(slot==='ult'?a.ultCool>0:a.cds[slot]>0);
       const col=wanted.indexOf(tick);
       if(col>=0)snap(col,'phase');
       const loss=lastHp-e.hp, gain=a.hp-lastOwner;
@@ -58,8 +58,8 @@ const ids=new Set((selector||'').split(',').filter(Boolean));
       lastHp=e.hp;lastOwner=a.hp;
       if(tick===initial+85&&!firstImpact){snap(3,'no HP event by');snap(4,'no HP event by');}
      }
-     snap(5,'late');
-     cases.push({label,slot,mode,hold:initial,impacts,firstImpact,lastImpact,frames});
+     snap(5,'late');devRelease(DEV.solo,slot);
+     cases.push({label,slot,mode,hold:initial,accepted,impacts,firstImpact,lastImpact,frames});
     }
     return {id,cases,jpg:sheet.toDataURL('image/jpeg',.86).split(',')[1]};
    },{id,fixture});
