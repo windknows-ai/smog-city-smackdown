@@ -8,7 +8,7 @@ const [url,out]=process.argv.slice(2);if(!url||!out)throw Error('usage: roster-c
  try{
   const p=await b.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.evaluateOnNewDocument(()=>requestAnimationFrame=()=>0);await p.goto(url);
   await p.mouse.click(600,500);await p.waitForFunction(()=>!!CINE_ART.wukong);fs.mkdirSync(out,{recursive:true});
-  const ids=await p.evaluate(()=>CLASS_ORDER.slice()),rows=[];
+  const roster=await p.evaluate(()=>CLASS_ORDER.slice()),rows=[]; const ids=process.env.SMOG_AUDIO_HERO?[process.env.SMOG_AUDIO_HERO]:roster; assert.ok(ids.every(id=>roster.includes(id)),'unknown hero');
   for(const id of ids){
    const sounds=await p.evaluate(async id=>{
     initAudio();await AC.resume();
@@ -56,7 +56,7 @@ const [url,out]=process.argv.slice(2);if(!url||!out)throw Error('usage: roster-c
       let peak=0,energy=0,active=0,clip=0,first=-1,last=-1;
       for(let j=0;j<samples.length;j++){const m=Math.abs(samples[j]);peak=Math.max(peak,m);energy+=m*m;if(m>.001){active++;if(first<0)first=j;last=j;}if(m>.98)clip++;}
       let wav=null;
-      if(['wukong','qin','naiwa','jobs','einstein','mendeleev','ronaldo','mbappe','bolt'].includes(id)){
+      if(['brucelee','wukong','qin','naiwa','jobs','einstein','mendeleev','ronaldo','mbappe','bolt'].includes(id)){
        const from=Math.max(0,first-rate*.06|0),to=Math.min(samples.length,Math.max(from+rate*.7|0,last+rate*.09|0));
        const pcm=new Uint8Array((to-from)*2);const dv=new DataView(pcm.buffer);for(let k=from;k<to;k++)dv.setInt16((k-from)*2,Math.round(Math.max(-1,Math.min(1,samples[k]))*32767),true);
        let bytes='';for(let j=0;j<pcm.length;j+=16384)bytes+=String.fromCharCode(...pcm.slice(j,j+16384));
@@ -75,9 +75,10 @@ const [url,out]=process.argv.slice(2);if(!url||!out)throw Error('usage: roster-c
    }
    console.log(id,sounds.map(x=>x.peak).join(','));
   }
-  assert.equal(rows.length,255);assert.deepEqual(errors,[]);
+  assert.equal(rows.length,ids.length*5);assert.deepEqual(errors,[]);
   const flags=rows.filter(r=>!r.accepted||r.peak<.01||r.clip>0);
   fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify({url,rows,flags},null,2));
   console.log(JSON.stringify({cases:rows.length,flags:flags.map(x=>[x.id,x.slot,x.peak,x.clip,x.accepted])}));
+  if(process.env.SMOG_STRICT_PARRY&&ids.includes('brucelee')){const r=rows.find(x=>x.id==='brucelee'&&x.slot==='vac');assert.deepEqual(r.events,[['sk_blparry',1]]);assert.ok(r.accepted&&r.peak>=.02&&r.peak<=.12&&r.clip===0,'Bruce Lee R ready cue should be audible without a counter; peak '+r.peak);}
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

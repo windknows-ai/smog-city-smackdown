@@ -8054,9 +8054,8 @@ HK.edproto={at:6,dur:36,fn:()=>{},tick:(p,t,lv)=>{
   trial.r=index;trial.pts=[[p.x,p.y],[tx,ty]];trial.pvpRound=G.pvp?.round;
 }};
 function drawPrototypeAim(o){ED_ART.floorAim(o);}
-HULT.edison={authoredDraw:true,draw:(p,T,t)=>ED_ART.ultWind(p,T,t),tick:(p,T,fire)=>{
+HULT.edison={authoredDraw:true,impactFlash:()=>CINE_MOTION.matches?0:.16,draw:(p,T,t)=>ED_ART.ultWind(p,T,t),tick:(p,T,fire)=>{
   if(!fire)return;
-  G.flash=Math.max(G.flash,.6);
   for(const e of autoFoes(p))blind(p,e,240);
   ultHitAll(p,{dmg:20+8*(T-1),kb:4,stun:30,el:'energy'});
   p.lightT=G.frame+480;

@@ -247,7 +247,7 @@ const BRUCE_ART=(()=>{
     Object.assign(HERO_SFX,{
       sk_blstep:()=>noise(.14,.16,950,1.1,'bandpass',0,.18,280),
       sk_blinch:()=>{noise(.14,.095,816,1.1,'bandpass',.01,.11,377);tone('sine',106,74,.22,.073,0,.17);},
-      sk_blparry:()=>noise(.11,.084,2270,1.4,'bandpass',0,.14,920),
+      sk_blparry:()=>{noise(.105,.19,1730,1.1,'bandpass',0,.11,950);tone('sine',267,162,.11,.108,.009,.095);},
       sk_blfury:()=>{noise(.145,.106,1875,.90,'bandpass',0,.19,470);tone('triangle',154,87,.18,.097,.026,.18);},
       'bl-instep':()=>{noise(.096,.14,2810,1.25,'bandpass',0,.25,850);tone('triangle',102,57,.14,.089,0,.17);},
       'bl-inch':()=>{tone('triangle',158,49,.24,.18,0,.21);noise(.15,.19,1160,1.1,'bandpass',0,.19,300);},
