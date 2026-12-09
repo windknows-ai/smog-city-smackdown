@@ -59,7 +59,9 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/gates-redesign.js"></script>
 <script src="heroes/naiwa-combat.js"></script>
 <script>
-try{ for(const key of ['ssm_run','ssm_run_best','ssm_solo','ssm_meta']){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
+const SOLO_ROUTE_SAMPLE = new URLSearchParams(location.search).get('soloRoutes')==='1';
+const soloRouteKey = key => SOLO_ROUTE_SAMPLE ? key + '_street_sample' : key;
+try{ for(const key of (SOLO_ROUTE_SAMPLE ? [] : ['ssm_run','ssm_run_best','ssm_solo','ssm_meta'])){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
 /* =========================================================
    SMOG CITY SMACKDOWN — a sustainability beat-'em-up
@@ -1671,7 +1673,7 @@ function classPickInput(){
 // mode: 'solo' | 'coop' | 'host'  (guests never simulate)
 let MODE = 'solo';
 let SOLO_CLS = 'ranger';
-try { const v = localStorage.getItem('ssm_solo'); if(v && CLASSES[v]) SOLO_CLS = v; } catch(err){}
+try { const v = localStorage.getItem(soloRouteKey('ssm_solo')); if(v && CLASSES[v]) SOLO_CLS = v; } catch(err){}
 let PVP = null;   // PvP battle settings ({teams}) or null for co-op
 // fighter art (Codex key art, art/<id>.webp); a fighter without art falls back to the in-game model
 const ART = {}, ARTF = {};
@@ -3892,7 +3894,7 @@ function updateProj(pr){
 
 /* ---------------- MAIN STEP ---------------- */
 const MENU = [
-  ['SOLO', 'Roguelike run: basic attacks first, buy skills with credits'],
+  ['SOLO', (SOLO_ROUTE_SAMPLE ? 'Street Routes sample: Q/E/R/F unlocked, I after 1-5' : 'Roguelike run: basic attacks first, buy skills with credits')],
   ['HOST ONLINE', 'Open a room: co-op or PvP, your own rules'],
   ['JOIN ONLINE', "Type a friend's room code"],
   ['HEROES', `${CLASS_ORDER.length} fighters: element, stats, every skill and its levels`],
@@ -4134,8 +4136,8 @@ const META_UP = [
   ['en', 'Sunrise', l => `start runs with ${30*l} energy`, 3, [5, 10, 15]],
   ['bless', 'Old Growth', l => l ? 'start runs with a free random blessing' : 'start runs with a free random blessing', 1, [30]],
 ];
-let META = (() => { try { const m = JSON.parse(localStorage.getItem('ssm_meta') || 'null'); if(m && typeof m.seeds === 'number') return {seeds:m.seeds|0, lv:m.lv || {}}; } catch(err){} return {seeds:0, lv:{}}; })();
-function metaSave(){ try { localStorage.setItem('ssm_meta', JSON.stringify(META)); } catch(err){} }
+let META = (() => { try { const m = JSON.parse(localStorage.getItem(soloRouteKey('ssm_meta')) || 'null'); if(m && typeof m.seeds === 'number') return {seeds:m.seeds|0, lv:m.lv || {}}; } catch(err){} return {seeds:0, lv:{}}; })();
+function metaSave(){ try { localStorage.setItem(soloRouteKey('ssm_meta'), JSON.stringify(META)); } catch(err){} }
 function metaGain(n){ n = Math.max(0, n|0); if(!n || NET.role==='guest') return 0; META.seeds += n; metaSave(); return n; }
 const mtOf = () => (RUN && RUN.mt) || {};
 const randBless = () => pick(PERKS).id;
@@ -4195,21 +4197,22 @@ const runHpK = () => Math.pow(1.188, runN()) * Math.pow(3, RUN.loop);
 const runDmgK = () => Math.pow(1.0635, runN()) * Math.pow(1.6, RUN.loop);
 const runTagOf = r => (r.loop ? `L${r.loop+1} ` : '') + `${r.world+1}-${r.stage+1}`;
 const runTag = () => runTagOf(RUN);
-function runSave(){ if(RUN && RUN.co) return; try { localStorage.setItem('ssm_run', JSON.stringify(RUN)); } catch(err){} runMenu(); }
-function runLoad(){ try { const r = JSON.parse(localStorage.getItem('ssm_run') || 'null'); if(r && r.v===1 && CLASSES[r.hero]) return r; } catch(err){} return null; }
-function runClear(){ try { localStorage.removeItem('ssm_run'); } catch(err){} runMenu(); }
-function runMenu(){ const s = runLoad(); MENU[0][1] = s ? `Continue ${runTagOf(s)} · ${shortName(s.hero)}, or start a new run` : 'Roguelike run: basic attacks first, buy skills with credits'; }
-function runBest(){ try { return JSON.parse(localStorage.getItem('ssm_run_best') || 'null'); } catch(err){ return null; } }
+function runSave(){ if(RUN && RUN.co) return; try { localStorage.setItem(soloRouteKey('ssm_run'), JSON.stringify(RUN)); } catch(err){} runMenu(); }
+function runLoad(){ try { const r = JSON.parse(localStorage.getItem(soloRouteKey('ssm_run')) || 'null'); if(r && r.v===1 && CLASSES[r.hero]) return r; } catch(err){} return null; }
+function runClear(){ try { localStorage.removeItem(soloRouteKey('ssm_run')); } catch(err){} runMenu(); }
+function runMenu(){ const s = runLoad(); MENU[0][1] = s ? `Continue ${runTagOf(s)} · ${shortName(s.hero)}, or start a new run` : (SOLO_ROUTE_SAMPLE ? 'Street Routes sample: Q/E/R/F unlocked, I after 1-5' : 'Roguelike run: basic attacks first, buy skills with credits'); }
+function runBest(){ try { return JSON.parse(localStorage.getItem(soloRouteKey('ssm_run_best')) || 'null'); } catch(err){ return null; } }
 function runEnd(){
   if(RUN && RUN.co) return;
   const b = runBest(), sc = RUN.loop*15 + runN();
-  if(!b || sc > b.sc) try { localStorage.setItem('ssm_run_best', JSON.stringify({sc, tag:runTag(), hero:RUN.hero})); } catch(err){}
+  if(!b || sc > b.sc) try { localStorage.setItem(soloRouteKey('ssm_run_best'), JSON.stringify({sc, tag:runTag(), hero:RUN.hero})); } catch(err){}
   runClear();
 }
 function mulberry(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function runNew(hero){
   RUN = {v:1, hero, world:0, stage:0, loop:0, cr:0, gas:0, sk:{gale:1, root:0, vac:0, beam:0}, ult:false, perks:[], hp:1, meter:0,
     seed:(Math.random()*1e9)|0, rr:0, diff:DIFF};
+  if(SOLO_ROUTE_SAMPLE){ RUN.route = 'start'; for(const k of SLOTS) RUN.sk[k] = 1; }
   runStartMeta(); runEnter();
 }
 function coRunStart(players){
@@ -4226,6 +4229,7 @@ function runEnter(){
     if(RUN.stage===2){ newGame('shop', ps); runOpenShop(); } else newGame('play', ps); return; }
   RUNON = true; MODE = 'solo'; PVP = null; SOLO_CLS = RUN.hero; LEVEL = RUN.world; DIFF = RUN.diff;
   const chance = RUN.chance; RUN.chance = false; runSave();
+  if(routeRun() && ['choose','reward','done'].includes(RUN.route)){ newGame('rclear'); return; }
   if(RUN.stage===2){ newGame('shop'); runOpenShop(); }
   else if(RUN.eliteBless && RUN.stage===3){ newGame('rclear'); runEliteBless(); }
   else newGame('play');
@@ -4271,10 +4275,15 @@ function runWaves(){
   const name = RWORLD[w].st[s];
   const mk = (spawns, max, x) => Object.assign({name, spawns, max, props:LV.props, d, hint:''}, x || {});
   const rep = (t, n) => Array(n).fill(t);
+  if(routeRun() && R.route==='fight'){
+    const packs = [['gob','bot','brute','gob'], ['blob','bot','gob','gob'], ['bot','gob','gob','brute']];
+    return [mk(packs[Math.floor(mulberry(R.seed ^ 0x42fc)()*packs.length)], 3,
+      {name:'LOCKDOWN ALLEY', hint:'Clear the bonus wave to upgrade a skill.'})];
+  }
   if(s===2) return [mk([], 1)];   // the shop: no fight
   if(w===0 && s<2){   // fixed first two stages: 94+ credits guaranteed before the first shop
     if(s===0){
-      out.push(mk(rep('gob',4), 3, {hint:'RUN: you start with basic attacks and Q only. Monsters drop CREDITS. Buy skills at the 1-3 shop!'}));
+      out.push(mk(rep('gob',4), 3, {hint:routeRun() ? 'Q, E, R and F are available. Beat 1-5 to unlock I.' : 'RUN: you start with basic attacks and Q only. Monsters drop CREDITS. Buy skills at the 1-3 shop!'}));
       out.push(mk(rep('gob',3).concat(rep('blob',2)), 3, {hint:'Smog Blobs split in two. The little ones drop credits too.'}));
       out.push(mk(rep('gob',3).concat(['blob'], rep('drone',2)), 3, {hint:'Spray Drones fly: launch them with K or jump-attack.'}));
     } else {
@@ -4319,9 +4328,52 @@ function runStageClear(){
   if(boss && !R.ult){ R.ult = true; G.rc.ultNew = true; }
   if(boss) G.rc.seeds = metaGain(2 + 2*R.world + 3*R.loop);
   if(!R.co && R.stage===3){ R.eliteBless = true; runSave(); }
+  if(routeRun()){
+    if(boss){ R.route = 'done'; runSave(); }
+    else if(R.stage===1 && (R.route==='start' || R.route==='fight')){
+      R.route = R.route==='fight' ? 'reward' : 'choose'; runSave();
+    }
+  }
+  G.routeSel = 0;
   G.state = 'rclear'; sfx('win'); INFO = false; G.texts = []; G.tipQ = [];
 }
-const runCanSave = () => G.run && RUN && !RUN.co && !RUN.saved && RUN.stage !== 4;
+const routeRun = () => SOLO_ROUTE_SAMPLE && !!RUN && !RUN.co && typeof RUN.route==='string';
+const runCanSave = () => G.run && RUN && !RUN.co && !RUN.saved && RUN.stage !== 4 && !(routeRun() && RUN.route==='fight');
+function chooseSoloRoute(i){
+  const p=G.players[0];
+  if(!routeRun() || G.state!=='rclear' || !p) return;
+  if(RUN.route==='choose' && i===0){
+    RUN.route='rest'; p.hp=Math.min(p.maxHp,p.hp+p.maxHp*.35); runNext();
+  } else if(RUN.route==='choose' && i===1){
+    RUN.route='fight'; runCapture(p); runEnter();
+  } else if(RUN.route==='reward' && SLOTS[i]){
+    RUN.route='upgraded'; const k=SLOTS[i]; RUN.sk[k]=Math.min(3,(RUN.sk[k]|0)+1); runNext();
+  } else if(RUN.route==='done' && i===0){
+    runEnd(); toTitle();
+  }
+}
+function drawSoloRoute(){
+  const mode=RUN.route, p=G.players[0], win=mode==='done', reward=mode==='reward', cards=reward ?
+    SLOTS.map((k,i)=>[KEYLAB.solo[i]+'  '+L(classOf(p).sk[i][1]),'RANK I  /  RANK II',UI.gold]) :
+    win ? [['RETURN TO TITLE','THE SAMPLE ENDS HERE',UI.gold]] :
+    [['REPAIR STATION','Restore 35% max HP. No combat.',UI.green],['LOCKDOWN ALLEY','One extra wave. Choose a skill to upgrade.',UI.gold]];
+  dim(.72);
+  txt(win?'1-5 BOSS DEFEATED':reward?'LOCKDOWN CLEARED':'1-2 CLEARED',W/2,111,15,900,UI.gold,'center');
+  txt(win?'ULTIMATE UNLOCKED':reward?'CHOOSE AN UPGRADE':'CHOOSE A DOOR',W/2,157,39,900,'#fff','center');
+  txt(win ? L(classOf(p).ult)+'  /  I' : 'Both routes lead to the 1-3 market', W/2,191,15,600,UI.mute,'center');
+  const cw=reward?193:294, gap=16, x0=(W-(cw*cards.length+gap*(cards.length-1)))/2, y=223;
+  cards.forEach(([name,desc,accent],i)=>{
+    const x=x0+i*(cw+gap), select=()=>menuPress('pick'+(i+1));
+    const on=hot(x,y,cw,168,select) || ((G.routeSel|0)===i);
+    panel(x,y,cw,168,on?accent:null);
+    ctx.fillStyle=accent;ctx.globalAlpha=.16;ctx.fillRect(x+14,y+14,cw-28,50);ctx.globalAlpha=1;
+    ctx.strokeStyle=accent;ctx.strokeRect(x+14,y+14,cw-28,50);
+    txt('0'+(i+1),x+26,y+47,22,900,accent);
+    fitTxt(name,x+24,y+105,cw-48,reward?13:18,900,'#fff');
+    wrapTxt(desc,x+24,y+128,cw-48,17,13,600,UI.text,2);
+  });
+  hints([[['1-'+cards.length],'choose or tap'],[['Enter'],'select'],[['Esc'],'title']],438);
+}
 function runSecondChance(){
   const R = RUN; runCapture(G.players[0]);
   R.saved = true; R.cr = 0; R.hp = 0.5; G.runCr = 0;
@@ -4439,6 +4491,14 @@ function shopStep(M){
 }
 function runClearStep(M){
   if(M.pause){ if(NET.role==='host') return; toTitle(); return; }
+  if(routeRun() && ['choose','reward','done'].includes(RUN.route)){
+    const n=RUN.route==='choose'?2:RUN.route==='reward'?4:1;
+    if(M.mup || M.mleft) G.routeSel=((G.routeSel|0)+n-1)%n;
+    if(M.mdown || M.mright) G.routeSel=((G.routeSel|0)+1)%n;
+    for(let i=0;i<n;i++) if(M['pick'+(i+1)]){ chooseSoloRoute(i); return; }
+    if(M.start) chooseSoloRoute(G.routeSel|0);
+    return;
+  }
   if(!M.start) return;
   sfx('pickup');
   if(G.rc.boss){ G.blessFrom = 'boss'; openPerks(); }
@@ -4545,6 +4605,7 @@ function drawShop(){
   hints([[['↑','↓'],'choose'], [['Enter'],'buy'], [['1-7'],'quick buy'], [['Esc'],'title (progress saved)']], 528);
 }
 function drawRunClear(){
+  if(routeRun() && ['choose','reward','done'].includes(RUN.route)){ drawSoloRoute(); return; }
   const R = G.rc || {bonus:0, interest:0, earned:0, boss:false, ultNew:false}, p = G.players.find(isMe) || G.players[0]; if(!p) return;
   dim(0.66);
   txt(R.boss ? 'BOSS DEFEATED!' : 'STAGE CLEAR', W/2, 92, 44, 900, R.boss ? UI.gold : UI.green, 'center');
@@ -9712,7 +9773,7 @@ function openSelect(mode){
   SEL.i = Math.max(0, CLASS_ORDER.indexOf(hero)); SEL.last = -1;
 }
 function startSolo(){
-  SOLO_CLS = CLASS_ORDER[SEL.i]; try { localStorage.setItem('ssm_solo', SOLO_CLS); } catch(err){}
+  SOLO_CLS = CLASS_ORDER[SEL.i]; try { localStorage.setItem(soloRouteKey('ssm_solo'), SOLO_CLS); } catch(err){}
   MODE = 'solo'; PVP = null; G.diff = DIFF; runNew(SOLO_CLS);
 }
 function startTraining(hero=CLASS_ORDER[SEL.i], versus=G.training?.versus || false){
