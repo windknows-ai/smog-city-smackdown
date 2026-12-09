@@ -1,0 +1,7 @@
+# Three-track roster picker
+
+Reference inspected: actual Quick Team Setup https://truth.bahamut.com.tw/s01/202501/forum/74860/8d6f3fd4db1ee26c893959430e29d79d.JPG, and in-game operation footage https://www.bilibili.com/video/BV1zw4m1Y7U2/ (formation at ~0:33–1:00; selection slots, role badges and separate deploy action). Apply user's higher-density spec rather than copy the original visible card count. Only adopt tilted clipping, preview/roster separation, dense composition and feedback, not logos, colours, portraits or assets.
+
+- Build a responsive DOM picker over the existing canvas only during selection; let an actual single overflow element serve all three columns. Clip card masks, not portrait transforms. Use existing portrait files, role metadata, key labels and Codex data. Keep the left preview and action bar fixed. Resize across wide, compact and phone portrait.
+- Integrate existing solo, training, local coop/PvP and online room lineup state; keep all choices routed through selectStep, existing startup actions and lineup functions. Keep native browser touch momentum, implement desktop vertical grab and inertia, show keyboard focus and restore scroll per mode. Put full skill details in accessible in-picker tab, without ending an online room.
+- Verify independent all-51 reachability, 15–18 desktop cards, all five detail slots, tap vs drag, horizontal stillness, fixed preview and buttons, mode routing, retention and non-picker game untouched. No changes to battle code/data.

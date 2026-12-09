@@ -9,6 +9,7 @@ html,body{margin:0;height:100%;background:#0b120e;overflow:hidden;font-family:Ba
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
 canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 </style>
+<link rel="stylesheet" href="roster-picker.css">
 </head>
 <body>
 <div id="wrap"><canvas id="c" width="960" height="540"></canvas></div>
@@ -1651,7 +1652,7 @@ function classPickInput(){
   for(const p of G.players){
     const b = p.buf;
     if(!p.locked){
-      if(b.left>0 || b.right>0){ p.cls = nextFreeClass(p, b.right>0 ? 1 : -1); applyClass(p); sfx('swing'); }
+      if(b.left>0 || b.right>0){ p.cls = nextFreeClass(p, b.right>0 ? 1 : -1); applyClass(p); sfx('swing'); if(typeof ROSTER_PICKER!=='undefined')ROSTER_PICKER.focusPlayer(p.idx); }
       if(b.light>0 || b.jump>0){ p.locked = true; sfx('pickup'); }
     } else if(b.heavy>0 || b.dash>0){ p.locked = false; sfx('warn'); }
     for(const k in b) b[k] = 0;
@@ -9816,7 +9817,7 @@ function selectStep(M){
   }
   updateParts();
 }
-const SELCOLS = CLASS_ORDER.length>40 ? 6 : 5;
+const SELCOLS = 3;
 function selectHero(i){
   if(SEL.i === i) return;
   SEL.i = i; sfx('swing');
@@ -9828,7 +9829,7 @@ function pickNav(M){
   if(M.mright) i = (i + 1) % n;
   if(M.mup && i >= SELCOLS) i -= SELCOLS;
   if(M.mdown) i = Math.min(n-1, i + SELCOLS);
-  selectHero(PICK_ORDER[i]);
+  if(PICK_ORDER[i]!==SEL.i){selectHero(PICK_ORDER[i]);if(typeof ROSTER_PICKER!=='undefined')ROSTER_PICKER.reveal(CLASS_ORDER[SEL.i]);}
 }
 let INFO = false;   // the in-match skill / upgrade panel (online: does not pause anyone)
 function toTitle(){
@@ -12774,6 +12775,7 @@ function drawUltFx(p, lead=true){
   if(hero?.draw){ ctx.save(); hero.draw(p,tier,k); ctx.restore(); }
 }
 function render(){
+  if(typeof ROSTER_PICKER!=='undefined'&&ROSTER_PICKER.sync()){UIR=[];UIR_PREV=[];return;}
   TARGET_MARKS.length=0;
   ctx.setTransform(RS,0,0,RS,0,0);
   ctx.save();
@@ -14259,5 +14261,6 @@ document.addEventListener('DOMContentLoaded',()=>{
   for(const id of [...CLASSES.ponyma.sk.map(s=>s[0]),'recall'])if(!CST.includes(id))CST.push(id);
 },{once:true});
 </script>
+<script src="roster-picker.js"></script>
 </body>
 </html>

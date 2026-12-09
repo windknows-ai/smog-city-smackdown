@@ -1,0 +1,199 @@
+/* The roster presents existing game state; it does not own battle or lineup rules. */
+'use strict';
+const ROSTER_PICKER=(()=>{
+ const root=document.createElement('section');root.id='smog-roster';root.hidden=true;root.setAttribute('aria-label','Fighter selection');
+ root.innerHTML='<div class="roster-backdrop"></div><header class="roster-top"><button type="button" class="roster-pill" data-back></button><h1 class="roster-heading"></h1><div class="roster-options" data-preview></div><span class="roster-counter"></span></header><section class="roster-spotlight"><span class="roster-idmark" aria-hidden="true"></span><img class="roster-portrait" alt="" draggable="false"><div class="roster-panel"><div class="roster-type"></div><h2 class="roster-hero-name"></h2><div class="roster-hero-title"></div><div class="roster-stats"></div><p class="roster-bio"></p><div class="roster-skillbar"></div><div class="roster-skill-text"></div></div></section><section class="roster-rail"><div class="roster-rail-head"></div><div class="roster-window" tabindex="0" aria-label="Scrollable roster"><div class="roster-grid"></div></div></section><footer class="roster-bottom"><div class="roster-options" data-options></div><div class="roster-players"></div><div class="roster-summary"></div><button type="button" class="roster-cta"></button></footer>';
+ document.body.append(root);
+ const find=s=>root.querySelector(s), back=find('[data-back]'), heading=find('h1'), previews=find('[data-preview]'), counter=find('.roster-counter'), portrait=find('.roster-portrait'), idmark=find('.roster-idmark'), type=find('.roster-type'), heroName=find('h2'), subtitle=find('.roster-hero-title'), stats=find('.roster-stats'), bio=find('.roster-bio'), skillbar=find('.roster-skillbar'), copy=find('.roster-skill-text'), railHead=find('.roster-rail-head'), win=find('.roster-window'), grid=find('.roster-grid'), options=find('[data-options]'), players=find('.roster-players'), summary=find('.roster-summary'), cta=find('.roster-cta');
+ const roles=['✚','✦','⌘','⬟'];
+ const byMode=new Map(),cards=new Map(),groups=[],skills=[];
+ let mode=null, current=null, lastHero=null, lastSig='', epoch=0, selectedPlayer=0, drag=null, inertia=0, suppress=0, openGame=null;
+ const tr=(en,zh)=>LANG==='zh'?zh:en, activate=k=>{initAudio();menuPress(k);};
+ const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function button(parent,label,fn){const b=document.createElement('button');b.type='button';b.className='roster-pill';b.textContent=label;b.onclick=fn;parent.append(b);return b;}
+ function getMode(){
+  if(G.state==='select'&&['solo','training','heroes'].includes(G.selMode))return G.selMode;
+  if(G.state==='lobby'&&LOBBY.sub==='pick')return 'lobby';
+  if(G.state==='classpick')return 'local';
+  return null;
+ }
+ function isPvP(){return mode==='local'?!!PVP:selectPreviewPvP(mode);}
+ function localPlayer(){return G.players.find(p=>p.idx===selectedPlayer)||G.players[0];}
+ function selected(){return mode==='local'?localPlayer()?.cls:CLASS_ORDER[SEL.i];}
+ function persist(){if(!current)return;current.top=win.scrollTop;current.last=selected();}
+ function close(){
+  if(!mode)return;persist();mode=null;current=null;openGame=null;root.hidden=true;lastSig='';drag=null;win.classList.remove('dragging');cancelAnimationFrame(inertia);
+ }
+ function reveal(id,smooth=true){
+  const card=cards.get(id)?.el;if(!card||!mode)return;
+  const a=card.getBoundingClientRect(),v=win.getBoundingClientRect();
+  if(a.top<v.top+3)win.scrollTo({top:win.scrollTop+a.top-v.top-8,behavior:smooth&&!reduced()?'smooth':'instant'});
+  else if(a.bottom>v.bottom-4)win.scrollTo({top:win.scrollTop+a.bottom-v.bottom+9,behavior:smooth&&!reduced()?'smooth':'instant'});
+ }
+ function choose(id){
+  if(!mode||!CLASSES[id])return;
+  initAudio();
+  if(mode==='local'){
+   const a=localPlayer();
+   if(!a||a.locked){sfx('warn');return;}
+   if(!PVP&&G.players.some(p=>p!==a&&p.cls===id)){sfx('warn');return;}
+   if(a.cls!==id){a.cls=id;applyClass(a);sfx('swing');}
+  }else selectHero(CLASS_ORDER.indexOf(id));
+  current.last=selected();
+  invalidate();
+ }
+ function showSkill(i){
+  if(!current)return;
+  current.skill=current.skill===i?-1:i;invalidate();
+ }
+ function invalidate(){lastSig='';if(mode)paint();}
+ function build(){
+  if(cards.size)return;
+  for(const i of PICK_ORDER){
+   const id=CLASS_ORDER[i],role=pickRole(id),c=CLASSES[id],el=document.createElement('button');
+   el.type='button';el.className='roster-card';el.dataset.hero=id;el.setAttribute('aria-pressed','false');el.style.setProperty('--accent',c.col);el.style.setProperty('--role',PICK_ROLES[role].color);
+   const im=document.createElement('img');im.alt='';im.src='art/'+id+'.webp';im.loading='lazy';im.decoding='async';im.draggable=false;
+   const [fx,fy]=FACE[id]||(id==='washington'?[.51,.09]:[.5,.16]);im.style.objectPosition=(fx*100).toFixed(0)+'% '+Math.max(1,Math.min(38,(fy-.10)*160)).toFixed(1)+'%';
+   const caption=document.createElement('span');caption.className='caption';
+   const glyph=document.createElement('span');glyph.className='role-glyph';glyph.textContent=roles[role];glyph.setAttribute('aria-hidden','true');
+   const name=document.createElement('strong');caption.append(glyph,name);
+   const flag=document.createElement('span');flag.className='picked';flag.hidden=true;
+   const edge=document.createElementNS('http://www.w3.org/2000/svg','svg');edge.setAttribute('viewBox','0 0 100 100');edge.setAttribute('preserveAspectRatio','none');edge.setAttribute('aria-hidden','true');edge.classList.add('roster-edge');
+   const outline=document.createElementNS(edge.namespaceURI,'path');outline.setAttribute('d','M11 2 L98 2 L89 98 L2 98 Z');outline.setAttribute('vector-effect','non-scaling-stroke');edge.append(outline);
+   el.append(im,caption,flag,edge);el.addEventListener('click',ev=>{if(performance.now()<suppress){ev.preventDefault();return;}choose(id);});
+   el.addEventListener('dblclick',ev=>{if(mode==='lobby'&&selected()===id&&performance.now()>=suppress){ev.preventDefault();confirm();}});
+   cards.set(id,{el,name,flag});grid.append(el);
+  }
+  PICK_ROLES.forEach((r,i)=>groups.push(button(railHead,'',()=>{
+   const id=CLASS_ORDER[PICK_ROLE_STARTS[i]];if(!id)return;
+   const r=cards.get(id).el.getBoundingClientRect(),v=win.getBoundingClientRect();
+   win.scrollTo({top:win.scrollTop+r.top-v.top-7,behavior:reduced()?'instant':'smooth'});
+  })));
+  for(let i=0;i<5;i++)skills.push(button(skillbar,'',()=>showSkill(i)));
+ }
+ function mount(next){
+  const same=next===mode, exact=same&&openGame===G;
+  if(exact)return;
+  if(mode)persist();mode=next;openGame=G;lastSig='';lastHero=null;
+  current=byMode.get(mode)||{top:0,last:null,skill:-1,pvp:null};byMode.set(mode,current);
+  if(mode==='local'){selectedPlayer=G.players.find(p=>p.idx===selectedPlayer)?.idx??0;}
+  else {
+   // Training's real current fighter takes priority over stored preview when it changes in-game.
+   const trainInProgress=mode==='training'&&G.training&&!same;
+   if(current.last&&CLASSES[current.last]&&!trainInProgress)SEL.i=CLASS_ORDER.indexOf(current.last);
+   if(current.pvp!==null&&(mode==='training'||mode==='solo'))SEL.previewPvp=current.pvp;
+   current.last=selected();
+  }
+  build();root.hidden=false;win.scrollTop=current.top;
+  if(!current.top)reveal(selected(),false);
+ }
+ function paint(){
+  const id=selected();if(!id)return;
+  const versus=isPvP(), c=CLASSES[id], idx=pickRole(id), role=PICK_ROLES[idx];
+  const ln=mode==='lobby'?myLine():[];
+  const who=mode==='local'?localPlayer():null;
+  const gameSig=[mode,id,LANG,versus,current.skill,NET.code,DIFF,LEVEL,RULES.run,lineN(),ln.join(','),G.players.map(p=>p.cls+Number(p.locked)).join(','),selectedPlayer].join('|');
+  if(lastSig===gameSig)return;
+  lastSig=gameSig;root.dataset.mode=mode;root.dataset.hero=id;
+  root.style.setProperty('--hero',c.col);
+  heading.textContent=mode==='training'?tr('TRAINING ROSTER','训练场选人'):mode==='solo'?tr('SOLO ROSTER','单人选人'):mode==='lobby'?tr('SQUAD ROSTER','联机阵容'):mode==='local'?tr('LOCAL ROSTER','本地选人'):tr('HERO ROSTER','英雄名单');
+  back.textContent=mode==='lobby'?tr('‹ Room','‹ 房间'):tr('‹ Back','‹ 返回');
+  counter.textContent=(mode==='lobby'&&NET.code?NET.code+' · ':'')+String(PICK_ORDER.indexOf(CLASS_ORDER.indexOf(id))+1).padStart(2,'0')+' / '+CLASS_ORDER.length;
+  if(lastHero!==id){
+   if(mode==='local'&&lastHero&&byMode.get(mode)?.last!==id)reveal(id);
+   lastHero=id;current.last=id;
+   const i=++epoch,img=new Image();img.src='art/'+id+'.webp';
+   const ready=()=>{if(i!==epoch)return;portrait.src=img.src;portrait.classList.remove('arrive');void portrait.offsetWidth;portrait.classList.add('arrive');};
+   if(img.complete&&img.naturalWidth)ready();else img.onload=ready;
+  }
+  idmark.textContent=String(CLASS_ORDER.indexOf(id)+1).padStart(2,'0');
+  type.textContent=roles[idx]+'  '+L(role.label);heroName.textContent=L(c.name);subtitle.textContent=L(c.title);bio.textContent=L(c.bio);
+  const hp=versus?Math.round(PVP_HP[id]*(mode==='lobby'?RULES.hp/100:1)):c.hp;
+  stats.textContent=(versus?'PvP ':'')+'HP '+hp+'  ·  '+L(ELN[HERO_EL[id]]||'');
+  groups.forEach((el,i)=>{el.textContent=L(PICK_ROLES[i].label);el.setAttribute('aria-pressed',String(i===idx));});
+  const keys=KEYLAB.solo;
+  for(let i=0;i<5;i++){
+   const name=L(i===4?c.ult:c.sk[i][1]), k=i===4?keys[6]:keys[i];
+   skills[i].textContent=i===4?'ULT':k;skills[i].title=name;skills[i].setAttribute('aria-label',k+' '+name);skills[i].setAttribute('aria-pressed',String(current.skill===i));
+  }
+  skills[4].setAttribute('aria-label',keys[6]+' '+L(c.ult));skills[4].textContent=keys[6]+' · ULT';
+  copy.replaceChildren();
+  if(current.skill<0)copy.textContent=tr('Select a skill for details.','点技能键查看说明。');
+  else{
+   const k=current.skill,d=Object.assign(document.createElement('b'),{textContent:L(k===4?c.ult:c.sk[k][1])});
+   const scale=mode==='lobby'&&versus?RULES.dmg/100:1;
+   const body=k===4?matchUltimateBody(matchUltimateTiers(id,versus,null,scale)):matchSkillText(id,k,versus,scale).body;
+   copy.append(d,document.createTextNode(L(body)));
+  }
+  const titles=LANG==='zh';
+  for(const [key,v] of cards){
+   const nick=L(shortName(key));v.name.textContent=titles?(HAN.test(nick)?nick:L(CLASSES[key].name)):shortName(key);v.el.title=L(CLASSES[key].name)+' · '+L(PICK_ROLES[pickRole(key)].label);
+   v.el.setAttribute('aria-pressed',String(id===key));
+   const owner=mode==='local'?G.players.filter(p=>p.cls===key):[];
+   const on=ln.indexOf(key);
+   v.flag.hidden=!(on>=0||owner.length);
+   if(!v.flag.hidden)v.flag.textContent=on>=0?String(on+1):owner.map(p=>'P'+(p.idx+1)).join('/');
+  }
+  previews.replaceChildren();
+  if(mode!=='local')for(const v of [false,true]){const b=button(previews,v?'PvP':'PvE',()=>{SEL.previewPvp=v;current.pvp=v;invalidate();});b.setAttribute('aria-pressed',String(v===versus));}
+  else if(PVP)button(previews,PVP.teams?'2v2':'FFA',()=>activate('mode'));
+  options.replaceChildren();players.replaceChildren();summary.textContent='';
+  if(mode==='solo'){
+   button(options,'−',()=>activate('z1'));const difficulty=button(options,L(DIFFS[DIFF].id),()=>activate('z2'));difficulty.title=L(DIFFS[DIFF].d);button(options,'+',()=>activate('z2'));
+   const sv=runLoad();if(sv)button(options,tr('Continue','继续'),()=>activate('cont'));
+  } else if(mode==='training')summary.textContent=versus?tr('Fighter dummy','对战假人'):tr('Monster dummy','怪物假人');
+  else if(mode==='lobby'){
+   ln.forEach((key,i)=>button(players,(i+1)+' '+L(shortName(key))+' ×',()=>{MYLINE=myLine().filter((_,j)=>j!==i);sendLine();invalidate();}));
+   summary.textContent=ln.length+' / '+lineN();
+  } else if(mode==='local'){
+   G.players.forEach(p=>{const b=button(players,'P'+(p.idx+1)+(p.locked?' ✓':''),()=>{selectedPlayer=p.idx;reveal(selected());invalidate();});b.setAttribute('aria-pressed',String(who===p));});
+   if(!PVP){button(options,'‹',()=>activate('mup'));summary.textContent=RULES.run?tr('Co-op run','合作闯关'):L(LEVELS[LEVEL]?.name||'');button(options,'›',()=>activate('mdown'));}
+   if(who){button(options,who.locked?tr('Unlock','解锁'):tr('Lock P'+(who.idx+1),'锁定 P'+(who.idx+1)),()=>{who.locked=!who.locked;sfx(who.locked?'pickup':'warn');invalidate();});}
+  }
+  cta.textContent=mode==='solo'?tr('New run','开始闯关'):mode==='training'?tr('Start training','开始训练'):mode==='lobby'?(ln.length>=lineN()?tr('Ready · room','就绪 · 房间'):tr('Add fighter','确认加入')):mode==='local'?tr('Start match','开始比赛'):tr('Back','返回');
+ }
+ function confirm(){if(mode==='heroes')activate('pause');else activate('start');}
+ back.onclick=()=>activate('pause');cta.onclick=confirm;
+ root.addEventListener('keydown',ev=>{
+  if((ev.key==='Enter'||ev.key===' ')&&ev.target instanceof HTMLButtonElement){ev.stopPropagation();return;}
+  if(ev.target===win&&(ev.key==='Home'||ev.key==='End')){
+   ev.preventDefault();win.scrollTo({top:ev.key==='Home'?0:win.scrollHeight,behavior:reduced()?'instant':'smooth'});
+  }
+ });
+ win.addEventListener('scroll',()=>{if(current)current.top=win.scrollTop;},{passive:true});
+ win.addEventListener('wheel',()=>cancelAnimationFrame(inertia),{passive:true});
+ win.addEventListener('pointerdown',ev=>{
+  if(ev.pointerType!=='mouse'||ev.button!==0)return;
+  cancelAnimationFrame(inertia);drag={id:ev.pointerId,x:ev.clientX,y:ev.clientY,lastY:ev.clientY,t:ev.timeStamp,v:0,moved:false};
+ });
+ win.addEventListener('pointermove',ev=>{
+  if(!drag||drag.id!==ev.pointerId)return;
+  if(!drag.moved&&Math.abs(ev.clientY-drag.y)>5){
+   drag.moved=true;win.setPointerCapture(ev.pointerId);win.classList.add('dragging');
+  }
+  if(drag.moved){const d=drag.lastY-ev.clientY,m=Math.max(5,ev.timeStamp-drag.t);win.scrollTop+=d;drag.v=.40*drag.v+.60*d/m;ev.preventDefault();}
+  drag.lastY=ev.clientY;drag.t=ev.timeStamp;
+ });
+ function endDrag(ev){
+  if(!drag||drag.id!==ev.pointerId)return;
+  const w=drag;drag=null;win.classList.remove('dragging');
+  if(!w.moved)return;
+  suppress=performance.now()+280;
+  if(reduced()||ev.type==='pointercancel')return;
+  let v=Math.max(-2,Math.min(2,w.v)),time=performance.now();
+  function glide(now){
+   if(!mode)return;
+   const dt=Math.min(28,now-time),before=win.scrollTop;time=now;win.scrollTop+=v*dt;v*=Math.pow(.90,dt/16.7);
+   if(Math.abs(v)>.025&&Math.abs(win.scrollTop-before)>.1)inertia=requestAnimationFrame(glide);
+  }
+  inertia=requestAnimationFrame(glide);
+ }
+ win.addEventListener('pointerup',endDrag);win.addEventListener('pointercancel',endDrag);win.addEventListener('lostpointercapture',endDrag);
+ window.addEventListener('pointerup',endDrag);
+ function sync(){
+  const next=getMode();
+  if(!next){close();return false;}
+  mount(next);paint();return true;
+ }
+ return {sync,reveal,choose};
+})();
