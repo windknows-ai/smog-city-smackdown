@@ -58,15 +58,26 @@ const ROSTER_PICKER=(()=>{
  const tr=(en,zh)=>LANG==='zh'?zh:en, activate=k=>{initAudio();menuPress(k);};
  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
  function button(parent,label,fn){const b=document.createElement('button');b.type='button';b.className='roster-pill';b.textContent=label;b.onclick=fn;parent.append(b);return b;}
+ const showcaseFits=()=>cv.clientWidth>=780&&cv.clientHeight>=420;
+ function placeShowcase(){
+  const r=cv.getBoundingClientRect();
+  root.style.setProperty('--show-x',(r.left+r.width*392/W)+'px');
+  root.style.setProperty('--show-y',(r.top+r.height*156/H)+'px');
+  root.style.setProperty('--show-w',(r.width*528/W)+'px');
+  root.style.setProperty('--show-h',(r.height*276/H)+'px');
+ }
+ new ResizeObserver(()=>{if(mode==='showcase')placeShowcase();}).observe(cv);
+ window.addEventListener('resize',()=>{if(mode==='showcase')placeShowcase();});
  function getMode(){
+  if(G.state==='title'&&G.menuSel===3&&showcaseFits())return 'showcase';
   if(G.state==='select'&&['solo','training','heroes'].includes(G.selMode))return G.selMode;
   if(G.state==='lobby'&&LOBBY.sub==='pick')return 'lobby';
   if(G.state==='classpick')return 'local';
   return null;
  }
- function isPvP(){return mode==='local'?!!PVP:selectPreviewPvP(mode);}
+ function isPvP(){return mode==='showcase'?!!current.pvp:mode==='local'?!!PVP:selectPreviewPvP(mode);}
  function localPlayer(){return G.players.find(p=>p.idx===selectedPlayer)||G.players[0];}
- function selected(){return mode==='local'?localPlayer()?.cls:CLASS_ORDER[SEL.i];}
+ function selected(){return mode==='showcase'?current?.last||CLASS_ORDER[SEL.i]||CLASS_ORDER[0]:mode==='local'?localPlayer()?.cls:CLASS_ORDER[SEL.i];}
  function persist(){if(!current)return;saveScroll();current.last=selected();}
  function saveScroll(){if(current)current.tops.set(current.filter,win.scrollTop);}
  function applyFilter(){
@@ -82,7 +93,7 @@ const ROSTER_PICKER=(()=>{
   selectedPlayer=idx;current.inspect=null;reveal(selected());invalidate();
  }
  function activeOrder(){
-  return current&&mode===getMode()&&current.filter!==-1?roleOrders[current.filter]:null;
+  return current&&mode!=='showcase'&&mode===getMode()&&current.filter!==-1?roleOrders[current.filter]:null;
  }
  function close(){
   if(!mode)return;persist();mode=null;current=null;openGame=null;root.hidden=true;lastSig='';drag=null;win.classList.remove('dragging');cancelAnimationFrame(inertia);
@@ -96,7 +107,8 @@ const ROSTER_PICKER=(()=>{
  function choose(id){
   if(!mode||!CLASSES[id])return;
   initAudio();
-  if(mode==='local'){
+  if(mode==='showcase'){if(current.last!==id)sfx('swing');current.last=id;}
+  else if(mode==='local'){
    const a=localPlayer();
    if(!a||a.locked){sfx('warn');return;}
    if(!PVP&&G.players.some(p=>p!==a&&p.cls===id)){sfx('warn');return;}
@@ -157,14 +169,16 @@ const ROSTER_PICKER=(()=>{
   current=byMode.get(mode)||{filter:-1,tops:new Map(),last:null,skill:-1,pvp:null};byMode.set(mode,current);
   current.inspect=null;current.inspectSkill=-1;
   if(mode==='local'){selectedPlayer=G.players.find(p=>p.idx===selectedPlayer)?.idx??0;}
-  else {
+  else if(mode!=='showcase'){
    // Training's real current fighter takes priority over stored preview when it changes in-game.
    const trainInProgress=mode==='training'&&G.training&&!same;
    if(current.last&&CLASSES[current.last]&&!trainInProgress)SEL.i=CLASS_ORDER.indexOf(current.last);
    if(current.pvp!==null&&(mode==='training'||mode==='solo'))SEL.previewPvp=current.pvp;
    current.last=selected();
   }
-  build();root.hidden=false;applyFilter();
+  build();root.dataset.mode=mode;root.hidden=false;
+  if(mode==='showcase')placeShowcase();
+  applyFilter();
   if(!current.tops.has(current.filter))reveal(selected(),false);
  }
  function paintMatchups(id){
@@ -253,13 +267,14 @@ const ROSTER_PICKER=(()=>{
    if(!v.flag.hidden)v.flag.textContent=on>=0?String(on+1):owner.map(p=>'P'+(p.idx+1)).join('/');
   }
   previews.replaceChildren();
-  if(mode!=='local')for(const v of [false,true]){const b=button(previews,v?'PvP':'PvE',()=>{SEL.previewPvp=v;current.pvp=v;invalidate();});b.setAttribute('aria-pressed',String(v===versus));}
+  if(mode!=='local')for(const v of [false,true]){const b=button(previews,v?'PvP':'PvE',()=>{if(mode!=='showcase')SEL.previewPvp=v;current.pvp=v;invalidate();});b.setAttribute('aria-pressed',String(v===versus));}
   else if(PVP)button(previews,PVP.teams?'2v2':'FFA',()=>activate('mode'));
   options.replaceChildren();players.replaceChildren();summary.textContent='';
   if(mode==='solo'){
    button(options,'−',()=>activate('z1'));const difficulty=button(options,L(DIFFS[DIFF].id),()=>activate('z2'));difficulty.title=L(DIFFS[DIFF].d);button(options,'+',()=>activate('z2'));
    const sv=runLoad();if(sv)button(options,tr('Continue','继续'),()=>activate('cont'));
-  } else if(mode==='training')summary.textContent=versus?tr('Fighter dummy','对战假人'):tr('Monster dummy','怪物假人');
+  } else if(mode==='heroes')button(options,tr('Full codex','完整图鉴'),()=>openDex(selected()));
+  else if(mode==='training')summary.textContent=versus?tr('Fighter dummy','对战假人'):tr('Monster dummy','怪物假人');
   else if(mode==='lobby'){
    ln.forEach((key,i)=>button(players,(i+1)+' '+L(CLASSES[key].name)+' ×',()=>{MYLINE=myLine().filter((_,j)=>j!==i);sendLine();invalidate();}));
    summary.textContent=ln.length+' / '+lineN();
@@ -268,9 +283,18 @@ const ROSTER_PICKER=(()=>{
    if(!PVP){button(options,'‹',()=>activate('mup'));summary.textContent=RULES.run?tr('Co-op run','合作闯关'):L(LEVELS[LEVEL]?.name||'');button(options,'›',()=>activate('mdown'));}
    if(who){button(options,who.locked?tr('Unlock','解锁'):tr('Lock P'+(who.idx+1),'锁定 P'+(who.idx+1)),()=>{who.locked=!who.locked;sfx(who.locked?'pickup':'warn');invalidate();});}
   }
+  if(mode==='showcase'){cta.textContent=tr('Open hero roster','查看完整英雄库');summary.textContent=tr('Browse by role','按定位浏览');return;}
   cta.textContent=mode==='solo'?tr('New run','开始闯关'):mode==='training'?tr('Start training','开始训练'):mode==='lobby'?(ln.length>=lineN()?tr('Ready · room','就绪 · 房间'):tr('Add fighter','确认加入')):mode==='local'?tr('Start match','开始比赛'):tr('Back','返回');
  }
- function confirm(){if(mode==='heroes')activate('pause');else activate('start');}
+ function confirm(){
+  if(mode==='showcase'){
+   const id=selected();openSelect('heroes');
+   if(G.state==='select'&&G.selMode==='heroes'){
+    const state=byMode.get('heroes');if(state){state.last=id;if(state.filter!==pickRole(id))state.filter=-1;}
+    SEL.i=CLASS_ORDER.indexOf(id);
+   }
+  }else if(mode==='heroes')activate('pause');else activate('start');
+ }
  back.onclick=()=>activate('pause');cta.onclick=confirm;
  root.addEventListener('keydown',ev=>{
   if((ev.key==='Enter'||ev.key===' ')&&ev.target instanceof HTMLButtonElement){ev.stopPropagation();return;}
@@ -311,7 +335,8 @@ const ROSTER_PICKER=(()=>{
  function sync(){
   const next=getMode();
   if(!next){close();return false;}
-  mount(next);paint();return true;
+  mount(next);paint();
+  return next!=='showcase';
  }
- return {sync,reveal,choose,activeOrder,focusPlayer};
+ return {sync,reveal,choose,activeOrder,focusPlayer,showcaseFits};
 })();

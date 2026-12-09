@@ -4651,7 +4651,7 @@ const SKTYPE = {gale:'CONTROL', root:'CONTROL', vac:'CONTROL', beam:'DAMAGE', sl
   blink:'MOVE', kunai:'DAMAGE', smoke:'CONTROL', clone:'DAMAGE', turret:'SUMMON', shock:'DAMAGE', drone:'SHIELD', emp:'CONTROL'};
 const HERO_JUMPS = {};   // extra jumps from passives (filled in by reworks); everyone else double-jumps
 const DEX = {i:0, tab:0, sk:0, tier:0, versus:false, y:0, t:0, last:-1};
-function openDex(){ G.state = 'dex'; DEX.i = Math.max(0, CLASS_ORDER.indexOf(SOLO_CLS)); DEX.y = DEX.i; DEX.last = -1; }
+function openDex(id=SOLO_CLS){ DEX.fromRoster=G.state==='select'&&G.selMode==='heroes'; G.state = 'dex'; DEX.i = Math.max(0, CLASS_ORDER.indexOf(id)); DEX.y = DEX.i; DEX.last = -1; }
 function setDexMode(versus){
   if(DEX.versus===versus) return;
   DEX.versus = versus; DEX.tier = 0;
@@ -4659,7 +4659,7 @@ function setDexMode(versus){
 }
 function dexStep(M){
   const n = CLASS_ORDER.length;
-  if(M.pause || M.back){ G.state = 'title'; sfx('swing'); return; }
+  if(M.pause || M.back){ if(DEX.fromRoster){openSelect('heroes');}else G.state = 'title'; sfx('swing'); return; }
   if(M.mup){ DEX.i = (DEX.i + n - 1) % n; sfx('swing'); }
   if(M.mdown){ DEX.i = (DEX.i + 1) % n; sfx('swing'); }
   if(M.mode) setDexMode(!DEX.versus);
@@ -9692,7 +9692,7 @@ function menuStep(M){
   if(c<0) return;
   G.menuSel = c; sfx('pickup');
   if(c===0) openSelect('solo');
-  else if(c===3) openDex();
+  else if(c===3) openSelect('heroes');
   else if(c===4){ G.state = 'settings'; G.setI = 0; }
   else if(c===5){ G.state = 'vault'; G.vI = 0; }
   else if(c===6) openSelect('training');
@@ -12115,12 +12115,10 @@ function drawTitle(){
     drawSoloTable(ix, py+42, pw-48, true);
   } else if(sel===3){
     txt('HEROES', ix, py+28, 12, 900, UI.green);
-    const hc = 13, hs = 32, hst = 37, hrow = 35;   // 51 fighters fit in four rows with space below the last row
-    CLASS_ORDER.forEach((id, k) => { const x = ix + (k%hc)*hst, y = py + 44 + Math.floor(k/hc)*hrow; drawHead(id, x, y, hs);
-      ctx.strokeStyle = hexA(CLASSES[id].col, 0.6); ctx.lineWidth = 1; ctx.strokeRect(x+0.5, y+0.5, hs-1, hs-1); });
-    { const hy = Math.min(py + 44 + Math.ceil(CLASS_ORDER.length/hc)*hrow + 18, py+ph-64); txt('Scientists, artists, athletes, founders and leaders.', ix, hy, 14, 700, '#fff');
-    txt('Each one has a passive, four skills and an ultimate of their own.', ix, hy + 20, 13, 600, UI.text); }
-    txt('Online PvP: pick a lineup of 1, 3 or 5 · survivors keep their HP.', ix, py+ph-22, 13, 700, UI.gold);
+    if(typeof ROSTER_PICKER==='undefined'||!ROSTER_PICKER.showcaseFits()){
+      wrapTxt('Browse '+CLASS_ORDER.length+' fighters by role, element and skill.', ix, py+91, pw-48, 24, 18, 700, UI.text);
+      btn(ix, py+150, pw-48, 45, 'OPEN HERO ROSTER', true, () => menuPress('pick4'));
+    }
   } else if(sel===6){
     txt('TRAINING CAMP', ix, py+28, 12, 900, UI.green);
     wrapTxt('Pick any fighter and try their full skill set.', ix, py+70, pw-48, 19, 15, 700, UI.text);
