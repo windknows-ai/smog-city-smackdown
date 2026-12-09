@@ -49,7 +49,8 @@ const base=process.argv[2]||'http://127.0.0.1:51857/index.html', old=process.arg
    traces.push(...f.out);console.log(id,f.casts,f.count,f.guides);assert.equal(f.casts,22,id+' cast coverage');
   }
   assert.deepEqual(errors,[]);assert.deepEqual(fetch,[]);
-  if(verify){
+  // The revised two-pass painted rail footprint is checked in biden-51.js.
+  if(verify&&!await p.evaluate(()=>typeof BIDEN_ART!=='undefined')){
    const wake=await p.evaluate(()=>{
     startTraining('biden',true);G.training.collapsed=true;const a=G.players[0];a.meter=ultCost(1,a);a.buf.ult=5;
     let o;for(let i=0;i<150;i++){step();o=G.hk.find(o=>o.kind==='hsr');if(o&&o.x>440&&o.x<500)break;}
