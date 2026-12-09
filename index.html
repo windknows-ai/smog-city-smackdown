@@ -47,6 +47,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/shakespeare-stage.js"></script>
 <script src="heroes/vangogh-redesign.js"></script>
 <script src="heroes/bruce-combat.js"></script>
+<script src="heroes/gates-redesign.js"></script>
 <script>
 try{ for(const key of ['ssm_run','ssm_run_best','ssm_solo','ssm_meta']){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
@@ -5085,7 +5086,7 @@ function hkDraw(top){
     txt(String(Math.ceil(G.tstop/60)),W/2,279,44,900,'#ffe3a0','center');
   }
   if(top && G.state==='play')for(const p of G.players)if(p.cls==='einstein'&&p.hp>0)EIN_ART.meter(ctx,p);
-  if(!top){YUAN_DATA.drawWindups(ctx);VG_ART.windup(ctx);}
+  if(!top){YUAN_DATA.drawWindups(ctx);VG_ART.windup(ctx);GATES_ART.preview(ctx);}
   if(!top) for(const p of G.players){
     confWindup(p);
     if(p.cls==='confucius'&&p.state==='ult')HULT.confucius.draw(p,p.ultTier||1,p.t);
@@ -8373,66 +8374,21 @@ hkHero('gates', {heal:true, ult:'SYSTEM RESTART', ud:'Charge a visible reset zon
       if(G.pvp && ATK[a.id] && !blocked && d>0 && ++p.sigK%6===0) p.gAcc += 30;
     }},
   sk:[
-    ['gtwindow','Windows',300,0,'Linked windows teleport allies; each teammate gains a shield on first use','MOVE',
+    ['gtwindow','Windows',300,0,GATES_ART.qText,'MOVE',
       ['paired windows last 4 s; first use gives each teammate a 6 HP shield for 3 s','open 6 s','foes that wander in come out dizzy for 1 s']],
-    ['gtbsod','Blue Screen',330,0,'Crash a foe: it freezes on a blue screen','CONTROL',
+    ['gtbsod','Blue Screen',330,0,GATES_ART.eText,'CONTROL',
       ['the nearest foe crashes for 3 s, 10 damage','4 s and 14 damage','the crash spreads to one foe nearby']],
     ['gtvax','Vaccine',540,0,'Heal yourself and protect a nearby ally from one knockdown','HEAL',
       ['heal 9.75 HP. The nearest ally resists one knockdown for 5 s. Protects you if no ally is nearby','heal 13 HP','also heals the protected ally']],
     ['gtupdate','Forced Update',510,50,'Nearby foes freeze until the update completes, then take damage.','CONTROL',
       ['Nearby foes freeze for 2 s, then take 18 damage.','then take 24','the update takes 2.5 s and they take 30']]],
-  tips:['Credits also buy you shield: Gates likes a full wallet.','Put a Window behind you before a fight: it is your exit.','Forced Update freezes the whole screen: use it when swarmed.']});
-function gtPortal(p, x, y, life, lv){ return hkFx({kind:'window', by:p, x:clamp(x, 40, W-40), y:clamp(y, GT+10, GB), a:lv, life}); }
-HK.gtwindow = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 360 : 240;
-  G.hk = (G.hk||[]).filter(o => !(o.kind === 'window' && o.by === p));
-  const A = gtPortal(p, p.x, p.y, T, lv), B = gtPortal(p, p.x + p.face*300, p.y, T, lv); A.twin = B; B.twin = A; A.protected = new WeakSet();
-  for(const o of [A, B]) o.tick = w => { const out = w.twin; if(!out || out.dead) return;
-    for(const q of allies(w.by)) if(q.hp > 0 && Math.abs(q.x - w.x) < 26 && Math.abs(q.y - w.y) < 24 && G.frame - (q.winF||-99) > 40){ q.winF = G.frame; q.ghosts && q.ghosts.push({x:q.x, y:q.y, z:q.z, face:q.face, life:12, lean:0, cyc:q.cyc}); q.x = out.x + (q.face||1)*30; q.y = out.y; q.inv = Math.max(q.inv, 10); if(q !== w.by && !A.protected.has(q)){ A.protected.add(q); supportBarrier(q, 6); } sfx('vac'); }
-    if(w.a >= 3) for(const e of foes(w.by)) if(live(e) && !bossy(e) && Math.abs(e.x - w.x) < 26 && Math.abs(e.y - w.y) < 24 && G.frame - (e.winF||-99) > 60){ e.winF = G.frame; e.x = out.x; e.y = out.y; if(e.isP) stunP(e, 60); else { e.stun = Math.max(e.stun|0, 60); e.state = 'hurt'; e.t = 0; } } };
-  sfx('perk'); hkPop(p, 'WINDOWS', '#5ad46a'); }};
-hkKind('window', o => skillProp(o,'window-gate',107,146,73));
-HK.gtbsod = {at:8, dur:16, fn:(p, lv) => {
-  const e = hkNear(p, p.x + p.face*100, p.y, 420); if(!e){ hkPop(p, 'NO TARGET', '#5aa0ff'); return; }
-  const L = [e]; if(lv >= 3){ const o = hkNear(p, e.x, e.y, 220, new Set([e])); if(o) L.push(o); }
-  const T = lv >= 2 ? 240 : 180;
-  for(const t of L){ hkHit(p, t, {dmg:lv >= 2 ? 14 : 10, kb:0, stun:T, el:'nature'}); if(t.isP) stunP(t, T); else { t.stun = Math.max(t.stun|0, T); t.rooted = Math.max(t.rooted|0, T); t.state = 'hurt'; t.t = 0; } hkTag(p, t, 2, T); hkFx({kind:'bsod', by:p, tg:t, x:t.x, y:t.y, z:fh(t), life:T, tick:o => { const q = o.tg; if(!live(q)){ o.dead = true; return; } o.x = q.x; o.y = q.y; o.z = fh(q); }}); }
-  sfx('break'); hkPop(p, 'BLUE SCREEN', '#5aa0ff'); }};
-hkKind('bsod', o => skillProp(o,'blue-screen',81,o.z||105,(o.z||105)/2));
-HK.gtvax = {at:4, dur:14, fn:(p, lv) => {
-  healP(p, lv >= 2 ? 20 : 15);
-  const target = nearbyTeammate(p) || p;
-  if(target!==p && lv >= 3) healP(target, 20);
-  grantTeamWard(target, 'vaccineT', 300, 0);
-  ring(target.x, target.y-target.z-50, 20, 4, 18, '#5ad46a', false);
-  sfx('perk'); hkPop(target, 'VACCINATED', '#5ad46a');
-}};
-HK.gtupdate = {at:10, dur:22, fn:(p, lv) => { const T = lv >= 3 ? 150 : 120, d = lv >= 3 ? 30 : lv >= 2 ? 24 : 18;
-  for(const e of autoFoes(p)){ if(e.isP) stunP(e, T); else { e.stun = Math.max(e.stun|0, T); e.rooted = Math.max(e.rooted|0, T); e.state = 'hurt'; e.t = 0; } hkTag(p, e, 3, T);
-    hkFx({kind:'update', by:p, tg:e, x:e.x, y:e.y, z:fh(e), life:T, tick:o => { const q = o.tg; if(!live(q)){ o.dead = true; return; } o.x = q.x; o.y = q.y; o.z = fh(q); }, end:o => { if(live(o.tg)) hkHit(o.by, o.tg, {dmg:d, kb:6, knockdown:true, el:'nature', hs:3, shake:4}); }}); }
-  sfx('perk'); hkPop(p, 'FORCED UPDATE', '#5ad46a'); }};
-hkKind('update', o => { const y=o.y-(o.z||90)-34,k=o.t/o.life; skillArt('glass-panel',o.x,y,57,19,.95); ctx.fillStyle='#5ad46a'; ctx.fillRect(o.x-24,y-1,48*k,3); }, true);
+  tips:['Credits also buy you shield: Gates likes a full wallet.',GATES_ART.qTip,GATES_ART.eTip,GATES_ART.fTip]});
+Object.assign(HK,GATES_ART.slots);
+hkKind('window',GATES_ART.windowGround);
+hkKind('bsod',GATES_ART.crash,true);
+hkKind('update',GATES_ART.update,true);
 const REBOOT_R=180, REBOOT_Y=81, REBOOT_FIRE=54;
-HULT.gates = {tick:(p,T,fire)=>{
-  if(!fire)return;
-  const windows=(G.hk||[]).filter(o=>o.kind==='window'&&o.by===p&&!o.dead);
-  const points=windows.length===2?windows:[p], hit=new WeakSet();
-  for(const window of points)hkFx({kind:'reboot',by:p,x:window.x,y:window.y,r:REBOOT_R,a:T,life:79,pvpRound:G.pvp?.round,tick:o=>{
-    const q=o.by;
-    if(!live(q)||q.cls!=='gates'){o.dead=true;return;}
-    if(o.t!==REBOOT_FIRE)return;
-    hkArea(q,o.x,o.y,REBOOT_R,{dmg:32+10*(o.a-1),kb:5,stun:34,el:'nature',ult:true,noMeter:true},
-      e=>{
-        if(hit.has(e)||e.z>49)return false;
-        if(Math.hypot((e.x-o.x)/(REBOOT_R+fw(e)*.4),(e.y-o.y)/REBOOT_Y)>1)return false;
-        hit.add(e);
-        if(!e.isP){e.shield=0;e.ward=0;if(e.elite){e.elite=false;e.dmgK=1;}if(e.affix)e.affix=[];}
-        return true;
-      },REBOOT_Y);
-    sfx('break');
-  }});
-  popText(W/2,204,'SYSTEM RESTART','#5ad46a',24,48);
-}};
-HULT.gates.draw=(p,T,k)=>{if(k<=40)skillArt('window-gate',p.x,p.y-p.z-109,121,130,Math.min(.86,k/14));};
+HULT.gates=GATES_ART.ult;
 
 /* ===================== JENSEN HUANG · hardware batches, cooling, scheduled dispatch ===================== */
 for(const k of ['card','coolant','crystal','rack','packet','mist','stage','pose-roll','pose-array','pose-cool','pose-trace','pose-rack','pose-rise']){
@@ -8997,7 +8953,7 @@ HULT.naiwa = {tick:(p, T, fire) => { if(!fire) return;
   popText(W/2, 220, 'MILK FLOOD!', '#fff6e0', 30, 70); }};
 hkKind('mwave', o => { const d=o.a||1,k=o.t/o.life,x=d>0?-200+k*(W+400):W+200-k*(W+400); skillArt('milk-splash',x,(GT+GB)/2-26,350,242,artFade(o),0,d); skillArt('golden-frog',x-d*52,GT+8,96,96,artFade(o),0,d); }, true);
 // New effect kinds go at the end so the older effects keep their network IDs.
-hkKind('teamward', drawTeamWard, true);
+hkKind('teamward',o=>o.a===0?GATES_ART.cartridge(o):drawTeamWard(o),true);
 hkKind('carbon', drawCarbonZone);
 hkKind('protoaim', drawPrototypeAim);
 hkKind('skmask', o => {
@@ -9039,16 +8995,7 @@ hkKind('army-strike',o=>{
     if(o.z>0&&o.px!==undefined)gwPaint('impact',o.px,o.py-14,68,44,a*.84,d);
   }
 },true);
-hkKind('reboot',o=>{
-  const active=o.t>=REBOOT_FIRE,q=clamp(o.t/REBOOT_FIRE,0,1), a=artFade(o,7,18),r=o.r+(G.pvp?PT.w*.4:0);
-  paintCombatFootprint('glass-screen-wide',o.x,o.y,r*2,REBOOT_Y*2,a*(active?.67:.16+q*.32),1,true,100);
-  vfxRangeOval(o.x,o.y,r,REBOOT_Y,active?'#e2ffec':'#7dfeb3',a*(.62+.35*q));
-  skillArt(active?'shockwave':'window-gate',o.x,o.y-(active?18:49),active?140:66+24*q,active?75:108,a*.90);
-  if(!active){
-    ctx.fillStyle='#102922';ctx.fillRect(o.x-37,o.y-15,74,6);
-    ctx.fillStyle='#7dfeb3';ctx.fillRect(o.x-37,o.y-15,74*q,6);
-  }
-},true);
+hkKind('reboot',GATES_ART.restartGround);
 const MYSTERY_ART=['mystery-blast','mystery-freeze','mystery-health'];
 hkKind('mystery-reveal', o => {
   if(o.by?.cls==='mrbeast'){MB_BATTLE_ART.reveal(ctx,o);return;}
@@ -12450,7 +12397,7 @@ function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>1
 function drawUltFx(p, lead=true){
   if(p.cls==='brucelee')return; // Rooftop lighting is below bodies; exact contact is above them.
   if(p.cls==='jensen'){JH_ART.nativeU(ctx,p);return;}
-  if(p.cls==='yuan'&&YUAN_DATA.ready()||p.cls==='vangogh'&&VG_ART.ready())return;
+  if(p.cls==='yuan'&&YUAN_DATA.ready()||p.cls==='vangogh'&&VG_ART.ready()||p.cls==='gates'&&GATES_ART.ready())return;
   if(globalThis.CURIE_ART?.nativeUlt(p))return;
   if(p.cls==='wright'&&typeof WR_ART!=='undefined')return;
   if(p.cls==='buffett'&&typeof BF_ART!=='undefined')return;
@@ -13929,5 +13876,6 @@ document.addEventListener('DOMContentLoaded',()=>{
 </script>
 <script>document.addEventListener('DOMContentLoaded',()=>{ for(const [id] of CLASSES.curie.sk) if(!CST.includes(id)) CST.push(id); },{once:true});</script>
 <script src="heroes/edison-performance.js"></script>
+<script>GATES_ART.install();</script>
 </body>
 </html>
