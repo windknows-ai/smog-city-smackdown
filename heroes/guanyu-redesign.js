@@ -124,15 +124,7 @@
         c(0,x+d*a*r*.42,y-8,69,rem*.66,d*(.35-a*.31),d);
         chips(x,y+3,a,d,rem*.70,9);
       }else if(o.z===mode.ward||o.z===mode.pledge){
-        const q=o.z===mode.ward?by:o.tg;
-        if(!q||q.hp<=0||q.barrier<=0)return;
-        const qi=q.face<0?-1:1,px=q.x,py=q.y-q.z,solid=sat(q.barrier/Math.max(1,r));
-        const tint=artFade(o,5,14)*(.63+solid*.35);
-        c(1,px+16*qi,py-25,o.z===mode.ward?92:65,tint,qi*.11,qi,.9);
-        if(solid<.79){
-          ctx.save();ctx.globalAlpha*=tint*(1-solid);
-          line('#baf0c1',1.6,[px+qi*25,py-81,px+qi*11,py-71,px+qi*19,py-62,px+qi*6,py-49]);ctx.restore();
-        }
+        // The ceremonial guard is attached in the opt-in foreground pass.
       }else if(o.z===mode.fracture){
         c(8,x+d*t*2,y-25+t*.44,78,f,d*t*.068,d);
         chips(x,y-37,sat(t/14),d,f,11);
@@ -147,13 +139,31 @@
           line(i===index?pale:bronze,2,[-24+i*18,-1,-14+i*18,-9,-3+i*18,-1,-14+i*18,8,-24+i*18,-1]);
         }
         ctx.restore();
-        if(age>=-9&&age<15){
-          const rise=ease((age+9)/9),sweep=ease((age+1)/9);
-          const gx=x+d*hitR*(sweep*.63-.34),gy=y-10-(1-rise)*47;
-          c(index===1?5:0,gx,gy,index===1?99:105,f*wh,d*(index*.19-.42+sweep*.38),d);
-          if(age>=0){slash(gx,y-1,hitR*.61,47,d,wh*f*.81);chips(x,y,sweep,d,f*wh,9);}
-        }
       }else old['gy-ring'](o);
+    };
+    HKD['gy-ring'].foreground=o=>{
+      if(!readyKey('props'))return;
+      const {x,y,t,r,by}=o,d=o.a<0?-1:1,f=artFade(o,2,12);
+      if(o.z===mode.ward||o.z===mode.pledge){
+        const q=o.z===mode.ward?by:o.tg;
+        if(!q||q.hp<=0||q.barrier<=0)return;
+        const isWard=o.z===mode.ward, face=q.face<0?-1:1;
+        // Keep the bronze/jade plate beside the weapon hand, with inward room at
+        // the walls. Its position tracks the protected actor, not the cast origin.
+        const side=q.x+face*42<26||q.x+face*42>W-26?-face:face;
+        const unfold=ease(t/12),px=q.x+side*(31+11*unfold),py=q.y-q.z-21-5*unfold;
+        const solid=sat(q.barrier/Math.max(1,r)),a=artFade(o,5,14)*(.69+solid*.30);
+        c(1,px,py,(isWard?79:65)*(0.84+0.16*unfold),a,side*(.21-.13*unfold),side,.88);
+        if(solid<.80)line('#baf0c1',1.45,[px+side*5,py-44,px-side*6,py-35,px+side*3,py-27]);
+      }else if(o.z>=mode.dragon&&o.z<mode.dragon+3){
+        const index=o.z-mode.dragon,age=t-(22+index*26);
+        if(age< -9||age>=15)return;
+        const hitR=r-16+(G.pvp?PT.w*.4:0),wh=1-ease(Math.max(0,age)/13);
+        const rise=ease((age+9)/9),sweep=ease((age+1)/9);
+        const gx=x+d*hitR*(sweep*.63-.34),gy=y-10-(1-rise)*47;
+        c(index===1?5:0,gx,gy,index===1?99:105,f*wh,d*(index*.19-.42+sweep*.38),d);
+        if(age>=0){slash(gx,y-1,hitR*.61,47,d,wh*f*.81);chips(x,y,sweep,d,f*wh,9);}
+      }
     };
     HKD['gy-lane'].draw=o=>{
       if(o.z!==mode.gate)return old['gy-lane'](o);

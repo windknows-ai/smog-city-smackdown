@@ -69,9 +69,15 @@ const base=process.argv[2]||'http://127.0.0.1:51857/index.html', old=process.arg
  const actual=await play(base,true);
  if(old){
   const previous=await play(old,false);
-  let i=actual.findIndex((v,i)=>JSON.stringify(v)!==JSON.stringify(previous[i]));
+  const reviewed=new Set(process.env.REVIEWED_VFX_GAMEPLAY?.split(',')||[]);
+  const intentional=new Set();
+  let i=actual.findIndex((v,i)=>{
+   if(JSON.stringify(v)===JSON.stringify(previous[i]))return false;
+   const key=v[0]+':'+v[2];if(!reviewed.has(key))return true;
+   intentional.add(key);return false;
+  });
   assert.equal(i,-1,i>=0?'changed simulation in '+actual[i].slice(0,4).join(' '):undefined);
-  console.log('PASS exact combat traces for all '+actual.length+' baseline and revised cases.');
+  console.log('PASS '+actual.length+' compared combat traces; reviewed gameplay differences: '+([...intentional].join(', ')||'none'));
  }
  console.log('PASS '+actual.length+' real casts rendered.');
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1});

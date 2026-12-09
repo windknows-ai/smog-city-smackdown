@@ -196,7 +196,7 @@
       for(let i=0;i<3;i++){
         const s=i===0?dir:-dir,d=14-i*4, yy=y-25+(i-1)*37;
         cloud(api,x+s*mix(92,36,t),yy,48+41*e,18+11*e,t,.62,s);
-        ribbon(g,[x+s*(95+d),yy-10,x+s*70,yy-d-18,x+s*32,yy-9,x-s*18,yy-4],hit?3:2,GOLD[i],.62);
+        if(!hit)F_LOCAL.wuHairs(g,x+s*(84+d),yy-20,s,t,.49);
       }
     }else if(tag==='wuHeavenSweep'){
       for(const s of [-1,1])ribbon(g,[x-s*78,y-69,x+s*41,y-155,x+s*198,y-84,x+s*301,y-57],hit?11:3,s===dir?GOLD[0]:GOLD[2],.54);

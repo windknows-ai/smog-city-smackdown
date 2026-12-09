@@ -3,7 +3,7 @@
 // eligibility, cost and native hit remain entirely in the original skill.
 const F_LOCAL = (() => {
   const imgs = {};
-  const files = ['wu-hair-cast','wu-double-rush','wu-staff','gojo-blue','gojo-red','gojo-purple','naruto-disc',
+  const files = ['wu-hair-cast','wu-hair-tuft','wu-hair-split','wu-hair-nimbus','wu-hair-petals','wu-double-rush','wu-staff','gojo-blue','gojo-red','gojo-purple','naruto-disc',
     'zeus-fork','zeus-braid','qin-banner','qin-seal','confucius-slip','confucius-tablet','newton-bob','newton-lever',
     'mbappe-ball','mbappe-strike','lincoln-axe','lincoln-rail','washington-cannon','robovac',
     'mendeleev-reaction','picasso-gris','picasso-planes','ranger-lance','carney-stamp','darwin-pose-fossil'];
@@ -33,13 +33,27 @@ const F_LOCAL = (() => {
   }
   function marks(t){return rise(t,0,.14)*(1-.70*rise(t,.84,1));}
   function selectFoe(p){return (G.players||[]).filter(e=>e!==p&&e.hp>0&&!e.elim&&Math.abs(e.x-p.x)<260&&Math.abs(e.y-p.y)<125&&(!G.pvp?.teams||e.team!==p.team)).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];}
+  function wuHairs(g,x,y,d,t,a){
+    const travel=rise(t,.03,.72);
+    img(g,'wu-hair-tuft',x+d*(20+28*travel),y-10*travel,44+35*travel,31+21*travel,
+      a*rise(t,0,.18)*(1-rise(t,.55,.93)),d*(-.18-.24*travel),d);
+    img(g,'wu-hair-split',x+d*(39+53*travel),y-12*travel,68+34*travel,48+13*travel,
+      a*rise(t,.23,.50)*(1-rise(t,.78,1)),d*.13,d);
+  }
+  function wuPuff(g,x,y,d,t,a){
+    const grow=rise(t,.02,.40);
+    img(g,'wu-hair-nimbus',x,y,39+35*grow,30+25*grow,a*.80*grow*(1-rise(t,.45,.91)),d*.13,d);
+    img(g,'wu-hair-petals',x+d*7,y-8,39+32*grow,33+24*grow,a*.73*rise(t,.29,.52)*(1-rise(t,.65,1)),d*(-.09-.22*t),d);
+  }
   const art={
     wukong(g,p,t,x,y,d,a){
-      const q=rise(t,.12,.74),s=rise(t,.43,.90);
+      wuHairs(g,x+d*18,y-86,d,t,a);
       for(let i=0;i<3;i++){
-        const xx=x+d*(20+(26+i*21)*q), yy=y-83+(i-1)*(34*q)-Math.sin(q*Math.PI)*15;
-        curl(g,xx,yy,20+i*7,d,['#ffd16a','#ffe8ae','#e48137'][i],a,1.5);
-        img(g,'wu-double-rush',xx+d*(16+s*11),yy+35,55,78,s*a*.75,0,d);
+        const q=rise(t,.31+i*.06,.87),s=rise(t,.36+i*.065,.87);
+        if(s<=0)continue;
+        const xx=x+d*(40+(19+i*24)*q), yy=y-45+(i-1)*(8+19*q)-Math.sin(q*Math.PI)*15;
+        wuPuff(g,xx+d*8,yy,d,s,a);
+        img(g,'wu-double-rush',xx+d*(15+s*8),yy+5,45+8*q,57+12*q,s*a*.84,0,d);
       }
     },
     gojo(g,p,t,x,y,d,a){
@@ -169,8 +183,9 @@ const F_LOCAL = (() => {
       }
     }
   };
-  return Object.fromEntries(Object.entries(art).map(([id,draw])=>[id,(p,cue,g)=>{
+  const local=Object.fromEntries(Object.entries(art).map(([id,draw])=>[id,(p,cue,g)=>{
     const t=lim(cue.progress), x=p.x, y=p.y-(p.z||0), d=p.face<0?-1:1;
     draw(g,p,t,x,y,d,marks(t));
   }]));
+  return Object.assign(local,{wuHairs,wuPuff});
 })();

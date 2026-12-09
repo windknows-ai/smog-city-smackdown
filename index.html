@@ -5078,6 +5078,9 @@ function hkDraw(top){
     if(o.kind==='boat'&&top){gwBoatFront(o);continue;}
     const D = HKD[o.kind], above = o.kind==='sweep' ? o.by?.cls==='musk' : o.kind==='bark'&&o.by?.cls==='ranger' ? true : (o.kind==='carbon'&&o.by?.cls==='carney'&&(o.r===-22||o.r===-24)) ? true : (o.kind==='circle'&&o.by?.cls==='mrbeast'&&o.r<0) ? true : D?.top;
     if(D && above===!!top){ ctx.save(); if(!drawDebutCombatPaint(o))D.draw(o); ctx.restore(); }
+    // Opt-in split: a single effect may leave its arena guide below actors and paint
+    // its readable prop above them, before status tags and HUD.
+    if(top&&D?.foreground){ctx.save();D.foreground(o);ctx.restore();}
   }
 }
 // Painted layers share the original area's dimensions; code still draws guides.
@@ -5177,16 +5180,13 @@ function drawWuDoubleFeint(o){
     }
   }
   const origin=o.px??(x-d*128);
-  if(age<12){
-    for(let j=0;j<3;j++){const u=clamp((age-j*2)/11,0,1);if(!u)continue;
-      const yy=y-72+(j-1)*24*u-Math.sin(Math.PI*u)*17;
-      skillLine('wind-streak',lerp(origin+d*10,x,u*.82),yy,lerp(origin,x,u),yy+3,10,.84*(1-u*.55));}
-  }
+  if(age<15)F_LOCAL.wuHairs(ctx,origin+d*19,y-87,d,age/15,out);
   for(let j=0;j<3;j++){
     const delay=5+j*2,raw=clamp((age-delay)/(o.b-delay),0,1);if(raw<=0)continue;
     const yy=y+(j-1)*50,side=j===0?d:-d;
     const move=raw*raw*(3-2*raw), xx=lerp(x-side*(o.r-9),x+side*26,move), bob=Math.sin(Math.PI*move)*12;
     const alpha=Math.min(1,raw*4)*out*(j===1?.90:.75);
+    F_LOCAL.wuPuff(ctx,xx,yy-bob-21,side,raw,alpha);
     if(!wuPoseAsset('wu-double-rush',xx,yy-bob,j===1?106:96,alpha,side)){
       const im=SPRK.wukong?.[2];if(im){ctx.save();ctx.globalAlpha*=alpha;ctx.translate(xx,yy-bob);ctx.scale(side,1);const h=105,w=h*im.width/im.height;ctx.drawImage(im,-w*.43,-h,w,h);ctx.restore();}
     }
@@ -10533,6 +10533,7 @@ function drawStatusFx(e){
     else if(conducting)drawWidePaint('confucius-bell',x-51*e.face,y-h*.94,19,23,.66+pulse*.17,.16*pulse*e.face);
     else if(e.cls==='buffett'&&typeof BF_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&e.cast==='bfdip'))BF_ART.immune(e,pulse);
     else if(e.cls==='earhart'&&typeof EAR_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&['msnut','msdribble'].includes(e.cast)))EAR_ART.immune(e,pulse);
+    else if(e.cls==='guanyu'&&e.state==='ult'&&GUAN_ART.hasWard(e))drawIco('spark',x-31*e.face,y-15,12+3*pulse,0,e.face,.60);
     else paintFx('status-protection', 2, x, y-h*0.41, w*3.5, h*1.24, 0.65+pulse*0.15, Math.sin(phase*0.62)*0.08, 1, 'projection');
   }
   if(palette) drawPaletteForm(e,palette,x,y,h,w,phase);
@@ -10550,6 +10551,7 @@ function drawCutins(){
   for(const p of G.players){
     if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')continue;
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
+    if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())continue;
     if(p.state!=='ult' || p.t > 38 || (p.cls==='davinci'&&typeof DV_BATTLE!=='undefined') || p.cls==='einstein' || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
@@ -12028,6 +12030,7 @@ function drawUltFx(p, lead=true){
   if(p.cls==='mbappe'&&typeof MB_CINE!=='undefined')return;
   if(p.cls==='leijun'&&typeof LEI_ART!=='undefined')return;
   if(p.cls==='carney'){HULT.carney.draw(p,p.ultTier||1,p.t);return;}
+  if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())return;
   const k=p.t, tier=clamp(p.ultTier||1,1,5), color=classOf(p).col;
   const pre=Math.min(1,k/42), tail=Math.max(0,1-(k-42)/Math.max(1,ultDur(p)-42));
   const x=p.x, y=p.y-p.z-108;
