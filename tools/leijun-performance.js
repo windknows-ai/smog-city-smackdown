@@ -85,16 +85,16 @@ const url=process.argv[2]||'http://127.0.0.1:52131/',baseline=process.argv.find(
     await p.evaluate(([slot,t])=>{prepareLei(slot,false,slot==='root'?3:1,195,413);for(let i=0;i<t;i++)step();G.flash=0;G.shake=0;render();},[slot,t]);await save('world-'+slot+'-'+t);
    }
    for(const [slot,k] of [['beam',.58],['ult',.37],['ult',.82]]){
-    await p.evaluate(([slot,k])=>{const {p}=prepareLei(null,true,1);render();ctx.save();ctx.setTransform(RS,0,0,RS,0,0);CINE_ART.leijun(p,{slot,progress:k},ctx);ctx.restore();},[slot,k]);await save('film-'+slot+'-'+k);
+    await p.evaluate(([slot,k])=>{const {p}=prepareLei(null,true,1);render();ctx.save();ctx.setTransform(RS,0,0,RS,0,0);(slot==='beam'?CINE_F_LOCAL:CINE_ART).leijun(p,{slot,progress:k},ctx);ctx.restore();},[slot,k]);await save('film-'+slot+'-'+k);
    }
   }
   console.log('PASS crisp 120px SU7 matches x hit/80px depth, actual linked timed chips/charge, three distinct summons and launch spot cue packet');
   const freeze=await p.evaluate(()=>['beam','ult'].map(slot=>{
    const {p,e}=prepareLei(slot,true,1),measure=()=>[G.frame,G.pvp.time,p.state,p.meter,p.cds.beam,e.hp,pst(p).casts[slot==='beam'?3:4]];
    const pre=measure();step();const c=pvpCinematicView(),first=measure();
-   const trace=[],draw=CINE_ART.leijun;
+   const trace=[],registry=slot==='beam'?CINE_F_LOCAL:CINE_ART,draw=registry.leijun;
    const wrap=(p,c,ctx)=>{trace.push(c.progress);draw(p,c,ctx);};wrap.sound=draw.sound;
-   try{CINE_ART.leijun=wrap;for(let n=0;n<12;n++){step();render();}}finally{CINE_ART.leijun=draw;}
+   try{registry.leijun=wrap;for(let n=0;n<12;n++){step();render();}}finally{registry.leijun=draw;}
    const still=measure();let n=0;while(G.cine&&n++<130)step();
    return {slot,c:c&&[c.slot,c.duration],advances:trace.at(-1)>trace[0],pre,first,still,released:measure()};
   }));
@@ -113,6 +113,7 @@ async function online(b){
    const mark=c=>window.leiFilms[c.id]||={n:0,s:0,p:0};
    const fn=(p,c,g)=>{const a=mark(c);a.n++;a.p=c.progress;base(p,c,g);};fn.sound=(c,p)=>{mark(c).s++;base.sound(c,p);};
    CINE_ART.leijun=fn;
+   const local=CINE_F_LOCAL.leijun;CINE_F_LOCAL.leijun=(p,c,g)=>{const a=mark(c);a.n++;a.p=c.progress;return local(p,c,g);};
   });
  }
  await host.evaluate(()=>netHost());await host.waitForFunction(()=>NET.room&&NET.code,{timeout:15000});

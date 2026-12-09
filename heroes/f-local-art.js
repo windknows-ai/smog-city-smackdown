@@ -16,6 +16,14 @@ const F_LOCAL = (() => {
     const scale=Math.min(w/im.naturalWidth,h/im.naturalHeight), w0=im.naturalWidth*scale,h0=im.naturalHeight*scale;
     g.save();g.globalAlpha*=a;g.translate(x,y);g.rotate(r);g.scale(d,1);g.drawImage(im,-w0/2,-h0/2,w0,h0);g.restore();return true;
   }
+  const objects=new Image();objects.src='fx/field-materials.webp';
+  const objectCells=[[39,36,743,470],[839,3,638,410],[60,528,707,477],[823,562,661,433]];
+  function object(g,i,x,y,w,a,d=1,tilt=0){
+    if(!objects.naturalWidth||a<=0||w<=0)return;
+    const [sx,sy,sw,sh]=objectCells[i],h=w*sh/sw;
+    g.save();g.translate(x,y);g.rotate(tilt);g.scale(d,1);g.globalAlpha*=a;g.imageSmoothingQuality='high';
+    g.drawImage(objects,sx,sy,sw,sh,-w*.5,-h*.5,w,h);g.restore();
+  }
   function ink(g,points,c,w=2,alpha=1,fill=false){
     if(alpha<=0||points.length<2)return;g.save();g.globalAlpha*=alpha;g.strokeStyle=c;g.fillStyle=c;g.lineWidth=w;
     g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(...points[0]);for(const p of points.slice(1))g.lineTo(...p);
@@ -123,18 +131,8 @@ const F_LOCAL = (() => {
       img(g,'lincoln-rail',xx+21*d,y-6,78,24,a*q,0,d);
       if(t>.68)ink(g,[[xx,y-8],[xx+11*d,y-4],[xx+20*d,y-9],[xx+40*d,y-4]],'#ffd792',2.8,a*q);
     },
-    ranger(g,p,t,x,y,d,a){
-      const q=rise(t,.19,.88),xx=x+d*(41+37*q);
-      img(g,'ranger-lance',xx,y-65,80+65*q,69,a,.20*(1-q)*d,d);
-      for(let i=0;i<3;i++)curl(g,x+d*(16+i*16),y-66+i*7,60*q,d,['#cdf38b','#7ecd75','#e3ffd0'][i],a*q,1.8);
-    },
-    leijun(g,p,t,x,y,d,a){
-      const q=rise(t,.12,.77);
-      img(g,'robovac',x+47*d,y-12+14*(1-q),54,24,a*q,0,d);
-      const xx=x-38*d, yy=y-47;
-      ink(g,[[xx-10,yy+15],[xx+10,yy+15],[xx+5,yy+10],[xx+5,yy-37],[xx-4,yy-37],[xx-4,yy+10]],'#a2e7f3',2,a*q);
-      for(let j=0;j<3;j++)curl(g,x+d*(12+j*13),y-55+j*9,35*q,d,['#5ef2e2','#a2dffa','#ffe56d'][j],a*q,1.7);
-    },
+    ranger(g,p,t,x,y,d,a){RANGER_VIS.localF(g,p,t,x,y,d,a);},
+    leijun(g,p,t,x,y,d,a){LEI_ART.localPair(g,p,t,x,y,d,a);},
     mendeleev(g,p,t,x,y,d,a){
       const q=rise(t,.17,.86),x0=x+d*33,yy=y-66;
       const colors=['#72eef3','#ff8561','#da86ff','#92dbb1','#ffe288'];
@@ -142,12 +140,7 @@ const F_LOCAL = (() => {
         if(!b)continue;ink(g,[[xx-5,dy+9],[xx+6,dy+9],[xx+5,dy-2],[xx+2,dy-5],[xx+2,dy-15],[xx-3,dy-15],[xx-3,dy-3]],colors[i],1.8,a*b,true);}
       img(g,'mendeleev-reaction',x0+d*6,yy-8,54,47,a*q*.56,0,d);
     },
-    yuanzhang(g,p,t,x,y,d,a){
-      const q=rise(t,.13,.81),xx=x+d*55;
-      ink(g,[[xx-29,y-10],[xx-29,y-23],[xx,y-53*q],[xx+37,y-23],[xx+37,y-10]],'#e4ac71',2,a*q);
-      ink(g,[[xx-29,y-23],[xx,y-53*q],[xx+37,y-23]],'#bd5538',2,a*q,true);
-      for(let i=0;i<2;i++)strokeBox(g,xx-16+i*21,y-17,16,10,'#ffcf83',a*q);
-    },
+    yuanzhang(g,p,t,x,y,d,a){ZHU_ART.campPrelude(g,t,x,y,d,a);},
     guanyu(g,p,t,x,y,d,a){
       const q=rise(t,.12,.88),xx=x+d*72,yy=y-54;
       for(const side of [-1,1]) {
@@ -158,9 +151,8 @@ const F_LOCAL = (() => {
       ink(g,[[xx-21,yy+14*(1-q)],[xx+21,yy+14*(1-q)]],'#d49a68',5,a*q);
     },
     darwin(g,p,t,x,y,d,a){
-      const q=rise(t,.15,.86),xx=x+d*9;
-      for(let i=0;i<5;i++){const ang=(i-2)*.51,rx=45-11*q,px=xx+Math.sin(ang)*rx,py=y-73+Math.cos(ang)*20+(i%2)*8;
-        ink(g,[[px-5,py+3],[px+5,py-4],[px+9,py+2],[px+7,py+8],[px-3,py+8]],i%2?'#e1c7a4':'#ba996e',1,a*q,true);}
+      const q=rise(t,.12,.75),settle=rise(t,.78,1);
+      object(g,2,x+d*(19+18*q),y-62-17*q,70+47*q,a*q*(1-.21*settle),d,(-.43+.50*q)*d);
     },
     picasso(g,p,t,x,y,d,a){
       const q=rise(t,.10,.87),xx=x+d*(34+14*q),yy=y-61;
@@ -168,19 +160,14 @@ const F_LOCAL = (() => {
       for(let i=0;i<4;i++)ink(g,[[xx-24+i*11,yy+16],[xx-22+i*11,yy-12-i*2]],i%2?'#ded6ca':'#9a999d',1.9,a*q);
     },
     carney(g,p,t,x,y,d,a){
-      const q=rise(t,.15,.87),xx=x+d*(30+29*q),yy=y-53;
-      ink(g,[[xx-22,yy-24],[xx+14,yy-21],[xx+16,yy+25],[xx-20,yy+23]],'#ddcba2',1,a,true);
-      for(let i=0;i<3;i++)ink(g,[[xx-12,yy+i*7-13],[xx+7,yy+i*7-11]],'#704e55',1.9,a);
-      if(q>.55)spot(g,xx+3*d,yy+10,9*q,8*q,'#bf494c',a*q);
+      const q=rise(t,.12,.79),xx=x+d*(31+28*q), yy=y-53;
+      object(g,0,xx,yy,46+52*q,a*q,d,(-.4+.38*q)*d);
+      object(g,3,xx+25*d*q,yy+18*q,27+24*q,a*rise(t,.44,.77),d,.24*d);
     },
     buffett(g,p,t,x,y,d,a){
-      const q=rise(t,.11,.91),xx=x+d*53;
-      for(let i=0;i<5;i++){
-        const b=rise(t,.05+i*.09,.48+i*.09),px=xx+d*i*15,top=y-82+i*7+8*q;
-        if(!b)continue;
-        ink(g,[[px,top-10],[px,y-25]],'#f09c9b',1.5,a*b);
-        ink(g,[[px-4,top],[px+4,top],[px+4,top+25],[px-4,top+25]],i%2?'#b83940':'#dd5455',1,a*b,true);
-      }
+      const q=rise(t,.12,.82),xx=x+d*(48+25*q),y1=y-38;
+      object(g,1,xx,y1,67+49*q,a*q,d,(-.21+.17*q)*d);
+      if(q>.72)spot(g,xx+5*d,y1-14,8,5,'#fff2ac',a*q*.28);
     }
   };
   const local=Object.fromEntries(Object.entries(art).map(([id,draw])=>[id,(p,cue,g)=>{

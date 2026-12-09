@@ -5,6 +5,15 @@ const RANGER_VIS=(()=>{
   const images=Object.fromEntries(['swing','throw','bark','lance','lift','plant'].map(k=>{
     const im=new Image();im.src='fx/ranger-'+k+'.webp';return [k,im];
   }));
+  const biome=new Image(),equipment=new Image();biome.src='fx/ranger-nature.webp';equipment.src='fx/ranger-nature-equipment.webp';
+  const species=[[28,62,617,448],[678,20,604,495],[89,649,474,474],[652,530,635,649]];
+  const gear=[[121,11,704,858],[1025,0,698,887]];
+  function plantPart(g,i,x,y,w,a=1,tilt=0,face=1,base=.5,scaleY=1){
+    const im=i<4?biome:equipment;if(!im.naturalWidth||w<=0||a<=0)return;
+    const [sx,sy,sw,sh]=i<4?species[i]:gear[i-4],h=w*sh/sw;
+    g.save();g.translate(x,y);g.rotate(tilt);g.scale(face,scaleY);g.globalAlpha*=a;g.imageSmoothingQuality='high';
+    g.drawImage(im,sx,sy,sw,sh,-w/2,-h*base,w,h);g.restore();
+  }
   const clamp=t=>Math.max(0,Math.min(1,t)), lerp=(a,b,t)=>a+(b-a)*t;
   const ease=t=>(t=clamp(t),t*t*(3-2*t));
   const ramp=(t,a,b)=>ease((t-a)/(b-a));
@@ -34,10 +43,7 @@ const RANGER_VIS=(()=>{
     g.fillStyle=ink;g.fill();stroke(g,'#283420',.75,[0,0,12,-1]);g.restore();
   }
   function pod(g,x,y,s,spin=.1){
-    g.save();g.translate(x,y);g.rotate(spin);g.scale(s,s);
-    ellipse(g,'#291e15',0,0,11,14);ellipse(g,'#a27446',-1,-1,9,12);
-    for(let i=-1;i<2;i++)path(g,'#55391f',1.35,[i*4,-10,i*6,-5,i*8,6,i*4,11]);
-    leaf(g,1,-9,-1.02,1.12,MINT);leaf(g,0,-9,-2.35,.8,IVY);g.restore();
+    plantPart(g,4,x,y,33*s,1,spin);
   }
   function shakeLeaf(g,o,amount=1){
     for(let i=0;i<7;i++){
@@ -60,56 +66,32 @@ const RANGER_VIS=(()=>{
     }
   }
   function sapling(g,o){
-    const t=clamp((o.t+2)/30),a=remain(o,32), h=57*t;
-    if(a<=0)return;
-    g.save();g.globalAlpha*=a;
-    ellipse(g,'rgba(20,33,15,.5)',o.x,o.y,22*t,6*t);
-    rootLane(g,o.x,o.y,22,7,t);
-    path(g,'#372a19',Math.max(1,7*t),[o.x,o.y,o.x+4*t,o.y-h*.31,o.x+3*t,o.y-h*.5,o.x-4*t,o.y-h]);
-    path(g,'#9a653b',Math.max(1,3.8*t),[o.x,o.y,o.x+3*t,o.y-h*.40,o.x+2*t,o.y-h*.59,o.x-4*t,o.y-h]);
-    for(let i=0;i<4;i++){
-      const d=i%2?1:-1,b=o.y-h*(.43+i*.14);
-      stroke(g,'#755135',2.5*t,[o.x,b,o.x+d*12*t,b-8*t]);
-      leaf(g,o.x+d*12*t,b-8*t,d>0?-.32:-2.85,1.45*t,i%2?IVY:MINT);
-    }
-    leaf(g,o.x-4*t,o.y-h,-1.44,1.26*t,MINT);
-    g.restore();
+    const t=ramp(o.t,0,25),a=remain(o,32);
+    if(a<=0||t<=0)return;
+    ellipse(g,'rgba(20,33,15,.27)',o.x,o.y,21*t,5*t);
+    plantPart(g,2,o.x,o.y+3,28*t,a*.62,-.33,1,.9,.48);
+    plantPart(g,3,o.x,o.y+3,67*t,a,.034*Math.sin(o.t*.14),o.a<0?-1:1,1);
   }
   function thorns(g,o){
-    const b=ramp(o.t,0,12),a=remain(o,11);
-    g.save();g.globalAlpha*=a;
-    ellipse(g,'rgba(33,30,17,.50)',o.x,o.y,o.r*b*.98,o.r*b*.46);
-    rootLane(g,o.x,o.y,o.r,o.r*.46,b);
-    for(let i=0;i<9;i++){
-      const k=(i*13%11)/10, x=o.x+(i-4)*o.r*.19*b, y=o.y+(k-.5)*o.r*.52*b;
-      const h=(11+(i*7%16))*b,d=i%2?1:-1;
-      fill(g,wood[i%5],[x-4*b,y,x+4*b,y-1,x+d*h*.46,y-h]);leaf(g,x+d*h*.28,y-h*.63,d*.49,.52*b,IVY);
+    const b=ramp(o.t,0,12),a=remain(o,11),p=o.t%30;if(!b||!a)return;
+    for(let i=0;i<7;i++){
+      const off=(i-3)/3,dx=o.r*.79*off,dy=(i%3-1)*o.r*.19;
+      const sz=(38+(i%3)*14)*b,wave=.06*Math.sin(o.t*.16+i);
+      plantPart(g,2,o.x+dx*b,o.y+dy*b,sz,a,(i-3)*.11+wave,i%2?-1:1,.88);
     }
-    const phase=o.t%30;
-    if(phase<13){
-      for(let i=0;i<5;i++)leaf(g,o.x+Math.sin(i*2)*o.r*.73,o.y-7-phase*1.8-i*.7,i*1.5,.7,CREAM);
-      // Position comes from each fighter that actually triggered this root pulse.
-      for(const [x,y] of o.pts||[]){
-        const u=ramp(phase,0,5);
-        path(g,'#462c1c',5,[x-19*u,y+5,x-12*u,y-17*u,x+8*u,y-20*u,x+21*u,y-2]);
-        path(g,IVY,2,[x-19*u,y+3,x-7*u,y-9*u,x+14*u,y-12*u,x+21*u,y-4]);
-      }
+    if(p<13)for(const [x,y] of o.pts||[]){
+      const u=ramp(p+1,0,5),fade=1-ramp(p,5,13);
+      plantPart(g,1,x,y+3,67*u,a*fade,-.42,1,.65);
+      plantPart(g,2,x,y-12,44*u,a*fade,.1,-1,.85);
     }
-    g.restore();
   }
   function bark(g,o){
     const p=o.by;if(!p)return;
-    const a=remain(o,19)*(.65+.34*ramp(o.t,0,7)),h=104;
-    g.save();g.translate(p.x,p.y-p.z);g.scale(p.face||1,1);g.globalAlpha*=a;
-    // Bark wraps a forearm and shoulder. Leave the face and playfield uncovered.
-    for(let i=0;i<5;i++){
-      const x=13+i*5,y=-h+i*13,v=19+(i%3)*5;
-      fill(g,DARK,[x-9,y,x+16,y-4,x+v,y+12,x+13,y+23,x-8,y+15]);
-      fill(g,wood[i],[x-6,y+2,x+15,y-1,x+v-3,y+11,x+12,y+19,x-5,y+13]);
-      stroke(g,i%2?'#b98743':'#dcc58a',1.1,[x-3,y+10,x+6,y+5,x+12,y+10,x+17,y+9]);
-      if(i===0||i===3)leaf(g,x+17,y+12,.24,1.02,IVY);
-    }
-    g.restore();
+    const a=remain(o,19)*(.83+.16*ramp(o.t,0,7)),d=p.face||1;
+    const y=p.y-(p.z||0)-62;
+    // The bark is tangible armour anchored to the off-arm. Do not cover the face.
+    plantPart(g,5,p.x+d*31,y,43,a,-.28*d,d,.52);
+    if(o.t<14)plantPart(g,2,p.x+d*26,y+14,31,a*(1-ramp(o.t,5,14)),.6*d,d,.58);
   }
   function pose(g,k,x,y,h,d=1,a=1,tilt=0){
     const im=images[k];if(!im?.naturalWidth||a<=0)return false;
@@ -136,86 +118,59 @@ const RANGER_VIS=(()=>{
     return pose(g,k,k==='swing'?8:0,k==='swing'?-5:1,k==='lance'?99:k==='lift'?130:k==='plant'?115:119,1,1,k==='swing'?-.08+.013*t:0);
   }
   function vine(g,o){
-    const ax=o.x,ay=o.y-o.z-87,bx=o.px??o.x,by=o.py??o.y,t=o.t,a=remain(o,12);
-    const anchor=o.pts?.[0],toX=anchor?.[0]??bx,toY=anchor?.[1]??by-52;
-    const d=o.a||1;
-    g.save();g.globalAlpha*=a;
-    if(anchor){
-      const mid=lerp(ax,toX,.42), curve=[ax,ay,mid,ay-42,mid+14*d,toY-27,toX,toY];
-      path(g,DARK,8,curve);path(g,'#49743b',5,curve);path(g,'#9ccc53',1.8,curve);
-      for(let i=0;i<6;i++){
-        const s=(i+1)/7,x=lerp(ax,toX,s),y=lerp(ay,toY,s)-Math.sin(Math.PI*s)*27;
-        leaf(g,x,y,i%2?-.58:.92,1.10,i<4?IVY:MINT);
-      }
-      leaf(g,toX-3*d,toY-2,1.45,1.22,MINT);
+    const ax=o.x,ay=o.y-o.z-81,bx=o.px??o.x,by=(o.py??o.y)-o.b-48,t=o.t,a=remain(o,12),d=o.a||1;
+    const anchor=o.pts?.[0],toX=anchor?.[0]??bx,toY=anchor?.[1]??by;
+    const reach=Math.min(1,.40+t*.22),steps=Math.max(2,Math.ceil(Math.hypot(toX-ax,toY-ay)/67));
+    for(let i=0;i<steps;i++){
+      const u=(i+.50)/steps;if(u>reach)continue;
+      const arc=Math.sin(u*Math.PI)*22;
+      const x=lerp(ax,toX,u),y=lerp(ay,toY,u)-arc;
+      const angle=Math.atan2((toY-ay)-Math.cos(u*Math.PI)*69,Math.max(1,Math.abs(toX-ax)))*d;
+      plantPart(g,anchor?1:0,x,y,Math.min(85,Math.max(43,Math.abs(toX-ax)/steps+35)),a*(.88-i*.035),angle-.53*d,d,.55,.67);
     }
-    const pts=[ax,ay+21,lerp(ax,bx,.40),ay-7,lerp(ax,bx,.70),by-53,bx,by-o.b-48];
-    path(g,anchor?'rgba(243,204,114,.68)':'rgba(207,231,155,.61)',anchor?1.5:3.6,pts);
-    for(let i=0;i<7;i++){
-      const u=(i+1)/8, x=lerp(ax,bx,u)-d*t*.36,y=lerp(ay+30,by-23,u)-i%3*5;
-      leaf(g,x,y,i*.8+t*.09,.45+(i%3)*.31,i%2?IVY:CREAM);
-    }
-    g.restore();
+    const impact=ramp(t+2,0,7);
+    plantPart(g,0,lerp(ax,bx,.63)+14*d*impact,lerp(ay+9,by,.62),76+63*impact,a*.91,-.24*d,d,.58);
   }
   function spear(g,x,y,end,height,age,alpha){
-    const d=end>=x?1:-1, len=Math.abs(end-x), grow=ramp(age,0,4), tip=x+d*len*grow;
-    if(alpha<=0||Math.abs(tip-x)<1)return;
-    g.save();g.globalAlpha*=alpha;
-    const width=Math.min(33,Math.max(19,height*.85));
-    fill(g,'rgba(179,232,105,.24)',[x,y-4,tip-d*62,y-width,tip,y,tip-d*62,y+width,x,y+5]);
-    stroke(g,'#475a30',9,[x,y,tip-d*7,y]);stroke(g,'#edee9a',4.3,[x,y,tip-d*7,y]);stroke(g,CREAM,1.7,[x,y-1,tip,y-1]);
-    for(let i=0;i<6;i++){
-      const u=(i+1)/7, xx=lerp(x,tip,u), s=Math.sin(i*2.6+age*.48)*width*.63;
-      path(g,'rgba(142,205,78,.69)',2,[xx-d*29,y+s*.23,xx-d*13,y+s,xx+d*16,y+s*.7,xx+d*45,y]);
-      leaf(g,xx,y+s,Math.atan2(-s*.18,d),.86,i%2?IVY:CREAM);
+    const d=end>=x?1:-1,len=Math.abs(end-x),grow=ramp(age,0,4);if(alpha<=0||grow<=0)return;
+    const reach=len*grow, step=98,h=Math.min(46,Math.max(26,height));
+    g.save();
+    g.beginPath();g.rect(Math.min(x,x+d*reach),y-h*1.26,reach,h*2.52);g.clip();
+    for(let i=0;i<=Math.ceil(reach/step);i++){
+      const xx=x+d*(i*step+38),phase=(.49+.42*Math.sin((i+age)*.18));
+      plantPart(g,0,xx,y,140,alpha*(.69+phase*.26),(-.43+phase*.20)*d,d,.5,.73);
     }
-    fill(g,'#28452d',[tip-d*90,y-4,tip-d*70,y-width*.73,tip,y,tip-d*72,y+width*.58]);
-    fill(g,MINT,[tip-d*79,y-3,tip-d*58,y-width*.57,tip,y,tip-d*60,y+width*.44]);
-    stroke(g,CREAM,1.1,[tip-d*83,y,tip-d*15,y]);
+    plantPart(g,1,x+d*(reach-33),y,122,alpha,.15*d,d,.54,.60);
     g.restore();
   }
   function strike(g,o,forest){
-    const targets=o.pts||[],u=ramp(o.t,0,9),a=remain(o,15);
-    g.save();g.globalAlpha*=a;
-    if(forest){
-      // The six plants are real linked sapling objects, drawn below. Only affected targets get constricting roots.
-      for(const [x,y] of targets){
-        rootLane(g,x,y,54,23,u);
-        path(g,'#63432b',4,[x-28*u,y,x-19*u,y-47*u,x+20*u,y-48*u,x+27*u,y]);
-        path(g,'#a4cc6c',2,[x-25*u,y-3,x-14*u,y-41*u,x+20*u,y-43*u,x+25*u,y-2]);
-        for(let k=0;k<5;k++)leaf(g,x+Math.sin(k*19)*28*u,y-18-k*9*u,k*.67,.67,CREAM);
-      }
-    } else for(const [x,y] of targets){
-      for(let i=0;i<7;i++){
-        const d=o.a||1,dy=(i-3)*8,dx=(10+i*3)*u*d;
-        fill(g,i%2?CREAM:IVY,[x,y,x+dx,y+dy*u,x+dx+6*d,y+(dy-2)*u,x+dx*.53,y+dy*.26*u]);
-      }
+    const u=ramp(o.t+2,0,9),a=remain(o,15);
+    for(const [x,y] of o.pts||[]){
+      const d=o.a||1;
+      plantPart(g,forest?2:0,x,y,forest?43+64*u:37+51*u,a,forest?-.13:-.7*d,d,forest?.91:.50);
+      if(forest)plantPart(g,1,x,y-3,37+39*u,a*.86,-.38,d,.64);
     }
-    g.restore();
   }
   function ray(g,o){
     if(o.r===-11){vine(g,o);return;}
-    if(o.r===-12){shakeLeaf(g,o);return;}
+    if(o.r===-12){plantPart(g,0,o.x,o.y-o.z-54,52+2*o.t,remain(o),-.63,o.a||1,.55);return;}
     if(o.r===-13){strike(g,o,true);return;}
     if(o.r===-14){strike(g,o,false);return;}
     const y=o.y-(o.z||0)-58;
     spear(g,o.x,y,o.a>0?W+14:-14,o.b,o.t,remain(o,12));
     strike(g,o,false);
   }
-  function barkTouch(g,x,y,t){
-    for(let i=0;i<5;i++){
-      const yy=y+i*7,xx=x+i*10;
-      fill(g,wood[i],[xx,yy,xx+25,yy-5,xx+37,yy-2,xx+21,yy+4]);
-      if(i%2)leaf(g,xx+12,yy-.5,t*.1,.68,MINT);
-    }
-  }
   function ultWorld(g,p,t){
     if(t>=42)return;
-    const u=ramp(t,0,18),x=p.x,y=p.y-p.z;
-    g.save();g.globalAlpha*=u*.85;
-    for(let i=0;i<7;i++)leaf(g,x+Math.sin(i*9.7)*93*u,y-88+(i-4)*11,i*.82+t*.09,.68+i*.12,i%2?MINT:CREAM);
-    barkTouch(g,x-28,y-27,t);
-    g.restore();
+    const u=ramp(t,0,18),x=p.x,y=p.y-(p.z||0),d=p.face||1;
+    const a=u*(1-ramp(t,34,42));
+    plantPart(g,2,x-34*d,y+1,62*u,a*.76,-.24,d,.9);
+    plantPart(g,0,x+40*d,y-51,124*u,a,.17*d,d,.52);
+  }
+  function localF(g,p,t,x,y,d,a){
+    const q=ramp(t,.12,.88);
+    plantPart(g,0,x+d*(38+49*q),y-66,81+74*q,a*q,-.26*d,d,.52);
+    plantPart(g,1,x+d*(32+33*q),y-61,46+49*q,a*ramp(t,.33,.72),.15*d,d,.49,.76);
   }
   function caption(g,slot){
     const zh=typeof LANG!=='undefined'&&LANG==='zh';
@@ -269,14 +224,8 @@ const RANGER_VIS=(()=>{
       const x=trees[i],y=333-(i%2)*8,h=110+(i*37%43);
       const j=ramp(t,.25+i*.044,.57+i*.037);
       if(j<=0)continue;
-      rootLane(g,x,y+9,94,66,j);
-      path(g,'#3e3224',10*j,[x,y,x+8*j,y-h*.3*j,x-5*j,y-h*.67*j,x-12*j,y-h*j]);
-      path(g,'#be9c5a',4*j,[x,y,x+8*j,y-h*.3*j,x-5*j,y-h*.67*j,x-12*j,y-h*j]);
-      for(let k=0;k<7;k++){
-        const d=k%2?1:-1,xx=x+d*(k*6+6)*j,yy=y-j*h*(.56+k*.078);
-        stroke(g,'#7e5c36',Math.max(1,j*3),[x-4*j,yy+13*j,xx,yy]);
-        leaf(g,xx,yy,d>0?-.63:-2.64,(2.1+k*.26)*j,k%2?IVY:MINT);
-      }
+      plantPart(g,2,x,y+13,80*j,.62,-.11,i%2?-1:1,.86,.53);
+      plantPart(g,3,x,y+12,h*j,.92,.025*Math.sin(i+t*8),i%2?-1:1,1);
     }
     const x=479+(d>0?0:24),plant=ramp(t,.22,.48);
     pose(g,'lift',x,428,278,d,1-plant,reduced?0:-.12*d);
@@ -307,5 +256,5 @@ const RANGER_VIS=(()=>{
     }
   };
   if(typeof CINE_ART!=='undefined'&&typeof CINE_PROFILE!=='undefined'){CINE_ART.ranger=cinema;CINE_PROFILE.ranger=profile;}
-  return {images,poseKey,body,ray,thorns,sapling,bark,pod,ultWorld,cinema};
+  return {images,poseKey,body,ray,thorns,sapling,bark,pod,ultWorld,cinema,localF};
 })();

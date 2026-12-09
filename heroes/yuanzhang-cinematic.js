@@ -66,13 +66,7 @@
     prop(g,5,crateX,ground-(1-lift)*30,151,.91,d*.045*(1-ramp),d);
     g.restore();
     if(lift){
-      const y=ground-64;
-      // Moving solid wood uprights and unfurling roof, before the finished tent appears.
-      g.save();g.globalAlpha*=1-sweep(t,.60,.80);
-      for(const k of [-1,1])shape(g,'#5d432e',[crateX+k*113-7,y+69,crateX+k*113+3,y+69,crateX+k*86+7,y-49*lift,crateX+k*86-7,y-49*lift],'#a17b48',1.5);
-      shape(g,'#b19047',[crateX-125*lift,y-42*lift,crateX,y-92*lift,crateX+111*lift,y-45*lift,crateX+92*lift,y-21*lift,crateX-119*lift,y-20*lift],'#dfb869',2);
-      g.restore();
-      prop(g,3,crateX+44*d,ground-2,220*lift,sweep(t,.55,.82),0,d);
+      Z.campPrelude(g,t,crateX-176*d,ground-2,d,.93,2.95);
       g.save();g.globalAlpha*=sweep(t,.48,.6)*(1-sweep(t,.68,.87));point(g,dip,crateX,ground-31,59,1.26,'#f4d4a0');g.restore();
     }
     actor(g,t<.48?6:7,x+d*ramp*42,ground+dip*14,283+24*ramp+dip*17,d,d*(.05*(1-ramp)+dip*.03));
@@ -95,7 +89,7 @@
     grade(g,'#201d2f','#824136','#47293a');light(g,466,158,333,'#ee986782');
     g.save();g.translate(480+d*26*push,265);g.scale(sh,sh);g.translate(-480,-265);
     shape(g,'#583f50',[-55,351,127,233,205,251,286,201,356,222,457,174,583,234,665,209,764,278,940,222,1040,248,1040,410,-55,414]);
-    ridge(g,495,241,1.68,'#51333e','#c17a5d');ridge(g,149,270,1.08,'#422b3a','#a96558');ridge(g,851,233,1.22,'#512d3e','#a65d59');
+    Z.building(g,0,493,316,177,.58,1);Z.building(g,1,141,337,102,.60,1);Z.building(g,0,864,308,111,.55,-1);
     shape(g,'#70464a',[-150,538,421,312,582,313,1062,523,1093,610,-110,610],'#b47059',1.5);
     for(let i=1;i<12;i++){
       const w=90+i*i*4,y=311+i*i*2;

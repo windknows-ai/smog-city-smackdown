@@ -17,8 +17,29 @@
     g.save();g.translate(x,y);g.rotate(tilt);g.scale(face,squash);
     g.globalAlpha*=unit(alpha);g.drawImage(im,i*sw,0,sw,sh,-w/2,-size,w,size);g.restore();return true;
   }
+  const buildings=new Image();buildings.src='fx/zy-granary.webp';
+  const buildingCells=[[0,5,674,618],[684,65,562,547],[36,684,574,536],[721,632,517,631]];
+  function building(g,i,x,y,h,a=1,d=1,tilt=0){
+    if(!buildings.naturalWidth||h<=0||a<=0)return;
+    const [sx,sy,sw,sh]=buildingCells[i],w=h*sw/sh;
+    g.save();g.translate(x,y);g.rotate(tilt);g.scale(d,1);g.globalAlpha*=a;g.imageSmoothingQuality='high';
+    g.drawImage(buildings,sx,sy,sw,sh,-w*.5,-h,w,h);g.restore();
+  }
+  function campPrelude(g,t,x,y,d,a=1,size=1){
+    const unload=smooth((t-.4)/.42),appear=smooth((t-.06)/.55),xx=x+d*(68+29*unload)*size;
+    if(!appear)return;
+    const base=y+2+6*(1-appear)*size,h=(65+12*unload)*size;
+    // Reveal the actual pavilion from its footprint, then open the shutter by
+    // crossfading to the matching painted supply stall; the chest stays in front.
+    g.save();g.beginPath();g.rect(xx-74*size,base-h*appear,148*size,h*appear+3*size);g.clip();
+    building(g,0,xx,base,h,a*appear*(1-unload),d);
+    building(g,1,xx,base,h,a*appear*unload,d);
+    g.restore();
+    building(g,2,xx+33*d*size,base+5,27*unload*size,a*unload,d,.025*d);
+    building(g,3,xx+30*d*size,base+4,44*unload*size,a*unload*.85,d,.033*Math.sin(t*11));
+  }
   const ownsShield=e=>has('props')&&e.barrier>0&&G.hk?.some(o=>o.kind==='zy-banner'&&o.z===modes.quilt&&o.tg===e&&!o.dead);
-  globalThis.ZHU_ART={paint,ready,ownsShield,modes,beats};
+  globalThis.ZHU_ART={paint,ready,ownsShield,modes,beats,building,campPrelude};
   (globalThis.SMOG_DEBUT ||= []).push({roster:[],install(){
     const oldCamp=HKD['zy-camp'].draw, oldBanner=HKD['zy-banner'].draw;
     delete DEBUT_FIELD_PAINT['zy-camp'];delete DEBUT_FIELD_PAINT['zy-banner'];
@@ -109,8 +130,11 @@
       // Do not use the healing boundary as the attack boundary.
       rim(o,f*.30,'#a8b777',o.r,o.b);
       if(next!==undefined){const amp=unit(1-(next-t)/18);if(amp>0)rim(o,f*(.21+.63*amp),'#efae67');}
-      const lodge=ultimate?7:3,hubX=x-d*R*.36;
-      c(o,lodge,hubX,y+o.b*.19+17*(1-rise),ultimate?92*rise:80*rise,f*.85);
+      const hubX=x-d*R*.36;
+      const base=y+o.b*.19+17*(1-rise),op=smooth((t-12)/22);
+      building(ctx,0,hubX,base,(ultimate?108:86)*rise,f*(1-op),d);
+      building(ctx,1,hubX,base,(ultimate?108:86)*rise,f*op,d);
+      building(ctx,3,hubX-R*.36*d,base+1,(ultimate?68:49)*op,f*.82,d,.035*Math.sin(t*.17));
       c(o,ultimate?8:5,hubX-d*R*.25,y+o.b*.43,(ultimate?51:47)*rise,f*.82,d*.05);
       if(t%30<13&&t>=30){
         const k=1-unit(t%30/13);

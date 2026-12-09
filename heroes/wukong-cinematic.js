@@ -65,14 +65,8 @@
     return a;
   }
   function hair(g,x,y,t,d){
-    // A macro shot: each strand curves out of the pluck; the released ends split and bind to silhouettes.
-    for(let i=0;i<3;i++){
-      const s=seg(t,.14+i*.023,.47+i*.026),draw=fade(t,.05+i*.015,.23+i*.018,.55,.69);
-      const end=x+d*(48+s*(51+i*25)),endY=y-49+(i-1)*s*63;
-      const curve=[x,y,x+d*(8+76*s),y-135*s,end-d*28,endY+30*(1-s),end,endY];
-      ribbon(g,curve,11,'#a95225',draw*.44);ribbon(g,curve,4.4,GOLD[1],draw);ribbon(g,curve,1.3,GOLD[0],draw);
-      ellipse(g,end,endY,3+2*s,2,GOLD[0],draw);
-    }
+    // The same painted hair-to-cloud transition as the local F; no fallback strands.
+    F_LOCAL.wuHairs(g,x,y,d,t,1);
   }
   function split(api,t){
     const {g,w,h,actor}=api,d=actor.face<0?-1:1;

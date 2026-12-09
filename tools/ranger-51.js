@@ -75,12 +75,34 @@ const url=process.argv.find(s=>/^https?:/.test(s))||'http://127.0.0.1:52453/inde
       toTitle();startTraining('ranger',label.startsWith('cinema'));G.training.collapsed=true;
       const p=G.players[0],e=G.training.target,y=(GT+GB)/2;
       Object.assign(p,{x:323,y,z:0,face:1,inv:0,meter:slot==='ult'?ultCost(1,p):190});Object.assign(e,{x:slot==='root'?523:435,y,z:0,inv:0});
-      const color=()=>[...ctx.getImageData(Math.round(44*RS),Math.round(161*RS),1,1).data];
-      G.shake=0;render();const before=color();
-      p.buf[slot]=5;for(let i=0;i<=age;i++)step();G.shake=0;G.flash=0;render();
-      return color().reduce((n,c,i)=>n+Math.abs(c-before[i]),0);
+      p.buf[slot]=5;for(let i=0;i<=age;i++)step();G.shake=0;G.flash=0;
+      if(!label.startsWith('cinema')){render();return {changed:0,far:0};}
+      if(slot==='beam'){
+        // A separate transparent canvas measures only the skill, not animated arena pixels.
+        const layer=document.createElement('canvas');layer.width=W;layer.height=H;
+        const g=layer.getContext('2d'),py=p.y-(p.z||0);
+        CINE_F_LOCAL.ranger(p,{slot:'beam',progress:.66},g);
+        const rgba=g.getImageData(0,0,layer.width,layer.height).data;
+        let changed=0,far=0;
+        for(let y=0;y<layer.height;y+=2)for(let x=0;x<layer.width;x+=2){
+          if(!rgba[(y*layer.width+x)*4+3])continue;
+          changed++;if(x<p.x-208||x>p.x+208||y<py-184||y>py+106)far++;
+        }
+        render();return {changed,far};
+      }
+      const registry=CINE_ART,draw=registry.ranger;
+      try{registry.ranger=()=>{};render();}finally{registry.ranger=draw;}
+      const A=ctx.getImageData(0,0,cv.width,cv.height).data;
+      render();const B=ctx.getImageData(0,0,cv.width,cv.height).data;
+      let changed=0,far=0;
+      for(let y=2;y<cv.height;y+=3)for(let x=2;x<cv.width;x+=3){
+        const i=(y*cv.width+x)*4;if(A[i]===B[i]&&A[i+1]===B[i+1]&&A[i+2]===B[i+2])continue;
+        changed++;if(x<(p.x-208)*RS-2||x>(p.x+208)*RS+2||y<(p.y-184)*RS-2||y>(p.y+106)*RS+2)far++;
+      }
+      return {changed,far};
     },label,slot,age);
-    if(label.startsWith('cinema'))assert.ok(diff>60,label+' frame failed to render authored palette');
+    if(label==='cinema-f'){assert.ok(diff.changed>100,JSON.stringify(diff));assert.equal(diff.far,0);}
+    if(label==='cinema-u')assert.ok(diff.changed>1500&&diff.far>500,JSON.stringify(diff));
     if(dir)await p.screenshot({path:path.join(dir,label+'.png')});
   }
   assert.deepEqual(err,[]);

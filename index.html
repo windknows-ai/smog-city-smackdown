@@ -11553,6 +11553,7 @@ function drawParts(){
         skillArt('shield-hit',q.x-(1-a)*18*q.face,q.y,size,size*.85,a,0,-q.face); break;
       }
       case 'zap': {
+        if(q.color==='#7be07f')break; // Ranger's original recorded link; painted vine is rendered by its ray.
         const length=Math.hypot(q.x2-q.x,q.y2-q.y);
         skillLine('lightning',q.x,q.y,q.x2,q.y2,clamp(length*.3,32,138),a);
         break;
