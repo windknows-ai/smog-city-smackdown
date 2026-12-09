@@ -27,6 +27,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/mendeleev-art.js"></script>
 <script src="heroes/ranger-visual.js"></script>
 <script src="heroes/darwin-art.js"></script>
+<script src="heroes/carney-visual.js"></script>
 <script>
 try{ for(const key of ['ssm_run','ssm_run_best','ssm_solo','ssm_meta']){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
@@ -1990,6 +1991,7 @@ function skillZone(o, name, radius, depth=0.42, alpha=artFade(o)){
   skillArt(name, o.x, o.y, radius*2, radius*2*depth, alpha, 0, 1, 'projection');
 }
 function heroFxPulse(p, ult=false){
+  if(p.cls==='carney'&&(ult||['cnflight','cncoin','cnreserve','cntax'].includes(p.cast)))return;
   if(p.cls==='mbappe'&&(ult||p.cast==='mbappFinish')&&typeof MB_CINE!=='undefined')return;
   const signature=sigOf(p);
   if(signature.authoredCastPulse?.(p,ult)||signature.authoredCast?.(p,ult))return;
@@ -5065,7 +5067,7 @@ function hkDraw(top){
   if(!G.hk) return;
   for(const o of G.hk){
     if(o.kind==='boat'&&top){gwBoatFront(o);continue;}
-    const D = HKD[o.kind], above = o.kind==='sweep' ? o.by?.cls==='musk' : o.kind==='bark'&&o.by?.cls==='ranger' ? true : D?.top;
+    const D = HKD[o.kind], above = o.kind==='sweep' ? o.by?.cls==='musk' : o.kind==='bark'&&o.by?.cls==='ranger' ? true : (o.kind==='carbon'&&o.by?.cls==='carney'&&(o.r===-22||o.r===-24)) ? true : D?.top;
     if(D && above===!!top){ ctx.save(); if(!drawDebutCombatPaint(o))D.draw(o); ctx.restore(); }
   }
 }
@@ -6612,6 +6614,18 @@ HULT.greta = {tick:(p, T, fire) => { if(!fire) return;
   ultHitAll(p, {dmg:12 + 6*(T-1) + Math.min(40, n*2), kb:6, stagger:80, el:'nature'}); popText(W/2, 220, `SMOKESTACKS STOPPED · ${n} CLOUDS CLEANED`, '#ffd84a', 20, 80); }};
 
 /* ===================== CARNEY · interest rates and the economic cycle ===================== */
+HERO_ACT_POSE.carney=p=>CARNEY_VIS.body(ctx,p);
+HERO_SFX['cn-swap']=()=>{noise(.16,.18,1510,1.25,'bandpass',0,.14,720);tone('triangle',313,201,.13,.16,0,.18);tone('sine',148,239,.13,.15,.02,.12);};
+HERO_SFX['cn-toss']=()=>{tone('triangle',660,1050,.09,.12,0,.20);noise(.06,.09,4540,2,'bandpass');};
+HERO_SFX['cn-coin']=()=>{tone('triangle',1150,840,.07,.17,0,.16);tone('sine',1480,1200,.045,.11,.021,.17);};
+HERO_SFX['cn-fund']=()=>{noise(.16,.24,510,1.1,'bandpass',0,.09,196);tone('triangle',224,161,.15,.24,0,.20);};
+HERO_SFX['cn-rate']=()=>{tone('sine',432,656,.09,.13);tone('triangle',864,660,.16,.13,.049,.23);};
+HERO_SFX['cn-policy']=()=>{noise(.20,.15,1410,1.7,'bandpass',0,.28,330);tone('triangle',188,115,.13,.19,0,.12);};
+HERO_SFX['cn-enact']=()=>{noise(.18,.27,602,1.6,'bandpass',0,.07,216);tone('sine',133,73,.16,.21,0,.12);};
+HERO_SFX['cn-fall']=()=>{arp([587,440,392,261],.072,.24,.17,'triangle',0,.41);noise(.36,.12,700,1.2,'bandpass',0,.24,330);};
+HERO_SFX['cn-boom']=()=>{arp([261,329,392,523,659],.054,.25,.17,'sine',0,.46);noise(.18,.11,2070,1.6,'bandpass',.13,.14,3900);};
+const cnHealth=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0);
+const cnFx=(p,r,x,y,life,meta={})=>hkFx({kind:'carbon',by:p,x,y,z:p.z,r,a:p.face,life,pvpRound:G.pvp?.round,...meta});
 hkHero('carney', {ult:'BUSINESS CYCLE', ud:'Recession roots foes briefly and makes them take more damage. The boom resets cooldowns',
   sk:[
     ['cnflight','Capital Flight',360,0,'Swap places with a foe','MOVE',
@@ -6624,16 +6638,25 @@ hkHero('carney', {ult:'BUSINESS CYCLE', ud:'Recession roots foes briefly and mak
       ['after a short warning, a 2 s zone hits each foe once for 10 and briefly roots','lasts 2.5 s, deals 12 damage','a wider zone']]],
   tips:['Bank energy: it earns interest. Bank credits too: they earn 8% a stage.','Place Carbon Price where foes need to cross.','Capital Flight pulls a back-line shooter into your combo.']});
 HK.cnflight = {at:4, dur:16, fn:(p, lv) => { const t = hkNear(p, p.x, p.y, lv >= 2 ? 520 : 400); if(!t){ hkPop(p, 'NO TARGET', '#ffe08a'); return; }
-  const ox = p.x, oy = p.y; zap(ox, oy - 50, t.x, t.y - 50, '#ff5a4a'); hkDash(p, t.x, t.y); if(!t.isP || true){ t.x = ox; t.y = oy; }
-  hkHit(p, t, {dmg:6, kb:0, stun:30, el:'flow'}); if(lv >= 3) mark(t, 'taxT', 240); p.inv = Math.max(p.inv, 10); sfx('vac'); hkPop(p, 'CAPITAL FLIGHT!', '#ff5a4a'); }};
+  const ox = p.x, oy = p.y, seed=Math.floor(Math.random()*99); // reuses the previous zap's cosmetic seed
+  hkDash(p, t.x, t.y); t.x = ox; t.y = oy;
+  cnFx(p,-21,ox,oy,21,{px:p.x,py:p.y,b:seed});
+  hkHit(p, t, {dmg:6, kb:0, stun:30, el:'flow'}); if(lv >= 3) mark(t, 'taxT', 240); p.inv = Math.max(p.inv, 10); sfx('cn-swap'); hkPop(p, 'CAPITAL FLIGHT!', '#ff5a4a'); }};
 HK.cncoin = {at:6, dur:16, fn:(p, lv) => { const n = lv >= 3 ? 8 : lv >= 2 ? 6 : 5, done = new Set(); let x = p.x, y = p.y;
   hkFx({kind:'coin', by:p, x, y, z:50, life:n*10 + 4, tick:o => { if(o.t % 10 !== 1) return; const e = hkNear(o.by, o.x, o.y, 360, done) || hkNear(o.by, o.x, o.y, 360); if(!e){ o.dead = true; return; }
-    if(done.size >= 3) done.clear(); done.add(e); o.px = o.x; o.py = o.y; o.x = e.x; o.y = e.y; hkHit(o.by, e, {dmg:lv >= 2 ? 9 : 8, kb:3, stun:16, el:'flow', hs:1, shake:1}); sfx('pickup'); }});
-  hkPop(p, 'MAPLE COIN!', '#ff5a4a'); }};
-hkKind('coin', o => { drawIco('maple',o.x,o.y-50,29,o.t*.25,1); if(o.px!==undefined) skillLine('ribbon-chains',o.px,o.py-50,o.x,o.y-50,19,.54); }, true);
+    if(done.size >= 3) done.clear(); done.add(e); o.px = o.x; o.py = o.y; o.x = e.x; o.y = e.y; hkHit(o.by, e, {dmg:lv >= 2 ? 9 : 8, kb:3, stun:16, el:'flow', hs:1, shake:1}); sfx('cn-coin'); }});
+  sfx('cn-toss');hkPop(p, 'MAPLE COIN!', '#ff5a4a'); }};
+hkKind('coin', o => { if(o.by?.cls==='carney'){CARNEY_VIS.coin(ctx,o);return;} drawIco('maple',o.x,o.y-50,29,o.t*.25,1); if(o.px!==undefined) skillLine('ribbon-chains',o.px,o.py-50,o.x,o.y-50,19,.54); }, true);
 HK.cnreserve = {at:4, dur:14, fn:(p, lv) => { const cap = lv >= 2 ? 55 : 40; p.barrier = Math.max(p.barrier||0, 20); p.barrierT = 360;
   hkFx({kind:'none', by:p, life:300, tick:o => { const q = o.by; if(o.t % (lv >= 3 ? 10 : 20) === 0 && q.barrier > 0 && q.barrier < cap){ q.barrier++; q.barrierT = Math.max(q.barrierT, 60); } }});
-  ring(p.x, p.y-p.z-44, 30, 4, 18, '#9df0ff', true); sfx('perk'); hkPop(p, 'RESERVES · +INTEREST', '#9df0ff'); }};
+  // Only the successful cast path reaches here, after its ordinary 30-energy debit.
+  const funded=G.hk.find(o=>o.kind==='carbon'&&o.r===-22&&o.by===p&&!o.dead);
+  if(funded){funded.t=0;funded.b=p.barrier;}
+  else cnFx(p,-22,p.x,p.y,360,{b:p.barrier,tick:o=>{
+    const q=o.by;if(!(q.barrier>0)||q.hp<=0){o.dead=true;return;}
+    if(q.barrier>o.b)sfx('cn-rate');o.b=q.barrier;
+  }});
+  sfx('cn-fund');hkPop(p, 'RESERVES · +INTEREST', '#9df0ff'); }};
 const CARBON_WARN = 18, CARBON_DEPTH = 1.8;
 HK.cntax = {at:10, dur:22, fn:(p, lv) => {
   const r = lv >= 3 ? 145 : 110, dmg = G.pvp ? 16 : lv >= 2 ? 12 : 10, hit = new Set();
@@ -6641,23 +6664,40 @@ HK.cntax = {at:10, dur:22, fn:(p, lv) => {
     life:CARBON_WARN + (lv >= 2 ? 150 : 120), pvpRound:G.pvp?.round,
     tick:o => {
       if(o.t < CARBON_WARN) return;
+      if(o.t===CARBON_WARN)sfx('cn-enact');
+      let pts=null;
       for(const e of foes(o.by)){
         if(!live(e) || e.z >= 38 || Math.hypot(e.x-o.x, (e.y-o.y)*CARBON_DEPTH) >= o.r) continue;
         if(hit.has(e)) continue;
         hit.add(e);
+        const hp=cnHealth(e),pin=e.pinUntil;
         hkHit(o.by, e, {dmg, kb:0, stun:6, chip:true, pin:o, el:'flow', noMeter:true});
+        if(cnHealth(e)<hp||e.pinUntil>pin)(pts||=[]).push([e.x,e.y]);
       }
+      if(pts){o.pts=pts.slice(0,12);o.b=o.t;}
+      else if(o.pts&&o.t-o.b>12)o.pts=undefined;
     }});
-  sfx('pickup'); hkPop(p, 'CARBON PRICE', '#ff8c52');
+  sfx('cn-policy'); hkPop(p, 'CARBON PRICE', '#ff8c52');
 }};
 function drawCarbonZone(o){
+  if(o.by?.cls==='carney'){CARNEY_VIS.effect(ctx,o,CARBON_WARN,CARBON_DEPTH);return;}
   const armed = o.t >= CARBON_WARN;
   skillZone(o,armed ? 'carbon-zone' : 'reticle',o.r,1/CARBON_DEPTH,armed ? artFade(o) : .65);
 }
 HULT.carney = {tick:(p, T, fire) => {
-  if(fire){ for(const e of autoFoes(p)){ pinE(e, null, 24, 42); mark(e, 'recT', 180); } popText(W/2, 220, 'RECESSION', '#9df0ff', 30, 70); }
-  if(p.t === ultDur(p) - 2) hkFx({kind:'none', by:p, life:120, end:o => { const q = o.by; for(const k in q.cds) q.cds[k] = 0; q.chg = {}; ultHitAll(q, {dmg:20 + 8*(T-1), kb:6, stun:20, el:'flow'}); popText(W/2, 220, 'BOOM! COOLDOWNS RESET', '#7dff9b', 28, 70); G.flash = 0.4; sfx('combo'); }});
-}};
+  if(fire){
+    const pts=[];
+    for(const e of autoFoes(p)){pts.push([e.x,e.y]);pinE(e, null, 24, 42);mark(e,'recT',180);}
+    cnFx(p,-23,p.x,p.y,32,{pts:pts.slice(0,12)});sfx('cn-fall');popText(W/2, 220, 'RECESSION', '#9df0ff', 30, 70);
+  }
+  if(p.t === ultDur(p) - 2) hkFx({kind:'none', by:p, life:120, end:o => {
+    const q=o.by, targets=autoFoes(q).map(e=>[e,cnHealth(e),e.x,e.y]);
+    for(const k in q.cds)q.cds[k]=0;q.chg={};
+    ultHitAll(q,{dmg:20+8*(T-1),kb:6,stun:20,el:'flow'});
+    const pts=targets.filter(([e,h])=>cnHealth(e)<h).map(([e,h,x,y])=>[x,y]).slice(0,12);
+    cnFx(q,-24,q.x,q.y,32,{pts});popText(W/2,220,'BOOM! COOLDOWNS RESET','#7dff9b',28,70);G.flash=.4;sfx('cn-boom');
+  }});
+},draw:(p,T,t)=>CARNEY_VIS.ultWorld(ctx,p,t)};
 
 /* ===================== JACK MA · e-commerce and logistics ===================== */
 hkHero('jackma', {heal:true, ult:'GLOBAL SHOPPING FESTIVAL', ud:'Giant parcels fall on foes in range and open rewards.',
@@ -11812,6 +11852,7 @@ function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>1
 function drawUltFx(p, lead=true){
   if(p.cls==='mbappe'&&typeof MB_CINE!=='undefined')return;
   if(p.cls==='leijun'&&typeof LEI_ART!=='undefined')return;
+  if(p.cls==='carney'){HULT.carney.draw(p,p.ultTier||1,p.t);return;}
   const k=p.t, tier=clamp(p.ultTier||1,1,5), color=classOf(p).col;
   const pre=Math.min(1,k/42), tail=Math.max(0,1-(k-42)/Math.max(1,ultDur(p)-42));
   const x=p.x, y=p.y-p.z-108;
@@ -12532,6 +12573,8 @@ for(const [name,draw,top] of [
 Object.assign(HERO_SFX,DARWIN_ART.fxSounds);
 CINE_PROFILE.darwin=DARWIN_ART.profile;
 CINE_ART.darwin=DARWIN_ART.cinema;
+// Carney's existing gameplay IDs are new visual-gesture entries, after all published indices.
+for(const [id] of CLASSES.carney.sk) if(!CST.includes(id)) CST.push(id);
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
