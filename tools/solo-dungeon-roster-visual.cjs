@@ -32,4 +32,3 @@ const rows=report.rows, bad=rows.filter(v=>v.drawErrors.length),notCast=rows.fil
 console.log(JSON.stringify({total:rows.length,cast:rows.length-notCast.length,renders:rows.reduce((n,r)=>n+r.renders,0),explicitScaleRows:rows.filter(r=>r.scaledCalls).length,notCast,bad,errs},null,2));
 assert.equal(rows.length,255); assert.deepEqual(errs,[]); assert.deepEqual(bad,[]); assert.deepEqual(notCast,[]);
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
-
