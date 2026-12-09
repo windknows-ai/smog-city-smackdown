@@ -29,6 +29,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/sport.js"></script>
 <script src="heroes/newton-cinema.js"></script>
 <script src="heroes/ronaldo-cinematic.js"></script>
+<script src="heroes/musk-art.js"></script>
 <script src="heroes/einstein-art.js"></script>
 <script src="heroes/jobs-art.js"></script>
 <script src="heroes/mendeleev-art.js"></script>
@@ -5413,100 +5414,135 @@ hkKind('nobel', o => {
 
 /* ===================== MUSK · launch, then recover ===================== */
 function hkBoom(p, x, y, r, dmg, col){ ring(x, y-30, 20, r/12, 22, col || '#ffb36b', true); smogPuff(x, y-20, 8); dust(x, y, 10); hkArea(p, x, y, r, {dmg, kb:10, knockdown:true, el:'energy', hs:4, shake:6}); sfx('boom'); G.shake = Math.max(G.shake, 8); }
-hkHero('musk', {jumps:3, ult:'STARSHIP', ud:'Starship lifts off, then falls on the biggest crowd',
-  sig:{name:'Reusable Rockets', desc:'Inspired by SpaceX booster recovery. Press the same skill key again within 3 s to recover it and take 40% off its remaining cooldown. He can triple-jump.',
-    hurt:(p,d)=>{
-      if(!(p.tileHp>0 && p.tileT>0 && d>0))return d;
-      const absorbed=Math.min(p.tileHp,d);
-      p.tileHp-=absorbed;p.tileAbs+=absorbed;
-      if(p.tileHp<=0)srcRun(p.tileSrc,()=>muskTiles(p));
-      return d-absorbed;
-    },
-    tick:p => { if(p.tileT > 0 && --p.tileT === 0 && p.tileHp > 0) p.tileHp = 0;
-      // Hit-stun, dashes or another cast can skip the ordinary jump landing transition.
-      const jet=p.jetRecovery;
-      if(jet && !jet.spot && p.hp>0 && p.z<=0 && p.vz<=0 && p.state!=='jump' && p.landFx===jet.land){p.landFx=null;jet.land(p);} }},
-  sk:[
-    ['mkjet','Jetpack',300,0,'Blast up and forward; the landing explodes','MOVE',
-      ['a long jet jump, 10 damage where you land · recover: a second blast there','a bigger landing blast (13)','recovering drops two blasts']],
-    ['mkfalcon','Falcon Rocket',330,0,'Fire a rocket that explodes on the first foe','DAMAGE',
-      ['14 damage blast · recover: the booster falls back on the same spot','18 damage, wider blast','the booster lands twice']],
-    ['mkshield','Heat Tiles',480,0,'Raise heat-shield tiles that soak damage, then blow up','SHIELD',
-      ['absorbs up to 40 damage for 4 s; any excess hits you and shatters the shield · recover: blow it up now','absorbs 60','a much bigger explosion']],
-    ['mklink','Starlink',480,50,'A line of satellite beams sweeps the whole street','DAMAGE',
-      ['a sweeping beam: 22 damage to every foe it passes · recover: it sweeps back at 60%','28 damage','two beams sweep at once']]]});
-function muskTiles(p){ const a = p.tileAbs || 0, lv = p.tileLv || 1; p.tileHp = 0; p.tileT = 0; hkBoom(p, p.x, p.y, lv >= 3 ? 210 : 140, 14 + a*0.3, '#ffcf8a'); popText(p.x, p.y-p.z-120, 'TILES OVERHEATED!', '#ff8a3d', 20, 40); }
-// Recovery can be requested before impact. Its drop belongs to this cast, never to a previous landing.
-function muskRecovery(kind, lv){return {kind,lv,src:SRC,armed:false,spent:false,spot:null};}
+/* All new Musk images are authored fictional equipment and character poses. */
+for(const key of ['boost','return','ship','tile','relay','exhaust','stage','pose-jet','pose-launch','pose-tile','pose-link','pose-ult']){
+  const im=new Image();im.decoding='async';im.src='fx/musk-auth-'+key+'.webp';FXI['musk-auth-'+key]=im;
+}
+hkHero('musk',{jumps:3,ult:'STARSHIP',ud:'Choose the biggest crowd at liftoff. They take the main landing hit; other foes within the launch reach take a weaker hit.',
+ sig:{name:'Reusable Rockets',desc:'Inspired by SpaceX booster recovery. Press the same skill key again within 3 s to recover it and take 40% off its remaining cooldown. He can triple-jump.',
+  ownsShieldPaint:p=>p.tileHp>0&&!(p.barrier>0),
+  hurt:(p,d)=>{
+   if(!(p.tileHp>0&&p.tileT>0&&d>0))return d;
+   const absorbed=Math.min(p.tileHp,d);
+   p.tileHp-=absorbed;p.tileAbs+=absorbed;
+   hkFx({kind:'mk-tile-hurt',by:p,x:p.x,y:p.y,z:p.z,a:p.face,r:absorbed,life:17});
+   sfx('mk-tile-catch');
+   if(p.tileHp<=0)srcRun(p.tileSrc,()=>muskTiles(p));
+   return d-absorbed;
+  },
+  tick:p=>{
+   if(p.tileT>0&&--p.tileT===0&&p.tileHp>0){
+    p.tileHp=0;hkFx({kind:'mk-tile-cool',by:p,x:p.x,y:p.y,z:p.z,a:p.face,b:p.tileAbs,life:22});
+   }
+   // A cancelled jump can skip standard landing. Keep the actual landing callback.
+   const jet=p.jetRecovery;
+   if(jet&&!jet.spot&&p.hp>0&&p.z<=0&&p.vz<=0&&p.state!=='jump'&&p.landFx===jet.land){p.landFx=null;jet.land(p);}
+  }},
+ sk:[
+  ['mkjet','Jetpack',300,0,'Blast up and forward; the landing explodes','MOVE',
+   ['a long jet jump, 10 damage where you land · recover: a second blast there','a bigger landing blast (13)','recovering drops two blasts']],
+  ['mkfalcon','Falcon Rocket',330,0,'Send a booster along your lane. Hold Up or Down on release for a small depth trim.','DAMAGE',
+   ['14 damage blast · recover: the booster falls back on the same spot','18 damage, wider blast','the booster lands twice']],
+  ['mkshield','Heat Tiles',480,0,'Raise heat-shield tiles that soak damage, then blow up','SHIELD',
+   ['absorbs up to 40 damage for 4 s; any excess hits you and shatters the shield · recover: blow it up now','absorbs 60','a much bigger explosion']],
+  ['mklink','Starlink',480,50,'The scan crosses the entire street. Recover to send a weaker scan opposite your current facing.','DAMAGE',
+   ['a sweeping beam: 22 damage to every foe it passes · recover: it sweeps back at 60%','28 damage','two beams sweep at once']]]});
+const muskDamageState=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)-(e.tsD||0);
+function muskBurst(p,x,y,r,dmg,kind){
+ hkFx({kind:'mk-impact',by:p,x,y,r,a:kind,b:p.face,life:29});
+ hkArea(p,x,y,r,{dmg,kb:10,knockdown:true,el:'energy',hs:4,shake:6});
+ sfx(kind===2||kind===3?'mk-catch':'mk-touch');
+ G.shake=Math.max(G.shake,8);
+}
+function muskTiles(p){
+ const a=p.tileAbs||0,lv=p.tileLv||1;p.tileHp=0;p.tileT=0;
+ muskBurst(p,p.x,p.y,lv>=3?210:140,14+a*.3,4);popText(p.x,p.y-p.z-120,'TILES OVERHEATED!','#ff8a3d',20,40);
+}
+// Recovery requested before impact stays with that in-flight instance.
+function muskRecovery(kind,lv){return {kind,lv,src:SRC,armed:false,spent:false,spot:null};}
 function finishMuskRecovery(p,shot){
-  if(!shot || !shot.armed || !shot.spot || shot.spent || p.cls!=='musk' || p.hp<=0)return;
-  shot.spent=true;
-  const [x,y]=shot.spot, jet=shot.kind==='jet', times=jet?(shot.lv>=3?[20,50]:[20]):(shot.lv>=3?[30,60]:[30]);
-  srcRun(shot.src,()=>{for(const k of times)hkFx({kind:'drop',by:p,x,y,life:k,end:o=>hkBoom(o.by,o.x,o.y,110,jet?(shot.lv>=2?13:10):12,'#9fc8ff')});});
-  if(!jet)hkPop(p,'BOOSTER LANDING!','#9fc8ff');
+ if(!shot||!shot.armed||!shot.spot||shot.spent||p.cls!=='musk'||p.hp<=0)return;
+ shot.spent=true;
+ const [x,y]=shot.spot,jet=shot.kind==='jet',times=jet?(shot.lv>=3?[20,50]:[20]):(shot.lv>=3?[30,60]:[30]);
+ srcRun(shot.src,()=>{for(const k of times)hkFx({kind:'drop',by:p,x,y,r:110,a:jet?1:2,life:k,end:o=>muskBurst(o.by,o.x,o.y,110,jet?(shot.lv>=2?13:10):12,jet?2:3)});});
+ if(!jet)hkPop(p,'BOOSTER LANDING!','#9fc8ff');
 }
 function requestMuskRecovery(p,shot){
-  if(!shot)return false;
-  shot.armed=true;finishMuskRecovery(p,shot);
-  return !shot.spot;
+ if(!shot)return false;
+ shot.armed=true;if(shot.art){shot.art.b=shot.kind==='jet'?1:shot.art.b;shot.art.r=shot.kind==='falcon'?1:shot.art.r;}
+ sfx('mk-armed');finishMuskRecovery(p,shot);return !shot.spot;
 }
-HK.mkjet = {at:1, dur:4, move:true, fn:(p, lv) => {
-  p.state = 'jump'; p.t = 0; p.vz = 13; p.vx = p.face*9; p.jumps = 2; p.airAtks = 0;
-  const jet=p.jetRecovery=muskRecovery('jet',lv);
-  p.landFx=jet.land=q=>{
-    const x=clamp(q.x,30,W-30),y=clamp(q.y,GT+10,GB);
-    jet.spot=[x,y];q.jetX=x;q.jetY=y;
-    srcRun(jet.src,()=>hkBoom(q,x,y,lv>=2?130:100,lv>=2?13:10));
-    if(q.jetRecovery===jet)finishMuskRecovery(q,jet);
-  };
-  for(let i = 0; i < 8; i++) G.parts.push({type:'spark', x:p.x - p.face*14, y:p.y-p.z-40, vx:-p.face*rand(1, 4), vy:rand(1, 4), life:16, max:16, color:'#ffb36b', w:4});
-  sfx('jump'); hkPop(p, 'JETPACK!', '#9fc8ff');
+HK.mkjet={at:1,dur:4,move:true,fn:(p,lv)=>{
+ p.state='jump';p.t=0;p.vz=13;p.vx=p.face*9;p.jumps=2;p.airAtks=0;
+ const jet=p.jetRecovery=muskRecovery('jet',lv);
+ jet.art=hkFx({kind:'mk-air',by:p,x:p.x,y:p.y,z:p.z,a:p.face,b:0,r:lv,life:135,tick:o=>{
+  const q=o.by;if(q.jetRecovery!==jet||jet.spot||q.hp<=0){o.dead=true;return;}
+  o.x=q.x;o.y=q.y;o.z=q.z;o.a=q.face;o.b=jet.armed?1:0;
+ }});
+ p.landFx=jet.land=q=>{
+  const x=clamp(q.x,30,W-30),y=clamp(q.y,GT+10,GB);
+  jet.spot=[x,y];q.jetX=x;q.jetY=y;
+  if(jet.art)jet.art.dead=true;
+  srcRun(jet.src,()=>muskBurst(q,x,y,lv>=2?130:100,lv>=2?13:10,0));
+  if(q.jetRecovery===jet)finishMuskRecovery(q,jet);
+ };
+ sfx('mk-jet');hkPop(p,'JETPACK!','#9fc8ff');
 },recall:p=>requestMuskRecovery(p,p.jetRecovery)};
-hkKind('drop', o => { const progress=o.t/o.life; drawIco('rocket',o.x,o.y-360*(1-progress),58,Math.PI*.5,1); skillZone(o,'reticle',74,.36,.85); }, true);
-HK.mkfalcon = {at:6, dur:18, fn:(p, lv) => {
-  const falcon=p.falconRecovery=muskRecovery('falcon',lv);
-  hkFx({kind:'rocket', by:p, x:p.x + p.face*30, y:p.y, z:50, a:p.face, life:60, tick:o => { o.x += o.a*12;
-    if(o.t % 2 === 0) G.parts.push({type:'smoke', x:o.x - o.a*20, y:o.y - o.z, vx:-o.a, vy:-0.3, life:20, max:20, size:8});
-    for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 14 && Math.abs(e.y - o.y) < 36){ o.life = o.t; break; }
-    if(o.x < 0 || o.x > W) o.life = o.t; },
-    end:o => {
-      falcon.spot=[o.x,o.y];o.by.falX=o.x;o.by.falY=o.y;
-      hkBoom(o.by,o.x,o.y,lv>=2?110:90,lv>=2?18:14);
-      if(o.by.falconRecovery===falcon)finishMuskRecovery(o.by,falcon);
-    }});
-  muzzle(p.x + p.face*30, p.y-p.z-50, '#9fc8ff'); sfx('throw'); hkPop(p, 'FALCON ROCKET!', '#9fc8ff');
+hkKind('drop',o=>MUSK_ART.drop(ctx,o),true);
+HK.mkfalcon={at:6,dur:18,fn:(p,lv)=>{
+ const falcon=p.falconRecovery=muskRecovery('falcon',lv),keys=p.inp?.held;
+ const trim=keys&&(Boolean(keys.up)!==Boolean(keys.down))?(keys.up?-1:1):0;
+ const startY=p.y;
+ falcon.art=hkFx({kind:'rocket',by:p,x:p.x+p.face*30,y:p.y,z:50,a:p.face,b:trim,r:0,px:p.x+p.face*30,py:p.y,life:60,tick:o=>{
+  o.x+=o.a*12;
+  if(trim)o.y=clamp(startY+trim*Math.min(36,o.t*.72),GT,GB);
+  for(const e of foes(o.by))if(live(e)&&Math.abs(e.x-o.x)<fw(e)*.5+14&&Math.abs(e.y-o.y)<36){o.life=o.t;break;}
+  if(o.x<0||o.x>W)o.life=o.t;
+ },end:o=>{
+  falcon.spot=[o.x,o.y];o.by.falX=o.x;o.by.falY=o.y;
+  muskBurst(o.by,o.x,o.y,lv>=2?110:90,lv>=2?18:14,1);
+  if(o.by.falconRecovery===falcon)finishMuskRecovery(o.by,falcon);
+ }});
+ sfx('mk-launch');hkPop(p,'FALCON ROCKET!','#9fc8ff');
 },recall:p=>requestMuskRecovery(p,p.falconRecovery)};
-hkKind('rocket', o => drawIco('rocket',o.x,o.y-(o.z||0)-0,65,0,o.a||1,artFade(o,2,5)), true);
-HK.mkshield = {at:4, dur:14, fn:(p, lv) => {
-  p.tileHp = lv >= 2 ? 60 : 40; p.tileT = 240; p.tileAbs = 0; p.tileLv = lv; p.tileSrc=SRC;
-  sfx('clang'); hkPop(p, 'HEAT TILES!', '#ffcf8a');
-  hkFx({kind:'tiles', by:p, x:p.x, y:p.y, life:240, tick:o => { if(!(o.by.tileHp > 0)) o.dead = true; }});
-}, recall:p => { if(p.tileHp > 0) muskTiles(p); }};
-hkKind('tiles', o => { const p = o.by; if(p) skillArt('heat-tiles',p.x,p.y-p.z-67.5,116,135,artFade(o)); }, true);
-HK.mklink = {at:10, dur:24, fn:(p, lv) => { muskSweep(p, p.face, lv); sfx('beam'); hkPop(p, 'STARLINK!', '#c8d8ff'); },
-  recall:(p, lv) => { muskSweep(p, -p.face, lv, 0.6); hkPop(p, 'STARLINK · RETURN PASS', '#c8d8ff'); }};
-function muskSweep(p, d, lv, k = 1){
-  for(const off of lv >= 3 ? [0, 160] : [0]) hkFx({kind:'sweep', by:p, x:d > 0 ? -off : W + off, y:p.y, a:d, life:Math.round((W + 160)/16), tick:o => { o.x += o.a*16; o.hit = o.hit || new Set();
-    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < 26){ o.hit.add(e); hkHit(o.by, e, {dmg:(lv >= 2 ? 28 : 22)*k, stun:30, kb:2, launch:4, el:'energy', hs:3}); } }});
+hkKind('rocket',o=>MUSK_ART.rocket(ctx,o),true);
+HK.mkshield={at:4,dur:14,fn:(p,lv)=>{
+ p.tileHp=lv>=2?60:40;p.tileT=240;p.tileAbs=0;p.tileLv=lv;p.tileSrc=SRC;
+ hkFx({kind:'tiles',by:p,x:p.x,y:p.y,z:p.z,a:lv,r:p.tileHp,b:0,life:240,tick:o=>{
+  const p=o.by;if(!(p.tileHp>0)){o.dead=true;return;}
+  o.x=p.x;o.y=p.y;o.z=p.z;o.r=p.tileHp;o.b=p.tileAbs;
+ }});
+ sfx('mk-tile-open');hkPop(p,'HEAT TILES!','#ffcf8a');
+},recall:p=>{if(p.tileHp>0)muskTiles(p);}};
+hkKind('tiles',o=>MUSK_ART.tiles(ctx,o),true);
+HK.mklink={at:10,dur:24,fn:(p,lv)=>{muskSweep(p,p.face,lv);sfx('mk-scan');hkPop(p,'STARLINK!','#c8d8ff');},
+ recall:(p,lv)=>{muskSweep(p,-p.face,lv,.6);sfx('mk-scan-back');hkPop(p,'STARLINK · RETURN PASS','#c8d8ff');}};
+function muskSweep(p,d,lv,k=1){
+ for(const off of lv>=3?[0,160]:[0])hkFx({kind:'sweep',by:p,x:d>0?-off:W+off,y:p.y,a:d,b:k<1?1:0,r:26,life:Math.round((W+160)/16),tick:o=>{
+  o.x+=o.a*16;o.hit=o.hit||new Set();
+  for(const e of foes(o.by))if(live(e)&&!o.hit.has(e)&&Math.abs(e.x-o.x)<o.r){o.hit.add(e);hkHit(o.by,e,{dmg:(lv>=2?28:22)*k,stun:30,kb:2,launch:4,el:'energy',hs:3});}
+ }});
 }
 function drawSkillSweep(o){
-  if(o.by?.cls==='musk'){
-    skillArt('satellite',o.x,38,95,60,artFade(o));
-    skillLine('lightning',o.x,60,o.x,GB,55,artFade(o));
-  } else skillProp(o,'harvest-sickle',224,105,41,artFade(o),0,o.a||1);
+ if(o.by?.cls==='musk')MUSK_ART.scan(ctx,o);
+ else skillProp(o,'harvest-sickle',224,105,41,artFade(o),0,o.a||1);
 }
-hkKind('sweep', drawSkillSweep, true);
-HULT.musk = {tick:(p, T, fire) => {
-  if(!fire) return;
-  const L = autoFoes(p); let bx = p.x + p.face*300, best = -1;
-  for(const e of L){ const n = L.filter(o => Math.abs(o.x - e.x) < 180).length; if(n > best){ best = n; bx = e.x; } }
-  hkFx({kind:'ship', by:p, x:p.x, y:p.y, a:clamp(bx, 60, W-60), b:p.x, life:110, r:T, end:o => {
-    G.flash = 1; G.shake = 26; sfx('boom', 1.5); for(let i = 0; i < 4; i++) ring(o.a, o.y - 30, 30, 14 + i*4, 30, i % 2 ? '#ffcf8a' : '#ff6a3a', true);
-    for(const e of autoFoes(o.by, o.x, o.y)){ const near = Math.abs(e.x - o.a) < 260; hkHit(o.by, e, {dmg:(near ? 46 : 26) + 12*(o.r - 1), kb:14, knockdown:true, stagger:120, ult:true, noMeter:true, el:'energy'}); } }});
+hkKind('sweep',drawSkillSweep,true);
+HULT.musk={tick:(p,T,fire)=>{
+ if(!fire)return;
+ const L=autoFoes(p);let bx=p.x+p.face*300,best=-1;
+ for(const e of L){const n=L.filter(o=>Math.abs(o.x-e.x)<180).length;if(n>best){best=n;bx=e.x;}}
+ hkFx({kind:'ship',by:p,x:p.x,y:p.y,a:clamp(bx,60,W-60),b:p.x,life:110,r:T,end:o=>{
+  G.flash=1;G.shake=26;sfx('mk-ship-touch');
+  hkFx({kind:'mk-impact',by:o.by,x:o.a,y:o.y,r:260,a:5,b:o.by.face,px:o.x,py:o.y,life:35});
+  for(const e of autoFoes(o.by,o.x,o.y)){const near=Math.abs(e.x-o.a)<260,old=muskDamageState(e);
+   hkHit(o.by,e,{dmg:(near?46:26)+12*(o.r-1),kb:14,knockdown:true,stagger:120,ult:true,noMeter:true,el:'energy'});
+   if(muskDamageState(e)<old)hkFx({kind:'mk-impact',by:o.by,x:e.x,y:e.y,z:(e.z||0)+fh(e)*.45,r:near?27:17,a:6,b:e.x-o.a<0?-1:1,life:19});
+  }
+ }});
+ sfx('mk-liftoff');
 }};
-hkKind('ship', o => { const up=o.t<55, k=up ? o.t/55 : (o.t-55)/55, x=up ? o.b : o.a, y=up ? o.y-k*k*900 : o.y-900*(1-k*k);
-  if(!up) skillArt('reticle',o.a,o.y,160+300*(1-k),100,0.82);
-  ctx.save(); ctx.translate(x,y); if(!up) ctx.rotate(Math.PI); hkSpr('starship',0,0,220); ctx.restore(); }, true);
+hkKind('ship',o=>MUSK_ART.ship(ctx,o),true);
 
 /* ===================== LEI JUN · Xiaomi: the car, the chips, fast charging, the ecosystem ===================== */
 hkHero('leijun', {heal:true, ult:'LAUNCH EVENT', ud:'"Are you OK?": every foe freezes to watch, then fireworks',
@@ -10548,6 +10584,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const bodyS = () => { ctx.save(); ctx.scale(fl, 1); ctx.translate(0, bob); ctx.scale(1, br); drawWuPose(wuWard,im, -ax, -h, w, h); ctx.restore(); };
   const bodyK = f => { const M = KM[f], im2 = KF[f], h2 = SPR_H*M[1], w2 = im2.width*h2/im2.height; drawWuPose(wuWard,im2, -M[0]*w2, -h2 + M[2]*SPR_H, w2, h2); };
   const bodyBase = () => {
+    if(!ghost&&p.cls==='musk'&&MUSK_ART.pose(ctx,p,bob))return;
     if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
     if(!ghost&&p.cls==='darwin'&&DARWIN_ART.pose(ctx,p,bob))return;
     if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||p.cls==='lincoln'||p.cls==='davinci'||p.cls==='bolt')&&HERO_ACT_POSE[p.cls]?.(p))return;
@@ -10718,7 +10755,7 @@ function drawCutins(){
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())continue;
     if(p.cls==='jobs')continue;
-    if(p.state!=='ult' || p.t > 38 || (p.cls==='davinci'&&typeof DV_BATTLE!=='undefined') || p.cls==='einstein' || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
+    if(p.state!=='ult' || p.t > 38 || p.cls==='musk' || (p.cls==='davinci'&&typeof DV_BATTLE!=='undefined') || p.cls==='einstein' || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
     ctx.save(); ctx.globalAlpha = al;
@@ -12955,6 +12992,7 @@ for(const [id] of CLASSES.earhart.sk) if(!CST.includes(id)) CST.push(id);
 for(const [id] of CLASSES.jobs.sk) if(!CST.includes(id)) CST.push(id);
 for(const [id] of CLASSES.bolt.sk) if(!CST.includes(id)) CST.push(id);
 for(const [id] of CLASSES.biden.sk) if(!CST.includes(id)) CST.push(id);
+for(const [id] of CLASSES.musk.sk) if(!CST.includes(id)) CST.push(id);
 
 function installJobsKit(){
   for(const [name,draw,top] of [
@@ -13598,6 +13636,20 @@ CINE_F_LOCAL.biden=BIDEN_ART.localF;
 document.addEventListener('DOMContentLoaded',()=>{
   hkKind('bd-art',o=>BIDEN_ART.paintEvent(ctx,o,false));
   HKD['bd-art'].foreground=o=>BIDEN_ART.paintEvent(ctx,o,true);
+CINE_PROFILE.musk=MUSK_ART.profile;
+CINE_ART.musk=MUSK_ART.cinema;
+if(typeof CINE_F_LOCAL!=='undefined')CINE_F_LOCAL.musk=MUSK_ART.fLocal;
+document.addEventListener('DOMContentLoaded',()=>{
+ for(const [name,draw,top] of [
+  ['mk-air',MUSK_ART.air,true],['mk-impact',MUSK_ART.impact,true],
+  ['mk-tile-hurt',MUSK_ART.tileContact,true],['mk-tile-cool',MUSK_ART.cool,true]
+ ])hkKind(name,o=>draw(ctx,o),top);
+ Object.assign(HERO_SFX,MUSK_ART.sound);
+ for(const [en,cn] of [
+  ['Send a booster along your lane. Hold Up or Down on release for a small depth trim.','发射沿街飞行的助推舱。放出时按住上或下，可小幅调整它的纵深轨迹。'],
+  ['The scan crosses the entire street. Recover to send a weaker scan opposite your current facing.','扫描幕会横穿整条街。回收时，朝你当前朝向的反方向释放一次较弱扫描。'],
+  ['Choose the biggest crowd at liftoff. They take the main landing hit; other foes within the launch reach take a weaker hit.','起飞时锁定人最多的一组。着陆点附近受到主要冲击；发射范围内其他敌人受到较弱的冲击。']
+ ]){I18N.s[en]=cn;I18N_LC.set(en.toLowerCase(),cn);}
 },{once:true});
 </script>
 </body>
