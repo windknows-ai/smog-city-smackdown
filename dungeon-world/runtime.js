@@ -18,6 +18,15 @@ const encounters={
  boss:[['golem']]
 };
 const labels={start:'检修入口','fight-a':'废气回收间','fight-b':'净化泵房','fight-c':'污染实验室',shop:'维修商店',chest:'封存仓库',elite:'高压反应室',boss:'污染核心',exit:'升降梯'};
+// Fixed composition for geometry validation, not a release spawn/reward table.
+const puriComposition={fight:3,elite:1,shop:1,chest:1};
+const puriTypes={fight:encounters['fight-a'],elite:encounters.elite,boss:encounters.boss};
+const puriNames={fight:'净化作业间',elite:'高压反应室'};
+function makePreview(seed){
+ const F=window.DungeonBiomeFloor;
+ const run=F.makeRun(seed,[['C1-T01'],['C2-T01'],['C3-T01']]);
+ return F.make(run,1,1,{composition:puriComposition});
+}
 let S=null, overlay=null, shell=null;
 function active(){return !!(S&&typeof G!=='undefined'&&G===S.game);}
 function growthActive(){return !!(active()&&S.progression&&MODE==='solo'&&G.run&&!G.pvp&&!G.training&&!NET.role&&!RUN?.co&&G.players.length===1);}
@@ -355,7 +364,10 @@ function loot(e,v){const r=room(e._dungeonRoom||S.fighting)||at(e);if(!r)return 
 function onDeath(e){e._worldDeathF=S.clock;emit('death',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss){S.bossEndF=S.clock;sfx('boom',.8);}}
 function seedSelected(){const q=new URLSearchParams(location.search).get('seed');return q&&/^\d+$/.test(q)?Number(q):q||Math.floor(Math.random()*4294967295);}
 function resetFloor(seed,carry){
- const p=G.players[0];S.map=A.make(seed);S.rooms=Object.fromEntries(S.map.rooms.map(r=>[r.id,{visited:r.id==='start',clear:false}]));
+ const p=G.players[0];S.map=SOLO_PURIFICATION?makePreview(seed):A.make(seed);
+ S.encounters=SOLO_PURIFICATION?Object.fromEntries(S.map.rooms.filter(r=>puriTypes[r.type]).map(r=>[r.id,puriTypes[r.type]])):encounters;
+ S.labels=SOLO_PURIFICATION?Object.fromEntries(S.map.rooms.map(r=>[r.id,puriNames[r.type]?puriNames[r.type]+' '+r.id.split('-').at(-1):labels[r.type]])):labels;
+ S.rooms=Object.fromEntries(S.map.rooms.map(r=>[r.id,{visited:r.id==='start',clear:false}]));
  S.props=S.map.rooms.flatMap(r=>r.props.map(o=>({...o,id:r.id+':'+o.kind+':'+o.x,room:r.id,hp:o.kind==='crate'?2:Infinity})));
  S.legal=new WeakMap();S.projectiles=new WeakSet();S.drops=[];S.pickups=[];S.events=[];S.gates=null;S.waves=[];S.spawnAt=0;S.clearAt=0;S.fighting=null;S.done=false;S.interact=false;S.shopItems=null;S.bossEndF=null;S.portalReadyF=null;S.transition=carry?{start:S.clock,kind:'enter'}:null;
  G.enemies=[];G.boss=null;G.queue=[];G.proj=[];G.roots=[];G.hk=[];G.zones=[];G.bhz=[];G.parts=[];G.texts=[];G.props=[];G.mols=[];G.pickups=[];G.winT=0;G.between=0;G.tstop=0;G.banner=0;G.aq=G.aqFloor=100;G.truckT=9999999;
@@ -395,13 +407,13 @@ function spawnWave(){
  });
  S.spawnAt=0;
 }
-function trigger(r){S.fighting=r.id;S.waves=encounters[r.id].map(a=>a.slice());RUN.ult=RUN.ult||r.type==='boss';refreshDoors();say(r.type==='boss'?'污染核心启动 · I 已解锁':'入口封闭 · 清理房内敌人');sfx('warn');S.spawnAt=G.frame+22;}
+function trigger(r){S.fighting=r.id;S.waves=S.encounters[r.id].map(a=>a.slice());RUN.ult=RUN.ult||r.type==='boss';refreshDoors();say(r.type==='boss'?'污染核心启动 · I 已解锁':'入口封闭 · 清理房内敌人');sfx('warn');S.spawnAt=G.frame+22;}
 function enterAt(x,y){
  const r=A.roomAt(S.map,x,y);
  if(!r)return false;
  S.rooms[r.id].visited=true;
  const inset=46;
- if(!S.fighting&&!S.rooms[r.id].clear&&encounters[r.id]&&x-r.x>inset&&r.x+r.w-x>inset&&y-r.y>inset&&r.y+r.h-y>inset){
+ if(!S.fighting&&!S.rooms[r.id].clear&&S.encounters[r.id]&&x-r.x>inset&&r.x+r.w-x>inset&&y-r.y>inset&&r.y+r.h-y>inset){
   S.current=r.id;trigger(r);return true;
  }
  return false;
@@ -476,7 +488,7 @@ function interactables(r,p){
   if(o&&o.openF==null)objects.push({...o,name:'开启补给宝箱',popup:{name:'补给宝箱',category:'房间互动 · 宝箱',icon:'chest',effect:'打开后掉落补给。',duration:'只能开启一次 · 内容开启后揭晓',action:'open'},
    do(){o.openF=S.clock;emit('chest',o.x,o.y);cue('chest');say('正在开启补给宝箱');}});
  }
- if(r.type==='exit'&&S.rooms.boss.clear){
+ if(r.type===(SOLO_PURIFICATION?'boss':'exit')&&S.rooms.boss.clear){
   const o=S.props.find(o=>o.room===r.id&&o.kind==='portal');
   if(o)objects.push({...o,name:'净化传送门 → 通关',popup:{name:'净化传送门',category:'房间互动 · 出口',icon:'portal',effect:'离开本层并结算探索。',duration:'离开后无法返回本层',action:'travel'},
    do(){S.transition={start:S.clock,kind:'exit'};emit('portal',o.x,o.y);cue('portal');}});
@@ -522,7 +534,7 @@ function tick(){
  S.prompt=nearestPopup(r,p);
  if(S.interact){S.interact=false;const o=S.prompt;o?.do?.();if(o?.do)S.prompt=nearestPopup(r,p);}
 }
-function snapshot(){const p=G.players[0];return active()?{x:p.x,y:p.y,z:p.z,hero:p.cls,floor:S.floor,current:S.current,seed:S.map.seed,w:S.map.w,h:S.map.h,visited:Object.keys(S.rooms).filter(k=>S.rooms[k].visited),cleared:Object.keys(S.rooms).filter(k=>S.rooms[k].clear),fighting:S.fighting,doors:S.closed.length,cam:{x:S.cam.x,y:S.cam.y},credits:RUN.cr,pickupFeed:S.pickups.map(x=>({...x})),ult:RUN.ult,done:S.done,enemy:enemies().length,cd:{...p.cds},prompt:S.prompt?.name??'',popup:S.prompt?.popup?{...S.prompt.popup}:null,state:G.state,clock:S.clock,drop:S.drops.map(({x,y,z,mode,kind})=>({x,y,z,mode,kind})),closed:S.closed.map(d=>({...d})),chest:S.props.filter(o=>o.kind==='chest').map(o=>({x:o.x,y:o.y,openF:o.openF,dropped:!!o.dropped})),transition:S.transition?{...S.transition}:null,scale:scale(p)}:null;}
+function snapshot(){const p=G.players[0];return active()?{x:p.x,y:p.y,z:p.z,hero:p.cls,floor:S.floor,current:S.current,seed:S.map.seed,...(SOLO_PURIFICATION?{biome:S.map.theme,plannedBossId:S.map.bossId}:{}),w:S.map.w,h:S.map.h,visited:Object.keys(S.rooms).filter(k=>S.rooms[k].visited),cleared:Object.keys(S.rooms).filter(k=>S.rooms[k].clear),fighting:S.fighting,doors:S.closed.length,cam:{x:S.cam.x,y:S.cam.y},credits:RUN.cr,pickupFeed:S.pickups.map(x=>({...x})),ult:RUN.ult,done:S.done,enemy:enemies().length,cd:{...p.cds},prompt:S.prompt?.name??'',popup:S.prompt?.popup?{...S.prompt.popup}:null,state:G.state,clock:S.clock,drop:S.drops.map(({x,y,z,mode,kind})=>({x,y,z,mode,kind})),closed:S.closed.map(d=>({...d})),chest:S.props.filter(o=>o.kind==='chest').map(o=>({x:o.x,y:o.y,openF:o.openF,dropped:!!o.dropped})),transition:S.transition?{...S.transition}:null,scale:scale(p)}:null;}
 function scale(o){return o.isP ? .616 : o.T?.boss||o.mini ? .90 : .88;}
 // Visual-only world transform, around the painted contact/attachment point.
 // Reach-bearing art may retain one axis; collider coordinates are never transformed.
@@ -552,12 +564,12 @@ function paint(){
  scope();const p=G.players[0],now=performance.now(),dt=Math.min(.05,(now-S.cam.at)/1000),alpha=1-Math.exp(-dt*10);S.cam.at=now;
  S.cam.x+=(clamp(p.x-480,0,S.map.w-960)-S.cam.x)*alpha;S.cam.y+=(clamp(p.y-280,0,S.map.h-540)-S.cam.y)*alpha;
  ctx.fillStyle='#0a1116';ctx.fillRect(-26,-26,1012,592);ctx.translate(-S.cam.x,-S.cam.y);
- V.paint(ctx,S,labels);
+ V.paint(ctx,S,S.labels);
 }
 function unpaint(){unscope();}
 function depth(ents){V.depth(ctx,S,ents);}
 function hud(){
- const p=G.players[0];V.hud(ctx,S,labels,p);
+ const p=G.players[0];V.hud(ctx,S,S.labels,p);
  if(!matchMedia('(pointer:coarse)').matches){
   drawSkillRow(p,353,491,38,5,true);
   for(const [i,k] of RANKS.entries()){const cost=classOf(p).sk[i][3]||0;txt(cost+' EN',372+43*i,536,8,700,'#c4dfd5','center');}
@@ -570,9 +582,9 @@ function hud(){
 }
 function showEnd(failed=false){
  if(failed)S.progression?.end();
- overlay=document.createElement('section');overlay.className='dng-overlay';overlay.innerHTML='<article><small>METRO UNDERWORLD</small><h2>'+ (failed?'撤离失败':'本层净化完成')+'</h2><p>探索 '+Object.values(S.rooms).filter(r=>r.visited).length+' / '+S.map.rooms.length+' 间 · '+RUN.cr+' CR</p><button id="dngAgain">重新开始</button>'+(failed?'':'<button id="dngNext">乘升降梯 · 下一层试跑</button>')+'</article>';
+ overlay=document.createElement('section');overlay.className='dng-overlay';overlay.innerHTML='<article><small>METRO UNDERWORLD</small><h2>'+ (failed?'撤离失败':'本层净化完成')+'</h2><p>探索 '+Object.values(S.rooms).filter(r=>r.visited).length+' / '+S.map.rooms.length+' 间 · '+RUN.cr+' CR</p><button id="dngAgain">重新开始</button>'+(failed||SOLO_PURIFICATION?'':'<button id="dngNext">乘升降梯 · 下一层试跑</button>')+'</article>';
  document.body.append(overlay);overlay.querySelector('#dngAgain').onclick=()=>begin(G.players[0].cls);
- if(!failed)overlay.querySelector('#dngNext').onclick=()=>{overlay.remove();overlay=null;S.floor++;S.seed=(S.map.seed+9973)>>>0;S.current='start';resetFloor(S.seed,true);cue('portal');};
+ if(!failed&&!SOLO_PURIFICATION)overlay.querySelector('#dngNext').onclick=()=>{overlay.remove();overlay=null;S.floor++;S.seed=(S.map.seed+9973)>>>0;S.current='start';resetFloor(S.seed,true);cue('portal');};
 }
 function mount(){
  shell=document.createElement('aside');shell.id='dngControls';shell.innerHTML='<button id="dngReset">重开</button><div class="dng-mobile"><div id="dngStick"><i></i></div><div id="dngActions"></div></div>';
@@ -596,9 +608,9 @@ function mount(){
 function boot(){
  const css=document.createElement('link');css.rel='stylesheet';css.href='dungeon-world/ui.css';document.head.append(css);
  overlay=document.createElement('section');overlay.className='dng-overlay';
- overlay.innerHTML='<article><small>SMOG CITY SMACKDOWN / SOLO</small><h2>地下净化站</h2><p>沿连续走廊探索。保留原版招式，无普通跳跃。</p><div class="dngHeroes"><button data-dungeon-hero="wukong"><img src="art/wukong.webp" alt="">孙悟空</button><button data-dungeon-hero="tesla"><img src="art/tesla.webp" alt="">特斯拉</button></div><p id="dngLoading">准备场景素材…</p></article>';
+ overlay.innerHTML='<article><small>SMOG CITY SMACKDOWN / SOLO</small><h2>地下净化站</h2><p>'+ (SOLO_PURIFICATION?'单层地图验证 · 临时使用原版敌人。':'沿连续走廊探索。保留原版招式，无普通跳跃。')+'</p><div class="dngHeroes"><button data-dungeon-hero="wukong"><img src="art/wukong.webp" alt="">孙悟空</button><button data-dungeon-hero="tesla"><img src="art/tesla.webp" alt="">特斯拉</button></div><p id="dngLoading">准备场景素材…</p></article>';
  document.body.append(overlay);const choices=[...overlay.querySelectorAll('[data-dungeon-hero]')];for(const b of choices){b.disabled=true;b.onclick=()=>begin(b.dataset.dungeonHero);}
- V.ready.then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
+ Promise.all([V.ready,soloPurificationReady]).then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
 }
 addEventListener('keydown',e=>{if(active()&&!e.repeat&&e.code==='Key'+V.interactKey)S.interact=true;});
 window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,growthSnapshot,augmentContact});

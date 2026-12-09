@@ -63,7 +63,9 @@ const SOLO_ROOM_SAMPLE = new URLSearchParams(location.search).get('soloRooms')==
 const SOLO_ROUTE_SAMPLE = SOLO_ROOM_SAMPLE || new URLSearchParams(location.search).get('soloRoutes')==='1';
 const SOLO_CONNECTED = new URLSearchParams(location.search).get('soloConnected')==='1';
 const SOLO_DUNGEON = new URLSearchParams(location.search).get('soloDungeon')==='1';
-const soloRouteKey = key => SOLO_DUNGEON ? key + '_dungeon_sample' : SOLO_CONNECTED ? key + '_connected_sample' : SOLO_ROOM_SAMPLE ? key + '_district_sample' : SOLO_ROUTE_SAMPLE ? key + '_street_sample' : key;
+const SOLO_PURIFICATION = SOLO_DUNGEON && new URLSearchParams(location.search).get('soloDungeonPurification')==='1' &&
+ ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+const soloRouteKey = key => SOLO_PURIFICATION ? key + '_purification_sample' : SOLO_DUNGEON ? key + '_dungeon_sample' : SOLO_CONNECTED ? key + '_connected_sample' : SOLO_ROOM_SAMPLE ? key + '_district_sample' : SOLO_ROUTE_SAMPLE ? key + '_street_sample' : key;
 try{ for(const key of ((SOLO_ROUTE_SAMPLE || SOLO_CONNECTED || SOLO_DUNGEON) ? [] : ['ssm_run','ssm_run_best','ssm_solo','ssm_meta'])){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
 /* =========================================================
@@ -14618,6 +14620,11 @@ document.addEventListener('DOMContentLoaded',()=>{
 <script src="dungeon-world/character-overview.js"></script>
 <script src="dungeon-world/progression.js"></script>
 <script src="dungeon-world/hero-augment-sample.js"></script>
+<script>
+const soloPurificationReady=SOLO_PURIFICATION?new Promise((resolve,reject)=>{
+ const s=document.createElement('script');s.src='dungeon-world/biome-floor.js';s.onload=resolve;s.onerror=reject;document.head.append(s);
+}):null;
+</script>
 <script src="dungeon-world/runtime.js"></script>
 </body>
 </html>
