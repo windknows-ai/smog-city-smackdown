@@ -7779,7 +7779,7 @@ hkHero('earhart', {ult:'AROUND THE WORLD', ud:'She circles the globe: a sweep of
       ['16 damage to the second foe in line (the first if alone)','20 damage','it carries on to a third foe']],
     ['msghost','Into the Clouds',540,0,'Climb into the clouds: foes lose track of you and your hits get sharper','SHIELD',
       ['3 s unseen by foes, basic attacks +40%','4 s','the first basic attack after it is a ×2 crit']],
-    ['msdribble','Solo Atlantic',420,50,'Fly through the nearest foes one by one, then dive-bomb the last','DAMAGE',
+    ['msdribble','Solo Atlantic',420,50,'Hold up or down to favor that lane at each pass. Without a match, fly to the nearest unvisited foe. The final pass sends a landing marker.','DAMAGE',
       ['flies through 5 foes (8 each), then a 20-damage dive','10 each and a 26 dive','7 foes']]],
   tips:['Loop the Loop behind a shielded foe and hit it from the back.','Signal Flare reaches the shooter hiding behind a brute.','Into the Clouds when surrounded: they lose you, you hit harder.']});
 HK.msnut = {at:4, dur:16, move:true, fn:(p, lv) => {
@@ -7803,8 +7803,8 @@ HK.msghost = {at:2, dur:12, fn:(p, lv) => { const T = lv >= 2 ? 240 : 180; p.gho
 HK.msdribble = {at:4, dur:120, move:true, fn:(p, lv) => { p.drib = {n:0, max:lv >= 3 ? 7 : 5, done:new Set(), k:0}; EAR_ART.emit(EAR_ART.ACT.takeoff,p,20);hkPop(p, 'SOLO ATLANTIC!', '#ff9a4a'); }, tick:(p, t, lv) => {
   const D = p.drib; if(!D || t < 4) return; if(!G.pvp) p.inv = Math.max(p.inv, 4);
   if(++D.k < 9) return; D.k = 0;
-  const e = D.n < D.max ? hkNear(p, p.x, p.y, 420, D.done) : null;
-  if(e){ D.done.add(e); D.n++; const s = Math.sign(e.x - p.x) || p.face,px=p.x,py=p.y; EAR_ART.dash(p,e.x+s*(fw(e)*0.5+20),e.y); p.face = s; hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:3, stun:30, el:'flow', hs:2, shake:2}, s); EAR_ART.emit(EAR_ART.ACT.pass,p,13,{px,py,tg:e});sfx('ear-pass');return; }
+  const lane=EAR_ART.laneIntent(p),e = D.n < D.max ? EAR_ART.waypoint(p,D.done,lane) : null;
+  if(e){ D.done.add(e); D.n++; const s = Math.sign(e.x - p.x) || p.face,px=p.x,py=p.y; EAR_ART.dash(p,e.x+s*(fw(e)*0.5+20),e.y); p.face = s; hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:3, stun:30, el:'flow', hs:2, shake:2}, s); EAR_ART.emit(EAR_ART.ACT.pass,p,13,{px,py,tg:e,b:lane});sfx('ear-pass');return; }
   const last = [...D.done].filter(live).pop() || hkNear(p, p.x, p.y, 500);
   if(last){ const dir=Math.sign(last.x-p.x)||p.face; hkShot(p,'tball',{x:p.x,y:p.y,z:20,vx:dir*18,a:dir,b:2,life:40,onHit:(q,o)=>{ hkHit(q.by,o,{dmg:lv >= 2 ? 26 : 20,kb:12,knockdown:true,el:'flow',hs:6,shake:6}); EAR_ART.emit(EAR_ART.ACT.land,q.by,18,{x:q.x,y:q.y,z:0,tg:o});sfx('ear-land'); }}); }
   popText(p.x, p.y-p.z-130, 'TOUCHDOWN!', '#ff9a4a', 18, 30); p.drib = null; p.state = 'idle'; p.t = 0; }};

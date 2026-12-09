@@ -69,6 +69,20 @@ const EAR_ART=(()=>{
     // Exactly the inherited teleport/clamp/pin behavior; only replace the generic afterimage.
     const len=p.ghosts.length;hkDash(p,x,y);if(p.ghosts.length>len)p.ghosts.splice(len);
   }
+  function laneIntent(p){const h=p.inp?.held;return Number(!!h?.down)-Number(!!h?.up);}
+  function waypoint(p,done,lane=laneIntent(p)){
+    // Read the current simulation input on every pass. Both directions cancel, and no matching lane keeps old nearest behavior.
+    if(lane){
+      let chosen=null,dist=420;
+      for(const e of (G.pvp?autoFoes(p):foes(p))){
+        if(!live(e)||done.has(e)||(e.y-p.y)*lane<18)continue;
+        const d=targetDistance(p,e);
+        if(d<=dist&&(!chosen||d<dist)){chosen=e;dist=d;}
+      }
+      if(chosen)return chosen;
+    }
+    return hkNear(p,p.x,p.y,420,done);
+  }
   function castPose(p){
     if(p.state==='ult')return cel(4,0,0);
     if(p.state!=='cast')return false;
@@ -177,10 +191,10 @@ const EAR_ART=(()=>{
     groundRange(x,p.y,420,.36*a,'#d4ebe0');
     cel(4,x,y,115,d,a*.95);
     map(x+21*d,y-49,54,32,a*.97,still?1:cue(k,.10,.45));
-    const target=hkNear(p,p.x,p.y,420),phase=cue(k,.21,.73);
-    const tx=target?target.x:x+d*76,ty=target?target.y:y;
-    cord([[x+d*17,p.y-9],[lerp(x,tx,phase),lerp(p.y,ty,phase)-5]],'#f1dca3',1.6,a*.82,[5,5]);
-    if(target)compass(tx,ty-15,11,a*.91);
+    const phase=cue(k,.21,.73);
+    // Do not lock or preview a specific target while time is held; opponents and held lane can change on resume.
+    cord([[x+d*17,p.y-9],[x+d*(22+48*phase),p.y-10]],'#f1dca3',1.6,a*.82,[5,5]);
+    compass(x+d*55,p.y-8,7,a*.67);
     fly(x+d*(12+(still?0:35*phase)),y-97-(still?0:17*Math.sin(k*Math.PI)),32,d,k*20,a*.89,.13*d);
   }
   const continent=[
@@ -239,10 +253,16 @@ const EAR_ART=(()=>{
     else if(c.slot==='ult')worldMap(p,sat(c.progress),c.reducedMotion);};
   draw.sound=audio;
   const immune=(p,pulse)=>{compass(p.x+p.face*19,p.y-p.z-26,7,.52+.24*pulse);};
-  return {ACT,emit,dash,groundRange,fPrelude,immune,castPose,flare,scene,badge,draw,loaded:()=>atlas.naturalWidth>0};
+  return {ACT,emit,dash,laneIntent,waypoint,groundRange,fPrelude,immune,castPose,flare,scene,badge,draw,loaded:()=>atlas.naturalWidth>0};
 })();
-hkKind('ear-scene',EAR_ART.scene,true);
-hkKind('ear-passport',EAR_ART.badge,true);
+document.addEventListener('DOMContentLoaded',()=>{
+  // Append after earlier published modules that register their kinds on DOM ready.
+  hkKind('ear-scene',EAR_ART.scene,true);
+  hkKind('ear-passport',EAR_ART.badge,true);
+});
+const EAR_LANE_DESC='Hold up or down to favor that lane at each pass. Without a match, fly to the nearest unvisited foe. The final pass sends a landing marker.';
+I18N.s[EAR_LANE_DESC]='每次飞掠时按住上或下，优先飞向那条路线的敌人。没有合适的目标时，飞向最近且尚未经过的敌人。最后投出一个着陆标记。';
+I18N_LC.set(EAR_LANE_DESC.toLowerCase(),I18N.s[EAR_LANE_DESC]);
 HERO_ACT_POSE.earhart=EAR_ART.castPose;
 HERO_SFX['ear-loop']=()=>{noise(.17,.20,1650,1.1,'bandpass',0,.10,399);tone('triangle',277,521,.135,.15,.05,.13);};
 HERO_SFX['ear-flare']=()=>{tone('triangle',455,697,.12,.14,0,.10);noise(.12,.13,2230,1.13,'bandpass',0,.085,760);};
