@@ -5052,6 +5052,7 @@ function hkTick(){
   G.hk = G.hk.filter(o => o.t < o.life && !o.dead);
 }
 function hkDraw(top){
+  if(!top&&typeof BF_ART!=='undefined')for(const p of G.players)if(p.cls==='buffett'&&p.hp>0)BF_ART.world(p);
   if(!top&&typeof MB_CINE!=='undefined')MB_CINE.world();
   if(!top&&typeof LEI_ART!=='undefined')for(const p of G.players)if(p.cls==='leijun'&&p.hp>0)LEI_ART.world(p);
   if(top && G.tstop>0){
@@ -8303,9 +8304,13 @@ hkKind('soldier',o=>{
 /* ===================== WARREN BUFFETT · patience, compounding, Cherry Coke ===================== */
 hkHero('buffett', {ult:'BERKSHIRE HATHAWAY', ud:'Open a market for 5 s. It pays a dividend each second: foes inside take damage, and Buffett heals if he stays inside.',
   sig:{name:'Compound Interest', desc:'Inspired by long-term compounding. Each hit adds 1% damage, up to 25%. Taking a hit removes half the accumulated bonus.',
-    hit:(p, e, a) => { const was = p.bfI|0; p.bfI = Math.min(25, was + 1); if(p.bfI === 25 && was < 25) popText(p.x, p.y-p.z-130, 'FULLY COMPOUNDED +25%', '#7dff9b', 15, 40); },
+    authoredCastPulse:()=>true,
+    tick:p=>{if(p.bfI>0)hkBadge(p,'bf-tape',(o,q)=>{o.a=q.bfI|0;});},
+    hit:(p, e, a) => { const was = p.bfI|0; p.bfI = Math.min(25, was + 1);
+      if(p.bfI>was&&e&&G.frame-(p.bfStampFrame??-30)>8){p.bfStampFrame=G.frame;BF_ART.emit(BF_ART.ACT.stamp,p,12,{x:e.x,y:e.y,z:e.z,b:p.face});}
+      if(p.bfI === 25 && was < 25) popText(p.x, p.y-p.z-130, 'FULLY COMPOUNDED +25%', '#7dff9b', 15, 40); },
     dmg:p => 1 + (p.bfI|0)/100,
-    hurt:(p, d) => { p.bfI = Math.floor((p.bfI|0)/2); return p.moatT > G.frame ? d*0.6 : d; }},
+    hurt:(p, d) => { const was=p.bfI|0; p.bfI=Math.floor(was/2); if(p.bfI<was)BF_ART.emit(BF_ART.ACT.loss,p,14,{b:-p.face});return p.moatT > G.frame ? d*0.6 : d; }},
   sk:[
     ['bfdip','Buy the Dip',300,0,'Duck low and dash forward, scooping foes into the air on the way','MOVE',
       ['dash 240: 8 damage and foes popped into the air','dash 300, 10 damage','hitting a foe refunds half the cooldown']],
@@ -8316,43 +8321,29 @@ hkHero('buffett', {ult:'BERKSHIRE HATHAWAY', ud:'Open a market for 5 s. It pays 
     ['bfmarket','Mr. Market',420,50,'A stock chart crashes down the street: red candles slam every foe in the lane','DAMAGE',
       ['a crash down your lane: 24 damage and knockdown','30 damage','then the market rebounds: a green candle launches them']]],
   tips:['Keep hitting: every hit compounds, every hit you take halves it.','Dig the Moat before you trade blows up close.','Mr. Market hits the whole lane: line foes up first.']});
-HK.bfdip = {at:3, dur:22, move:true, fn:(p, lv) => { p.bfd = {hit:new Set(), from:p.x, to:clamp(p.x + p.face*(lv >= 2 ? 300 : 240), 40, W-40), ref:false}; p.inv = Math.max(p.inv, 10); sfx('swing'); hkPop(p, 'BUY THE DIP!', '#7dff9b'); },
+HK.bfdip = {at:3, dur:22, move:true, fn:(p, lv) => { p.bfd = {hit:new Set(), from:p.x, to:clamp(p.x + p.face*(lv >= 2 ? 300 : 240), 40, W-40), ref:false}; p.inv = Math.max(p.inv, 10); BF_ART.emit(BF_ART.ACT.dip,p,21,{x:p.bfd.from,px:p.bfd.to,py:p.y,b:lv}); sfx('bf-dip'); hkPop(p, 'BUY THE DIP!', '#7dff9b'); },
   tick:(p, t, lv) => { const s = p.bfd; if(!s || t < 3 || t > 18) return; p.x = lerp(s.from, s.to, (t - 3)/15); p.inv = Math.max(p.inv, 3);
-    if(t % 3 === 0) p.ghosts.push({x:p.x, y:p.y, z:p.z, face:p.face, life:12, lean:0.4, cyc:p.cyc});
     for(const e of foes(p)) if(live(e) && !s.hit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 36 && Math.abs(e.y - p.y) < 48){ s.hit.add(e);
       hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, launch:6, kb:3, stun:20, el:'steel'}, p.face);
       if(lv >= 3 && !s.ref){ s.ref = true; p.cds.gale = Math.round((p.cds.gale|0)*0.5); popText(p.x, p.y-p.z-130, 'BOUGHT LOW', '#7dff9b', 14, 30); } } }};
 HK.bfcoke = {at:8, dur:18, fn:(p, lv) => { const n = lv >= 3 ? 3 : 1, splash = {};
   for(let i = 0; i < n; i++) hkShot(p, 'coke', {x:p.x + p.face*30, y:p.y, z:56, vx:p.face*11, vy:(i - (n - 1)/2)*2.2, a:p.face, life:50, rad:16, onHit:(q, e) => {
-    ring(q.x, q.y - 40, 14, 6, 18, '#ff3a5a', true); sfx('hit');
-    const r = 64; hkArea(q.by, q.x, q.y, r, {dmg:lv >= 2 ? 15 : 12, kb:4, stun:20, pin:splash, el:'flow'}); }});
-  sfx('swing'); hkPop(p, 'CHERRY COKE!', '#ff3a5a'); }};
-hkKind('coke', o => skillProp(o,'cherry-cola',49,51,0,artFade(o,2,5),o.t*.25*(o.a||1)));
+    const r = 64; BF_ART.emit(BF_ART.ACT.bubble,q.by,17,{x:q.x,y:q.y,z:0,r,tg:e});sfx('bf-bubble');
+    hkArea(q.by, q.x, q.y, r, {dmg:lv >= 2 ? 15 : 12, kb:4, stun:20, pin:splash, el:'flow'}); }});
+  sfx('bf-can'); hkPop(p, 'CHERRY COKE!', '#ff3a5a'); }};
+hkKind('coke', o => BF_ART.soda(o.x,o.y-o.z,19,o.t*.31*(o.a||1),artFade(o,1,4)));
 HK.bfmoat = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 300 : 240; p.moatT = G.frame + T;
   hkFx({kind:'moat', by:p, x:p.x, y:p.y, a:lv, life:T, tick:o => { const q = o.by; o.x = q.x; o.y = q.y;
-    if(o.t % 10 === 0) for(const e of foes(q)) if(live(e) && Math.hypot(e.x - q.x, (e.y - q.y)*2) < 170) pinE(e, o);
-    if(o.a >= 3 && o.t % 60 === 0) healP(q, 2); }});
-  sfx('perk'); hkPop(p, 'ECONOMIC MOAT', '#5ab4ff'); }};
-hkKind('moat', o => { const p=o.by,a=artFade(o,10,20); if(!p) return;
-  vfxRangeOval(p.x,p.y,170,85,'#ffdb87',a*.88);
-  paintCombatFootprint('economic-moat-wide',p.x,p.y,340,170,a*.80,1,true);
-});
+    if(o.t % 10 === 0) for(const e of foes(q)) if(live(e) && Math.hypot(e.x - q.x, (e.y - q.y)*2) < 170&&pinE(e,o)){BF_ART.emit(BF_ART.ACT.gate,q,15,{x:e.x,y:e.y,z:e.z,tg:e});sfx('bf-root');}
+    if(o.a >= 3 && o.t % 60 === 0&&healP(q,2)>0)BF_ART.emit(BF_ART.ACT.retained,q,16,{tg:q,b:q.face}); }});
+  sfx('bf-moat'); hkPop(p, 'ECONOMIC MOAT', '#5ab4ff'); }};
+hkKind('moat', o => BF_ART.moat(o));
 HK.bfmarket = {at:16, dur:40, fn:(p, lv) => { const d = p.face, x0 = p.x, y0 = p.y;
   for(const e of foes(p)) if(live(e) && Math.sign(e.x - x0) === d && Math.abs(e.y - y0) < 60) hkHit(p, e, {dmg:lv >= 2 ? 30 : 24, kb:6, knockdown:true, el:'steel', hs:5, shake:6}, d);
   hkFx({kind:'chart', by:p, x:x0, y:y0, a:d, life:40});
-  if(lv >= 3) hkFx({kind:'chartup', by:p, x:x0, y:y0, a:d, life:30, end:o => { for(const e of foes(o.by)) if(live(e) && Math.sign(e.x - o.x) === o.a && Math.abs(e.y - o.y) < 60) hkHit(o.by, e, {dmg:8, launch:9, el:'steel', hs:3, shake:3}, o.a); popText(o.x + o.a*200, o.y - 150, 'REBOUND!', '#7dff9b', 18, 40); }});
-  G.shake = Math.max(G.shake, 8); sfx('boom'); hkPop(p, 'MR. MARKET!', '#ff5a5a'); }};
-function drawMarketLane(o,rebound){
-  const d=o.a||1, end=d>0?W:0,left=Math.min(o.x,end),right=Math.max(o.x,end),a=artFade(o);
-  vfxRangeRect(left,right,o.y-60,o.y+60,rebound?'#91ffc2':'#ff9a74',a*(rebound?.75:.92));
-  if(right>left){
-    ctx.save();ctx.beginPath();ctx.rect(0,GT,W,GB-GT);ctx.clip();
-    ctx.beginPath();ctx.rect(left,o.y-60,right-left,120);ctx.clip();
-    skillLine('wind-streak',left,o.y,right,o.y,120,a*(rebound?.44:.36));
-    ctx.restore();
-    drawWidePaint('market-chart-wide',(left+right)/2,o.y-(rebound?103:78),right-left,122,a,0,d);
-  }
-}
+  if(lv >= 3) hkFx({kind:'chartup', by:p, x:x0, y:y0, a:d, life:30, end:o => { for(const e of foes(o.by)) if(live(e) && Math.sign(e.x - o.x) === o.a && Math.abs(e.y - o.y) < 60) hkHit(o.by, e, {dmg:8, launch:9, el:'steel', hs:3, shake:3}, o.a); BF_ART.emit(BF_ART.ACT.rebound,o.by,12,{x:o.x,y:o.y,z:0,b:o.a});sfx('bf-rebound');popText(o.x + o.a*200, o.y - 150, 'REBOUND!', '#7dff9b', 18, 40); }});
+  G.shake = Math.max(G.shake, 8); sfx('bf-fall'); hkPop(p, 'MR. MARKET!', '#ff5a5a'); }};
+function drawMarketLane(o,rebound){BF_ART.marketLane(o,rebound);}
 hkKind('chart', o => drawMarketLane(o,false), true);
 hkKind('chartup', o => drawMarketLane(o,true), true);
 const MARKET_R=235, MARKET_Y=86;
@@ -8362,23 +8353,24 @@ HULT.buffett = {tick:(p,T,fire)=>{
     const q=o.by;
     if(!live(q)||q.cls!=='buffett'){o.dead=true;return;}
     if(o.t%60!==30)return;
+    const checks=foes(q).filter(e=>{
+      if(!live(e)||e.z>=49)return false;
+      const dx=(e.x-o.x)/(MARKET_R+fw(e)*.4),dy=(e.y-o.y)/MARKET_Y;
+      return dx*dx+dy*dy<=1;
+    }).map(e=>[e,e.hp,e.barrier||0,e.shield||0]);
     hkArea(q,o.x,o.y,MARKET_R,{dmg:8+o.a,kb:0,stun:10,chip:!!G.pvp,ult:true,noMeter:true,el:'steel',hs:1,shake:1},e=>e.z<49,MARKET_Y);
+    for(const [e,hp,b,s] of checks)if(e.hp<hp||(e.barrier||0)<b||(e.shield||0)<s)
+      BF_ART.emit(BF_ART.ACT.dividend,q,17,{x:e.x,y:e.y,z:e.z,b:e.x<o.x?-1:1,tg:e});
+    sfx('bf-dividend',.73);
     if(Math.hypot((q.x-o.x)/MARKET_R,(q.y-o.y)/MARKET_Y)<=1){
       const h=healP(q,q.maxHp*(o.t===30?.07:.022));
-      if(h>0)popText(q.x,q.y-q.z-130,`DIVIDEND +${previewNumber(h)}`,'#7dff9b',14,30);
+      if(h>0){BF_ART.emit(BF_ART.ACT.retained,q,17,{tg:q,b:q.face});popText(q.x,q.y-q.z-130,'DIVIDEND +'+previewNumber(h),'#7dff9b',14,30);}
     }
   }});
+  G.flash=.26; sfx('bf-open');
   popText(W/2,220,'BERKSHIRE HATHAWAY','#7dff9b',28,70);
 }};
-hkKind('cash',o=>{
-  const band=o.t%60,a=artFade(o), radius=MARKET_R+(G.pvp?PT.w*.4:0);
-  paintCombatFootprint('market-chart-wide',o.x,o.y,radius*2,MARKET_Y*2,a*(band>=22&&band<=36?.61:.29),1,true);
-  vfxRangeOval(o.x,o.y,radius,MARKET_Y,'#9dfbab',a*.74);
-  for(let i=0;i<8;i++){
-    const x=o.x+(hsh(i)-.5)*MARKET_R*1.54, y=o.y-12-((o.t*(1.5+hsh(i*3)*3)+hsh(i*7)*75)%100);
-    drawIco('coin',x,y,19,o.t*.10+i,1,a*(band>=22&&band<=36?.95:.55));
-  }
-},true);
+hkKind('cash',o=>BF_ART.market(o));
 
 /* ===================== MILK FROG · leaps, tongue, milk ===================== */
 hkHero('naiwa', {ult:'MILK FLOOD', ud:'He uncorks the bottle of his life: a wave of milk floods the street, slamming every foe and healing allies',
@@ -10157,7 +10149,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   ctx.save();
   ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
   if(ghost) ctx.globalAlpha = ghost*0.35;
-  else if(p.inv>0 && p.state!=='dash' && p.state!=='ult' && (p.inv>>2)%2) ctx.globalAlpha = 0.45;
+  else if(p.inv>0 && p.state!=='dash' && p.state!=='ult' && !(p.cls==='buffett'&&p.state==='cast'&&p.cast==='bfdip') && (p.inv>>2)%2) ctx.globalAlpha = 0.45;
   const sy = ghost ? 1 : (p.sy || 1), sx = clamp(2 - sy, 0.78, 1.25);
   let rot = 0, dx = 0, sk = 0, bob = 0, br = 1;
   const moving = Math.hypot(p.vx||0, p.vy||0) > 0.4;
@@ -10274,7 +10266,7 @@ function drawAura(p){
   }
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
   else if(p.odT > 0){ fxDraw('flare', p.x, y0 - 46, 110, 110, G.frame*0.04, C.col, 0.35 + 0.15*Math.sin(G.frame*0.4)); }
-  if(p.state==='ult' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
+  if(p.state==='ult' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
 }
 function drawChargeArt(p){
   const combo = p.state==='qte', q = p.qte, tick = combo ? G.frame : p.t;
@@ -10355,13 +10347,15 @@ function drawStatusFx(e){
   if(mask & S.reduce && !(mask & S.apron) && !palette){
     // Benevolence has a real garment overlay. Leave only a subtle status cue, not a competing bubble.
     const ren=e.cls==='confucius'&&confWard(e);
-    paintFx('status-protection',1,x,y-h*(ren?.32:.42),w*(ren?1.36:3.08),h*(ren?.55:1.18),ren?.13:.72+pulse*.13,0,1,'projection');
+    if(e.cls==='buffett'&&typeof BF_ART!=='undefined'&&BF_ART.moatActive(e))BF_ART.protect(x,y,e);
+    else paintFx('status-protection',1,x,y-h*(ren?.32:.42),w*(ren?1.36:3.08),h*(ren?.55:1.18),ren?.13:.72+pulse*.13,0,1,'projection');
   }
   if(mask & S.shield && !wuStoneState(e) && !sigOf(e).ownsShieldPaint?.(e) && !globalThis.ZHU_ART?.ownsShield?.(e)) paintFx('status-protection', 0, x, y-h*0.43, w*(3.1+pulse*0.13), h*1.19, 0.72+pulse*0.14, 0, 1, 'projection');
   if(mask & S.immune && adaptation!==ADAPT_FORMS.length && !(e.cls==='leijun'&&typeof LEI_ART!=='undefined'&&LEI_ART.mount(e))){
     const riding=e.cls==='confucius'&&e.state==='cast'&&e.cast==='cfcart'&&confCart(e), conducting=e.cls==='confucius'&&e.state==='ult';
     if(riding)drawIco('spark',x-43*e.face,y-18,16+4*pulse,phase,e.face,.67);
     else if(conducting)drawWidePaint('confucius-bell',x-51*e.face,y-h*.94,19,23,.66+pulse*.17,.16*pulse*e.face);
+    else if(e.cls==='buffett'&&typeof BF_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&e.cast==='bfdip'))BF_ART.immune(e,pulse);
     else paintFx('status-protection', 2, x, y-h*0.41, w*3.5, h*1.24, 0.65+pulse*0.15, Math.sin(phase*0.62)*0.08, 1, 'projection');
   }
   if(palette) drawPaletteForm(e,palette,x,y,h,w,phase);
@@ -10377,6 +10371,7 @@ function drawStatusFx(e){
 }
 function drawCutins(){
   for(const p of G.players){
+    if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.state!=='ult' || p.t > 38 || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
@@ -11850,6 +11845,7 @@ function drawQte(p){
 function hsh(i){ const s = Math.sin(i*127.1 + 311.7)*43758.5453; return s - Math.floor(s); }
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
 function drawUltFx(p, lead=true){
+  if(p.cls==='buffett'&&typeof BF_ART!=='undefined')return;
   if(p.cls==='mbappe'&&typeof MB_CINE!=='undefined')return;
   if(p.cls==='leijun'&&typeof LEI_ART!=='undefined')return;
   if(p.cls==='carney'){HULT.carney.draw(p,p.ultTier||1,p.t);return;}
@@ -12575,6 +12571,8 @@ CINE_PROFILE.darwin=DARWIN_ART.profile;
 CINE_ART.darwin=DARWIN_ART.cinema;
 // Carney's existing gameplay IDs are new visual-gesture entries, after all published indices.
 for(const [id] of CLASSES.carney.sk) if(!CST.includes(id)) CST.push(id);
+// Buffett's authored guest pose inputs are appended to the published catalog.
+for(const [id] of CLASSES.buffett.sk) if(!CST.includes(id)) CST.push(id);
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
@@ -13175,5 +13173,6 @@ window.__NET = NET;
 <script src="heroes/leijun-performance.js"></script>
 <script src="heroes/picasso-combat.js"></script>
 <script src="heroes/picasso-cinematic.js"></script>
+<script src="heroes/buffett-performance.js"></script>
 </body>
 </html>
