@@ -2,7 +2,15 @@
 const assert=require('node:assert/strict'), pp=require(process.env.SOLO_PUPPETEER||'puppeteer-core');
 (async()=>{const b=await pp.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});try{
  const p=await b.newPage(), errors=[];p.on('pageerror',err=>errors.push(err.message));await p.setViewport({width:1152,height:720});await p.goto(process.argv[2]||'http://127.0.0.1:54390/?soloDungeon=1&seed=2');await p.click('[data-dungeon-hero=wukong]:enabled');
- const read=()=>p.evaluate(()=>DungeonWorld.snapshot());assert.equal((await read()).scale,.88);
+ const read=()=>p.evaluate(()=>DungeonWorld.snapshot());assert.equal((await read()).scale,.616);
+ const models=await p.evaluate(()=> {
+  const ct=ctx.getTransform(), x=220, y=240, z=12;
+  const cases=[{x,y,z,T:{},isP:true},{x,y,z,T:{}},{x,y,z,T:{boss:true}},{x,y,z,T:{},mini:true}];
+  const anchor=new DOMPoint(x,y-z).matrixTransform(ct);
+  return cases.map(o=>{let result;DungeonWorld.actor(o,()=>{const t=ctx.getTransform(), pt=new DOMPoint(x,y-z).matrixTransform(t);result={scale:DungeonWorld.scale(o),axis:t.a/ct.a,drift:Math.hypot(pt.x-anchor.x,pt.y-anchor.y)};});return result;});
+ });
+ assert.deepEqual(models.map(o=>o.scale),[.616,.88,.90,.90]);
+ for(const {scale,axis,drift} of models){assert.ok(Math.abs(axis-scale)<1e-6);assert.ok(drift<1e-6);}
  const start=(await read()).chest[0];await p.evaluate(({x,y})=>Object.assign(G.players[0],{x,y:y+68,vx:0,vy:0}),start);await p.waitForFunction(()=>DungeonWorld.snapshot().prompt.includes('宝箱'));
  await p.evaluate(()=>{window._motion=[];const f=()=>{const s=DungeonWorld.snapshot();window._motion.push(s);if(_motion.length<220)requestAnimationFrame(f);};requestAnimationFrame(f);});
  const ticks=(await read()).clock;await p.keyboard.press('x');
