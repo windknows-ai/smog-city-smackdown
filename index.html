@@ -5875,7 +5875,7 @@ HK.mkfalcon={at:6,dur:18,fn:(p,lv)=>{
  }});
  sfx('mk-launch');hkPop(p,'FALCON ROCKET!','#9fc8ff');
 },recall:p=>requestMuskRecovery(p,p.falconRecovery)};
-hkKind('rocket',o=>MUSK_ART.rocket(ctx,o),true);
+hkKind('rocket',o=>dungeonSkillObject(o,()=>MUSK_ART.rocket(ctx,o)),true);
 HK.mkshield={at:4,dur:14,fn:(p,lv)=>{
  p.tileHp=lv>=2?60:40;p.tileT=240;p.tileAbs=0;p.tileLv=lv;p.tileSrc=SRC;
  hkFx({kind:'tiles',by:p,x:p.x,y:p.y,z:p.z,a:lv,r:p.tileHp,b:0,life:240,tick:o=>{
@@ -7417,7 +7417,7 @@ HK.jmcart={at:6,dur:16,fn:(p,lv)=>{
   sfx('jm-cart');hkPop(p,'SHOPPING CART!','#ff9d3d');
 }};
 hkKind('cart',o=>JM_ART.cartFoot(o));
-HKD.cart.foreground=o=>JM_ART.trolley(o,true);
+HKD.cart.foreground=o=>dungeonSkillArt(o.by,o.x,o.y,()=>JM_ART.trolley(o,true));
 HK.jmescrow={at:4,dur:14,fn:(p,lv)=>{
   p.escT=G.frame+(lv>=3?240:180);p.escLv=lv;p.escD=0;
   sfx('jm-escrow');hkPop(p,'ESCROW','#ff9d3d');

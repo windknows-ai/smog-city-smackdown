@@ -129,7 +129,7 @@ const LEI_ART=(()=>{
     if(kind==='robovac'){
       const z=o.t%20, hot=z>=15||z<=3;
       if(hot)vfxRangeRect(o.x-40-pad(o,.3),o.x+40+pad(o,.3),o.y-30,o.y+30,'#65cdb7',.39*a);
-      ctx.save();ctx.globalAlpha*=a;vacuum(o.x,o.y,1,(o.t%20)/20*s);ctx.restore();
+      ctx.save();ctx.globalAlpha*=a;dungeonSkillArt(o.by,o.x,o.y,()=>vacuum(o.x,o.y,1,(o.t%20)/20*s));ctx.restore();
     }else if(kind==='mifan'){
       const z=o.t%20,hot=z>=14||z<=4,x1=Math.min(o.x,o.x+s*300),x2=Math.max(o.x,o.x+s*300);
       if(hot){
@@ -140,11 +140,11 @@ const LEI_ART=(()=>{
           device(ctx,3,x,y,96,.49+.42*Math.sin(qz*Math.PI/300),s,-.075*s,.53,.78);
         }ctx.restore();
       }
-      ctx.save();ctx.globalAlpha*=a;fan(o.x,o.y,1,s,o.t*.39);ctx.restore();
+      ctx.save();ctx.globalAlpha*=a;dungeonSkillArt(o.by,o.x,o.y,()=>fan(o.x,o.y,1,s,o.t*.39));ctx.restore();
     }else if(kind==='speaker'){
       const z=o.t%60,hot=z>=24&&z<=39;
       if(hot)vfxRangeOval(o.x,o.y,120+pad(o),54,'#d3abf4',.53*a);
-      ctx.save();ctx.globalAlpha*=a;speaker(o.x,o.y,1.02,hot);
+      ctx.save();ctx.globalAlpha*=a;dungeonSkillArt(o.by,o.x,o.y,()=>speaker(o.x,o.y,1.02,hot));
       if(hot){
         const gain=phase(z,24,39),w=38+58*gain;
         for(const d of [-1,1])device(ctx,2,o.x+d*(12+49*gain),o.y-11,w,.60*(1-.68*gain),d,.16*d,.58,.63);
