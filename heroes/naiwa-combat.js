@@ -186,7 +186,8 @@ const NAIWA_ART=(()=>{
     const front=from(73,r*.91,f);
     for(let i=-1;i<=1;i++){
       const ry=y+i*(40+front*.25)*.55,h=49+16*f-8*Math.abs(i),w=(i===0?152:124)+83*f;
-      fit(g,i===0?'air-ridge':'air-trail',x+d*(front-i*i*19),ry,w,h,alpha*(i===0?.54:.48),d,.18*i*d);
+      const tilt=.18*i*d,half=(w*Math.abs(Math.cos(tilt))+h*Math.abs(Math.sin(tilt)))*.5;
+      fit(g,i===0?'air-ridge':'air-trail',x+d*Math.min(front-i*i*19,r-half-2),ry,w,h,alpha*(i===0?.54:.48),d,tilt);
     }
     g.restore();coneGuide(g,x,y,d,r,alpha*.48);return true;
   }
@@ -196,8 +197,9 @@ const NAIWA_ART=(()=>{
     const f=ease(t,0,8),cx=x+d*from(66,203,f);
     g.save();g.beginPath();g.rect(d>0?x:x-r,y-z-157,r,211);g.clip();
     // A close golden harmonics front grows into two long air ridges. Never a second damage tick.
-    fit(g,'air-trail',cx-d*27,y-z-91+20*f,158+137*f,86+63*f,alpha*.82,d);
-    fit(g,'air-ridge',cx+d*26,y-z-98+24*f,164+140*f,77+21*f,alpha*.82,d);
+    const trail=158+137*f,ridge=164+140*f,reach=(pos,w)=>x+d*Math.min((pos-x)*d,r-w*.5-2);
+    fit(g,'air-trail',reach(cx-d*27,trail),y-z-91+20*f,trail,86+63*f,alpha*.82,d);
+    fit(g,'air-ridge',reach(cx+d*26,ridge),y-z-98+24*f,ridge,77+21*f,alpha*.82,d);
     fit(g,'air-ridge',x+d*(45+51*f),y-z-88+f*24,104+90*f,52,alpha*.41,d,-d*.18);
     g.restore();
     return true;
