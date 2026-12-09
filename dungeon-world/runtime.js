@@ -381,6 +381,14 @@ function tick(){
 }
 function snapshot(){const p=G.players[0];return active()?{x:p.x,y:p.y,z:p.z,hero:p.cls,floor:S.floor,current:S.current,seed:S.map.seed,w:S.map.w,h:S.map.h,visited:Object.keys(S.rooms).filter(k=>S.rooms[k].visited),cleared:Object.keys(S.rooms).filter(k=>S.rooms[k].clear),fighting:S.fighting,doors:S.closed.length,cam:{x:S.cam.x,y:S.cam.y},credits:RUN.cr,pickupFeed:S.pickups.map(x=>({...x})),ult:RUN.ult,done:S.done,enemy:enemies().length,cd:{...p.cds},prompt:S.prompt?.name??'',popup:S.prompt?.popup?{...S.prompt.popup}:null,state:G.state,clock:S.clock,drop:S.drops.map(({x,y,z,mode,kind})=>({x,y,z,mode,kind})),closed:S.closed.map(d=>({...d})),chest:S.props.filter(o=>o.kind==='chest').map(o=>({x:o.x,y:o.y,openF:o.openF,dropped:!!o.dropped})),transition:S.transition?{...S.transition}:null,scale:scale(p)}:null;}
 function scale(o){return o.isP ? .616 : o.T?.boss||o.mini ? .90 : .88;}
+// Visual-only world transform, around the painted contact/attachment point.
+// Reach-bearing art may retain one axis; collider coordinates are never transformed.
+function skillArtScale(owner,x,y,draw,axis='both'){
+ if(!active()||!owner?.isP||!Number.isFinite(x)||!Number.isFinite(y))return draw();
+ const s=scale(owner);
+ ctx.save();ctx.translate(x,y);ctx.scale(axis==='height'?1:s,axis==='width'?1:s);ctx.translate(-x,-y);
+ try{return draw();}finally{ctx.restore();}
+}
 function actor(o,draw,ghost=false){
  const x=o.x,y=o.y-(o.z||0),sz=scale(o),f=S.clock-(o._worldSpawnF??-1000),dead=S.clock-(o._worldDeathF??-1000);
  ctx.save();ctx.translate(x,y);ctx.scale(sz,sz);ctx.translate(-x,-y);
@@ -449,6 +457,6 @@ function boot(){
  V.ready.then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
 }
 addEventListener('keydown',e=>{if(active()&&!e.repeat&&e.code==='KeyX')S.interact=true;});
-window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,actor,exit,paint,unpaint,depth,hud,tick,snapshot});
+window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot});
 document.addEventListener('DOMContentLoaded',boot,{once:true});
 })();

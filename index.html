@@ -2033,8 +2033,14 @@ function skillArt(name, x, y, w, h, alpha=1, angle=0, facing=1, policy='preserve
   paintFx(sprite[0], sprite[1], x, y, w, h, alpha, angle, facing, policy);
 }
 const artFade = (o, enter=8, exit=14) => clamp(Math.min((o.t+1)/enter, (o.life-o.t)/exit), 0, 1);
+function dungeonSkillArt(owner,x,y,draw,axis){
+  return window.DungeonWorld?.skillArtScale ? DungeonWorld.skillArtScale(owner,x,y,draw,axis) : draw();
+}
+function dungeonSkillObject(o,draw){
+  return dungeonSkillArt(o.by,o.x,o.y-(o.z||0),draw);
+}
 function skillProp(o, name, w, h, lift=h/2, alpha=artFade(o), angle=0, facing=1){
-  skillArt(name, o.x, o.y - (o.z||0) - lift, w, h, alpha, angle, facing);
+  dungeonSkillObject(o,()=>skillArt(name,o.x,o.y-(o.z||0)-lift,w,h,alpha,angle,facing));
 }
 function skillLine(name, x, y, ex, ey, thickness, alpha=1){
   const dx = ex-x, dy = ey-y;
@@ -5467,12 +5473,13 @@ function drawWuDoubleFeint(o){
     }
   }
   const origin=o.px??(x-d*128);
-  if(age<15)F_LOCAL.wuHairs(ctx,origin+d*19,y-87,d,age/15,out);
+  if(age<15)dungeonSkillArt(o.by,origin,y,()=>F_LOCAL.wuHairs(ctx,origin+d*19,y-87,d,age/15,out));
   for(let j=0;j<3;j++){
     const delay=5+j*2,raw=clamp((age-delay)/(o.b-delay),0,1);if(raw<=0)continue;
     const yy=y+(j-1)*50,side=j===0?d:-d;
     const move=raw*raw*(3-2*raw), xx=lerp(x-side*(o.r-9),x+side*26,move), bob=Math.sin(Math.PI*move)*12;
     const alpha=Math.min(1,raw*4)*out*(j===1?.90:.75);
+    dungeonSkillArt(o.by,xx,yy,()=>{
     F_LOCAL.wuPuff(ctx,xx,yy-bob-21,side,raw,alpha);
     if(!wuPoseAsset('wu-double-rush',xx,yy-bob,j===1?106:96,alpha,side)){
       const im=SPRK.wukong?.[2];if(im){ctx.save();ctx.globalAlpha*=alpha;ctx.translate(xx,yy-bob);ctx.scale(side,1);const h=105,w=h*im.width/im.height;ctx.drawImage(im,-w*.43,-h,w,h);ctx.restore();}
@@ -5482,6 +5489,7 @@ function drawWuDoubleFeint(o){
       wuStick(xx+side*28,yy-bob-54,side*.11,stretch,10,alpha);
     }
     if(hit)drawWidePaint('wu-nimbus',xx,yy-2,58+(1-out)*35,29,out*.63,0,side);
+    });
   }
 }
 function drawWuHeavenSweep(o){
@@ -5491,11 +5499,11 @@ function drawWuHeavenSweep(o){
   const theta=lerp(-1.45,-.09,k*k)*d;
   const rod=hit?o.r*(1-.43*(1-fade)):lerp(105,o.r,k*k);
   const yy=y-72;
-  wuStick(x+Math.cos(theta)*rod*.43*d,yy+Math.sin(theta)*rod*.43,theta,rod,17+10*k,hit?fade:.7+.28*k);
+  dungeonSkillArt(o.by,x,y,()=>wuStick(x+Math.cos(theta)*rod*.43*d,yy+Math.sin(theta)*rod*.43,theta,rod,17+10*k,hit?fade:.7+.28*k),'height');
   if(hit&&o.t<o.b+9){
     const a=(o.b+9-o.t)/9;
     // The backward stroke is a separate silhouette and both old colliders fire on this exact tick.
-    wuStick(x-d*o.r*.44,yy+7,.055*d,o.r*.98,18,a*.7);
+    dungeonSkillArt(o.by,x,y,()=>wuStick(x-d*o.r*.44,yy+7,.055*d,o.r*.98,18,a*.7),'height');
     for(const side of [-1,1]){
       skillLine('wind-streak',x,yy+18,x+side*o.r,yy+18,38,a*.76);
       drawWidePaint('wu-nimbus',x+side*(o.r-38),y-1,84,33,a*.66,0,side);
@@ -5510,11 +5518,11 @@ function drawWuHeavenCrater(o){
     if(k>0){
       const len=lerp(145,255,k);
       // Lower cap reaches the ground only on the authoritative impact frame.
-      wuStick(x-10*(1-k),y-len*.5-74*(1-k),-Math.PI/2-.24*(1-k),len,lerp(22,31,k),.56+k*.42);
+      dungeonSkillArt(o.by,x,y,()=>wuStick(x-10*(1-k),y-len*.5-74*(1-k),-Math.PI/2-.24*(1-k),len,lerp(22,31,k),.56+k*.42));
     }
   }else{
     const u=clamp((o.t-o.b)/(o.life-o.b),0,1),a=1-u;
-    wuStick(x,y-115+u*35,-Math.PI/2+u*.27,230-u*97,29-u*12,a);
+    dungeonSkillArt(o.by,x,y,()=>wuStick(x,y-115+u*35,-Math.PI/2+u*.27,230-u*97,29-u*12,a));
     for(let j=0;j<(FXQ>.5?13:7);j++){
       const ang=(j+1)*2.39996,dx=Math.cos(ang)*o.r*u,dy=Math.sin(ang)*o.a*u;
       wuStoneMote(x+dx,y+dy-20*Math.sin(Math.PI*u),11+j%4*3,ang+u,a*.92);
@@ -5629,7 +5637,7 @@ HK.tpcoil = {at:8,dur:20,tick:(p,t)=>{
   sfx('ts-coil');
 }};
 hkKind('coil',o=>TS_ART.coil(ctx,o));
-HKD.coil.foreground=o=>TS_ART.coilFront(ctx,o);
+HKD.coil.foreground=o=>dungeonSkillArt(o.by,o.x,o.y,()=>TS_ART.coilFront(ctx,o));
 HK.tpcage = {at:2, dur:14, fn:(p, lv) => {
   const T=lv>=2?150:120;if(!G.pvp)p.inv=Math.max(p.inv,T);
   hkFx({kind:'cage',by:p,x:p.x,y:p.y,life:T,a:lv,tick:o=>{
@@ -5653,7 +5661,7 @@ HK.tpcage = {at:2, dur:14, fn:(p, lv) => {
   sfx('ts-cage');
 }};
 hkKind('cage',o=>TS_ART.cageGround(ctx,o));
-HKD.cage.foreground=o=>TS_ART.cageFront(ctx,o);
+HKD.cage.foreground=o=>{const p=o.by;if(p)dungeonSkillArt(p,p.x,p.y-p.z,()=>TS_ART.cageFront(ctx,o));};
 HK.tpray = {at:30,dur:56,ground:true,tick:(p,t,lv)=>{
   if(t===1){ hkFx({kind:'ts-tell',by:p,x:p.x,y:p.y,r:(lv>=2?46:30)+10,life:30});sfx('ts-charge'); }
 },fn:(p,lv)=>{
@@ -6973,7 +6981,7 @@ HULT.trump = {tick:(p, T, fire) => {
     if(o.t > 40) for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < TRUMP_VIS.U_WALL_X && Math.abs(e.y - o.y) < TRUMP_VIS.U_WALL_Y) e.x = o.x + Math.sign(e.x - o.x || 1)*70; }});
 }};
 hkKind('ttower',o=>TRUMP_VIS.towerGround(ctx,o));
-HKD.ttower.foreground=o=>TRUMP_VIS.tower(ctx,o);
+HKD.ttower.foreground=o=>dungeonSkillObject(o,()=>TRUMP_VIS.tower(ctx,o));
 /* ---- batch 6 reworks: Ranger, MrBeast, Greta, Carney, Jack Ma, Pony Ma, Biden, da Vinci, Picasso, Confucius ---- */
 // marks that make a foe take more damage
 function hkTaken(e){
@@ -9588,16 +9596,18 @@ for(const group of DEBUT){
     const p=o.by,u=clamp(o.t/o.b,0,1);
     if(o.t<o.b&&p){
       vfxRangeOval(o.x,o.y,o.r+(G.pvp?PT.w*.4:0),o.a,'#ffca70',.6);
-      const x=p.x,y=p.y-p.z,dir=p.face||1;
+        const x=p.x,y=p.y-p.z,dir=p.face||1;
+      dungeonSkillArt(p,x,y,()=>{
       for(let j=3;j>=1;j--){
         const bias=j*15, wave=Math.sin(o.t*.72+j)*6;
         drawWidePaint('wu-nimbus',x-dir*bias,y+wave+3,106-j*15,51-j*8,(.44-j*.09)*u,0,dir);
       }
       drawWidePaint('wu-nimbus',x,y+4,116,60,clamp((o.t+1)/3,.35,1),Math.sin(o.t*.6)*.055,dir);
       if(FXQ>.5)skillLine('wind-streak',x-dir*66,y+6,x-dir*11,y-3,20,.38*u);
+      });
     }else{
       const k=clamp((o.t-o.b)/(o.life-o.b),0,1);
-      for(const d of [-1,1])drawWidePaint('wu-nimbus',o.x+d*(21+54*k),o.y+4-8*k,108+24*k,42,1-k,0,d);
+      dungeonSkillArt(o.by,o.x,o.y,()=>{for(const d of [-1,1])drawWidePaint('wu-nimbus',o.x+d*(21+54*k),o.y+4-8*k,108+24*k,42,1-k,0,d);});
       skillArt('shockwave',o.x,o.y,Math.min(o.r*2,30+180*k),7+57*k,(1-k)*.52,0,1,'projection');
     }
   });
@@ -9607,23 +9617,25 @@ for(const group of DEBUT){
     if(!active) vfxRangeRect(Math.min(near,far),Math.max(near,far),o.y-band,o.y+band,'#ffcb69',.69);
     const t=active?Math.max(0,1-(o.t-o.b)/18):o.t/o.b;
     const u=active?Math.pow(t,.85):.13+.87*Math.pow(t,1.6);
-    const start=18,end=start+(o.r-start)*u,y=o.y-62;
+    const s=window.DungeonWorld?.active()&&o.by?.isP?DungeonWorld.scale(o.by):1;
+    const start=18*s,end=start+(o.r-start)*u,y=o.y-62*s;
     ctx.save();ctx.translate(o.x,y);ctx.scale(d,1);
     const im=FXI['wu-staff'];
     if(fxOk('wu-staff')){
-      const w=im.naturalWidth,h=im.naturalHeight,cap=Math.round(w*.18),s=active?16:12;
-      const span=end-start,edge=Math.min(14,span*.3);
+      const w=im.naturalWidth,h=im.naturalHeight,cap=Math.round(w*.18),thickness=(active?16:12)*s;
+      const span=end-start,edge=Math.min(14*s,span*.3);
       ctx.globalAlpha*=active?.55+.45*t:.95;
-      ctx.drawImage(im,0,0,cap,h,start,-s/2,edge,s);
-      ctx.drawImage(im,cap,0,w-cap*2,h,start+edge,-s/2,span-edge*2,s);
-      ctx.drawImage(im,w-cap,0,cap,h,end-edge,-s/2,edge,s);
-    }else skillLine('wind-streak',start,0,end,0,17,.6);
-    if(active&&o.t<o.b+7)skillLine('wind-streak',start,8,end,7,19,(7+o.b-o.t)*.09);
+      ctx.drawImage(im,0,0,cap,h,start,-thickness/2,edge,thickness);
+      ctx.drawImage(im,cap,0,w-cap*2,h,start+edge,-thickness/2,span-edge*2,thickness);
+      ctx.drawImage(im,w-cap,0,cap,h,end-edge,-thickness/2,edge,thickness);
+    }else skillLine('wind-streak',start,0,end,0,17*s,.6);
+    if(active&&o.t<o.b+7)skillLine('wind-streak',start,8*s,end,7*s,19*s,(7+o.b-o.t)*.09);
     ctx.restore();
   },true);
   hkKind('wuStoneSkin',o=>{
     const p=o.by;if(!p||p.hp<=0)return;
     const x=p.x,y=p.y-p.z;
+    dungeonSkillArt(p,x,y,()=>{
     if(!o.a&&p.barrier>0){
       const k=1-clamp(p.barrier/o.r,0,1);
       if(o.t<8)skillArt('fossil-aura',x,y-3,90,32,(8-o.t)*.07);
@@ -9635,12 +9647,13 @@ for(const group of DEBUT){
         wuStoneMote(x+dx,y+dy,11+(i%3)*3,(i*.6+u)*side,a);
       }
     }
+    });
   },true);
-  hkKind('wuStaffHit',o=>{
+  hkKind('wuStaffHit',o=>dungeonSkillObject(o,()=>{
     const a=artFade(o,1,10),d=o.a||1;
     fxDraw('impact',o.x,o.y,70*a+22,45*a+15,-.1*d,'#ffd783',a);
     for(let i=0;i<4;i++)wuStoneMote(o.x+d*(8+i*11)*(1-a),o.y-14+i*9,8,i*.6,a*.75);
-  },true);
+  }),true);
 hkKind('wuDoubleFeint',drawWuDoubleFeint,true);
 hkKind('wuHeavenSweep',drawWuHeavenSweep,true);
 hkKind('wuHeavenCrater',drawWuHeavenCrater);
@@ -11433,8 +11446,10 @@ function drawPaletteForm(e, mode, x, y, h, w, phase){
   const pulse=.5+.5*Math.sin(phase), alpha=.8+.16*pulse;
   if(mode & 2){
     // Paint the blue lock zone on the ground; its actual extent is 160 x 60 on either side.
-    paintCombatFootprint('palette-blue',x,e.y,320,120,.35,1);
-    vfxRangeRect(x-160,x+160,e.y-60,e.y+60,'#73c8ff',.54);
+    if(!window.DungeonWorld?.active()){
+      paintCombatFootprint('palette-blue',x,e.y,320,120,.35,1);
+      vfxRangeRect(x-160,x+160,e.y-60,e.y+60,'#73c8ff',.54);
+    }
   }
   if(mode & 1) drawWidePaint('palette-red',x,y-h*.57,w*4.6,h*1.27,alpha);
   if(mode & 2) drawWidePaint('palette-blue',x,y-h*.4,w*3.8,h*.92,.89);
@@ -11561,13 +11576,16 @@ function drawDomain(z, a){
 }
 function drawBeam(p){
   if(p.state!=='cast' || (p.cast!=='beam' && p.cast!=='sunbeam') || p.t>40) return;
+  const s=window.DungeonWorld?.active()?DungeonWorld.scale(p):1;
   const x=p.x+p.face*30, y=p.y-p.z-48, col=p.cast==='sunbeam' ? '#ffbb44' : '#fff4b5';
+  const handX=p.x+p.face*30*s,handY=p.y-p.z-48*s;
   const charge=Math.min(1,(p.t+1)/16);
-  fxDraw('flare',x,y,34+charge*65,34+charge*65,p.t*.09,col,.88);
+  dungeonSkillArt(p,p.x,p.y-p.z,()=>fxDraw('flare',x,y,34+charge*65,34+charge*65,p.t*.09,col,.88));
   if(p.t<16) return;
   const width=p.cast==='sunbeam' ? 76 : 54;
-  fxDraw('beam',x+p.face*BEAM_LEN/2,y,BEAM_LEN,width,0,col,.86+Math.sin(p.t*1.7)*.12);
-  skillArt('burst',x+p.face*BEAM_LEN,y,55,50,.72);
+  const tip=x+p.face*BEAM_LEN;
+  fxDraw('beam',(handX+tip)/2,handY,Math.abs(tip-handX),width*s,0,col,.86+Math.sin(p.t*1.7)*.12);
+  dungeonSkillArt(p,tip,handY,()=>skillArt('burst',tip,handY,55,50,.72));
 }
 
 
@@ -11778,6 +11796,10 @@ function drawShot(sub, x, y, d, rot, sc=1){
   else skillArt(sub==='wave' ? 'arc-cut' : 'burst',x,y,sz,sz,.88,0,d);
 }
 function drawProj(pr){
+  if(pr.owner==='player'&&!pr.crown&&pr.kind!=='smog')return dungeonSkillObject(pr,()=>drawProjPaint(pr));
+  drawProjPaint(pr);
+}
+function drawProjPaint(pr){
   if(pr.crown){ drawCrown(pr); return; }
   const {x}=pr, y=pr.y-pr.z, d=Math.sign(pr.vx)||1, th=themeOf(pr.by), r=pr.r||14;
   shadow(x,pr.y,pr.z,pr.kind==='shot' ? 14 : 22);
@@ -12967,7 +12989,7 @@ function drawZones(){
       case 4:
         fxDraw('smoke',z.x,z.y-24,w,z.r*.95,z.t*.002,'#a7a2bb',a*.78); break;
       case 5:
-        skillArt('chip-array',z.x,z.y-35,91,76,a,0,z.face||1); break;
+        dungeonSkillObject(z,()=>skillArt('chip-array',z.x,z.y-35,91,76,a,0,z.face||1)); break;
       default:
         skillArt('carbon-zone',z.x,z.y,w,z.r*.88,a*.85);
     }
@@ -13009,7 +13031,7 @@ function drawUltFx(p, lead=true){
   if(p.cls==='brucelee'||p.cls==='naiwa')return; // Rooftop lighting is below bodies; exact contact is above them.
   if(p.cls==='oppenheimer'&&OP_ART.ready())return;
   if(p.cls==='jensen'){JH_ART.nativeU(ctx,p);return;}
-  if(p.cls==='tesla'){TS_ART.nativeU(ctx,p);return;}
+  if(p.cls==='tesla'){dungeonSkillArt(p,p.x,p.y-p.z,()=>TS_ART.nativeU(ctx,p));return;}
   if(p.cls==='yuan'&&YUAN_DATA.ready()||p.cls==='vangogh'&&VG_ART.ready()||p.cls==='gates'&&GATES_ART.ready())return;
   if(globalThis.CURIE_ART?.nativeUlt(p))return;
   if(globalThis.CC_CIVIC?.nativeUlt(p))return;
@@ -13036,8 +13058,10 @@ function drawUltFx(p, lead=true){
   if(p.cls==='wukong'){
     if(k<42){
       const u=k/42,t=p.face||1;
-      wuStick(x+17*t,y+7,-1.22*t,86+46*u,9+4*u,.46+.5*u);
-      drawWidePaint('wu-nimbus',x-24*t,p.y-6,128+44*u,39,.24+.5*u,0,t);
+      dungeonSkillArt(p,x,p.y-p.z,()=>{
+        wuStick(x+17*t,y+7,-1.22*t,86+46*u,9+4*u,.46+.5*u);
+        drawWidePaint('wu-nimbus',x-24*t,p.y-6,128+44*u,39,.24+.5*u,0,t);
+      });
     }return;
   }
   const authored=HULT[p.cls];
@@ -13114,12 +13138,12 @@ function render(){
     ents.push({y:p.y, d:()=>{const a=p.cls==='naiwa'?NAIWA_ART.cueActor(p,battleCue):p.cls==='brucelee'?BRUCE_ART.cueActor(p,battleCue):skStage&&p.cls==='shakespeare'?SHAKESPEARE_STAGE.cueActor(p,battleCue):pvpLocalBeamActor(p,battleCue);if(connectedView?.actor)connectedView.actor(p,()=>drawPlayer(a,0,targets.has(p)));else drawPlayer(a,0,targets.has(p));}});
   }
   for(const o of G.hk||[]){
-    if(o.kind==='decoy'&&o.by?.cls==='turing')ents.push({y:o.y-.15,d:()=>TU_ART.copy(o)});
-    if(o.kind==='tu-lob')ents.push({y:o.y+.10,d:()=>TU_ART.thrown(o)});
-    if(o.kind==='phono')ents.push({y:o.y-.15,d:()=>ED_ART.track(o)});
-    if(o.kind==='ed-lob')ents.push({y:o.y+.15,d:()=>ED_ART.lob(o)});
-    if(o.kind==='parcel')ents.push({y:o.y+.10,d:()=>JM_ART.parcel(o)});
-    if(o.kind==='cart')ents.push({y:o.y-.06,d:()=>JM_ART.trolley(o)});
+    if(o.kind==='decoy'&&o.by?.cls==='turing')ents.push({y:o.y-.15,d:()=>dungeonSkillObject(o,()=>TU_ART.copy(o))});
+    if(o.kind==='tu-lob')ents.push({y:o.y+.10,d:()=>dungeonSkillObject(o,()=>TU_ART.thrown(o))});
+    if(o.kind==='phono')ents.push({y:o.y-.15,d:()=>dungeonSkillObject(o,()=>ED_ART.track(o))});
+    if(o.kind==='ed-lob')ents.push({y:o.y+.15,d:()=>dungeonSkillObject(o,()=>ED_ART.lob(o))});
+    if(o.kind==='parcel')ents.push({y:o.y+.10,d:()=>dungeonSkillObject(o,()=>JM_ART.parcel(o))});
+    if(o.kind==='cart')ents.push({y:o.y-.06,d:()=>dungeonSkillObject(o,()=>JM_ART.trolley(o))});
     if(o.kind==='grid')for(const side of [-1,1])ents.push({y:o.y+side*o.r/1.8*.735,d:()=>ED_ART.gridPost(o,side)});
     if(o.kind==='ed-street')ED_ART.cityLamps(o);
   }
@@ -13158,7 +13182,13 @@ function render(){
   if(G.slow>0 && anyAlive()){ ctx.fillStyle=`rgba(80,255,220,${Math.min(0.12,G.slow/75*0.12)})`; ctx.fillRect(-20,-20,W+40,H+40); }
   if(inGame){
     for(const e of G.enemies) drawStatusFx(e);
-    for(const p of G.players) drawStatusFx(p);
+    for(const p of G.players){
+      if(window.DungeonWorld?.active()&&p.cls==='picasso'&&typeof PICASSO_BATTLE==='undefined'&&((statusFxMask(p)>>PAL_SHIFT)&2)){
+        paintCombatFootprint('palette-blue',p.x,p.y,320,120,.35,1);
+        vfxRangeRect(p.x-160,p.x+160,p.y-60,p.y+60,'#73c8ff',.54);
+      }
+      dungeonSkillArt(p,p.x,p.y-p.z,()=>drawStatusFx(p));
+    }
     if(localBeam) drawPvpCinematic(true,battleCue);
     layoutTags(G.players);
     for(const p of G.players) drawPlayerTag(p, targets.has(p));
