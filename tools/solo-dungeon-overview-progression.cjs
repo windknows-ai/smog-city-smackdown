@@ -30,7 +30,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
  const keys={gale:'q',root:'e',vac:'r',beam:'f'};const key=keys[b4.slot];
  await p.evaluate(()=>G.players[0].meter=200);
  await p.keyboard.press(key);await p.waitForFunction(slot=>G.players[0].cds[slot]>0,{timeout:5000},b4.slot);
- await p.keyboard.press('Escape');await p.waitForSelector('#dngCharacterSheet[open]');
+ await p.keyboard.press('c');await p.waitForSelector('#dngCharacterSheet[open]');
  const a=await p.evaluate(slot=>{const p=G.players[0],sk=classOf(p).sk[SLOTS.indexOf(slot)],x=document.querySelector('[data-skill='+slot+']');return {
   shown:Number(x.dataset.cooldown),remaining:p.cds[slot],nominal:Number(x.dataset.nominal),native:skillCdFrames(sk,p.cls,2,p,true),copy:x.innerText,
   vest:document.querySelector('[data-gear=vest]').innerText
