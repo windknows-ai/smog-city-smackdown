@@ -24,6 +24,8 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/science.js"></script>
 <script src="heroes/hawking-performance.js"></script>
 <script src="heroes/hawking-cinematic.js"></script>
+<script src="heroes/curie-performance.js"></script>
+<script src="heroes/curie-cinematic.js"></script>
 <script src="heroes/myth.js"></script>
 <script src="heroes/wukong-cinematic.js"></script>
 <script src="heroes/sport.js"></script>
@@ -5357,7 +5359,7 @@ hkHero('tesla', {ult:'WARDENCLYFFE TOWER', ud:'A radio tower rises and zaps foes
       ['a screen-wide beam: 26 damage, staggers bosses','a thicker beam','the beam lingers and keeps burning for 0.8 s']]]});
 
 /* ===================== CURIE · radiation, everything is damage over time ===================== */
-const radAdd = (p, e, n) => { if(!e || e.dead) return; e.rad = Math.min(5, (e.rad||0) + n); e.radT = 300; e.radBy = p; if(e.isP && SRC && SRC.p === p) e.radSrc = SRC; };
+const radAdd = (p, e, n) => { if(!e || e.dead) return; e.rad = Math.min(5, (e.rad||0) + n); e.radT = 300; e.radBy = p; if(e.isP && SRC && SRC.p === p) e.radSrc = SRC; globalThis.CURIE_ART?.record(p,e); };
 hkHero('curie', {ult:'TWO NOBEL PRIZES', ud:'Two rings max out and detonate radiation on every foe',
   sig:{name:'Radioactivity', desc:'Inspired by her research on radioactivity. Hits add up to five radiation stacks. Each stack deals 2 base damage per second for 5 s. Defeated foes pass their stacks to a nearby enemy.',
     descPvp:'Hits add up to five radiation stacks lasting 5 s. Each stack deals 2 base damage per second, subject to PvP modifiers and the source skill’s damage cap. Radiation cannot reduce opponents below 1 HP.',
@@ -10851,18 +10853,19 @@ function drawStatusFx(e){
     else if(e.cls==='earhart'&&typeof EAR_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&['msnut','msdribble'].includes(e.cast)))EAR_ART.immune(e,pulse);
     else if(e.cls==='biden'&&BIDEN_ART.immune(ctx,e,pulse)){}
     else if(e.cls==='turing'&&(e.state==='ult'||e.state==='cast'&&e.cast==='tudecoy'))TU_ART.immune(e,pulse);
+    else if(globalThis.CURIE_ART?.immune(e)){}
     else if(e.cls==='guanyu'&&e.state==='ult'&&GUAN_ART.hasWard(e))drawIco('spark',x-31*e.face,y-15,12+3*pulse,0,e.face,.60);
     else paintFx('status-protection', 2, x, y-h*0.41, w*3.5, h*1.24, 0.65+pulse*0.15, Math.sin(phase*0.62)*0.08, 1, 'projection');
   }
   if(palette) drawPaletteForm(e,palette,x,y,h,w,phase);
   if(adaptation) drawAdaptation(adaptation,x,y,h,w,phase);
   if(reflections)nwDrawBalance(e,x,y,h,reflections,phase);
-  if(mask & S.apron) paintFx('status-protection', 3, x+e.face*4, y-h*0.47, w*1.44, h*0.56, 0.89, (e.lean||0)*0.35, e.face, 'projection');
+  if(mask & S.apron && !globalThis.CURIE_ART?.wear(e,h)) paintFx('status-protection', 3, x+e.face*4, y-h*0.47, w*1.44, h*0.56, 0.89, (e.lean||0)*0.35, e.face, 'projection');
   if(mask & S.boost) paintFx('status-control', 3, x, y-h*(0.25+pulse*0.07), w*2.62, h*0.72, 0.65+pulse*0.23);
   const bob = Math.sin(phase*0.8)*3;
   if(mask & S.damageDown) paintFx('status-debuffs', 0, clamp(x-w*1.53,23,W-23), y-h*0.63+bob, 47, 51, 0.91+pulse*0.08);
   if(mask & S.weak) paintFx('status-debuffs', 1, clamp(x+w*1.53,23,W-23), y-h*0.63-bob, 45, 49, 0.91+pulse*0.08);
-  if(mask & S.radiation) paintFx('status-debuffs', 2, x, y-h*0.15, w*2.35, 32+bob, 0.63+pulse*0.21);
+  if(mask & S.radiation && !globalThis.CURIE_ART?.rendered(e)) paintFx('status-debuffs', 2, x, y-h*0.15, w*2.35, 32+bob, 0.63+pulse*0.21);
   if(mask & S.blind) paintFx('status-debuffs', 3, x, y-h*0.79+bob, w*2.4, 31, 0.9);
 }
 function drawCutins(){
@@ -10872,7 +10875,7 @@ function drawCutins(){
     if(p.cls==='bolt'||p.cls==='biden'||p.cls==='mozart')continue;
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())continue;
-    if(p.cls==='jobs'||p.cls==='turing')continue;
+    if(p.cls==='jobs'||p.cls==='turing'||(p.cls==='curie'&&globalThis.CURIE_ART?.ready()))continue;
     if(p.state!=='ult' || p.t > 38 || p.cls==='jensen' || p.cls==='musk' || (p.cls==='davinci'&&typeof DV_BATTLE!=='undefined') || p.cls==='einstein' || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
@@ -12348,6 +12351,7 @@ function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>1
 function drawUltFx(p, lead=true){
   if(p.cls==='jensen'){JH_ART.nativeU(ctx,p);return;}
   if(p.cls==='yuan'&&YUAN_DATA.ready()||p.cls==='vangogh'&&VG_ART.ready())return;
+  if(globalThis.CURIE_ART?.nativeUlt(p))return;
   if(p.cls==='wright'&&typeof WR_ART!=='undefined')return;
   if(p.cls==='buffett'&&typeof BF_ART!=='undefined')return;
   if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')return;
@@ -13120,6 +13124,7 @@ for(const [id] of CLASSES.jobs.sk) if(!CST.includes(id)) CST.push(id);
 for(const [id] of CLASSES.bolt.sk) if(!CST.includes(id)) CST.push(id);
 for(const [id] of CLASSES.biden.sk) if(!CST.includes(id)) CST.push(id);
 for(const [id] of CLASSES.musk.sk) if(!CST.includes(id)) CST.push(id);
+for(const [id] of CLASSES.curie.sk) if(!CST.includes(id)) CST.push(id);
 
 function installJobsKit(){
   for(const [name,draw,top] of [
