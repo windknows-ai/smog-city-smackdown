@@ -24,7 +24,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await page.evaluate(()=>{const p=G.players[0];p.hp=20;RUN.cr=100;p.meter=0;});
   await sleep(130);m=(await state()).popup;assert.equal(m.missing,0);assert.equal(m.blocked,null);
   if(process.env.SOLO_POPUP_SCREENSHOTS)await page.screenshot({path:path.join(process.env.SOLO_POPUP_SCREENSHOTS,'merchant-healthy.png')});
-  await page.evaluate(()=>{const fn=restoreHp;restoreHp=(p,a,c)=>{const before=p.hp,max=p.maxHp,delta=fn(p,a,c);window.__popupHeal={before,delta,max};return delta;};});
+  await page.evaluate(()=>{const fn=restoreHp;restoreHp=(p,a,c,src)=>{const before=p.hp,max=p.maxHp,delta=fn(p,a,c,src);window.__popupHeal={before,delta,max};return delta;};});
 
   await page.keyboard.press('x');await sleep(130);assert.equal((await state()).credits,100,'old X must not buy');
   await page.waitForFunction(()=>__interactInk.labels.some(t=>!t.includes('WASD'))&&__interactInk.widths.some(([w,h])=>Math.abs(w-175)<1&&Math.abs(h-56)<1),{timeout:2500});

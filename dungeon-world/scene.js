@@ -263,7 +263,7 @@ function pickupFeed(ctx,S){
   const goal=156+i*30,last=feedLane.get(r)??goal+5,y=last+(goal-last)*.24;
   feedLane.set(r,y);
   const color=r.kind==='gear'?(tierAccent[r.tier]??info[0]):info[0],opacity=enter*leave;
-  const pulse=1-unit(old/20),n=String(Math.round(r.amount*10)/10),amount=r.kind==='scroll'?'+'+n+' 级':r.kind==='gear'?r.stat==='hp'?'+'+n+' HP':'已装备':r.kind==='bless'?'已获得':'+'+n+(r.kind==='coin'?' CR':r.kind==='heal'?' HP':' EN');
+  const pulse=1-unit(old/20),n=String(Math.round(r.amount*10)/10),amount=r.kind==='scroll'?'+'+n+' 级':r.kind==='gear'?r.stat==='hp'?'+'+n+' Max HP':'已装备':r.kind==='bless'?'已获得':'+'+n+(r.kind==='coin'?' CR':r.kind==='heal'?' HP':' EN');
   ctx.save();ctx.beginPath();ctx.rect(762,151,182,127);ctx.clip();
   ctx.globalAlpha=opacity;ctx.fillStyle='#101d26ee';ctx.beginPath();ctx.roundRect(x,y,width,h,6);ctx.fill();
   rect(ctx,x+1,y+5,2,h-10,color+'ce');

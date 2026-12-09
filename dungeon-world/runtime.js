@@ -206,7 +206,7 @@ function settleDrop(d,p){
  } else if(d.kind==='gear'){
   const own=gearOf(p),was=gearV(p,'vest');
   if((own.vest||0)<d.v){
-   own.vest=d.v;const hp=Math.round(gearV(p,'vest')-was);p.maxHp+=hp;p.hp+=hp;
+   own.vest=d.v;const hp=Math.round(gearV(p,'vest')-was);p.maxHp+=hp;
    receive('gear','太阳能护甲 '+GR[d.v],hp,d.v,'hp');
   }
   say('装备拾取 · '+GEAR.vest.n+' '+GR[d.v]);sfx('perk');emit('upgrade',p.x,p.y,{good:'gear'});

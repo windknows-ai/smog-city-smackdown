@@ -490,7 +490,7 @@ const SIG = {
     proc:(p, e) => { srcPush(G.zones, {x:e.x, y:e.y, r:62, t:0, life:240, by:p}); popText(e.x, e.y-e.z-90, 'SAPLING', '#8dffb0', 15, 34); }},
   musk:{name:'Reusable Rockets', desc:'SpaceX boosters land and fly again: Rocket Launch holds 3 charges, and every ultimate refunds 30% of the energy it cost.', chg:{vac:3}, refund:0.3},
   mrbeast:{name:'Biggest Giveaway', desc:'Gives it all away on camera: a quarter of the energy he earns is handed to every ally too, and every 10 K.O.s drops a free health pack.', share:0.25,
-    kill:(p, e) => { if(++p.sigK % 10 === 0){ G.pickups.push({x:e.x, y:clamp(e.y,GT+15,GB), z:30, vz:4, t:0}); popText(e.x, e.y-110, 'GIVEAWAY!', '#7fd0ff', 20, 50); } }},
+    kill:(p, e) => { if(++p.sigK % 10 === 0){ G.pickups.push({x:e.x, y:clamp(e.y,GT+15,GB), z:30, vz:4, t:0, roleHeal:true}); popText(e.x, e.y-110, 'GIVEAWAY!', '#7fd0ff', 20, 50); } }},
   greta:{name:'School Strike', desc:'Began alone outside parliament every Friday: holding her ground for 1 s builds Strike (+6% damage each, up to 5). Getting hit halves it.', pips:5,
     tick:p => { const still = Math.abs(p.vx) < 0.6 && Math.abs(p.vy) < 0.6 && p.hp > 0; if(still && ++p.sigT >= 60){ p.sigT = 0; if(p.sigS < 5){ p.sigS++; popText(p.x, p.y-p.z-112, 'STRIKE ' + p.sigS, '#ffd84a', 13, 26); } } else if(!still) p.sigT = 0; },
     dmg:p => 1 + 0.06*p.sigS, hurt:(p, d) => { p.sigS = Math.floor(p.sigS/2); return d; }},
@@ -518,7 +518,7 @@ const SIG = {
   davinci:{name:'Notebooks', desc:'Inspired by his notebooks. Every 10 s he switches disciplines. Engineering speeds up cooldowns, Anatomy adds 25% damage, and Art restores 2.6 HP per second.',
     descPvp:"Inspired by his notebooks. Every 10 s he switches disciplines. Engineering speeds up cooldowns, Anatomy adds 25% damage, and Art restores 2.08 HP per second.",
     mode:p => Math.floor(G.frame/600) % 3, modes:['ENGINEERING','ANATOMY','ART'],
-    tick:p => { const m = Math.floor(G.frame/600) % 3; if(m === 0 && G.frame % 2 === 0) for(const k in p.cds) if(p.cds[k] > 0) p.cds[k]--; if(m === 2 && p.anim % 30 === 0 && p.hp > 0) restoreHp(p, 1); if(G.frame % 600 === 0) popText(p.x, p.y-p.z-118, ['ENGINEERING','ANATOMY','ART'][m], '#ffcf8a', 14, 40); },
+    tick:p => { const m = Math.floor(G.frame/600) % 3; if(m === 0 && G.frame % 2 === 0) for(const k in p.cds) if(p.cds[k] > 0) p.cds[k]--; if(m === 2 && p.anim % 30 === 0 && p.hp > 0) restoreHp(p, 1, p.maxHp, 'role'); if(G.frame % 600 === 0) popText(p.x, p.y-p.z-118, ['ENGINEERING','ANATOMY','ART'][m], '#ffcf8a', 14, 40); },
     dmg:p => Math.floor(G.frame/600) % 3 === 1 ? 1.25 : 1},
   picasso:{name:'Blue & Rose', desc:'Inspired by his Blue and Rose periods. The palette changes every 8 s. Blue hits briefly root each foe at most once every 2 s. Rose hits heal him for 15.6% of damage dealt.',
     descPvp:"Inspired by his Blue and Rose periods. The palette changes every 8 s. Blue hits briefly root each foe at most once every 2 s. Rose hits heal him for 12.48% of damage dealt.",
@@ -526,7 +526,7 @@ const SIG = {
     hit:(p, e, a, d, blocked) => {
       if(Math.floor(G.frame/480) % 2 === 0){ if(!blocked && d>0){ const old=e.pinUntil; pinPassive(p,'pinHit',e,18,30);
         if(e.pinUntil!==old) hkFx({kind:'picasso-period',by:p,x:e.x,y:e.y,z:e.z,a:0,life:21}); } }
-      else if(p.hp>0 && restoreHp(p,d*.12)>0) hkFx({kind:'picasso-period',by:p,x:p.x,y:p.y,z:p.z,a:1,life:21});
+      else if(p.hp>0 && restoreHp(p,d*.12,p.maxHp,'role')>0) hkFx({kind:'picasso-period',by:p,x:p.x,y:p.y,z:p.z,a:1,life:21});
     }},
   curie:{name:'Radioactivity', desc:'Discovered polonium and radium: her hits irradiate foes for 2 damage a second over 4 s, stacking 3 times.',
     hit:(p, e) => { e.rad = Math.min(3, (e.rad||0) + 1); e.radT = 240; e.radBy = p; }},
@@ -2401,7 +2401,7 @@ function poof(e){
   if(e.mini){ addEnergy(2); G.aq = Math.min(100, G.aq + 4); popText(e.x, e.y-120, 'MINI-BOSS DOWN!', '#ffd84a', 26, 80); G.shake = Math.max(G.shake, 12); sfx('clear'); }
   else if(!e.isAdd && ++G.killE % 6 === 0) addEnergy(1);
   if(!e.T.boss && !e.isAdd){ const ap = G.aqPer || AQ_PER; G.aq = Math.min(100, G.aq + ap); popText(e.x, e.y-60, `+${ap.toFixed(1)}% AIR`, '#7dff9b', 18); }
-  if(!e.T.boss && Math.random() < (G.waves ? 0.1 : 0.16)) G.pickups.push({x:e.x, y:clamp(e.y,GT+15,GB), z:30, vz:4, t:0});
+  if(!window.DungeonWorld?.active() && !e.T.boss && Math.random() < (G.waves ? 0.1 : 0.16)) G.pickups.push({x:e.x, y:clamp(e.y,GT+15,GB), z:30, vz:4, t:0});
   if(hasPerk('bees')){
     let best = null, bd = 320;
     for(const o of G.enemies){ if(o===e || o.dead) continue; const d = Math.abs(o.x-e.x) + Math.abs(o.y-e.y); if(d<bd){ bd = d; best = o; } }
@@ -2491,7 +2491,7 @@ const dodgeHeal = p => clamp(Math.round(classOf(p).hp*0.08), 7, 12);   // 85 HP 
 function perfectDodge(p){
   if(sigOf(p).dodgeBuff) p.sigBuff = sigOf(p).dodgeBuff;
   G.slow = 75; G.dodges++; gainMeter(p, 15); p.inv = Math.max(p.inv, 24);
-  if(p.hp > 0 && G.frame - (p.dodgeHealT||-999) > 60){ p.dodgeHealT = G.frame; restoreHp(p, dodgeHeal(p)*(G.pvp ? 0.5 : 1)); }
+  if(!window.DungeonWorld?.active() && p.hp > 0 && G.frame - (p.dodgeHealT||-999) > 60){ p.dodgeHealT = G.frame; restoreHp(p, dodgeHeal(p)*(G.pvp ? 0.5 : 1)); }
   popText(p.x, p.y-p.z-110, 'PERFECT DODGE!', '#7fffe0', 26, 70); sfx('dodge');
   ring(p.x, p.y-p.z-40, 10, 9, 22, '#7fffe0');
   if(hasPerk('tailwind', p)){ const keep = ME; ME = p; doGale(); ME = keep; for(const k in p.cds) if(p.cds[k] > 0) p.cds[k] = Math.max(0, p.cds[k] - 90); }
@@ -3315,14 +3315,15 @@ function castTick0(p){
   if(p.state==='cast' && p.t>=(c==='taunt' && G.pvp ? 102 : CAST_DUR[c]||24)){ p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; sigOf(p).afterCast?.(p, c); }
 }
 const HEAL_K = 0.5;
-function restoreHp(target, amount, cap=target.maxHp){
+function restoreHp(target, amount, cap=target.maxHp, source){
+  if(target.isP && window.DungeonWorld?.active() && source!=='role' && source!=='shop-kit') return 0;
   const scale = G?.pvp && target.isP ? PVP_HEAL_SCALE : 1;
   const restored = Math.max(0, Math.min(cap - target.hp, amount*HEAL_BOOST*scale));
   target.hp += restored;
   return restored;
 }
 function healP(q, v){
-  const healed=q.hp>0 ? restoreHp(q, v*HEAL_K*(G.pvp ? 0.5 : 1)) : 0;
+  const healed=q.hp>0 ? restoreHp(q, v*HEAL_K*(G.pvp ? 0.5 : 1), q.maxHp, 'role') : 0;
   if(healed>=.5 && q.isP) noteSkillGuide(2,q.x,q.y-q.z-fh(q)-16,0,0,0,22);
   return healed;
 }
@@ -3380,11 +3381,11 @@ function updateZones(){
     const inZ = (x,y) => ((x-z.x)/z.r)**2 + ((y-z.y)/(z.r*0.42))**2 < 1;
     const by = z.by && z.by.hp>0 ? z.by : null;
     if(!z.kind){
-      if(z.t%30===0) for(const q of allies(z.by)) if(q.hp>0 && inZ(q.x,q.y)){ restoreHp(q, 3*HEAL_K); if(themeOf(z.by)) motifBurst(q.x, q.y-60, 1, themeOf(z.by)); else G.parts.push({type:'leaf',x:q.x+rand(-14,14),y:q.y-60,vx:rand(-1,1),vy:-2,life:26,max:26,rot:0,vr:0.2,color:'#7dff9b'}); }
+      if(z.t%30===0) for(const q of allies(z.by)) if(q.hp>0 && inZ(q.x,q.y)){ restoreHp(q, 3*HEAL_K, q.maxHp, 'role'); if(themeOf(z.by)) motifBurst(q.x, q.y-60, 1, themeOf(z.by)); else G.parts.push({type:'leaf',x:q.x+rand(-14,14),y:q.y-60,vx:rand(-1,1),vy:-2,life:26,max:26,rot:0,vr:0.2,color:'#7dff9b'}); }
       for(const e of foes(z.by)) if(!e.dead && inZ(e.x,e.y)) pinE(e, z);
     } else if(z.kind===9){            // Domain (3+ bar ultimate): pins foes on entry, deals damage and heals allies
       for(const e of foes(z.by)) if(!e.dead && inZ(e.x, e.y)){ pinE(e, z); if(z.t%30===0 && by) hitEnemy(e, {dmg:5, kb:0, stun:18, hs:0, shake:0, noMeter:true, by, sig:true}, Math.sign(e.x-z.x)||1); }
-      if(z.t%30===0) for(const q of allies(z.by)) if(q.hp>0 && inZ(q.x, q.y)) restoreHp(q, 2*HEAL_K);
+      if(z.t%30===0) for(const q of allies(z.by)) if(q.hp>0 && inZ(q.x, q.y)) restoreHp(q, 2*HEAL_K, q.maxHp, 'role');
     } else if(z.kind===1){            // Carbon Sink: pulls monsters in, chews them, swallows gas
       for(const e of foes(z.by)){
         if(!notDown(e) || e.state==='air') continue;
@@ -3692,7 +3693,7 @@ function updatePlayer(p){
   sigTick(p);
   // classes without heals slowly patch themselves up (faster after 4 s without being hit)
   if(G.run && p.hp>0 && runComp(p) && p.hp < p.maxHp*0.5 && G.frame-(p.hurtF||-9999) > 240) restoreHp(p, p.maxHp*0.01/60, p.maxHp*0.5);
-  if(!G.pvp && !G.run && !p.trainingAlly && p.hp>0 && archOf(p)!=='healer' && p.hp<p.maxHp && p.state!=='down'){
+  if(!window.DungeonWorld?.active() && !G.pvp && !G.run && !p.trainingAlly && p.hp>0 && archOf(p)!=='healer' && p.hp<p.maxHp && p.state!=='down'){
     const calm = G.frame-(p.hurtF||-9999) > 240;
     restoreHp(p, (calm ? 1.6 : 0.35)*HEAL_K/60);
     if(calm && (G.frame+p.idx*11)%36===0) G.parts.push({type:'spark',x:p.x+rand(-16,16),y:p.y-p.z-rand(20,70),vx:0,vy:-1.3,life:22,max:22,color:'#7dff9b',w:3});
@@ -3863,7 +3864,8 @@ function updatePlayer(p){
   for(const g of p.ghosts) g.life--; p.ghosts = p.ghosts.filter(g => g.life>0);
   for(const k of G.pickups){
     if(!k.got && k.z<10 && Math.abs(k.x-p.x)<28 && Math.abs(k.y-p.y)<22 && p.z<30){
-      const hp = restoreHp(p, Math.round((G.waves ? 14 : 22)*HEAL_K));
+      const hp = restoreHp(p, Math.round((G.waves ? 14 : 22)*HEAL_K), p.maxHp, k.roleHeal?'role':undefined);
+      if(window.DungeonWorld?.active() && !k.roleHeal){ k.got=true; continue; }
       k.got = true; sfx('pickup'); popText(p.x, p.y-p.z-100, `+${previewNumber(hp)} HP`, '#7dff9b', 20);
     }
   }
@@ -4619,7 +4621,7 @@ function shopBuy(i, p){
   else if(it.k==='gear'){ const own = gearOf(p), was = gearV(p, 'vest'); own[it.g] = it.t; it.sold = true; sfx('perk');
     if(it.g==='vest'){ const d = Math.round(gearV(p, 'vest') - was); p.maxHp += d; p.hp += d; }
     popText(p.x, p.y-140, `${GEAR[it.g].n} ${GR[it.t]}!`, '#9fe0ff', 22, 60); }
-  else if(it.k==='heal'){ restoreHp(p, p.maxHp*0.35); it.sold = true; sfx('pickup'); }
+  else if(it.k==='heal'){ restoreHp(p, p.maxHp*0.35, p.maxHp, 'shop-kit'); it.sold = true; sfx('pickup'); }
   else if(it.k==='energy'){ p.meter = Math.min(MAXM, p.meter + 60); it.sold = true; sfx('pickup'); }
   else if(it.k==='rest'){ restoreHp(p, p.maxHp*0.30); it.sold = true; S.node = true; sfx('pickup'); }
   else if(it.k==='bless'){ it.sold = true; S.node = true; if(R.co){ S.bless = true; sfx('pickup'); } else { G.blessFrom = 'shop'; openPerks(); } }
@@ -7148,7 +7150,7 @@ HK.mbbox = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40,
         reveal.pts=pts.length?pts.slice(0,12):undefined;
         sfx('mb-ice');popText(o.a,o.y-110,'FROZEN!','#9fe8ff',18,40);
       }
-      if(k==='pack'){G.pickups.push({x:o.a,y:o.y,z:30,vz:4,t:0});sfx('mb-pack');popText(o.a,o.y-110,'HEALTH PACK!','#7dff9b',18,40);}
+      if(k==='pack'){G.pickups.push({x:o.a,y:o.y,z:30,vz:4,t:0,roleHeal:true});sfx('mb-pack');popText(o.a,o.y-110,'HEALTH PACK!','#7dff9b',18,40);}
     }
   },'parcel');
   sfx('mb-box');hkPop(p,'MYSTERY BOX!','#7dff9b'); }};
@@ -7474,7 +7476,7 @@ HULT.jackma={authoredDraw:true,draw:(p,T,t)=>JM_ART.windup(p,T,t),tick:(p,T,fire
     dust(o.x,o.y,8);sfx('heavy');
     const r=Math.floor(Math.random()*3);
     if(r===0&&G.run&&RUN){RUN.cr+=2;popText(o.x,o.y-120,'+2 CR','#ffd84a',16,40);}
-    else if(r===1)G.pickups.push({x:o.x,y:o.y,z:30,vz:4,t:0});
+    else if(r===1)G.pickups.push({x:o.x,y:o.y,z:30,vz:4,t:0,roleHeal:true});
     else{gainMeter(o.by,10,true,true);popText(o.x,o.y-120,'+10 ENERGY','#7dff9b',16,40);}
     JM_ART.emit(JM_ART.K.reward,o.by,o.x,o.y,{r:r===0&&!(G.run&&RUN)?2:r,life:23});sfx('jm-reward');
   }}));
