@@ -3005,13 +3005,16 @@ function ultHitAll(p, a, filter){
 }
 function randomFoes(n){ const targets = autoFoes(ME); return (G.pvp ? targets : shuffle(targets)).slice(0, n); }
 function ultTick(){ return srcRun(G.pvp ? ME.ultTok : null, ultTick0); }
+// Ultimate cues still use their authored poses and ground impacts. Keep the
+// separate white arena wash brief enough that the next move remains readable.
+function ultImpactFlash(strength=.18){ return CINE_MOTION.matches?0:Math.min(.23,strength); }
 function ultTick0(){
   const p = ME, T = p.ultTier || 1, c = archOf(p);
   const fire = p.t===42, volley = p.t>42 && (p.t-42)%14===0 && (p.t-42)/14 < T;
   if(fire){
     const recordOnly=p.cls==='einstein'&&!G.pvp;
     if(!recordOnly){G.proj = G.proj.filter(pr => pr.owner!=='enemy');G.hitstop=14;}
-    G.flash = recordOnly?(CINE_MOTION.matches?0:.14):(HULT[p.cls]?.impactFlash?.() ?? 1); G.shake = 18 + T*3; sfx('ultfire', T*0.3);
+    G.flash = ultImpactFlash(recordOnly?.14:HULT[p.cls]?.impactFlash?.()); G.shake = 18 + T*3; sfx('ultfire', T*0.3);
   }
   if(HULT[p.cls]) HULT[p.cls].tick(p, T, fire, volley);
   else if(c==='warrior'){
@@ -5520,7 +5523,7 @@ HULT.curie = {tick:(p, T) => {
   if(p.t === 42 || p.t === 62){ hkFx({kind:'nobel', by:p, x:p.x, y:p.y, life:40, a:p.t === 42 ? 0 : 1}); }
   if(p.t === 42) for(const e of autoFoes(p)) radAdd(p, e, 5);
   if(p.t === 62){ for(const e of foes(p).slice()) if(live(e)){ const s = Math.max(1, e.rad|0); hkHit(p, e, {dmg:8*s*(1 + 0.25*(T-1)), kb:8, stun:40, stagger:80, ult:true, noMeter:true, el:'energy'}); e.rad = 0; }
-    G.flash = 0.8; G.shake = 20; sfx('boom'); }
+    G.flash = ultImpactFlash(.21); G.shake = 20; sfx('boom'); }
 }};
 hkKind('nobel', o => {
   const a=artFade(o,5,14), r=24+o.t/o.life*680;
@@ -5649,7 +5652,7 @@ HULT.musk={tick:(p,T,fire)=>{
  const L=autoFoes(p);let bx=p.x+p.face*300,best=-1;
  for(const e of L){const n=L.filter(o=>Math.abs(o.x-e.x)<180).length;if(n>best){best=n;bx=e.x;}}
  hkFx({kind:'ship',by:p,x:p.x,y:p.y,a:clamp(bx,60,W-60),b:p.x,life:110,r:T,end:o=>{
-  G.flash=1;G.shake=26;sfx('mk-ship-touch');
+  G.flash=ultImpactFlash(.20);G.shake=26;sfx('mk-ship-touch');
   hkFx({kind:'mk-impact',by:o.by,x:o.a,y:o.y,r:260,a:5,b:o.by.face,px:o.x,py:o.y,life:35});
   for(const e of autoFoes(o.by,o.x,o.y)){const near=Math.abs(e.x-o.a)<260,old=muskDamageState(e);
    hkHit(o.by,e,{dmg:(near?46:26)+12*(o.r-1),kb:14,knockdown:true,stagger:120,ult:true,noMeter:true,el:'energy'});
@@ -6396,7 +6399,7 @@ function settleEinsteinDamage(p){
 function tstopEnd(){
   const p=G.tstopBy;G.tstopBy=null;
   const n=settleEinsteinDamage(p);
-  G.flash=.7;G.shake=16;sfx(p?.cls==='einstein'?'es-replay':'boom');popText(W/2,200,n?'TIME RESUMES!':'TIME RESUMES','#ffd84a',32,60);
+  G.flash=ultImpactFlash(.19);G.shake=16;sfx(p?.cls==='einstein'?'es-replay':'boom');popText(W/2,200,n?'TIME RESUMES!':'TIME RESUMES','#ffd84a',32,60);
 }
 
 /* ===================== NEWTON · force, gravity, inertia ===================== */
@@ -7077,7 +7080,7 @@ HULT.carney = {tick:(p, T, fire) => {
     for(const k in q.cds)q.cds[k]=0;q.chg={};
     ultHitAll(q,{dmg:20+8*(T-1),kb:6,stun:20,el:'flow'});
     const pts=targets.filter(([e,h])=>cnHealth(e)<h).map(([e,h,x,y])=>[x,y]).slice(0,12);
-    cnFx(q,-24,q.x,q.y,32,{pts});popText(W/2,220,'BOOM! COOLDOWNS RESET','#7dff9b',28,70);G.flash=.4;sfx('cn-boom');
+    cnFx(q,-24,q.x,q.y,32,{pts});popText(W/2,220,'BOOM! COOLDOWNS RESET','#7dff9b',28,70);G.flash=ultImpactFlash(.17);sfx('cn-boom');
   }});
 },draw:(p,T,t)=>CARNEY_VIS.ultWorld(ctx,p,t)};
 
