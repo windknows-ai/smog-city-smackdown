@@ -541,3 +541,8 @@ $1102/102 首轮；修复已阶段上线 |
 - 追加-02 预发布进展：51 人、255 技能、1020 条训练轨迹已记录（不同模式与距离，不等同最终验收）；普通招仍受闪避无敌帧，F/U 本地公共规则分支 35 项用例通过。孙悟空大招在隔离候选以真实双端验证 360 场地单位严格边界、开招时抓取、移动/跳跃/冲刺禁用、两段真实伤害 31.2 + 3.8、末段恢复移动、PvE 不锁；仍未发布。博尔特已开始较短前摇及双程原轨迹的候选复查。
 
 - 追加-04 正式服 543d633 / dpl_Gsi2y2WbNe6uWLkXrggrKMhWxayY 已复验：全部 51 名角色，两栏严格匹配现有属性资料的完整成员名单，×1.3/×0.7，空属性可见，点头像查看详情不改变当前英雄，双语和模拟移动端无横向溢出。全套选人入口候选回归和独立 42 个战斗对照仍通过。公开文件哈希一致，私有报告 404；回退点 54d23e4。未动属性或结算规则，未发布战斗候选。
+
+### D25: PvE dungeon content expansion (21 biomes / 420 enemies)
+- New isolated work: 7 themes per chapter; each gets 8 normal, 6 elite, 4 mini-boss and 2 chapter-boss enemies. Scope and evidence gates are in `docs/dungeon-biome-and-monster-tracker.md`; each entry uses stable Chapter/Theme/Tier IDs. Design, original assets, implementation, testing, deployment, and approval are separate.
+- Preserve original combat and unchanged public/PvP entry. First playable quality gate is Underground Purification Station only; other themes stay design-only until the owner reviews its actual match recording. No final drops, prices, economy or optional room probabilities until confirmed.
+- Legacy opt-in map baseline at `6c240ef`: 256 deterministic distinct seeds and 64 physical flood/exit-gate pairs pass. Those results are not expanded-mode tests.
