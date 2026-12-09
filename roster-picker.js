@@ -57,6 +57,87 @@ const ROSTER_PICKER=(()=>{
  let mode=null, current=null, lastHero=null, lastSig='', epoch=0, selectedPlayer=0, drag=null, inertia=0, suppress=0, openGame=null;
  const tr=(en,zh)=>LANG==='zh'?zh:en, activate=k=>{initAudio();menuPress(k);};
  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let lineupDrag=null,lastLineupSig=null;
+ function moveLineup(hero,to){
+  if(getMode()!=='lobby')return false;
+  const order=myLine(),from=order.indexOf(hero);
+  if(from<0||to<0||to>=order.length||to===from)return false;
+  order.splice(from,1);order.splice(to,0,hero);
+  MYLINE=order;sendLine();sfx('swing');invalidate();
+  return true;
+ }
+ function markLineup(){
+  const d=lineupDrag;if(!d)return;
+  const chips=[...players.querySelectorAll('.roster-line-chip')],box=players.getBoundingClientRect();
+  const on=d.x>=box.left-6&&d.x<=box.right+6&&d.y>=box.top-16&&d.y<=box.bottom+16;
+  let next=-1;
+  if(on&&chips.length){
+   next=chips.findIndex(chip=>{const r=chip.getBoundingClientRect();return d.x<r.left+r.width*.5;});
+   if(next<0)next=chips.length;
+   if(next>d.from)next--;
+   next=Math.min(chips.length-1,next);
+  }
+  d.to=next;
+  chips.forEach((chip,i)=>{
+   if(i===next&&i!==d.from)chip.dataset.drop=i<d.from?'before':'after';
+   else delete chip.dataset.drop;
+  });
+ }
+ function scrollLineup(){
+  const d=lineupDrag;if(!d||!d.active)return;
+  const r=players.getBoundingClientRect();
+  if(d.y>=r.top-16&&d.y<=r.bottom+16){
+   const delta=d.x<r.left+22?-Math.min(10,r.left+22-d.x):d.x>r.right-22?Math.min(10,d.x-r.right+22):0;
+   if(delta){players.scrollLeft+=delta;markLineup();}
+  }
+  d.raf=requestAnimationFrame(scrollLineup);
+ }
+ function stopLineup(ev,commit=false){
+  const d=lineupDrag;
+  if(!d||(ev&&ev.pointerId!==d.id))return;
+  lineupDrag=null;cancelAnimationFrame(d.raf);delete d.chip.dataset.dragging;
+  for(const el of players.querySelectorAll('[data-drop]'))delete el.dataset.drop;
+  if(commit&&d.active)moveLineup(d.hero,d.to);
+ }
+ function drawLineup(order){
+  const sig=LANG+'|'+order.join(',');
+  if(sig===lastLineupSig)return;
+  lastLineupSig=sig;
+  const scroll=players.scrollLeft;
+  stopLineup();players.replaceChildren();
+
+  for(const [i,hero] of order.entries()){
+   const name=L(CLASSES[hero].name);
+   const chip=document.createElement('div');chip.className='roster-line-chip';chip.dataset.lineHero=hero;
+   const grip=button(chip,(i+1)+' '+name,()=>{});grip.classList.add('roster-line-grip');
+   const help=tr('Drag or use Left/Right to move '+name,'拖动或用左右方向键调整 '+name+' 的顺序');
+   grip.setAttribute('aria-label',help);grip.title=help;
+   grip.onkeydown=ev=>{
+    const offset=ev.key==='ArrowLeft'?-1:ev.key==='ArrowRight'?1:0;if(!offset)return;
+    ev.preventDefault();ev.stopPropagation();
+    if(moveLineup(hero,myLine().indexOf(hero)+offset))players.querySelector('[data-line-hero="'+hero+'"] .roster-line-grip')?.focus();
+   };
+   const remove=button(chip,'×',()=>{
+    if(getMode()!=='lobby')return;
+    MYLINE=myLine().filter(id=>id!==hero);sendLine();invalidate();
+   });remove.classList.add('roster-line-remove');remove.setAttribute('aria-label',tr('Remove '+name,'移除 '+name));
+   grip.onpointerdown=ev=>{
+    if(ev.button!==0||order.length<2)return;
+    stopLineup();lineupDrag={id:ev.pointerId,hero,chip,from:i,to:i,x:ev.clientX,y:ev.clientY,x0:ev.clientX,y0:ev.clientY,active:false,raf:0};
+    grip.setPointerCapture(ev.pointerId);
+   };
+   grip.onpointermove=ev=>{
+    const d=lineupDrag;if(!d||ev.pointerId!==d.id)return;
+    d.x=ev.clientX;d.y=ev.clientY;
+    if(!d.active&&Math.hypot(d.x-d.x0,d.y-d.y0)>=5){d.active=true;chip.dataset.dragging='true';scrollLineup();}
+    if(d.active){markLineup();ev.preventDefault();}
+   };
+   grip.onpointerup=ev=>{if(lineupDrag?.active){lineupDrag.x=ev.clientX;lineupDrag.y=ev.clientY;markLineup();}stopLineup(ev,true);};
+   grip.onpointercancel=grip.onlostpointercapture=ev=>stopLineup(ev);
+   players.append(chip);
+  }
+  players.scrollLeft=scroll;
+ }
  function button(parent,label,fn){const b=document.createElement('button');b.type='button';b.className='roster-pill';b.textContent=label;b.onclick=fn;parent.append(b);return b;}
  const showcaseFits=()=>cv.clientWidth>=780&&cv.clientHeight>=420;
  function placeShowcase(){
@@ -96,7 +177,7 @@ const ROSTER_PICKER=(()=>{
   return current&&mode!=='showcase'&&mode===getMode()&&current.filter!==-1?roleOrders[current.filter]:null;
  }
  function close(){
-  if(!mode)return;persist();mode=null;current=null;openGame=null;root.hidden=true;lastSig='';drag=null;win.classList.remove('dragging');cancelAnimationFrame(inertia);
+  if(!mode)return;stopLineup();persist();mode=null;current=null;openGame=null;root.hidden=true;lastSig='';drag=null;win.classList.remove('dragging');cancelAnimationFrame(inertia);
  }
  function reveal(id,smooth=true){
   const card=cards.get(id)?.el;if(!card||card.hidden||!mode)return;
@@ -269,14 +350,15 @@ const ROSTER_PICKER=(()=>{
   previews.replaceChildren();
   if(mode!=='local')for(const v of [false,true]){const b=button(previews,v?'PvP':'PvE',()=>{if(mode!=='showcase')SEL.previewPvp=v;current.pvp=v;invalidate();});b.setAttribute('aria-pressed',String(v===versus));}
   else if(PVP)button(previews,PVP.teams?'2v2':'FFA',()=>activate('mode'));
-  options.replaceChildren();players.replaceChildren();summary.textContent='';
+  options.replaceChildren();summary.textContent='';
+  if(mode!=='lobby'){stopLineup();players.replaceChildren();lastLineupSig=null;}
   if(mode==='solo'){
    button(options,'−',()=>activate('z1'));const difficulty=button(options,L(DIFFS[DIFF].id),()=>activate('z2'));difficulty.title=L(DIFFS[DIFF].d);button(options,'+',()=>activate('z2'));
    const sv=runLoad();if(sv)button(options,tr('Continue','继续'),()=>activate('cont'));
   } else if(mode==='heroes')button(options,tr('Full codex','完整图鉴'),()=>openDex(selected()));
   else if(mode==='training')summary.textContent=versus?tr('Fighter dummy','对战假人'):tr('Monster dummy','怪物假人');
   else if(mode==='lobby'){
-   ln.forEach((key,i)=>button(players,(i+1)+' '+L(CLASSES[key].name)+' ×',()=>{MYLINE=myLine().filter((_,j)=>j!==i);sendLine();invalidate();}));
+   drawLineup(ln);
    summary.textContent=ln.length+' / '+lineN();
   } else if(mode==='local'){
    G.players.forEach(p=>{const b=button(players,'P'+(p.idx+1)+(p.locked?' ✓':''),()=>{selectedPlayer=p.idx;current.inspect=null;reveal(selected());invalidate();});b.setAttribute('aria-pressed',String(who===p));});
