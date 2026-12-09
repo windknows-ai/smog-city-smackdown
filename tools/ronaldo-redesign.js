@@ -20,6 +20,9 @@ const server=http.createServer((req,res)=>{
     await p.setViewport({width:1280,height:720});await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>0;});
     await p.goto(urlarg||'http://127.0.0.1:'+server.address().port+'/');await p.waitForFunction(()=>SPR.ronaldo?.naturalWidth);
     const result=await p.evaluate(isBaseline=>{
+      // This matrix compares gameplay ticks. The separate cinematic suite
+      // verifies the enabled preview, deferred release, and unchanged outcome.
+      if(typeof CINE_PROFILE!=='undefined')delete CINE_PROFILE.ronaldo;
       const slots=[...SLOTS,'ult'], matrix=[],fxNames={},failures=[];
       Math.random=(()=>{let x=20261208;return()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};})();
       const c=CLASSES.ronaldo;

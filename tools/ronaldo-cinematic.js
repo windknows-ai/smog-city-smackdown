@@ -98,6 +98,19 @@ async function online(b){
  await host.evaluate(()=>{MYLINE=['odin'];sendLine();RULES.mode=1;RULES.fmt=1;RULES.haz=0;syncPVP();});
  await new Promise(r=>setTimeout(r,850));await host.evaluate(()=>startRoom());
  for(const p of [host,guest])await p.waitForFunction(()=>G.pvp?.st==='fight'&&G.players[1]?.cls==='ronaldo',{timeout:15000});
+ for(const [slot,flag,hit] of [['gale',-1,false],['root',-5,true],['vac',-3,true]]){
+  await host.waitForFunction(()=>!['ult','cast'].includes(G.players[1].state),{timeout:8000});
+  await host.evaluate(()=>{
+   const [e,p]=G.players,y=(GT+GB)/2;
+   Object.assign(e,{x:486,y,z:0,face:-1,hp:650,maxHp:650,inv:0,state:'idle',vx:0,vy:0,vz:0,stun:0,hardStun:0,ncombo:0});
+   Object.assign(p,{x:372,y,z:0,face:1,meter:170,inv:0,state:'idle',vx:0,vy:0,vz:0});
+  });
+  await guest.evaluate(slot=>{for(const k of ['gale','root','vac'])devRelease(DEV.solo,k);devPress(DEV.solo,slot);},slot);
+  await Promise.all([host,guest].map(p=>p.waitForFunction((flag,hit)=>G.hk.some(o=>o.kind==='kball'&&o.r===flag&&o.by?.cls==='ronaldo')&&
+    !pvpCinematicView()&&(hit?G.players[0].hp<650:G.players[0].hp===650&&G.players[1].x>410),{timeout:8000},flag,hit)));
+  console.log('PASS actual Ronaldo guest '+slot+' event, '+(hit?'hit':'sidestep without damage')+', and no cinematic hold on either client');
+  await new Promise(r=>setTimeout(r,750));
+ }
  for(const slot of ['beam','ult']){
   await host.waitForFunction(()=>G.frame>=(G.cineNext||0),{timeout:8000});
   await host.evaluate(slot=>{
