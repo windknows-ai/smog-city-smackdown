@@ -128,7 +128,7 @@ async function net(browser){
    await host.evaluate(slot=>{
      const [e,p]=G.players,y=(GT+GB)/2;
      Object.assign(e,{x:394,y,z:0,face:1,hp:666,maxHp:666,state:'idle',inv:0,pinUntil:0,rooted:0,vx:0,vy:0});
-     Object.assign(p,{x:541,y,z:0,face:-1,meter:slot==='ult'?ultCost(1,p):slot==='vac'?30:192,state:'idle',inv:0,vx:0,vy:0});
+     Object.assign(p,{x:541,y,z:0,face:-1,meter:slot==='ult'?ultCost(1,p):slot==='vac'?30:192,anim:0,state:'idle',inv:0,vx:0,vy:0});
    },slot);
    await guest.evaluate(slot=>{devRelease(DEV.solo,slot);devPress(DEV.solo,slot);},slot);
    if(cine||slot==='beam'){
