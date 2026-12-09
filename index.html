@@ -38,6 +38,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/carney-visual.js"></script>
 <script src="heroes/mrbeast-visual.js"></script>
 <script src="heroes/usain-visual.js"></script>
+<script src="heroes/mozart-performance.js"></script>
 <script src="heroes/biden-rail.js"></script>
 <script src="heroes/yuan-redesign.js"></script>
 <script src="heroes/shakespeare-stage.js"></script>
@@ -6336,7 +6337,17 @@ hkKind('apple',nwDrawFruit,true);
 
 /* ===================== MOZART · rhythm: everything is better on the beat ===================== */
 const mzK = p => p.castBeat ? 1.4 : 1;
-hkHero('mozart', {heal:true, ult:'JUPITER SYMPHONY', ud:'Eight bars strike nearby foes. Press attack on the beat to double that bar’s damage.',
+const MZ_ULT_TEXT='Eight bars strike nearby foes. The first Light or Heavy press in each bar commits it: wait for HIT NOW to double the pulse before caps.';
+const MZ_TIPS=['Watch the painted metronome: skills resolve on the beat for a bonus.','Light or Heavy once in HIT NOW to accent an ultimate bar. Tapping too early leaves it normal.','Your last note does not retune another note already in flight.'];
+for(const [en,zh] of [
+ [MZ_ULT_TEXT,'八小节攻击附近敌人。每小节第一次轻击或重击就定拍：等到「现在按」再按，本小节的脉冲基础伤害翻倍，仍受伤害上限限制。'],
+ [MZ_TIPS[0],'看节拍器：技能在正确节拍触发时会加强。'],
+ [MZ_TIPS[1],'出现「现在按」时按一次轻击或重击。按早了，本小节就是普通拍。'],
+ [MZ_TIPS[2],'新的音符不会改掉还在飞行的旧音符。'],
+ ['HIT NOW','现在按'],['EARLY','过早'],['ACCENT','重拍']
+]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
+
+hkHero('mozart', {heal:true, ult:'JUPITER SYMPHONY', ud:MZ_ULT_TEXT,
   sig:{name:'Perfect Pitch', desc:'Inspired by musical phrasing. On-beat hits deal 35% more damage and grant 3 energy. On-beat casts are stronger. Eight on-beat hits in a row grant 20% more damage for 5 s.',
     beat:true, dmg:(p, e, a) => (!a.ult && onBeat() ? 1.35 : 1)*(p.cadT > 0 ? 1.2 : 1),
     hit:(p, e, a) => { if(a.ult || a.sig) return; if(onBeat()){ gainMeter(p, 3, true); if(G.frame - (p.beatF||0) > 10){ p.beatF = G.frame; p.beatN = (p.beatN||0) + 1; p.sigS = Math.min(8, p.beatN);
@@ -6352,41 +6363,46 @@ hkHero('mozart', {heal:true, ult:'JUPITER SYMPHONY', ud:'Eight bars strike nearb
       ['heal 1.95 HP every 1/3 s for 3 s','lasts 4 s','also heals allies and briefly roots nearby foes once']],
     ['mzrequiem','Requiem',480,50,'Music builds to a burst. The notes bind monsters in PvE','CONTROL',
       ['22 damage after 1.5 s; PvE monsters are bound while it builds','28 damage','a longer buildup, 32 damage']]],
-  tips:['Watch the note over his head: press when it flashes.','Skills cast on the beat are 40% stronger.','In the ultimate, press attack on every flash to double it.']});
-for(const id of ['mzrondo','mzflute','mzserenade','mzrequiem']) 0;
+  tips:MZ_TIPS});
+
 HK.mzrondo = {at:1, dur:62, move:true, fn:p => { p.castBeat = onBeat(); }, tick:(p, t, lv) => {
   const n = lv >= 3 ? 4 : 3, k = Math.floor((t - 1)/15); if(k >= n){ p.z = 0; return; }
   const f = ((t - 1) % 15)/15; p.z = Math.sin(Math.PI*f)*40; p.vx = p.face*6;
-  if((t - 1) % 15 === 14){ p.z = 0; ring(p.x, p.y, 14, 6, 14, '#ff9de0', true); hkArea(p, p.x, p.y, 90, {dmg:(lv >= 2 ? 7 : 5)*mzK(p), kb:5, stun:20, el:'flow'}); drawIco && G.parts.push({type:'spark', x:p.x, y:p.y - 30, vx:0, vy:-2, life:20, max:20, color:'#ff9de0', w:4}); sfx('swing'); }
+  if((t - 1) % 15 === 14){ p.z = 0; hkArea(p, p.x, p.y, 90, {dmg:(lv >= 2 ? 7 : 5)*mzK(p), kb:5, stun:20, el:'flow'}); MOZART_ART.gesture(p,1,p.x,p.y,19,{b:+p.castBeat}); sfx('mz-foot'); }
 }};
-HK.mzflute = {at:6, dur:22, fn:(p, lv) => { p.castBeat = onBeat(); const n = lv >= 2 ? 7 : 5;
+HK.mzflute = {at:6, dur:22, fn:(p, lv) => { p.castBeat = onBeat(); const n = lv >= 2 ? 7 : 5, phrase=mzK(p);
   for(let i = 0; i < n; i++) hkFx({kind:'note', by:p, x:p.x + p.face*20, y:p.y, z:60, a:p.face, b:i*0.7, life:80 + i*3, tick:o => { if(o.t < o.b*6){ o.x = o.by.x + o.a*20; return; } o.x += o.a*9; o.z = 60 + Math.sin(o.t*0.25 + o.b)*30; o.hit = o.hit || new Set();
-    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 10 && Math.abs(e.y - o.y) < 36){ o.hit.add(e); hkHit(o.by, e, {dmg:6*mzK(o.by), kb:2, stun:lv >= 3 ? 50 : 14, el:'flow', hs:1, shake:1}, o.a); } }});
-  sfx('throw'); hkPop(p, p.castBeat ? 'THE MAGIC FLUTE · ON BEAT!' : 'THE MAGIC FLUTE!', '#ff9de0'); }};
-hkKind('note', o => drawIco('note',o.x,o.y-(o.z||0)-0,34,0,1,artFade(o,2,5)), true);
-HK.mzserenade = {at:4, dur:12, fn:(p, lv) => { p.castBeat = onBeat(); p.serT = (lv >= 2 ? 240 : 180)*(p.castBeat ? 1.3 : 1) | 0; p.serLv = lv; p.serField = {}; sfx('perk'); hkPop(p, 'SERENADE', '#ff9de0');
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 10 && Math.abs(e.y - o.y) < 36){ o.hit.add(e); const v=MOZART_ART.vitality(e); hkHit(o.by, e, {dmg:6*phrase, kb:2, stun:lv >= 3 ? 50 : 14, el:'flow', hs:1, shake:1}, o.a); if(MOZART_ART.vitality(e)<v){MOZART_ART.gesture(o.by,2,e.x,e.y,17,{a:o.a,z:e.z});sfx('mz-comet');} } }});
+  sfx('mz-flute'); hkPop(p, p.castBeat ? 'THE MAGIC FLUTE · ON BEAT!' : 'THE MAGIC FLUTE!', '#ff9de0'); }};
+hkKind('note',o=>o.by?.cls==='mozart'?MOZART_ART.projectile(ctx,o):drawIco('note',o.x,o.y-(o.z||0),34,0,1,artFade(o,2,5)),true);
+HK.mzserenade = {at:4, dur:12, fn:(p, lv) => { p.castBeat = onBeat(); p.serT = (lv >= 2 ? 240 : 180)*(p.castBeat ? 1.3 : 1) | 0; p.serLv = lv; p.serField = {}; sfx('mz-violin'); hkPop(p, 'SERENADE', '#ff9de0');
   hkFx({kind:'seren', by:p, x:p.x, y:p.y, life:p.serT, tick:o => { o.x = o.by.x; o.y = o.by.y; if(!(o.by.serT > 0)) o.dead = true; }}); }};
-hkKind('seren', o => { const p = o.by; if(p) skillArt('music-score',p.x,p.y-p.z-56.5,185,113,artFade(o)); });
-HK.mzrequiem = {at:10, dur:26, fn:(p, lv) => { p.castBeat = onBeat(); const T = lv >= 3 ? 150 : 90, L = autoFoes(p);
+hkKind('seren',o=>MOZART_ART.serenade(ctx,o),true);
+HK.mzrequiem = {at:10, dur:26, fn:(p, lv) => { p.castBeat = onBeat(); const T = lv >= 3 ? 150 : 90, L = autoFoes(p), phrase=mzK(p);
   if(!G.pvp) for(const e of L){ e.rooted = Math.max(e.rooted|0, T); e.stun = Math.max(e.stun|0, T); e.state = 'hurt'; e.t = 0; releaseToken(e); }
-  hkFx({kind:'chains', by:p, x:p.x, y:p.y, a:lv, life:T, tgs:L, end:o => { for(const e of o.tgs) if(live(e)) hkHit(o.by, e, {dmg:(o.a >= 3 ? 32 : o.a >= 2 ? 28 : 22)*mzK(o.by), kb:8, launch:G.pvp ? 0 : 6, el:'flow', hs:3, shake:4}); G.flash = 0.4; sfx('boom'); }});
-  sfx('beam'); hkPop(p, 'REQUIEM', '#ff9de0'); }};
-hkKind('chains', o => { const p=o.by; if(!p) return; for(const foe of o.tgs||[]) if(live(foe)) skillLine('ribbon-chains',p.x,p.y-p.z-59,foe.x,foe.y-(foe.z||0)-45,30,artFade(o)); }, true);
-HULT.mozart = {tick:(p, T, fire) => {
-  if(!fire) return; p.state = 'idle'; p.t = 0;
-  hkFx({kind:'jupiter', by:p, x:W/2, y:0, a:T, life:8*40 + 10, tick:o => { if(o.t % 40 !== 39) return; const q = o.by, dbl = G.frame - (q.lastAtkF||-99) < 9;
-    ultHitAll(q, {dmg:(6 + 2*(o.a - 1))*(dbl ? 2 : 1), stun:24, kb:3, el:'flow'}); G.flash = dbl ? 0.5 : 0.25; sfx(dbl ? 'combo' : 'beam');
-    popText(W/2, 180, dbl ? 'FORTISSIMO ×2!' : 'BAR ' + ((o.t + 1)/40), dbl ? '#ffd84a' : '#ff9de0', dbl ? 30 : 20, 30); }});
+  hkFx({kind:'chains', by:p, x:p.x, y:p.y, a:lv, life:T, tgs:L, end:o => {
+    for(const e of o.tgs) if(live(e)){
+      const v=MOZART_ART.vitality(e);
+      hkHit(o.by,e,{dmg:(o.a>=3?32:o.a>=2?28:22)*phrase,kb:8,launch:G.pvp?0:6,el:'flow',hs:3,shake:4});
+      if(MOZART_ART.vitality(e)<v)MOZART_ART.gesture(o.by,3,e.x,e.y,28,{z:e.z});
+    }
+    G.flash = 0.13; sfx('mz-final');
+  }});
+  sfx('mz-folio'); hkPop(p, 'REQUIEM', '#ff9de0'); }};
+hkKind('chains',o=>MOZART_ART.requiem(ctx,o,true),true);
+HULT.mozart = {tick:(p,T,fire)=>{
+  if(!fire)return;
+  p.state='idle';p.t=0;
+  p.mzScore=hkFx({kind:'jupiter',by:p,x:p.x,y:p.y,a:T,life:8*40+10,pvpRound:G.pvp?.round,tick:o=>{
+    const value=MOZART_ART.scoreNote(o);if(!value)return;
+    const q=o.by,dbl=value===2,targets=autoFoes(q).map(e=>[e,MOZART_ART.vitality(e)]);
+    ultHitAll(q,{dmg:(6+2*(o.a-1))*(dbl?2:1),stun:24,kb:3,el:'flow'});
+    for(const [e,v] of targets)if(MOZART_ART.vitality(e)<v)MOZART_ART.gesture(q,4,e.x,e.y,21,{b:value,z:e.z});
+    G.flash=dbl?.18:.07;sfx(dbl?'mz-accent':'mz-downbeat');
+  }});
 }};
-hkKind('jupiter', o => {
-  const a=artFade(o), beat=o.t%40;
-  upperBattlePaint('jupiter-score-wide',W*.89,104,a*(.67+.23*Math.sin(o.t*.2)));
-  if(o.by){
-    const rx=AUTO_TARGET_RANGE,ry=rx/1.6;
-    if(beat>=32) paintCombatFootprint('mozart-note-field',o.by.x,o.by.y,rx*2,ry*2,a*.46,1,true);
-    vfxRangeOval(o.by.x,o.by.y,rx,ry,'#ffd2ec',a*(beat>=33?.86:.34));
-  }
-}, true);
+hkKind('jupiter',o=>MOZART_ART.jupiter(ctx,o,false));
+HKD.jupiter.foreground=o=>MOZART_ART.jupiter(ctx,o,true);
 
 /* ===================== SHAKESPEARE · drama and fate ===================== */
 hkHero('shakespeare', {ult:'ALL THE WORLD\'S A STAGE', ud:'The curtain rises; a spotlight finds every foe for a tragic ending',
@@ -9245,6 +9261,7 @@ function gatherInputs(acceptEdges=true){
       }
       if(d.runHold) inp.runHold = d.runHold;
     }
+    if(acceptEdges&&p.cls==='mozart'&&p.mzScore)MOZART_ART.scoreInput(p,p.devs.map(d=>DEV[d]));
   }
 }
 function padDropIn(){
@@ -10665,7 +10682,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(cfPose[1]<1){ctx.save();ctx.globalAlpha*=1-cfPose[1];bodyBase();ctx.restore();}
     drawConfBody(cfPose);
   };
-  if(xf&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
+  if(xf&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
   if(fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1]){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
@@ -10700,7 +10717,7 @@ function drawAura(p){
   }
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
   else if(p.odT > 0){ fxDraw('flare', p.x, y0 - 46, 110, 110, G.frame*0.04, C.col, 0.35 + 0.15*Math.sin(G.frame*0.4)); }
-  if(p.state==='ult' && p.cls!=='bolt' && p.cls!=='biden' && p.cls!=='turing' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
+  if(p.state==='ult' && p.cls!=='bolt' && p.cls!=='biden' && p.cls!=='turing' && p.cls!=='mozart' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
 }
 function drawChargeArt(p){
   const combo = p.state==='qte', q = p.qte, tick = combo ? G.frame : p.t;
@@ -10720,7 +10737,8 @@ function drawPlayerFx(p, ghost){
   if(p.awT > 0 && G.frame%3===0) G.parts.push({type:'spark', x:p.x+rand(-20,20), y:y0-rand(10,90), vx:0, vy:-2.4, life:16, max:16, color:classOf(p).col, w:2.5});
   if(p.odT > 0 && G.frame%4===0) G.parts.push({type:'spark', x:p.x+rand(-18,18), y:y0-rand(20,80), vx:-p.face*2, vy:-0.6, life:12, max:12, color:'#fff3a0', w:2});
   if(S.pips && p.sigS > 0) for(let i=0;i<S.pips;i++){ ctx.fillStyle = i < p.sigS ? classOf(p).col : 'rgba(0,0,0,0.45)'; ctx.fillRect(p.x - S.pips*4 + i*8, y0 - (sprOf(p) ? 150 : 128), 6, 4); }
-  if(S.beat && p.state!=='down'){ const b = onBeat(); ctx.save(); ctx.globalAlpha = b ? 1 : 0.35; drawShot('note', p.x + 22, y0 - (sprOf(p) ? 140 : 122), 1, 0, b ? 1.2 : 0.9); ctx.restore(); }
+  if(p.cls==='mozart'&&p.state!=='down')MOZART_ART.passive(ctx,p);
+  else if(S.beat && p.state!=='down'){ const b = onBeat(); ctx.save(); ctx.globalAlpha = b ? 1 : 0.35; drawShot('note', p.x + 22, y0 - (sprOf(p) ? 140 : 122), 1, 0, b ? 1.2 : 0.9); ctx.restore(); }
   if(p.sigBuff > 0){ ctx.save(); ctx.globalAlpha = 0.5 + 0.3*Math.sin(G.frame*0.4); fxDraw('sparkle', p.x, y0 - 60, 60, 60, G.frame*0.1, '#ffd84a', 0.9); ctx.restore(); }
 }
 const STATUS_FX = {root:1, ice:2, stun:4, shield:8, reduce:16, immune:32, apron:64, boost:128,
@@ -10820,7 +10838,7 @@ function drawCutins(){
   for(const p of G.players){
     if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')continue;
     if(p.cls==='wright'&&typeof WR_ART!=='undefined')continue;
-    if(p.cls==='bolt'||p.cls==='biden')continue;
+    if(p.cls==='bolt'||p.cls==='biden'||p.cls==='mozart')continue;
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())continue;
     if(p.cls==='jobs'||p.cls==='turing')continue;
@@ -12303,7 +12321,7 @@ function drawUltFx(p, lead=true){
   if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')return;
   if(p.cls==='mbappe'&&typeof MB_CINE!=='undefined')return;
   if(p.cls==='leijun'&&typeof LEI_ART!=='undefined')return;
-  if(p.cls==='biden')return;
+  if(p.cls==='biden'||p.cls==='mozart')return;
   if(p.cls==='bolt'){HULT.bolt.draw(p,p.ultTier||1,p.t);return;}
   if(p.cls==='carney'){HULT.carney.draw(p,p.ultTier||1,p.t);return;}
   if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())return;
@@ -13732,5 +13750,18 @@ document.addEventListener('DOMContentLoaded',()=>{
 </script>
 <script>YUAN_DATA.install();</script>
 <script src="heroes/turing-performance.js"></script>
+<script>
+HERO_ACT_POSE.mozart=p=>MOZART_ART.pose(ctx,p);
+Object.assign(HERO_SFX,MOZART_ART.sounds);
+CINE_PROFILE.mozart=MOZART_ART.profile;
+CINE_ART.mozart=MOZART_ART.cinema;
+CINE_F_LOCAL.mozart=MOZART_ART.fLocal;
+// Append after all existing (including DOM-installed) effects and cast IDs.
+document.addEventListener('DOMContentLoaded',()=>{
+  for(const [id] of CLASSES.mozart.sk)if(!CST.includes(id))CST.push(id);
+  hkKind('mz-gesture',o=>MOZART_ART.strike(ctx,o,false));
+  HKD['mz-gesture'].foreground=o=>MOZART_ART.strike(ctx,o,true);
+},{once:true});
+</script>
 </body>
 </html>
