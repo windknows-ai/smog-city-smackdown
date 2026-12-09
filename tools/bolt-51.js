@@ -149,7 +149,10 @@ async function net(b){
       await new Promise(r=>setTimeout(r,110));assert.deepEqual(await h.evaluate(()=>[G.frame,G.pvp.time,G.players[0].hp,G.players[1].meter,pvpCinematicView()?.id]),state);
       assert.equal(await g.evaluate(()=>pvpCinematicView()?.id),state[4]);
    }
-   if(cast)await g.waitForFunction(s=>G.players[1].cast===s,{timeout:9500},cast);
+   if(cast)await g.waitForFunction(s=>G.players[1].cast===s,{timeout:9500},cast).catch(async err=>{
+     const state=await Promise.all([h,g].map(p=>p.evaluate(()=>{const a=G.players[1];return {role:NET.role,frame:G.frame,cast:a.cast,state:a.state,cds:a.cds,kit:classOf(a).sk.map(s=>[s[0],CST.indexOf(s[0])]),x:a.x,seen:G.hk.map(o=>[o.kind,o.r]),inputs:NET.inSeq[a.peer]};})));
+     throw Error(slot+' '+cast+' site input/snapshot did not produce expected cast: '+JSON.stringify(state),{cause:err});
+   });
    await g.waitForFunction(k=>G.hk.some(o=>o.by?.cls==='bolt'&&(o.kind===k||o.kind+'/'+o.r===k)),{timeout:9500},evt);
    if(hits)await g.waitForFunction(()=>G.players[0].hp<667,{timeout:10000});
    await new Promise(r=>setTimeout(r,430));
