@@ -22,6 +22,8 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/guanyu-redesign.js"></script>
 <script src="heroes/guanyu-cinematic.js"></script>
 <script src="heroes/science.js"></script>
+<script src="heroes/hawking-performance.js"></script>
+<script src="heroes/hawking-cinematic.js"></script>
 <script src="heroes/myth.js"></script>
 <script src="heroes/wukong-cinematic.js"></script>
 <script src="heroes/sport.js"></script>
@@ -10686,7 +10688,7 @@ function drawStatusFx(e){
   if(mask & S.shield && (!e.isP||e.barrier>0||e.tileHp>0)){
     const statusArt=sigOf(e);
     if(statusArt.ownsShieldPaint?.(e))statusArt.paintWardFallback?.(e);
-    else if(!wuStoneState(e)&&!globalThis.ZHU_ART?.ownsShield?.(e)&&!(typeof WR_ART!=='undefined'&&WR_ART.ownsShieldPaint(e)))paintFx('status-protection',0,x,y-h*.43,w*(3.1+pulse*.13),h*1.19,.72+pulse*.14,0,1,'projection');
+    else if(!wuStoneState(e)&&!globalThis.ZHU_ART?.ownsShield?.(e)&&!(typeof WR_ART!=='undefined'&&WR_ART.ownsShieldPaint(e))&&!globalThis.HAW_ART?.ward?.(e))paintFx('status-protection',0,x,y-h*.43,w*(3.1+pulse*.13),h*1.19,.72+pulse*.14,0,1,'projection');
   }
   if(mask & S.immune && adaptation!==ADAPT_FORMS.length && !(e.cls==='leijun'&&typeof LEI_ART!=='undefined'&&LEI_ART.mount(e))){
     const riding=e.cls==='confucius'&&e.state==='cast'&&e.cast==='cfcart'&&confCart(e), conducting=e.cls==='confucius'&&e.state==='ult';
