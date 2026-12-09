@@ -2321,18 +2321,22 @@ function hitEnemy(e, a, dir){
   if((G.tstop > 0 || G.esDelay) && !a.tsRel){ e.tsD = (e.tsD||0) + dmg; e.flash = 7; if(by) sigHit(by, e, a, dmg); G.combo++; G.comboT = 120; popText(e.x + rand(-10, 10), e.y-e.z-T.h-10, Math.round(dmg) + '', '#ffd84a', 14, 200, 0); return; }
   const protectedTarget = trainingTargetInvincible(e);
   if(protectedTarget) G.training.damage += dmg;
-  else e.hp -= dmg;
+  else {
+    const hp = e.hp;
+    e.hp -= dmg;
+    if(dmg>0&&TICKOBJ&&window.DungeonWorld?.active())DungeonWorld.augmentContact?.(by,e,TICKOBJ,a,Math.max(0,hp-Math.max(0,e.hp)));
+  }
   noteSkillContact(by,e,a,dmg);
   e.flash = 7; e.squash = 8;
   if(a.pin && dmg > 0) pinE(e, a.pin);
-  if(by) sigHit(by, e, a, dmg);
+  if(by&&!a.dungeonAugment) sigHit(by, e, a, dmg);
   if(!(e.shield>0)) e.face = -dir;
   releaseToken(e);
   G.combo++; G.comboT = 120; G.comboPop = 8; G.maxCombo = Math.max(G.maxCombo, G.combo);
   if(G.combo===10 || G.combo===25 || G.combo===50 || G.combo===100) sfx('combo');
-  if(hasPerk('compost') && G.combo%10===0){ for(const p of alivePlayers()){ const hp = restoreHp(p, 3); gainMeter(p, 12, true); popText(p.x, p.y-p.z-120, `COMPOST +${previewNumber(hp)} HP +12 ⚡`, '#9bd35a', 18); } }
+  if(!a.dungeonAugment && hasPerk('compost') && G.combo%10===0){ for(const p of alivePlayers()){ const hp = restoreHp(p, 3); gainMeter(p, 12, true); popText(p.x, p.y-p.z-120, `COMPOST +${previewNumber(hp)} HP +12 ⚡`, '#9bd35a', 18); } }
   if(!a.noMeter && by) gainMeter(by, a.dmg*0.26);
-  if(by && by.hp>0 && hasPerk('mycelium', by)) restoreHp(by, dmg*0.04*HEAL_K);
+  if(by && by.hp>0 && !a.dungeonAugment && hasPerk('mycelium', by)) restoreHp(by, dmg*0.04*HEAL_K);
   G.score += Math.round(dmg*10*(1+G.combo*0.1));
   const big = a.dmg >= 10;
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
@@ -2340,7 +2344,7 @@ function hitEnemy(e, a, dir){
   sparks(e.x, e.y-e.z-T.h*0.5, dir, big?16:8, big);
   if(by && by.cls && THEME[by.cls] && !a.ult && !a.toss && G.frame - (by.mpopT||-99) > 5){ by.mpopT = G.frame; motifBurst(e.x, e.y-e.z-T.h*0.55, big ? 3 : 1, THEME[by.cls]); }
   popText(e.x+rand(-10,10), e.y-e.z-T.h-6, Math.round(dmg)+'', big?'#ffd84a':(by && nP()>1 ? by.col.tag : '#ffffff'), big?24:17, 35, -1.6);
-  emitGas(e, big ? 2 : (Math.random()<0.45 ? 1 : 0));
+  if(!a.dungeonAugment)emitGas(e, big ? 2 : (Math.random()<0.45 ? 1 : 0));
   if((T.armor || e.mini) && e.stagger<=0 && !a.ult){
     e.poise -= a.dmg * (a.breaker?3:1);
     e.vx += dir*0.6;
@@ -14613,6 +14617,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 <script src="dungeon-world/scene.js"></script>
 <script src="dungeon-world/character-overview.js"></script>
 <script src="dungeon-world/progression.js"></script>
+<script src="dungeon-world/hero-augment-sample.js"></script>
 <script src="dungeon-world/runtime.js"></script>
 </body>
 </html>

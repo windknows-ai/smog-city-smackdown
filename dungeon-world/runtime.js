@@ -32,10 +32,43 @@ function startGrowth(p){
    preview:lv=>({cooldownSeconds:skillCdFrames(sk,hero,lv,p,pvePolicy())/60,energy:sk[3]||0,description:Lx(skillLevels(hero,i)[lv-1],0)})};
  }
  const maxHpRule=growthFixture.stats?.maxHp;
- const rules={...growthFixture,stats:maxHpRule?{maxHp:maxHpRule}:{},upgrades:{[hero]:upgrades}};
+ const pilot=window.DungeonHeroAugmentSample;
+ if(growthFixture.heroAugmentSample&&pilot){
+  const roomId=o=>G.players.includes(o)?at(o)?.id:o?._dungeonRoom;
+  try{
+   S.growthPilot=pilot.createPilot({tuning:growthFixture.heroAugmentSample,active:growthActive,clock:()=>S.clock,room:roomId,foes,
+    selected:by=>by===G.players[0]?S.progression.snapshot(growthOwner).augmentations:null,
+    clearLine:(a,b)=>!blockShot(a.x,a.y,b.x,b.y),resolve:resolveAugment});
+  }catch(_){S.growthPilot=null;}
+ }
+ const augmentations=S.growthPilot?{...(growthFixture.augmentations??{}),...pilot.options}:growthFixture.augmentations;
+ const rules={...growthFixture,augmentations,stats:maxHpRule?{maxHp:maxHpRule}:{},upgrades:{[hero]:upgrades}};
  S.growthId='solo-growth-'+(++growthSerial);S.growthNative={applied:0,nextExpire:Infinity};S.growthDeferred=new Map();S.growthAugmentations=rules.augmentations;
  S.progression=DungeonProgression.createRun({id:S.growthId,mode:'solo-roguelike',rules,
   players:[{id:growthOwner,hero,skills:Object.fromEntries(growthSlots.map(k=>[k,skills[growthKeys[k]]])),stats:{maxHp:p.maxHp}}]});
+}
+function augmentContact(by,target,source,attack,loss){
+ if(S?.growthPilot&&growthActive()&&by===G.players[0])S.growthPilot.contact({by,target,source,loss,attack});
+}
+function resolveAugment(d){
+ const {by,target,type}=d;
+ if(type==='guard'){
+  if(by.barrier>0)return;
+  by.barrier=d.amount;by.barrierT=d.duration;shieldHitFx(by);
+ }else if(type==='refund'){
+  const k=growthKeys[d.slot];if(!k||!(by.cds[k]>0))return;
+  by.cds[k]=Math.max(0,by.cds[k]-d.amount);
+ }else if(type==='slow'){
+  if(target.hp<=0||target.slowZ>=d.amount)return;
+  target.slowZ=d.amount;
+ }else{
+  const hp=target.hp;
+  hkHit(by,target,{dmg:d.amount,noMeter:true,keepHeld:true,hs:1,shake:1,kb:0,dungeonAugment:true,react:true,el:type==='arc'?'energy':'steel'});
+  if(target.hp>=hp)return;
+  if(type==='arc')tsPath(by,2,[[d.source.x,d.source.y-30],[target.x,target.y-(target.z||0)-40]],17);
+  else hkFx({kind:'wuStaffHit',by,x:target.x,y:target.y-(target.z||0)-fh(target)*.5,a:by.face,life:12});
+ }
+ emit('skill-augmentation',target.x,target.y,{id:d.id,amount:d.amount});
 }
 function growthSnapshot(){
  if(!growthActive())return null;
@@ -471,7 +504,7 @@ function finish(){if(S.done)return;S.done=true;G.state='pause';showEnd();}
 function tick(){
  const p=G.players[0];if(!p||p.hp<=0||G.state!=='play')return;
  S.clock++;S.pickups=S.pickups.filter(r=>S.clock-r.last<pickupLife);S.events=S.events.filter(e=>S.clock-e.f<145);
- if(growthActive()){S.progression.advance(S.clock);if(S.clock>=S.growthNative.nextExpire)refreshGrowthStats(p);}
+ if(growthActive()){S.progression.advance(S.clock);S.growthPilot?.tick();if(S.clock>=S.growthNative.nextExpire)refreshGrowthStats(p);}
  if(S.transition){const age=S.clock-S.transition.start;if(S.transition.kind==='exit'){const o=S.props.find(v=>v.kind==='portal');if(o&&age>=5&&age<=31){move(p,p.x+(o.x-p.x)*.075,p.y+(o.y+23-p.y)*.075);}if(age>=40){finish();return;}}if(S.transition.kind==='enter'&&age>=36)S.transition=null;}
  for(const o of S.props)if(o.kind==='chest'&&o.openF!=null&&!o.dropped&&S.clock-o.openF>=23){o.dropped=true;S.rooms[o.room].clear=true;scatter(o.x,o.y+23,5,4);scatter(o.x+16,o.y+17,28,1,'energy');sfx('perk');say('宝箱开启 · 拾取奖励');}
  const r=at(p);S.current=r?.id??'corridor';
@@ -568,7 +601,7 @@ function boot(){
  V.ready.then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
 }
 addEventListener('keydown',e=>{if(active()&&!e.repeat&&e.code==='Key'+V.interactKey)S.interact=true;});
-window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,growthSnapshot});
-if(growthFixture)window.__DUNGEON_GROWTH_TEST__=Object.freeze({queue:queueGrowthReward,dispatch:growthDispatch,preview:growthPreview});
+window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,growthSnapshot,augmentContact});
+if(growthFixture)window.__DUNGEON_GROWTH_TEST__=Object.freeze({queue:queueGrowthReward,dispatch:growthDispatch,preview:growthPreview,augmentationEvents:()=>growthActive()?S.events.filter(x=>x.kind==='skill-augmentation').map(x=>({...x})):[]});
 document.addEventListener('DOMContentLoaded',boot,{once:true});
 })();

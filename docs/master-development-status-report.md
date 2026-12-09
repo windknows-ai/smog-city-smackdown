@@ -559,3 +559,7 @@ $1102/102 首轮；修复已阶段上线 |
 ### D29: Purification layout and chapter-deck data slice
 - Independent seeded generator validated 1,000 seeds × 15 floors, 60 hero-radius walkability and closed Boss door samples, per-door seam sampling, x-3 shop/reward constraint, no-repeat small Boss deck and two possible chapter bosses. Compared 259 legacy inputs against their previous JSON/floor rectangle outputs; old map regression also passed.
 - This is topology and selection data only. No runtime routing, rates or economy, monster implementation, playable fight or production deployment.
+
+### D31: Two-hero PvE E augmentation sample
+- One opt-in single-player E slot each, not all skills. Native Chromium covered both E baselines plus all six injected choices via actual reward UI and casts. Wukong: delayed staff echo, small shield, bounded Q refund. Tesla: one adjacent-target bridge, slow, bounded F refund. Extra damage is nonrecursive, yields no extra meter, and cannot cross closed rooms or occlusion gates. Native growth/core regressions passed.
+- Prototype-only values, no default loot, no new finished art, no PvP/online acceptance, no production deployment.
