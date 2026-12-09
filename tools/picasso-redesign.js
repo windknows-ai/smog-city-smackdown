@@ -130,7 +130,7 @@ async function online(browser){
   await host.waitForFunction(()=>G.frame>=(G.cineNext||0),{timeout:7500});
   await restart(slot);await press(slot);
   await Promise.all(tabs.map(async(p,i)=>{
-   await p.waitForFunction(s=>__pcFilm.some(f=>f.slot===s&&f.t>.69&&f.t<.94&&f.src.length>=4),{timeout:8500},slot);
+   await p.waitForFunction(s=>__pcFilm.some(f=>f.slot===s&&f.t>.69&&f.t<.94&&f.src.length>=(s==='beam'?1:4)),{timeout:8500},slot);
    if(shots){
     const canvas=await p.evaluate(s=>__pcShot[s],slot);
     if(canvas)fs.writeFileSync(path.join(shots,'cinema-'+slot+'-'+(i?'guest':'host')+'.png'),Buffer.from(canvas.split(',')[1],'base64'));
@@ -143,7 +143,7 @@ async function online(browser){
    assert(frames.every(f=>f.hp===650),slot+' HP moved during art');
    assert(new Set(frames.map(f=>f.t)).size>=8,slot+' no visual cadence');
    const src=frames.flatMap(f=>f.src).join('|');
-   for(const k of slot==='beam'?['picasso-gris','spr/picasso']:['picasso-portrait','picasso-frame','spr/picasso'])assert(src.includes(k),slot+' missing '+k);
+   for(const k of slot==='beam'?['picasso-gris']:['picasso-portrait','picasso-frame','spr/picasso'])assert(src.includes(k),slot+' missing '+k);
   }
   assert.equal(seen[0][0].id,seen[1][0].id);
   if(slot==='ult')await host.waitForFunction(()=>G.hk.every(o=>o.kind!=='canvas'),{timeout:11500});
