@@ -65,6 +65,7 @@ const SOLO_CONNECTED = new URLSearchParams(location.search).get('soloConnected')
 const SOLO_DUNGEON = new URLSearchParams(location.search).get('soloDungeon')==='1';
 const SOLO_PURIFICATION = SOLO_DUNGEON && new URLSearchParams(location.search).get('soloDungeonPurification')==='1' &&
  ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+const SOLO_PURIFICATION_B01 = SOLO_PURIFICATION && new URLSearchParams(location.search).get('soloDungeonPurificationBoss')==='1';
 const soloRouteKey = key => SOLO_PURIFICATION ? key + '_purification_sample' : SOLO_DUNGEON ? key + '_dungeon_sample' : SOLO_CONNECTED ? key + '_connected_sample' : SOLO_ROOM_SAMPLE ? key + '_district_sample' : SOLO_ROUTE_SAMPLE ? key + '_street_sample' : key;
 try{ for(const key of ((SOLO_ROUTE_SAMPLE || SOLO_CONNECTED || SOLO_DUNGEON) ? [] : ['ssm_run','ssm_run_best','ssm_solo','ssm_meta'])){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
@@ -5213,7 +5214,7 @@ function bossTick(){
   for(const e of G.enemies){ const D = BOSSDEF[e.type]; if(D && D.tick && !e.dead) D.tick(e); }
 }
 function bossDraw(e){ const D = BOSSDEF[e.type]; if(D && D.draw) D.draw(e); }
-const bossName = b => (BOSSDEF[b.type] && b.type!=='golem') ? BOSSDEF[b.type].name : b.mega ? 'MEGA GOLEM' : G.run ? 'SMOG GOLEM' : 'LANDFILL GOLEM';
+const bossName = b => b._puriName || ((BOSSDEF[b.type] && b.type!=='golem') ? BOSSDEF[b.type].name : b.mega ? 'MEGA GOLEM' : G.run ? 'SMOG GOLEM' : 'LANDFILL GOLEM');
 function bossFrac(b){ if(b.type==='stack'){ const s = G.enemies.filter(o => o.type==='stack'); let h = 0, m = 0; for(const o of s){ m += o.maxHp; h += o.dead || o.ko ? 0 : Math.max(0, o.hp); } return m ? h/m : 0; } return Math.max(0, b.hp/b.maxHp); }
 // a smokestack only really falls when the other two are down too
 function stackKill(e){
@@ -14621,9 +14622,11 @@ document.addEventListener('DOMContentLoaded',()=>{
 <script src="dungeon-world/progression.js"></script>
 <script src="dungeon-world/hero-augment-sample.js"></script>
 <script>
-const soloPurificationReady=SOLO_PURIFICATION?new Promise((resolve,reject)=>{
- const s=document.createElement('script');s.src='dungeon-world/biome-floor.js';s.onload=resolve;s.onerror=reject;document.head.append(s);
-}):null;
+const loadPurificationScript=name=>new Promise((resolve,reject)=>{
+ const s=document.createElement('script');s.src='dungeon-world/'+name+'.js';s.onload=resolve;s.onerror=reject;document.head.append(s);
+});
+const soloPurificationReady=SOLO_PURIFICATION?Promise.all([loadPurificationScript('biome-floor'),
+ SOLO_PURIFICATION_B01?loadPurificationScript('purification-b01'):null]):null;
 </script>
 <script src="dungeon-world/runtime.js"></script>
 </body>

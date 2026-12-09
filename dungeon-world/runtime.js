@@ -25,8 +25,17 @@ const puriNames={fight:'净化作业间',elite:'高压反应室'};
 function makePreview(seed){
  const F=window.DungeonBiomeFloor;
  const run=F.makeRun(seed,[['C1-T01'],['C2-T01'],['C3-T01']]);
- return F.make(run,1,1,{composition:puriComposition});
+ const options={composition:puriComposition};
+ if(!SOLO_PURIFICATION_B01)return F.make(run,1,1,options);
+ // Fixed B01 sandbox: do not alter the chapter lottery or the Stage 1 geometry preview.
+ const [c,...rest]=run.chapters;
+ return F.make({...run,chapters:[{...c,boss:'C1-T01-B01'},...rest]},1,5,options);
 }
+const puriArt={};
+const puriArtReady=SOLO_PURIFICATION_B01?Promise.all(['body','valve-left','valve-right'].map(async part=>{
+ const img=new Image();img.src='dungeon-world/art/purification-enemies/c1-t01-b01-'+part+'.webp';
+ await img.decode();puriArt[part]=img;
+})):null;
 let S=null, overlay=null, shell=null;
 function active(){return !!(S&&typeof G!=='undefined'&&G===S.game);}
 function growthActive(){return !!(active()&&S.progression&&MODE==='solo'&&G.run&&!G.pvp&&!G.training&&!NET.role&&!RUN?.co&&G.players.length===1);}
@@ -250,6 +259,8 @@ function move(p,x,y){
 }
 function enemyBound(e,prev,steer=false){
  const r=room(e._dungeonRoom||S.fighting);if(!r)return;
+ // Boss and valve art share an anchored chassis; never steer the added sub-targets.
+ if(e._puriAnchor&&!e.dead){[e.x,e.y]=e._puriAnchor;e.z=e.vx=e.vy=e.vz=0;return;}
  const fresh=!S.legal.has(e),rad=Math.min(16,(e.T.w||24)*.35);
  if(!e._dungeonRoom)e._dungeonRoom=r.id;
  if(fresh&&!solver(rad,r)(e.x,e.y)){
@@ -361,7 +372,16 @@ function dropStep(p){for(const d of S.drops){
   if(q>=1)settleDrop(d,p);
  }}S.drops=S.drops.filter(d=>d.mode!=='done');}
 function loot(e,v){const r=room(e._dungeonRoom||S.fighting)||at(e);if(!r)return false;const x=clamp(e.x,r.x+18,r.x+r.w-18),y=clamp(e.y,r.y+18,r.y+r.h-18);scatter(x,y,v);return true;}
-function onDeath(e){e._worldDeathF=S.clock;emit('death',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss){S.bossEndF=S.clock;sfx('boom',.8);}}
+function onDeath(e){
+ if(S.puri&&['left','right'].includes(e._puriPart)){
+  const {body,cycle}=S.puri;
+  const n=cycle.breakValve(e._puriPart,S.clock);e.remove=true;
+  sparks(e.x,e.y-40,1,14,false);sfx('clang');say('阀门破裂 · 机体过热');
+  if(n&&!body.dead){body.hp=Math.max(0,body.hp-n);body.flash=14;if(body.hp<=0)kill(body,1,{kb:8,by:G.players[0]});}
+  return;
+ }
+ if(e._puriPart==='body'&&S.puri)for(const valve of [S.puri.left,S.puri.right]){valve.dead=true;valve.remove=true;}
+ e._worldDeathF=S.clock;emit('death',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss){S.bossEndF=S.clock;sfx('boom',.8);}}
 function seedSelected(){const q=new URLSearchParams(location.search).get('seed');return q&&/^\d+$/.test(q)?Number(q):q||Math.floor(Math.random()*4294967295);}
 function resetFloor(seed,carry){
  const p=G.players[0];S.map=SOLO_PURIFICATION?makePreview(seed):A.make(seed);
@@ -369,7 +389,7 @@ function resetFloor(seed,carry){
  S.labels=SOLO_PURIFICATION?Object.fromEntries(S.map.rooms.map(r=>[r.id,puriNames[r.type]?puriNames[r.type]+' '+r.id.split('-').at(-1):labels[r.type]])):labels;
  S.rooms=Object.fromEntries(S.map.rooms.map(r=>[r.id,{visited:r.id==='start',clear:false}]));
  S.props=S.map.rooms.flatMap(r=>r.props.map(o=>({...o,id:r.id+':'+o.kind+':'+o.x,room:r.id,hp:o.kind==='crate'?2:Infinity})));
- S.legal=new WeakMap();S.projectiles=new WeakSet();S.drops=[];S.pickups=[];S.events=[];S.gates=null;S.waves=[];S.spawnAt=0;S.clearAt=0;S.fighting=null;S.done=false;S.interact=false;S.shopItems=null;S.bossEndF=null;S.portalReadyF=null;S.transition=carry?{start:S.clock,kind:'enter'}:null;
+ S.legal=new WeakMap();S.projectiles=new WeakSet();S.drops=[];S.pickups=[];S.events=[];S.gates=null;S.puri=null;S.waves=[];S.spawnAt=0;S.clearAt=0;S.fighting=null;S.done=false;S.interact=false;S.shopItems=null;S.bossEndF=null;S.portalReadyF=null;S.transition=carry?{start:S.clock,kind:'enter'}:null;
  G.enemies=[];G.boss=null;G.queue=[];G.proj=[];G.roots=[];G.hk=[];G.zones=[];G.bhz=[];G.parts=[];G.texts=[];G.props=[];G.mols=[];G.pickups=[];G.winT=0;G.between=0;G.tstop=0;G.banner=0;G.aq=G.aqFloor=100;G.truckT=9999999;
  const [x,y]=center(room('start'));Object.assign(p,{x,y,z:0,vx:0,vy:0,vz:0,state:'idle',t:0,face:1});if(carry){RUN.ult=true;G.state='play';}
  S.legal.set(p,[x,y]);S.cam={x:x-480,y:y-270,at:performance.now()};refreshDoors();say(carry?'进入下一层试跑':'沿走廊探索；小地图只记走过的房间');
@@ -398,8 +418,60 @@ function refreshDoors(){
  S.gates=updated;if(opened)cue('open');if(closed)cue('lock');
 }
 function say(msg){S.msg=msg;S.until=G.frame+125;}
+function spawnPressureBoss(r){
+ const [x,y]=center(r);
+ const make=(kind,x,y,hp,w,h)=>{
+  const core=kind==='body',e=mkEnemy(core?'golem':'bot');
+  Object.assign(e,{x,y,z:0,hp,maxHp:hp,shield:0,trainingDummy:true,_puriPart:kind,
+   _dungeonRoom:r.id,_worldSpawnF:S.clock,face:1,type:'puri-siphon-'+kind,
+   T:{...e.T,w,h,fly:false,poise:99}});
+  G.enemies.push(e);enemyBound(e,[x,y]);e._puriAnchor=[e.x,e.y];return e;
+ };
+ const body=make('body',x,y+38,502,86,150);
+ body._puriName='虹吸总站 · 双铜阀';G.boss=body;
+ const left=make('left',x-73,y+49,28,40,38),right=make('right',x+86,y+49,28,40,38);
+ S.puri={body,left,right,cycle:window.DungeonPurificationB01.create(r,body,S.clock),phase:null};
+ emit('boss',body.x,body.y,{boss:true});sfx('roar');
+}
+function stepPressureBoss(p){
+ const b=S.puri;if(!b||b.body.dead)return;
+ const {body,cycle}=b;const phase=b.phase=cycle.tick(S.clock,body.hp/body.maxHp);
+ if(phase.start===S.clock){
+  const messages={intro:'左阀排压 · 右阀虹吸',push:'左侧排压 · 离开浅水区',pull:'右侧虹吸 · 离开浅水区',sweep:'机颈横扫 · 离开警示带',vent:'排汽泄压 · 输出窗口'};
+  say(messages[phase.kind]);if(phase.area)sfx('warn');
+ }
+ if(phase.fire&&window.DungeonPurificationB01.inside(phase.area,p.x,p.y)&&at(p)?.id===body._dungeonRoom){
+  const dir=(phase.kind==='push'?-1:Math.sign(body.x-p.x))||1;
+  const result=hurtPlayer(p,18,dir,false,'smog',body);
+  if(result==='hit'&&phase.kind!=='sweep')move(p,p.x+dir*92,p.y+(phase.kind==='pull'?Math.sign(body.y-p.y)*38:0));
+  sfx('boom');
+ }
+}
+function drawPressureBoss(o){
+ if(o._puriPart!=='body')return;
+ const x=o.x-202*.82,y=o.y-(o.z||0)-415*.82,d=.82;
+ const draw=(part,dx,dy)=>{
+  const art=puriArt[part];ctx.drawImage(art,x+dx*d,y+dy*d,art.naturalWidth*d,art.naturalHeight*d);
+ };
+ draw('body',0,0);
+ if(!S.puri.left.dead)draw('valve-left',55,101);
+ if(!S.puri.right.dead)draw('valve-right',274,108);
+}
+function drawPressureWarning(){
+ const b=S.puri,p=b?.phase;
+ if(!p?.area||b.body.dead)return;
+ const a=p.area,active=S.clock>=p.activeAt;
+ ctx.save();ctx.fillStyle=active?'rgba(240,145,72,.25)':'rgba(218,139,57,.12)';ctx.strokeStyle=active?'#f7a253':'#e4bd74';
+ ctx.lineWidth=active?3:2;ctx.setLineDash(active?[]:[10,7]);ctx.fillRect(a.x,a.y,a.w,a.h);ctx.strokeRect(a.x,a.y,a.w,a.h);ctx.restore();
+}
+function pressureSnapshot(){
+ const b=S.puri;if(!b)return null;
+ return {hp:b.body.hp,valves:{left:Math.max(0,b.left.hp),right:Math.max(0,b.right.hp)},kind:b.phase?.kind,area:b.phase?.area,phase2:!!b.phase?.phase2};
+}
 function spawnWave(){
- const r=room(S.fighting);const wave=S.waves.shift()||[];const [cx,cy]=center(r);
+ const r=room(S.fighting);const wave=S.waves.shift()||[];
+ if(SOLO_PURIFICATION_B01&&r.type==='boss'){spawnPressureBoss(r);S.spawnAt=0;return;}
+ const [cx,cy]=center(r);
  wave.forEach((type,j)=>{const e=spawn(type);let q={x:cx+(j%2?-1:1)*(105+j*42),y:cy+(j%3-1)*95};
   if(distance(G.players[0],q)<128||!bodyOK(q.x,q.y,17))q={x:cx-95+j*95,y:cy+110};
   Object.assign(e,{x:clamp(q.x,r.x+34,r.x+r.w-34),y:clamp(q.y,r.y+32,r.y+r.h-32),_dungeonRoom:r.id,_worldSpawnF:S.clock,cd:Math.max(e.cd,35),elite:r.type==='elite'||e.elite});
@@ -524,6 +596,7 @@ function tick(){
  if(S.fighting){
   const target=room(S.fighting);
   if(S.spawnAt&&G.frame>=S.spawnAt)spawnWave();
+  stepPressureBoss(p);
   if(!S.spawnAt&&!G.enemies.some(e=>!e.remove)){
    if(S.waves.length){say('下一波来袭');S.spawnAt=G.frame+35;}
    else if(target.type==='boss'&&S.bossEndF!=null&&S.clock-S.bossEndF<44){/* leave room sealed while the native death + collapse settles */}
@@ -534,7 +607,7 @@ function tick(){
  S.prompt=nearestPopup(r,p);
  if(S.interact){S.interact=false;const o=S.prompt;o?.do?.();if(o?.do)S.prompt=nearestPopup(r,p);}
 }
-function snapshot(){const p=G.players[0];return active()?{x:p.x,y:p.y,z:p.z,hero:p.cls,floor:S.floor,current:S.current,seed:S.map.seed,...(SOLO_PURIFICATION?{biome:S.map.theme,plannedBossId:S.map.bossId}:{}),w:S.map.w,h:S.map.h,visited:Object.keys(S.rooms).filter(k=>S.rooms[k].visited),cleared:Object.keys(S.rooms).filter(k=>S.rooms[k].clear),fighting:S.fighting,doors:S.closed.length,cam:{x:S.cam.x,y:S.cam.y},credits:RUN.cr,pickupFeed:S.pickups.map(x=>({...x})),ult:RUN.ult,done:S.done,enemy:enemies().length,cd:{...p.cds},prompt:S.prompt?.name??'',popup:S.prompt?.popup?{...S.prompt.popup}:null,state:G.state,clock:S.clock,drop:S.drops.map(({x,y,z,mode,kind})=>({x,y,z,mode,kind})),closed:S.closed.map(d=>({...d})),chest:S.props.filter(o=>o.kind==='chest').map(o=>({x:o.x,y:o.y,openF:o.openF,dropped:!!o.dropped})),transition:S.transition?{...S.transition}:null,scale:scale(p)}:null;}
+function snapshot(){const p=G.players[0];return active()?{x:p.x,y:p.y,z:p.z,hero:p.cls,floor:S.floor,current:S.current,seed:S.map.seed,...(SOLO_PURIFICATION?{biome:S.map.theme,plannedBossId:S.map.bossId,...(SOLO_PURIFICATION_B01?{puriBoss:pressureSnapshot()}: {})}:{}),w:S.map.w,h:S.map.h,visited:Object.keys(S.rooms).filter(k=>S.rooms[k].visited),cleared:Object.keys(S.rooms).filter(k=>S.rooms[k].clear),fighting:S.fighting,doors:S.closed.length,cam:{x:S.cam.x,y:S.cam.y},credits:RUN.cr,pickupFeed:S.pickups.map(x=>({...x})),ult:RUN.ult,done:S.done,enemy:enemies().length,cd:{...p.cds},prompt:S.prompt?.name??'',popup:S.prompt?.popup?{...S.prompt.popup}:null,state:G.state,clock:S.clock,drop:S.drops.map(({x,y,z,mode,kind})=>({x,y,z,mode,kind})),closed:S.closed.map(d=>({...d})),chest:S.props.filter(o=>o.kind==='chest').map(o=>({x:o.x,y:o.y,openF:o.openF,dropped:!!o.dropped})),transition:S.transition?{...S.transition}:null,scale:scale(p)}:null;}
 function scale(o){return o.isP ? .616 : o.T?.boss||o.mini ? .90 : .88;}
 // Visual-only world transform, around the painted contact/attachment point.
 // Reach-bearing art may retain one axis; collider coordinates are never transformed.
@@ -558,13 +631,13 @@ function actor(o,draw,ghost=false){
   }
  }
  if(o.T&&o.dead&&dead>=0){const max=o.T.boss?80:44;ctx.globalAlpha*=1-Math.min(.78,Math.max(0,(dead-12)/max));}
- try{draw();}finally{ctx.restore();}
+ try{o._puriPart?drawPressureBoss(o):draw();}finally{ctx.restore();}
 }
 function paint(){
  scope();const p=G.players[0],now=performance.now(),dt=Math.min(.05,(now-S.cam.at)/1000),alpha=1-Math.exp(-dt*10);S.cam.at=now;
  S.cam.x+=(clamp(p.x-480,0,S.map.w-960)-S.cam.x)*alpha;S.cam.y+=(clamp(p.y-280,0,S.map.h-540)-S.cam.y)*alpha;
  ctx.fillStyle='#0a1116';ctx.fillRect(-26,-26,1012,592);ctx.translate(-S.cam.x,-S.cam.y);
- V.paint(ctx,S,S.labels);
+ V.paint(ctx,S,S.labels);drawPressureWarning();
 }
 function unpaint(){unscope();}
 function depth(ents){V.depth(ctx,S,ents);}
@@ -608,9 +681,9 @@ function mount(){
 function boot(){
  const css=document.createElement('link');css.rel='stylesheet';css.href='dungeon-world/ui.css';document.head.append(css);
  overlay=document.createElement('section');overlay.className='dng-overlay';
- overlay.innerHTML='<article><small>SMOG CITY SMACKDOWN / SOLO</small><h2>地下净化站</h2><p>'+ (SOLO_PURIFICATION?'单层地图验证 · 临时使用原版敌人。':'沿连续走廊探索。保留原版招式，无普通跳跃。')+'</p><div class="dngHeroes"><button data-dungeon-hero="wukong"><img src="art/wukong.webp" alt="">孙悟空</button><button data-dungeon-hero="tesla"><img src="art/tesla.webp" alt="">特斯拉</button></div><p id="dngLoading">准备场景素材…</p></article>';
+ overlay.innerHTML='<article><small>SMOG CITY SMACKDOWN / SOLO</small><h2>地下净化站</h2><p>'+ (SOLO_PURIFICATION_B01?'双铜阀 Boss 专项预览 · 非 Boss 房仍使用原版敌人。':SOLO_PURIFICATION?'单层地图验证 · 临时使用原版敌人。':'沿连续走廊探索。保留原版招式，无普通跳跃。')+'</p><div class="dngHeroes"><button data-dungeon-hero="wukong"><img src="art/wukong.webp" alt="">孙悟空</button><button data-dungeon-hero="tesla"><img src="art/tesla.webp" alt="">特斯拉</button></div><p id="dngLoading">准备场景素材…</p></article>';
  document.body.append(overlay);const choices=[...overlay.querySelectorAll('[data-dungeon-hero]')];for(const b of choices){b.disabled=true;b.onclick=()=>begin(b.dataset.dungeonHero);}
- Promise.all([V.ready,soloPurificationReady]).then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
+ Promise.all([V.ready,soloPurificationReady,puriArtReady]).then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
 }
 addEventListener('keydown',e=>{if(active()&&!e.repeat&&e.code==='Key'+V.interactKey)S.interact=true;});
 window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,growthSnapshot,augmentContact});
