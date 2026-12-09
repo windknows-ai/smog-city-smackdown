@@ -1,6 +1,6 @@
 # Greta · scope review on a68d500
 
-Status: desktop combat and emulated interface checks completed for this revision; whole-character and integrated project gates remain open. This is not a handset, player audio, or full balance signoff.
+Status: public two-client desktop combat (5/5) and emulated interface checks completed for this revision; whole-character and integrated project gates remain open. This is not a handset, player audio, or full balance signoff.
 
 | Slot | Verified in actual combat | Art/readability and counterplay |
 | --- | --- | --- |
