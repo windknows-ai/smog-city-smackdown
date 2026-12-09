@@ -1,19 +1,20 @@
 'use strict';
 // Native render audit; asset metadata is evidence, not an art-quality verdict.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),pp=require('puppeteer-core');
-const [url,dir]=process.argv.slice(2);if(!url||!dir)throw Error('usage: roster-art-ui-audit.js URL OUTPUT');
+const [url,dir,only]=process.argv.slice(2);if(!url||!dir)throw Error('usage: roster-art-ui-audit.js URL OUTPUT [hero-id]');
 (async()=>{
  const b=await pp.launch({executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
  try{
   const missing=[],requests=new Set(),errors=[],summaries=[];
-  for(const [mode,viewport] of [['desktop',{width:1280,height:720}],['compact',{width:960,height:540}],['phone-landscape-emulation',{width:844,height:390,isMobile:true,hasTouch:true,deviceScaleFactor:2}]]){
+  for(const [mode,viewport] of [['desktop',{width:1280,height:720}],['compact',{width:960,height:540}],['phone-landscape-emulation',{width:844,height:390,isMobile:true,hasTouch:true,deviceScaleFactor:2}],['phone-portrait-emulation',{width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2}]]){
    const p=await b.newPage();p.on('pageerror',e=>errors.push(mode+': '+e.message));p.on('response',r=>{if(/\.(webp|png|svg)(?:\?|$)/i.test(r.url())){requests.add(r.url());if(r.status()>=400)missing.push(mode+': '+r.url());}});
    await p.setViewport(viewport);await p.evaluateOnNewDocument(()=>requestAnimationFrame=()=>0);await p.goto(url,{waitUntil:'load'});
    await p.waitForFunction(()=>CLASS_ORDER.every(k=>ART[k]?.naturalWidth&&SPR[k]?.naturalWidth),{timeout:30000});
    fs.mkdirSync(dir,{recursive:true});
    const ids=await p.evaluate(()=>CLASS_ORDER.slice());assert.equal(ids.length,51);
    const rows=[];
-   for(const id of ids){
+   if(only)assert.ok(ids.includes(only),'unknown hero '+only);
+   for(const id of (only?[only]:ids)){
     const r=await p.evaluate(({id,mode})=>{
      const ix=CLASS_ORDER.indexOf(id),C=CLASSES[id],w=285,h=161, sheet=document.createElement('canvas');
      sheet.width=4*w;sheet.height=h+25;const g=sheet.getContext('2d');g.fillStyle='#171e24';g.fillRect(0,0,sheet.width,sheet.height);
@@ -48,7 +49,7 @@ const [url,dir]=process.argv.slice(2);if(!url||!dir)throw Error('usage: roster-a
      delete ARTF[id];
      return {id,sprites,check,decks,canvas:[cv.width,cv.height],jpg:sheet.toDataURL('image/jpeg',.86).split(',')[1]};
     },{id,mode});
-    if(mode==='desktop'||['wukong','einstein','biden','guanyu','jobs','naiwa'].includes(id))fs.writeFileSync(path.join(dir,mode+'-'+id+'.jpg'),Buffer.from(r.jpg,'base64'));
+    if(only||mode==='desktop'||['wukong','einstein','biden','guanyu','jobs','naiwa'].includes(id))fs.writeFileSync(path.join(dir,mode+'-'+id+'.jpg'),Buffer.from(r.jpg,'base64'));
     delete r.jpg;rows.push(r);
    }
    const fx=mode==='desktop'?await p.evaluate(()=>Object.entries(FXI).map(([key,im])=>({key,url:im.src,width:im.naturalWidth,height:im.naturalHeight,complete:im.complete}))):[];
