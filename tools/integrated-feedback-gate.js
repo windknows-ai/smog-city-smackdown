@@ -7,6 +7,7 @@ const net=process.argv.includes('--online');
 const tests=[
  ['player-feedback-combat',['--fixed']],
  ['f-value',[]],
+ ['pvp-healing',[]],
  ['pvp-ult-nameplate',[]],
  ['ultimate-visibility-audit',[path.join(out,'ultimate-readability.json'),'--visible']],
  ['davinci-pose-lifecycle',[]],
@@ -25,6 +26,7 @@ const tests=[
  ['lubu-render-layers',[]],
  ['lubu-redesign',[]],
  ['roster-idle-pose-audit',[path.join(out,'idle-poses.json'),'--strict']],
+ ['roster-interrupt-pose-audit',[path.join(out,'interrupt-poses.json')]],
  ['lincoln-redesign',net?['--online']:[]],
  ['bolt-multihit',['--expect-fixed']],
  ['jensen-ult-budget',[path.join(out,'jensen.json'),'--expect-35']]
