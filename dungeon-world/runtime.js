@@ -126,12 +126,66 @@ function shopStand(r,p){
  if(!S.shopItems){const all=shopItems(p);S.shopItems=all.filter(it=>it.k==='heal'||it.k==='energy');const scroll=all.find(it=>it.k==='scroll'&&it.lv>0);if(scroll)S.shopItems.push(scroll);G.shop={items:S.shopItems,sel:0};}
  const counter=S.props.find(o=>o.room===r.id&&o.kind==='counter');
  return S.shopItems.map((it,i)=>({x:counter.x+[-95,95,-187][i],y:counter.y+72,it,i}));}
+const INTERACT_RANGE=86;
+const popupNumber=n=>String(Math.round(n*10)/10);
+function shopPopup(it,p){
+ const missing=Math.max(0,it.price-RUN.cr),base={price:it.price,missing,action:'buy'};
+ if(it.k==='heal'){
+  const heal=Math.max(0,Math.min(p.maxHp-p.hp,p.maxHp*.35*HEAL_BOOST));
+  return {...base,name:'急救包',category:'消耗品 · 标准',icon:'aid',effect:'恢复 45.5% 最大生命 · 本次 +'+popupNumber(heal)+' HP',duration:'立即生效 · 每件限购 1 次',blocked:heal<=0?'生命已满':null};
+ }
+ if(it.k==='energy'){
+  const en=Math.max(0,Math.min(60,MAXM-p.meter));
+  return {...base,name:'能量芯',category:'消耗品 · 标准',icon:'cell',effect:'恢复 60 能量 · 本次 +'+popupNumber(en),duration:'立即生效 · 每件限购 1 次',blocked:en<=0?'能量已满':null};
+ }
+ if(it.k==='scroll'){
+  const i=SLOTS.indexOf(it.slot),lv=runSk(p)[it.slot]|0,next=Math.min(3,lv+1);
+  return {...base,name:L(classOf(p).sk[i][1])+' 强化卷轴',category:'技能强化 · '+KEYLAB.solo[i]+' · '+ROMAN[lv]+' → '+ROMAN[next],icon:'scroll',
+   effect:'基础伤害倍率 '+(100+30*Math.max(0,lv-1))+'% → '+(100+30*Math.max(0,next-1))+'%',duration:'基础冷却 '+(100-12*Math.max(0,lv-1))+'% → '+(100-12*Math.max(0,next-1))+'% · 本局有效',
+   blocked:lv>=3?'技能已满级':null};
+ }
+ if(it.k==='gear'&&GEAR[it.g]){
+  const gear=GEAR[it.g],lv=gearOf(p)[it.g]|0;
+  return {...base,name:gear.n+' '+GR[it.t],category:'装备 · '+GR[it.t]+' 阶',icon:'gear',
+   effect:gear.d(gear.v*GTM[it.t]),duration:'本局有效 · 覆盖低阶同款，不叠加',blocked:lv>=it.t?'已拥有同阶或更高装备':null};
+ }
+ return {...base,name:'补给',category:'商店',icon:'cell',effect:'',duration:'每件限购 1 次'};
+}
 function interactables(r,p){
- if(!r)return [];
- if(r.type==='shop')return shopStand(r,p).filter(o=>!o.it.sold).map(o=>({...o,name:(o.it.k==='heal'?'急救包':o.it.k==='energy'?'能量电芯':('技能强化 '+KEYLAB.solo[SLOTS.indexOf(o.it.slot)]))+' · '+o.it.price+' CR',do:()=>takeShop(o.i,p)}));
- if(r.type==='chest'&&!S.rooms[r.id].clear){const o=S.props.find(o=>o.room===r.id&&o.kind==='chest');if(o.openF!=null)return [];return [{...o,name:'开启封存宝箱',do(){o.openF=S.clock;emit('chest',o.x,o.y);cue('chest');say('正在开启封存宝箱');}}];}
- if(r.type==='exit'&&S.rooms.boss.clear&&!S.transition){const o=S.props.find(o=>o.room===r.id&&o.kind==='portal');return [{...o,name:'启动升降梯 · 通关',do(){S.transition={start:S.clock,kind:'exit'};emit('portal',o.x,o.y);cue('portal');}}];}
- return [];
+ if(!r||S.transition)return [];
+ const objects=[];
+ if(r.type==='shop')for(const o of shopStand(r,p))if(!o.it.sold){
+  const popup=shopPopup(o.it,p);
+  objects.push({...o,id:'shop:'+o.i,popup,name:popup.name+' · '+o.it.price+' CR',do:()=>takeShop(o.i,p)});
+ }
+ if(r.type==='chest'&&!S.rooms[r.id].clear){
+  const o=S.props.find(o=>o.room===r.id&&o.kind==='chest');
+  if(o&&o.openF==null)objects.push({...o,name:'开启补给宝箱',popup:{name:'补给宝箱',category:'房间互动 · 宝箱',icon:'chest',effect:'打开后掉落补给。',duration:'只能开启一次 · 内容开启后揭晓',action:'open'},
+   do(){o.openF=S.clock;emit('chest',o.x,o.y);cue('chest');say('正在开启补给宝箱');}});
+ }
+ if(r.type==='exit'&&S.rooms.boss.clear){
+  const o=S.props.find(o=>o.room===r.id&&o.kind==='portal');
+  if(o)objects.push({...o,name:'净化传送门 → 通关',popup:{name:'净化传送门',category:'房间互动 · 出口',icon:'portal',effect:'离开本层并结算探索。',duration:'离开后无法返回本层',action:'travel'},
+   do(){S.transition={start:S.clock,kind:'exit'};emit('portal',o.x,o.y);cue('portal');}});
+ }
+ for(const o of S.props)if(o.room===r.id&&o.kind==='crate'&&!o.broken&&distance(o,p)<80){
+  objects.push({...o,name:'可破坏木箱',popup:{name:'可破坏木箱',category:'环境互动 · 障碍物',icon:'crate',effect:'用近身轻击或重击打碎。',duration:'内含物品未知',action:'break'}});
+ }
+ for(const d of S.drops)if(d.kind==='gear'&&d.mode==='floor'&&A.roomAt(S.map,d.x,d.y)?.id===r.id&&distance(d,p)<125){
+  const lv=gearOf(p).vest|0,tier=GR[d.v],bonus=Math.round(Math.max(0,GEAR.vest.v*GTM[d.v]-gearV(p,'vest')));
+  // Preview only; actual magnetic pickup retains its original 86px rule.
+  objects.push({...d,id:'gear:'+d.f+':'+d.x,name:GEAR.vest.n+' '+tier,
+   popup:{name:'太阳能护甲 '+tier,category:'掉落装备 · '+tier+' 阶',icon:'gear',effect:bonus?'最大生命与当前生命 +'+bonus:'已拥有同阶或更高护甲',duration:'本局有效 · 覆盖低阶同款，不叠加',action:'approach'},range:125});
+ }
+ return objects;
+}
+function nearestPopup(r,p){
+ let best=null,bestD=Infinity;
+ for(const o of interactables(r,p)){
+  const d=distance(o,p);
+  if(d<(o.range??INTERACT_RANGE)&&d<bestD){best=o;bestD=d;}
+ }
+ return best;
 }
 function finish(){if(S.done)return;S.done=true;G.state='pause';showEnd();}
 function tick(){
@@ -152,10 +206,10 @@ function tick(){
  }
  for(const e of G.enemies){if(!e._dungeonRoom&&S.fighting){const q=room(S.fighting);e._dungeonRoom=q.id;e.x=clamp(e.x,q.x+21,q.x+q.w-21);e.y=clamp(e.y,q.y+21,q.y+q.h-21);}}
  dropStep(p);
- const nearest=interactables(r,p).sort((a,b)=>distance(a,p)-distance(b,p))[0];S.prompt=nearest&&distance(nearest,p)<86?nearest:null;
- if(S.interact){S.interact=false;S.prompt?.do();}
+ S.prompt=nearestPopup(r,p);
+ if(S.interact){S.interact=false;const o=S.prompt;o?.do?.();if(o?.do)S.prompt=nearestPopup(r,p);}
 }
-function snapshot(){const p=G.players[0];return active()?{x:p.x,y:p.y,z:p.z,hero:p.cls,floor:S.floor,current:S.current,seed:S.map.seed,w:S.map.w,h:S.map.h,visited:Object.keys(S.rooms).filter(k=>S.rooms[k].visited),cleared:Object.keys(S.rooms).filter(k=>S.rooms[k].clear),fighting:S.fighting,doors:S.closed.length,cam:{x:S.cam.x,y:S.cam.y},credits:RUN.cr,ult:RUN.ult,done:S.done,enemy:enemies().length,cd:{...p.cds},prompt:S.prompt?.name??'',state:G.state,clock:S.clock,drop:S.drops.map(({x,y,z,mode,kind})=>({x,y,z,mode,kind})),closed:S.closed.map(d=>({...d})),chest:S.props.filter(o=>o.kind==='chest').map(o=>({x:o.x,y:o.y,openF:o.openF,dropped:!!o.dropped})),transition:S.transition?{...S.transition}:null,scale:scale(p)}:null;}
+function snapshot(){const p=G.players[0];return active()?{x:p.x,y:p.y,z:p.z,hero:p.cls,floor:S.floor,current:S.current,seed:S.map.seed,w:S.map.w,h:S.map.h,visited:Object.keys(S.rooms).filter(k=>S.rooms[k].visited),cleared:Object.keys(S.rooms).filter(k=>S.rooms[k].clear),fighting:S.fighting,doors:S.closed.length,cam:{x:S.cam.x,y:S.cam.y},credits:RUN.cr,ult:RUN.ult,done:S.done,enemy:enemies().length,cd:{...p.cds},prompt:S.prompt?.name??'',popup:S.prompt?.popup?{...S.prompt.popup}:null,state:G.state,clock:S.clock,drop:S.drops.map(({x,y,z,mode,kind})=>({x,y,z,mode,kind})),closed:S.closed.map(d=>({...d})),chest:S.props.filter(o=>o.kind==='chest').map(o=>({x:o.x,y:o.y,openF:o.openF,dropped:!!o.dropped})),transition:S.transition?{...S.transition}:null,scale:scale(p)}:null;}
 function scale(o){return o.isP ? .616 : o.T?.boss||o.mini ? .90 : .88;}
 function actor(o,draw,ghost=false){
  const x=o.x,y=o.y-(o.z||0),sz=scale(o),f=S.clock-(o._worldSpawnF??-1000),dead=S.clock-(o._worldDeathF??-1000);

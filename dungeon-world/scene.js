@@ -239,6 +239,57 @@ function mini(ctx,S){
  for(const r of S.map.rooms){const status=S.rooms[r.id];if(!status.visited)continue;tile(r,status.clear?'#83a571':'#586f6b');if(['shop','chest','elite','boss','exit'].includes(r.type)){const [cx,cy]=center(r);textAt(ctx,{shop:'$',chest:'◆',elite:'!',boss:'✦',exit:'⇧'}[r.type],ox+cx*k,oy+cy*k+3,'#e4dac1',9);}}
  const p=G.players[0];ctx.fillStyle='#f7dea0';ctx.beginPath();ctx.arc(ox+p.x*k,oy+p.y*k,3.1,0,Math.PI*2);ctx.fill();
 }
+const interactionCards=new WeakMap();
+function labelFit(ctx,s,x,y,max,style='#ebf5eb',size=14,align='left'){
+ ctx.save();ctx.font='750 '+size+'px system-ui,"Microsoft YaHei",sans-serif';ctx.fillStyle=style;ctx.textAlign=align;
+ let v=String(s??'');
+ if(ctx.measureText(v).width>max){while(v.length>1&&ctx.measureText(v+'…').width>max)v=v.slice(0,-1);v+='…';}
+ ctx.fillText(v,x,y);ctx.restore();
+}
+function interactionCard(ctx,S){
+ const it=S.prompt,frame=S.clock??G.frame;
+ let card=interactionCards.get(S);
+ if(!card){card={curr:null,f:0,last:frame};interactionCards.set(S,card);}
+ if(it?.popup){card.curr=it;card.f=Math.min(1,card.f+Math.max(1,frame-card.last)*.22);}
+ else card.f=Math.max(0,card.f-Math.max(1,frame-card.last)*.16);
+ card.last=frame;
+ if(!card.curr||!card.f)return;
+ const target=card.curr,m=target.popup,touch=matchMedia('(pointer:coarse)').matches;
+ const w=touch?370:350,h=112,screenX=target.x-S.cam.x,screenY=target.y-S.cam.y;
+ const y=clamp(screenY-201,148,302)+(1-card.f)*7,player=G.players[0];
+ const px=player.x-S.cam.x,py=player.y-(player.z||0)-S.cam.y;
+ let x=clamp(screenX-w*.5,12,948-w);
+ if(x<px+64&&x+w>px-64&&y<py+35&&y+h>py-116){
+  const leanLeft=screenX<px, left=px-66-w,right=px+66;
+  x=leanLeft&&left>=12||right+w>948?Math.max(12,left):Math.min(948-w,right);
+ }
+ const theme=m.price!=null?'#71cdb4':m.icon==='gear'?'#e1ba72':'#a6bcd3';
+ const disabled=!!m.blocked||m.missing>0;
+ const hotkey=m.action==='break'?(touch?'轻击 / 重击':'J / K'):m.action==='approach'?'自动拾取':touch?'交互':'按 X';
+ const state=m.price!=null&&m.missing>0?'还差 '+m.missing+' CR':m.blocked||(m.action==='buy'?'可购买':m.action==='open'?'开启':m.action==='travel'?'进入':m.action==='break'?'击打':'走近拾取');
+ ctx.save();ctx.globalAlpha=card.f;
+ // Subdued target tick ties the single card to the winning world object.
+ if(it&&screenX>7&&screenX<953&&screenY>18&&screenY<428&&(screenX<x-5||screenX>x+w+5||screenY>y+h+8)){
+  ctx.strokeStyle=theme+'ac';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(screenX-5,screenY-5);ctx.lineTo(screenX,screenY);ctx.lineTo(screenX+5,screenY-5);ctx.stroke();
+ }
+ const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,'#172831f8');g.addColorStop(1,'#0b161ff5');
+ ctx.shadowColor='#030709c4';ctx.shadowBlur=13;ctx.shadowOffsetY=4;ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(x,y,w,h,10);ctx.fill();
+ ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.strokeStyle=theme+'87';ctx.lineWidth=1;ctx.stroke();
+ ctx.fillStyle=theme+'16';ctx.beginPath();ctx.roundRect(x+10,y+12,45,42,7);ctx.fill();
+ const asset={aid:'aid',cell:'cell',chest:'chest',portal:'portal',crate:'crate'}[m.icon];
+ if(asset&&tex[asset])sprite(ctx,asset,x+32,y+50,m.icon==='portal'?37:33,card.f);
+ else drawItem(ctx,m.icon==='gear'?'gear':'parcel',x+33,y+33,30,card.f);
+ const sx=x+65,right=x+w-13;
+ labelFit(ctx,m.category,sx,y+20,w-76,theme,touch?14:12);
+ labelFit(ctx,m.name,sx,y+42,w-(m.price!=null?140:78),'#f5f5ed',touch?19:17);
+ if(m.price!=null)labelFit(ctx,m.price+' CR',right,y+42,65,'#fadc94',15,'right');
+ labelFit(ctx,m.effect,x+13,y+65,w-26,'#e7efec',touch?15:14);
+ labelFit(ctx,m.duration,x+13,y+83,w-26,'#aebfc2',touch?14:12);
+ rect(ctx,x+13,y+90,w-26,1,theme+'4c');
+ labelFit(ctx,hotkey,x+13,y+106,w*.44,disabled?'#b7a49b':'#d3f7e5',touch?14:13);
+ labelFit(ctx,state,right,y+106,w*.53,disabled?'#ffb38d':'#ede4bd',touch?14:13,'right');
+ ctx.restore();
+}
 function hud(ctx,S,labels,p){
  rect(ctx,15,15,237,91,'#101b22ed');ctx.strokeStyle='#688e8366';ctx.strokeRect(15,15,237,91);
  textAt(ctx,classOf(p).name,26,35,'#ecf7f1',14,'left');textAt(ctx,RUN.cr+' CR',239,35,'#ffdd9a',13,'right');
@@ -246,7 +297,7 @@ function hud(ctx,S,labels,p){
  mini(ctx,S);textAt(ctx,'地下净化站 · 1-'+S.floor,938,147,'#e3f6eb',13,'right');
  if(G.boss&&!G.boss.dead){textAt(ctx,'污染核心',480,39,'#ffd1ac',15);bar(360,47,240,12,G.boss.hp/G.boss.maxHp,'#823b4c','#ff9275','');}
  if(S.until>G.frame){rect(ctx,306,432,348,27,'#0d1922dc');textAt(ctx,S.msg,480,450,'#e9efc5',13);}
- if(S.prompt){rect(ctx,307,462,346,25,'#132932ee');textAt(ctx,'X / 交互 · '+S.prompt.name,480,479,'#fae6b8',12);}
+ interactionCard(ctx,S);
  if(!matchMedia('(pointer:coarse)').matches&&!S.prompt)textAt(ctx,'WASD 移动 · J/K 普攻重击 · L 冲刺 · X 交互',480,478,'#b6cfc9',11);
  const tr=S.transition;
  if(tr){
