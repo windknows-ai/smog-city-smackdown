@@ -32,12 +32,12 @@ function cineDuration(p, slot){
 // this check never writes skill state, cooldowns, hp, stats, or energy.
 function cineIntent(p){
   if(p.hp<=0||p.elim||p.out||p.netGone) return null;
-  if(p.buf.ult>1&&ultCmdState(p)&&p.meter>=ultCost(1,p)) return 'ult';
+  if(p.buf.ult>1&&!NW_STRANGE.recast(p)&&ultCmdState(p)&&p.meter>=ultCost(1,p)) return 'ult';
   if(p.buf.beam<=1||!canCast(p, p.t+1)) return null;
   const nextFrame=G.frame+1, noCooldown=G.training?.noCooldown;
   const C=classOf(p), S=sigOf(p);
   for(const [i,k] of SLOTS.entries()){
-    if(p.buf[k]<=1) continue;
+    if(p.buf[k]<=1||NW_STRANGE.requiresPair(p,k)) continue;
     const s=C.sk[i], id=s[0], h=HK[id];
     if(p.pinUntil>nextFrame&&(h?.move||SKTYPE[id]==='MOVE')) continue;
     if(GROUND_ONLY.has(id)&&p.z>0) continue;
@@ -67,6 +67,7 @@ function pvpCinematicStart(){
     if(!choice||rank<choice.rank) choice={rank, duration, slot, player:p.idx, uid:p.uid, skill:slot==='ult'?'ult':classOf(p).sk[3][0]};
   }
   if(!choice) return false;
+  if(choice.slot==='ult')NW_STRANGE.preCine(G.players.find(p=>p.idx===choice.player&&p.uid===choice.uid));
   G.cine={...choice, id:++CINE_SEQ, elapsed:0};
   return true;
 }
