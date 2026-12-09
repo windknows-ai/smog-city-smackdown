@@ -60,5 +60,3 @@ const map=require('../dungeon-world/map');
   }
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
-
-
