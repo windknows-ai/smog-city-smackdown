@@ -157,18 +157,17 @@
         trace(x,y-14,r*.85,39,d,tail*.76,false);
         sparks(x+d*r*.52,y-12,d,roll,tail*.66);
       }else if(o.z===mode.tempo&&by?.hp>0){
-        const u=ease(t/7),a=artFade(o,3,8),q=by;
-        paint(2,q.x+d*(7+12*u),q.y-q.z-58,58,a*.92,d*(-.13+Math.sin(t*.28)*.14),d);
-        if(t<14)paint(1,q.x+d*13,q.y-q.z-26,79,a*(1-t/15),d*.55,d,.47);
+        // The trailing cloth stays behind the fighter; the readiness marker
+        // is painted with the forearm armor in the foreground pass below.
+        if(t<14)paint(1,by.x+d*13,by.y-by.z-26,79,artFade(o,3,8)*(1-t/15),d*.55,d,.47);
       }else if(o.z===mode.load&&by){
         const q=by,qty=Math.max(1,Math.min(2,r|0));
         for(let i=0;i<qty;i++)paint(2,q.x+d*(19+i*10),q.y-q.z-71+i*9,28,artFade(o,2,6)*.83,d*.25,d);
       }else if(o.z===mode.spent){
         const u=ease(t/13),px=q?.x??x,py=q?(q.y-q.z):y;
         paint(8,px+d*13*u,py-39,55,f,d*u*.39,d,.71);sparks(px,py-37,d,u,f);
-      }else if(o.z===mode.arm&&by&&by.barrier>0){
-        const q=by,amount=unit(q.barrier/7);
-        paint(3,q.x+d*12,q.y-q.z-34,68,f*(.58+amount*.41),d*.24,d);
+      }else if(o.z===mode.arm){
+        return;
       }else if(o.z===mode.ultEnd){
         const age=t-71,u=ease(age/13),rr=r-16+(G.pvp?PT.w*.4:0);
         if(age<0){
@@ -184,6 +183,20 @@
       }else oldCircle(o);
     };
 
+    // Body-attached messages have to survive the fighter draws. Keep the
+    // arena hit guides, airborne cloth trail, and rubble at their old depth.
+    HKD['lb-circle'].foreground=o=>{
+      const p=o.by;
+      if(!ok('props')||!p||p.hp<=0)return;
+      const dir=p.face<0?-1:1,y=p.y-p.z,t=o.t;
+      if(o.z===mode.tempo){
+        const settle=ease(t/7),fade=artFade(o,3,8);
+        paint(2,p.x+dir*(22+11*settle),y-61,54,fade*.92,dir*(-.13+Math.sin(t*.28)*.14),dir);
+      }else if(o.z===mode.arm&&p.barrier>0){
+        const amount=unit(p.barrier/7);
+        paint(3,p.x+dir*26,y-38,66,artFade(o,2,14)*(.58+amount*.41),dir*.24,dir);
+      }
+    };
     // Decorate the exact objects from the original kit instead of rewriting
     // target rules, source-token buffs, status applications and deadlines.
     function layer(id,z,voice,after){
