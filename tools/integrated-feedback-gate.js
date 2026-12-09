@@ -6,22 +6,24 @@ const target=process.argv.find(x=>/^https?:/.test(x))||'http://127.0.0.1:53054/'
 const net=process.argv.includes('--online');
 const tests=[
  ['player-feedback-combat',['--fixed']],
+ ['f-value',[]],
  ['davinci-pose-lifecycle',[]],
  ['qin-armor-material',[]],
  ['feedback-visual-bindings',[out]],
  ['roster-matchup-fixtures',[]],
  ['roster-picker-ui',[path.join(out,'picker')],net?{PICKER_ONLINE:'1'}:{}],
- ['einstein-redesign',[]],
+ ['einstein-redesign',[],net?{EI_NET:'1'}:{}],
  ['edison-sweat-combat',[]],
  ['edison-performance',net?['--online']:[]],
  ['tesla-redesign',[],net?{TS_NET:'1'}:{}],
- ['greta-51',[]],
+ ['greta-51',net?['--online']:[]],
+ ['mendeleev-redesign',[],net?{MD_NET:'1'}:{}],
  ['buffett-performance',net?['--online']:[]],
  ['darwin-redesign',[]],
  ['bolt-multihit',['--expect-fixed']],
  ['jensen-ult-budget',[path.join(out,'jensen.json'),'--expect-35']]
 ];
-if(net)tests.push(['bolt-51',['--online']],['jensen-redesign',['--expect-35'],{JH_NET:'1'}]);
+if(net)tests.push(['qin-redesign',[],{QIN_NET:'yes'}],['guanyu-gate-online',['--local']],['bolt-51',['--online']],['jensen-redesign',['--expect-35'],{JH_NET:'1'}]);
 let failures=[];
 for(const [name,args,vars] of tests){
  const r=spawnSync(process.execPath,[path.join(__dirname,name+'.js'),target,...args],{stdio:'inherit',env:{...process.env,...vars}});

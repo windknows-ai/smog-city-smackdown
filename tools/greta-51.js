@@ -240,6 +240,48 @@ async function network(b){
   }
   await new Promise(r=>setTimeout(r,420));
  }
+ // A/B with real host and guest keyboard input; do not insert synthetic attacks.
+ await h.evaluate(()=>{
+  window.greHit=null;
+  const actual=hitPvP;
+  hitPvP=function(q,a,dir){
+   if(q!==G.players[1]||(a?.by??ME)!==G.players[0]||!ATK[a.id])return actual.call(this,q,a,dir);
+   const hp=q.hp,charge=q.greHold?.b,age=q.greHold?.t,frame=G.frame,face=q.face;
+   const result=actual.call(this,q,a,dir);
+   if(q.hp<hp)window.greHit={damage:hp-q.hp,hp:q.hp,charge,age,after:q.greHold?.b,frame,dir,face};
+   return result;
+  };
+ });
+ const shieldHits={};
+ for(const fixture of ['baseline','front','spent','rear','expired']){
+  await h.waitForFunction(()=>!G.cine&&G.pvp?.st==='fight',{timeout:5000});
+  await h.evaluate(fixture=>{
+   const [e,p]=G.players,y=(GT+GB)/2,face=fixture==='rear'?-1:1;
+   const reset={y,z:0,vz:0,vx:0,vy:0,state:'idle',t:0,inv:0,stun:0,hardStun:0,guard:0,barrier:0,shield:0,ncombo:0,chain:0,pinUntil:0,atk:null};
+   Object.assign(e,reset,{x:fixture==='rear'?302:378,face:-face,hp:666,maxHp:666});
+   Object.assign(p,reset,{x:340,face:1,hp:95,maxHp:150,meter:178});
+   if(fixture!=='spent'){
+    G.hk=G.hk.filter(o=>o.kind!=='hold'||o.by!==p);p.greHold=null;p.cds.vac=0;
+   }
+   G.hitstop=0;window.greHit=null;
+  },fixture);
+  if(fixture!=='baseline'&&fixture!=='spent'){
+   await g.keyboard.press('r');
+   await h.waitForFunction(()=>G.players[1].greHold?.b===1,{timeout:5000});
+   if(fixture==='expired')await h.waitForFunction(()=>!G.hk.includes(G.players[1].greHold),{timeout:5000});
+  }
+  await h.keyboard.press('j');
+  await h.waitForFunction(()=>!!window.greHit,{timeout:4500});
+  const row=await h.evaluate(()=>window.greHit);
+  await g.waitForFunction(hp=>Math.abs(G.players[1]?.hp-hp)<=.5,{timeout:4500},row.hp);
+  shieldHits[fixture]=row;
+ }
+ const base=shieldHits.baseline.damage;
+ assert.ok(base>0&&Math.abs(shieldHits.front.damage-base*.5)<1e-8,JSON.stringify(shieldHits));
+ assert.equal(shieldHits.rear.dir,shieldHits.rear.face);assert.equal(shieldHits.front.dir,-shieldHits.front.face);
+ assert.equal(shieldHits.front.charge,1);assert.equal(shieldHits.front.after,0);
+ for(const f of ['spent','rear','expired'])assert.ok(Math.abs(shieldHits[f].damage-base)<1e-8,JSON.stringify(shieldHits));
+ console.log('PASS live host/guest keyboard: Greta R front, spent, rear, expired, correct replicated health '+JSON.stringify(shieldHits));
  assert.deepEqual(errors,[]);
- console.log('PASS real two-browser five casts, F/U same hold and live hit, fighter shot correctly passes the inactive PvP screen');
+ console.log('PASS real two-browser five casts, F/U same hold and live hit, off-axis fighter shot is not reflected by PvP screen');
 }

@@ -37,6 +37,32 @@ const URL=process.argv[2]||'http://127.0.0.1:51933/';
    assert.ok(draws.length>=50,phase+' missing individual inset glass elements');
    for(const x of draws)if(x.length===8)assert.ok(Math.abs(x[2]/x[3]-x[6]/x[7])<.002,phase+' distorted artwork');
   }
+  const fWorld=await page.evaluate(()=>{
+   toTitle();startTraining('mendeleev',true);G.training.collapsed=true;
+   const p=G.players[0];p.meter=180;p.buf.beam=5;p.x=430;p.face=1;
+   for(let i=0;i<34;i++)step();
+   const cue=pvpCinematicView(),draw=ctx.drawImage,byPhase=[];
+   for(const face of [1,-1]){
+    p.face=face;
+    const values=[];
+    ctx.drawImage=function(im,...a){
+     if(im?.src?.endsWith('/mendeleev-lab-materials.webp')&&a.length===8){
+      const t=ctx.getTransform(),worldX=(t.a*(a[4]+a[6]/2)+t.e)/RS;
+      values.push({art:a.slice(0,4),ratio:Math.abs(a[2]/a[3]-a[6]/a[7]),dx:(worldX-p.x)*face});
+     }
+     return draw.call(this,im,...a);
+    };
+    try { render(); } finally {ctx.drawImage=draw;}
+    byPhase.push(values);
+   }
+   return {slot:cue?.slot,byPhase};
+  });
+  assert.equal(fWorld.slot,'beam');
+  for(const values of fWorld.byPhase){
+   const tray=values.find(x=>x.art[2]===923&&x.dx>40&&x.dx<115);
+   assert.ok(tray&&tray.ratio<.002,'F prelude missing local painted chemistry rack '+JSON.stringify(values));
+  }
+  if(process.env.MD_SHOTS)await page.screenshot({path:path.join(process.env.MD_SHOTS,'beam-actual-local.png')});
   const local=await page.evaluate(()=>{
    const pick=k=>G.hk.find(o=>o.kind===k),tick=n=>{for(let i=0;i<n;i++)step();};
    function reset(pvp,element=0,lv=1){
@@ -118,6 +144,8 @@ const URL=process.argv[2]||'http://127.0.0.1:51933/';
     const original=CINE_ART.mendeleev; window.mdProof={cues:[],audio:[]};
     CINE_ART.mendeleev=(p,c,g)=>{window.mdProof.cues.push([c.id,c.slot,c.progress,G.frame,G.players.map(p=>p.hp)]);return original(p,c,g);};
     CINE_ART.mendeleev.sound=(c,p)=>{window.mdProof.audio.push(c.id);return original.sound(c,p);};
+    const localF=CINE_F_LOCAL.mendeleev;
+    CINE_F_LOCAL.mendeleev=(p,c,g)=>{window.mdProof.cues.push([c.id,c.slot,c.progress,G.frame,G.players.map(p=>p.hp)]);return localF(p,c,g);};
    });
    await host.evaluate(()=>netHost());await host.waitForFunction(()=>NET.room&&NET.code,{timeout:16000});
    await guest.evaluate(c=>netJoin(c),await host.evaluate(()=>NET.code));await guest.waitForFunction(()=>!!NET.hostPeer,{timeout:16000});

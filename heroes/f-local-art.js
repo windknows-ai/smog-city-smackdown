@@ -6,7 +6,7 @@ const F_LOCAL = (() => {
   const files = ['wu-hair-cast','wu-hair-tuft','wu-hair-split','wu-hair-nimbus','wu-hair-petals','wu-double-rush','wu-staff','gojo-blue','gojo-red','gojo-purple','naruto-disc',
     'zeus-sheet','zeus-fork','zeus-braid','qin-banner','qin-seal','confucius-slip','confucius-tablet','newton-bob','newton-lever',
     'mbappe-ball','mbappe-strike','lincoln-axe','lincoln-rail','washington-cannon','robovac',
-    'mendeleev-reaction','picasso-gris','picasso-planes','ranger-lance','carney-stamp','darwin-pose-fossil'];
+    'picasso-gris','picasso-planes','ranger-lance','carney-stamp','darwin-pose-fossil'];
   for (const id of files) { const im=new Image(); im.src='fx/'+id+'.webp'; imgs[id]=im; }
   const ler=(a,b,t)=>a+(b-a)*t;
   const lim=t=>Math.max(0,Math.min(1,t));
@@ -133,13 +133,7 @@ const F_LOCAL = (() => {
     },
     ranger(g,p,t,x,y,d,a){RANGER_VIS.localF(g,p,t,x,y,d,a);},
     leijun(g,p,t,x,y,d,a){LEI_ART.localPair(g,p,t,x,y,d,a);},
-    mendeleev(g,p,t,x,y,d,a){
-      const q=rise(t,.17,.86),x0=x+d*33,yy=y-66;
-      const colors=['#72eef3','#ff8561','#da86ff','#92dbb1','#ffe288'];
-      for(let i=0;i<5;i++){const b=rise(t,i*.09,.52+i*.09),xx=x0+d*((i-2)*16)*(1-.48*q),dy=yy-(i%2)*10*b;
-        if(!b)continue;ink(g,[[xx-5,dy+9],[xx+6,dy+9],[xx+5,dy-2],[xx+2,dy-5],[xx+2,dy-15],[xx-3,dy-15],[xx-3,dy-3]],colors[i],1.8,a*b,true);}
-      img(g,'mendeleev-reaction',x0+d*6,yy-8,54,47,a*q*.56,0,d);
-    },
+    mendeleev(g,p,t,x,y,d,a){MEND_ART.localF(g,p,t,x,y,d,a);},
     yuanzhang(g,p,t,x,y,d,a){ZHU_ART.campPrelude(g,t,x,y,d,a);},
     guanyu(g,p,t,x,y,d,a){
       const q=rise(t,.12,.88),xx=x+d*72,yy=y-54;

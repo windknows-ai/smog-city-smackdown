@@ -106,7 +106,23 @@ const url=process.argv[2]||'http://127.0.0.1:51935/';
       p.cds[slot]=0;p.buf[slot]=0;
      }
     },slot,i);
-    await pages[i].evaluate(s=>devPress(DEV.solo,s),slot);
+    if(slot==='vac')await host.evaluate(()=>{
+     const actual=step, proof=window.eiRootProof={applied:null,free:null,recovered:null};
+     step=function(...args){
+      const output=actual.apply(this,args),[target,caster]=G.players;
+      if(target&&caster){
+       const active=pinned(target);
+       if(active&&proof.applied===null)proof.applied=G.frame;
+       if(proof.applied!==null){
+        if(proof.recovered===null&&caster.state==='idle')proof.recovered=G.frame;
+        if(proof.free===null&&!active){proof.free=G.frame;step=actual;}
+       }
+      }
+      return output;
+     };
+    });
+    if(slot==='vac')await guest.keyboard.press('r');
+    else await pages[i].evaluate(s=>devPress(DEV.solo,s),slot);
     if(slot==='beam'||slot==='ult'){
      const id=await host.waitForFunction((s,i)=>G.cine?.slot===s&&G.cine.player===i&&G.cine.id,{timeout:10000},slot,i).then(x=>x.jsonValue());
      for(const page of pages){
@@ -116,6 +132,15 @@ const url=process.argv[2]||'http://127.0.0.1:51935/';
      }
     }
     await guest.waitForFunction((k,i)=>G.hk.some(o=>o.kind===k&&o.by===G.players[i]),{timeout:14000},fx,i);
+    if(slot==='vac'){
+     await guest.waitForFunction(()=>Boolean(G.players[0]?.netStatus&STATUS_FX.root),{timeout:4500});
+     await host.waitForFunction(()=>window.eiRootProof?.free!==null,{timeout:6000});
+     const p=await host.evaluate(()=>window.eiRootProof);
+     assert.equal(p.free-p.applied,102,JSON.stringify(p));
+     assert.equal(p.free-p.recovered,90,JSON.stringify(p));
+     await guest.waitForFunction(()=>!(G.players[0]?.netStatus&STATUS_FX.root),{timeout:4500});
+     console.log('PASS live Einstein R 102 pinned combat frames / 90 actionable after caster recovery '+JSON.stringify(p));
+    }
     if(slot==='beam'){
      await host.waitForFunction(i=>G.hk.some(o=>o.kind==='rewind'&&o.hp0?.has(G.players[1-i])),{timeout:8000},i);
      await host.evaluate(i=>{const a=G.players[i],e=G.players[1-i];e.x=758;

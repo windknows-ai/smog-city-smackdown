@@ -3,6 +3,7 @@
 const MEND_ART=(()=>{
   'use strict';
   const materials=new Image();materials.decoding='async';materials.src='fx/mendeleev-lab-materials.webp';
+  const spark=new Image();spark.decoding='async';spark.src='fx/mendeleev-reaction.webp';
   const PLATE=[28,29,923,392],DORMANT=[1126,97,293,290],
     ACTIVE=[190,577,388,389],LEVER=[888,472,525,514];
   function labTexture(g,cell,x,y,w,a=1){
@@ -273,19 +274,28 @@ const MEND_ART=(()=>{
   }
   function rack(g,x,y,k,a,mask,pour=0,charge=0){
     scale(g,x,y,k,a);
-    const metal=grad(g,0,-11,0,20,[[0,'#ffd2a0'],[.25,'#9c6546'],[.6,'#452a2e'],[1,'#c39568']]);
-    for(const x of [-92,92]){rectangle(g,x-3,-38,6,56,metal);disc(g,x,15,4,'#f0c193');}
-    rectangle(g,-99,12,198,8,metal);rectangle(g,-92,-12,184,5,metal);
+    // Core samples and casing are painted; only their timing/trajectory is drawn here.
+    labTexture(g,PLATE,-99,-18,198,.48+.52*charge);
     for(let i=0;i<5;i++){
-      const x=-70+35*i,active=!!(mask&(1<<i));
-      if(active)vial(g,i,x,-21-4*charge,1,.97,(i-2)*.33*pour,charge);
-      else {ellipse(g,x,-8,12,3,'#1d1420','#a5816a80',.7);}
-      if(active&&pour>0){
-        const end=x*.68*(1-pour);
-        path(g,c=>{c.moveTo(x,-5);c.quadraticCurveTo(x,17,end,38+10*pour);},null,C[i]+'bd',1+3*pour);
+      const base=-70+35*i, has=Boolean(mask&(1<<i));
+      labTexture(g,DORMANT,base-13,2,26,.73);
+      if(has){
+        const settle=show(charge, Math.min(.33,i*.06), .68+i*.06);
+        tile(g,i,base*(1-.64*pour),-17-14*(1-settle)+49*pour,.64,.26+.74*settle);
       }
     }
+    if(spark.naturalWidth&&pour>.30){
+      const burst=show(pour,.30,.88),w=32+40*burst,h=w*spark.naturalHeight/spark.naturalWidth;
+      g.globalAlpha*=.70*burst;
+      g.drawImage(spark,-w/2,32+8*burst-h/2,w,h);
+    }
     g.restore();
+  }
+  function localF(g,p,t,x,y,d,a){
+    const index=G.hk?.find(o=>o.kind==='mdbadge'&&o.by===p)?.a??p.mdI??0;
+    const open=show(t,.07,.57), pour=show(t,.47,.91);
+    const xx=cap(x+d*(67+20*open),70,W-70);
+    rack(g,xx,y-67-.84*Math.max(0,65-Math.abs(xx-x)),.50+.13*open,a,1<<clampI(index),pour,open);
   }
   function reaction(g,o){
     const x=o.x,y=o.y,a=fade(o,3,18),rx=o.r,ry=o.py??160,u=cap((o.t-11)/15);
@@ -299,7 +309,8 @@ const MEND_ART=(()=>{
       for(const [xx,yy,d,sy] of [[x0,y0,1,1],[x1,y0,-1,1],[x0,y1,1,-1],[x1,y1,-1,-1]])line(g,'#ffd9a5',2,xx,yy+sy*10,xx,yy,xx+d*12,yy);
       g.restore();
     }
-    rack(g,x,y-o.z-87,.57,a,o.a,o.b?1-u:0,cap(o.t/12));
+    const xx=cap(x+(o.by?.face||1)*84,70,W-70);
+    rack(g,xx,y-o.z-67-.84*Math.max(0,65-Math.abs(xx-x)),.61,a,o.a,o.b?1-u:0,cap(o.t/12));
     if(o.b&&u<.7)for(let i=0;i<5;i++)if(o.a&(1<<i)){
       const d=(i-2)*70*u;
       discharge(g,i,x+d,y-3,u,.30*rx,60,.52*a*(1-u),false);
@@ -472,5 +483,5 @@ const MEND_ART=(()=>{
     'md-el-3':()=>{tone('triangle',517,286,.17,.24);tone('sine',159,79,.15,.26,.01);},
     'md-el-4':()=>{noise(.25,.17,640,.75,'lowpass',0,.19,145);tone('sine',219,101,.20,.11,.08);}
   };
-  return {pose,badge,gas,lob,impact,catalyst,reaction,hit,table,cell,cinema,fxSounds,profile:Object.freeze({beam:.90,ult:1.80})};
+  return {pose,badge,gas,lob,impact,catalyst,reaction,hit,table,cell,localF,cinema,fxSounds,profile:Object.freeze({beam:.90,ult:1.80})};
 })();

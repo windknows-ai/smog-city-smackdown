@@ -12,7 +12,11 @@ const assert=require('node:assert/strict'),puppeteer=require('puppeteer-core');
     const a=G.players[0], d=G.training.target, y=(GT+GB)/2;
     Object.assign(a,{x:380,y,z:0,meter:100,face:1});
     Object.assign(d,{x:380+distance,y,z:0,inv:0}); ME=a;
-    const hp=d.hp; a.buf.beam=5; advance(HK[classOf(a).sk[3][0]].at+2);
+    const hp=d.hp, target=G.frame+HK[classOf(a).sk[3][0]].at+2;
+    a.buf.beam=5;
+    // Read the result on the native combat frame, not during the presentation hold.
+    for(let i=0;i<220&&G.frame<target;i++)step();
+    if(G.frame!==target||G.cine||a.cds.beam<=0||(versus&&pst(a).casts[3]!==1))throw Error(id+' F did not resume and cast once');
     return {a,d,hp};
    };
    const pvpD=cast('darwin',390,true);
@@ -28,13 +32,13 @@ const assert=require('node:assert/strict'),puppeteer=require('puppeteer-core');
    starts.expires=hkTaken(inF.d);
    const outF=cast('confucius',270,true).d;
    const pveD=cast('darwin',70,false).a;
-   const newF=['carney','ponyma','jensen'].map(id=>{const {a,d,hp:before}=cast(id,150,true); advance(145); return {id,dmg:before-d.hp,casts:pst(a).casts[3]};});
+   const newF=['carney','ponyma','jensen','greta'].map(id=>{const {a,d,hp:before}=cast(id,150,true); advance(145); return {id,dmg:before-d.hp,casts:pst(a).casts[3]};});
    return {newF,pvDarwin,starts,out:outF.stuT||0,pve:pveD.barrier,copy:[matchSkillText('darwin',3,true).intro,matchSkillText('confucius',3,true).intro]};
   });
   assert(r.pvDarwin.before===18&&r.pvDarwin.mask&&r.pvDarwin.damage&&r.pvDarwin.remaining===0,JSON.stringify(r));
   assert(r.starts.stun>=87&&r.starts.stun<=90&&r.starts.mark>=236&&r.starts.mark<=240&&r.starts.taken===1.3&&r.starts.expires===1&&r.starts.spent===50&&r.out===0,JSON.stringify(r));
   assert.equal(r.pve,0);
-  for(const {id,dmg,casts} of r.newF)assert(dmg>({carney:4.6,ponyma:5.1,jensen:6.0})[id]&&casts===1,JSON.stringify(r.newF));
+  for(const {id,dmg,casts} of r.newF)assert(dmg>({carney:4.6,ponyma:5.1,jensen:6.0,greta:10.9})[id]&&casts===1,JSON.stringify(r.newF));
   assert.match(r.copy[0],/18/);assert.match(r.copy[1],/1\.5/);
   assert.deepEqual(errors,[]);console.log(r);
  }finally{await browser.close();}
