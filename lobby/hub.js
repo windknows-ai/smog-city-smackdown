@@ -12,8 +12,8 @@ const stations=[
  {id:'pvp',x:1058,y:217,r:55,w:184,a:'pvp-gate',old:'gate',en:'Arena access',zh:'竞技场入口',enSub:'Use the original PvP room and rules',zhSub:'进入原有竞技房间及规则'},
  {id:'training',x:1119,y:590,r:42,w:105,a:'training-dummy',old:'valve',en:'Training wing',zh:'训练区域',enSub:'Open the full training camp',zhSub:'进入现有完整训练营'},
  {id:'vault',x:421,y:167,r:52,w:164,a:'seed-chamber',old:'filtration',en:'Seed institute',zh:'种子研究中心',enSub:'Access the existing Seed Vault',zhSub:'进入原有种子仓库'},
- {id:'archive',x:1148,y:385,r:43,w:143,a:'archive-terminal',old:'kiosk',en:'Monster records',zh:'怪物档案馆',enSub:'Opens when encounter data is integrated',zhSub:'待接入真实怪物遭遇记录',blocked:true},
- {id:'relics',x:460,y:590,r:40,w:129,a:null,old:'chest',en:'Relic collection',zh:'遗物收藏室',enSub:'Opens when discovery records are integrated',zhSub:'待接入真实遗物发现记录',blocked:true},
+ {id:'archive',x:1148,y:385,r:43,w:143,a:'archive-terminal',old:'kiosk',en:'Monster records',zh:'怪物档案馆',enSub:'Encounter and defeat records from the connected dungeon',zhSub:'查看连通地下城里的遭遇及击败记录'},
+ {id:'relics',x:460,y:590,r:40,w:129,a:null,old:'chest',en:'Relic collection',zh:'遗物收藏室',enSub:'Equipment and supplies actually acquired',zhSub:'查看实际取得的装备及补给'},
  {id:'settings',x:725,y:680,r:41,w:140,a:'service-desk',old:'kiosk',en:'Service desk',zh:'大厅服务台',enSub:'Settings and controls',zhSub:'设置及操作指引'}
 ];
 const furnishings=[{x:207,y:531,r:33,a:'bench',w:138},{x:1257,y:459,r:34,a:'bench',w:126},{x:883,y:573,r:42,a:'holo-map',w:139}];
@@ -47,11 +47,26 @@ function applyHero(){
 }
 function save(){session(POS_KEY,JSON.stringify({x:pos.x,y:pos.y}));}
 function button(label,field,val,action){const b=document.createElement('button');b.type='button';b.textContent=label;if(field)b.dataset[field]=val;b.onclick=action;return b;}
+function recordsPanel(which){
+ const zh=adapter.language()==='zh',data=window.HqFieldRecords.read(),isArchive=which==='archive';
+ const summary=document.createElement('p'),list=document.createElement('ul');list.className='lobby-records';
+ const catalog=isArchive?(window.HqDungeonCatalog?.()||[]):[];
+ const seen=catalog.filter(m=>data.monsters[m.id]?.seen>0||data.monsters[m.id]?.kills>0).length;
+ const items=Object.values(data.items).filter(x=>x&&typeof x.name==='string').reverse();
+ summary.textContent=isArchive?(zh?'已发现 '+seen+' / '+catalog.length+' 种。仅统计从大厅进入的连通地下城。':'Discovered '+seen+' / '+catalog.length+' in the connected dungeon entered from HQ.'):(zh?'只记录实际获得的物品；不会在下次冒险装备或继承。':'Only settled acquisitions. Nothing equips or carries into the next run.');
+ const names={heal:'Health kit',energy:'Energy cell',gear:'Equipment',scroll:'Skill upgrade',bless:'Blessing'};
+ const row=(title,detail,discovered)=>{const el=document.createElement('li'),strong=document.createElement('strong'),small=document.createElement('small');strong.textContent=title;small.textContent=detail;el.dataset.discovered=String(discovered);el.append(strong,small);list.append(el);};
+ if(isArchive)for(const m of catalog){const d=data.monsters[m.id],found=!!(d?.seen||d?.kills);row(found?m.name:(zh?'未知怪物':'Unknown monster'),found?(zh?'遭遇 '+(d.seen||0)+' · 击败 '+(d.kills||0):'Encounters '+(d.seen||0)+' · Defeats '+(d.kills||0)):(zh?'实际遇到后解锁':'Revealed upon encounter'),found);}
+ else for(const d of items){const label=zh?d.name:(d.kind==='gear'&&d.stat==='hp'?'Solar Vest':names[d.kind]||d.name);row(label, (d.source==='shop'?(zh?'购买':'Purchased'):(zh?'拾取':'Picked up'))+' ×'+d.count+' · '+(zh?'累计':'Total')+' +'+Number(d.amount.toFixed(2))+((d.kind==='heal'||d.stat==='hp')?' HP':d.kind==='energy'?' EN':d.kind==='scroll'?(zh?' 级':' levels'):'')+(d.tier?(zh?' · 等级 ':' · Tier ') +d.tier:''),true);}
+ if(!isArchive&&!items.length)row(zh?'尚无物品记录':'No acquisitions yet',zh?'实际拾取或购买后才会显示。':'A pickup or purchase must settle first.',false);
+ modal.append(summary,list);
+}
 function showModal(which){
  modal.dataset.kind=which;modal.replaceChildren();
  const s=stations.find(o=>o.id===which);
  const title=document.createElement('strong');title.textContent=loc(s);modal.append(title);
- const opts=which==='solo'?[['solo','lobbySolo',()=>launch('solo')],['linked','lobbyConnected',()=>openDungeon()],['team','lobbyTeam',()=>showModal('relay')]]:
+ if(which==='archive'||which==='relics')recordsPanel(which);
+ const opts=which==='archive'||which==='relics'?[]:which==='solo'?[['solo','lobbySolo',()=>launch('solo')],['linked','lobbyConnected',()=>openDungeon()],['team','lobbyTeam',()=>showModal('relay')]]:
  which==='settings'?[['settings','lobbySettings',()=>launch('settings')],['guide','lobbyGuide',()=>launch('guide')]]:
  [['host','lobbyHost',()=>launch(which==='pvp'?'pvpHost':'host')],['join','lobbyJoin',()=>launch('join')]];
  for(const [label,field,action] of opts)modal.append(button(labels[label]?tr(label):loc(s),field,'true',action));
@@ -59,7 +74,7 @@ function showModal(which){
 }
 function activate(id){
  if(!shown||progress)return;
- if(['solo','relay','pvp','settings'].includes(id))return id==='settings'?launch(id):showModal(id);
+ if(['solo','relay','pvp','settings','archive','relics'].includes(id))return id==='settings'?launch(id):showModal(id);
  if(stations.find(x=>x.id===id)?.blocked)return;
  launch(id);
 }

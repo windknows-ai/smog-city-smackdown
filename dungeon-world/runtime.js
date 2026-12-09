@@ -1,7 +1,6 @@
 /* Isolated Solo floor: native actors, native skills, independent map and run state. */
 (function(){
 'use strict';
-if(!SOLO_DUNGEON)return;
 const A=window.DungeonMap, V=window.DungeonScene;
 const RANKS=['gale','root','vac','beam'];
 const encounters={
@@ -11,6 +10,9 @@ const encounters={
  elite:[['bot','gob'],['brute','bot']],
  boss:[['golem']]
 };
+if(window.HqFieldRecords&&!SOLO_DUNGEON)window.HqDungeonCatalog=()=>[...new Set(Object.values(encounters).flat(2))].map(id=>({id,name:ET[id].name}));
+if(!SOLO_DUNGEON)return;
+const records=window.HqFieldRecords;
 const labels={start:'检修入口','fight-a':'废气回收间','fight-b':'净化泵房','fight-c':'污染实验室',shop:'维修商店',chest:'封存仓库',elite:'高压反应室',boss:'污染核心',exit:'升降梯'};
 let S=null, overlay=null, shell=null;
 function active(){return !!(S&&typeof G!=='undefined'&&G===S.game);}
@@ -189,8 +191,9 @@ function scatter(x,y,v,n=1,kind='coin'){
  for(let i=0;i<n;i++){if(S.drops.length>=72 && kind==='coin'){const existing=S.drops.find(d=>d.kind==='coin'&&Math.hypot(d.x-x,d.y-y)<180);if(existing){existing.v+=v;continue;}}const a=-Math.PI/2+(i-(n-1)/2)*.69+.18*(S.clock%3-1),mag=1.6+.5*(i%3);S.drops.push({x,y,z:18+(i%2)*9,v,kind,vx:Math.cos(a)*mag,vy:Math.sin(a)*mag+2.0,vz:5.9+i%3*.55,rot:0,spin:i*.4,size:kind==='coin'?20:31,mode:'air',bounces:0,f:S.clock});}
 }
 const pickupLife=245, pickupRepeat=60, pickupLimit=5;
-function receive(kind,name,amount,tier=0,stat=null){
+function receive(kind,name,amount,tier=0,stat=null,source){
  if(!(amount>0))return;
+ records?.receipt(kind,name,amount,tier,stat,source);
  const list=S.pickups??(S.pickups=[]),now=S.clock;
  const i=list.findIndex(r=>r.kind===kind&&r.name===name&&r.tier===tier&&now-r.last<=pickupRepeat);
  if(i>=0){
@@ -228,7 +231,7 @@ function dropStep(p){for(const d of S.drops){
   if(q>=1)settleDrop(d,p);
  }}S.drops=S.drops.filter(d=>d.mode!=='done');}
 function loot(e,v){const r=room(e._dungeonRoom||S.fighting)||at(e);if(!r)return false;const x=clamp(e.x,r.x+18,r.x+r.w-18),y=clamp(e.y,r.y+18,r.y+r.h-18);scatter(x,y,v);return true;}
-function onDeath(e){e._worldDeathF=S.clock;emit('death',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss){S.bossEndF=S.clock;sfx('boom',.8);}}
+function onDeath(e){if(e._dungeonRoom)records?.enemy(e.type,'kills');e._worldDeathF=S.clock;emit('death',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss){S.bossEndF=S.clock;sfx('boom',.8);}}
 function seedSelected(){const q=new URLSearchParams(location.search).get('seed');return q&&/^\d+$/.test(q)?Number(q):q||Math.floor(Math.random()*4294967295);}
 function resetFloor(seed,carry){
  const p=G.players[0];S.map=A.make(seed);S.rooms=Object.fromEntries(S.map.rooms.map(r=>[r.id,{visited:r.id==='start',clear:false}]));
@@ -265,7 +268,7 @@ function spawnWave(){
  wave.forEach((type,j)=>{const e=spawn(type);let q={x:cx+(j%2?-1:1)*(105+j*42),y:cy+(j%3-1)*95};
   if(distance(G.players[0],q)<128||!bodyOK(q.x,q.y,17))q={x:cx-95+j*95,y:cy+110};
   Object.assign(e,{x:clamp(q.x,r.x+34,r.x+r.w-34),y:clamp(q.y,r.y+32,r.y+r.h-32),_dungeonRoom:r.id,_worldSpawnF:S.clock,cd:Math.max(e.cd,35),elite:r.type==='elite'||e.elite});
-  enemyBound(e,[e.x,e.y]);emit('spawn',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss)emit('boss',e.x,e.y,{boss:true});
+  enemyBound(e,[e.x,e.y]);records?.enemy(e.type,'seen');emit('spawn',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss)emit('boss',e.x,e.y,{boss:true});
  });
  S.spawnAt=0;
 }
@@ -294,16 +297,16 @@ function takeShop(i,p){
  const before={hp:p.hp,en:p.meter,level:item.slot?runSk(p)[item.slot]|0:0,gear:item.g?gearOf(p)[item.g]|0:0,perks:new Set(RUN.perks)};
  shopBuy(i,p);
  if(item.sold){
-  if(item.k==='heal')receive('heal','急救包',p.hp-before.hp);
-  else if(item.k==='energy')receive('energy','能量芯',p.meter-before.en);
+  if(item.k==='heal')receive('heal','急救包',p.hp-before.hp,0,null,'shop');
+  else if(item.k==='energy')receive('energy','能量芯',p.meter-before.en,0,null,'shop');
   else if(item.k==='scroll'){
    const j=SLOTS.indexOf(item.slot),lv=runSk(p)[item.slot]|0;
-   receive('scroll',KEYLAB.solo[j]+' · '+L(classOf(p).sk[j][1])+' '+ROMAN[lv],Math.max(0,lv-before.level),lv);
+   receive('scroll',KEYLAB.solo[j]+' · '+L(classOf(p).sk[j][1])+' '+ROMAN[lv],Math.max(0,lv-before.level),lv,null,'shop');
   } else if(item.k==='gear'){
    const lvl=gearOf(p)[item.g]|0;
-   if(lvl>before.gear)receive('gear',GEAR[item.g].n+' '+GR[lvl],item.g==='vest'?p.hp-before.hp:GEAR[item.g].v*GTM[lvl],lvl,item.g==='vest'?'hp':null);
+   if(lvl>before.gear)receive('gear',GEAR[item.g].n+' '+GR[lvl],item.g==='vest'?p.hp-before.hp:GEAR[item.g].v*GTM[lvl],lvl,item.g==='vest'?'hp':null,'shop');
   }
-  for(const perk of RUN.perks)if(!before.perks.has(perk))receive('bless',PERKS.find(x=>x.id===perk)?.name??'祝福',1);
+  for(const perk of RUN.perks)if(!before.perks.has(perk))receive('bless',PERKS.find(x=>x.id===perk)?.name??'祝福',1,0,null,'shop');
  }
  const counter=S.props.find(o=>o.kind==='counter');const dx=[-95,95,-187][i]||0;
  if(item.sold){emit(item.k==='scroll'?'upgrade':'shop',counter.x+dx,counter.y+72,{toX:p.x,toY:p.y,good:item.k,price:item.price});if(item.k==='scroll'){emit('upgrade',p.x,p.y,{toX:p.x,toY:p.y,good:item.k});say('技能强化 '+KEYLAB.solo[SLOTS.indexOf(item.slot)]);}else say(item.k==='heal'?'已使用急救包':'已使用能量电芯');}
