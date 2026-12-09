@@ -2989,8 +2989,10 @@ function startDash(mx){
   }
   if(p.z>0) p.airDashed = true;
   dropCarry(p);
-  p.state='dash'; p.t=0; p.dashDir = mx || p.face; p.face = p.dashDir;
-  p.dashY = p.inp.held.up?-1:p.inp.held.down?1:0; p.sy = 0.85; sfx('swing');
+  p.state='dash'; p.t=0;
+  if(window.DungeonWorld?.active())DungeonWorld.startDash(p);
+  else{p.dashDir=mx||p.face;p.face=p.dashDir;p.dashY=p.inp.held.up?-1:p.inp.held.down?1:0;}
+  p.sy = 0.85; sfx('swing');
   { const S = sigOf(p); if(S.dash) S.dash(p); }
   return true;
 }
@@ -3789,7 +3791,8 @@ function updatePlayer(p){
       break;
     case 'dash': {
       const sp = (p.t<10 ? 11.5 : 11.5*Math.max(0,1-(p.t-10)/8))*(sigOf(p).dashK||1);
-      p.vx = p.dashDir*sp; p.vy = p.dashY*sp*0.4;
+      if(window.DungeonWorld?.active())DungeonWorld.dashVelocity(p,sp);
+      else{p.vx=p.dashDir*sp;p.vy=p.dashY*sp*0.4;}
       if(p.t%2===0) p.ghosts.push({x:p.x,y:p.y,z:p.z,face:p.face,life:14,lean:0.35,cyc:p.cyc});
       if(p.t>2 && take('light')){ startAtk(p.z>0 ? 'A1' : 'DA'); break; }
       if(p.t>2 && take('heavy')){ startAtk(p.z>0 ? 'AS' : 'H'); break; }

@@ -66,7 +66,52 @@ function slide(o,prev,r,bounds,anchor){
  if('vy' in o&&(!Number.isFinite(o.vy)||!Number.isFinite(ty)||Math.abs(ty-y)>.1))o.vy=0;
  o.x=x;o.y=y;S.legal.set(o,[x,y]);return true;
 }
-function bound(p,prev){return slide(p,prev,11,null);}
+function bound(p,prev){
+ const ok=slide(p,prev,11,null);
+ if(ok&&p.state==='dash'&&p.t>0&&!(p.t%2)&&prev){
+  const dx=p.x-prev[0],dy=p.y-prev[1],n=Math.hypot(dx,dy);
+  if(n>1){
+   // Use actual movement, so an oblique wall slide never throws trails through the wall.
+   const x=dx/n,y=dy/n;
+   for(const k of [-1,0,1])G.parts.push({type:'spark',x:p.x-x*9-y*k*7,y:p.y-p.z-8-y*9+x*k*7,
+    vx:-x*(2.8+Math.abs(k)*.5),vy:-y*(2.8+Math.abs(k)*.5),life:9,max:9,w:1.4,color:'rgba(173,238,211,.8)'});
+  }
+ }
+ return ok;
+}
+function direction(x,y,dead=0){
+ const n=Math.hypot(x,y);return Number.isFinite(n)&&n>dead?[x/n,y/n]:null;
+}
+function dashInput(p){
+ const held=p.inp.held,keys=DEV.solo.held;
+ // gatherInputs may also include the pad's legacy axis-to-arrow conversion;
+ // distinguish physical keyboard directions before choosing true analog axes.
+ const digital=direction((keys.right?1:0)-(keys.left?1:0),(keys.down?1:0)-(keys.up?1:0));
+ let padVector=null, buttonVector=null;
+ const pads=navigator.getGamepads?.()??[];
+ for(let i=0;i<Math.min(4,pads.length);i++){
+  const gp=pads[i];if(!gp?.connected)continue;
+  const buttons=gp.buttons,pushed=(k)=>!!(buttons?.[k]?.pressed||buttons?.[k]?.value>.5);
+  if(DEV['pad'+i]?.pressed.dash)p.buf.dash=9;
+  padVector=direction(gp.axes[0]||0,gp.axes[1]||0,.20);
+  buttonVector=direction(+pushed(15)-pushed(14),+pushed(13)-pushed(12));
+  break; // Single local Solo player, first connected gamepad.
+ }
+ const analog=S.stick??buttonVector??padVector;
+ if(analog&&!digital){
+  const [x,y]=analog;
+  held.left=x<-.25;held.right=x>.25;
+  held.up=y<-.25;held.down=y>.25;
+ }
+ const chosen=digital??analog;
+ if(chosen)p._dngLastMove=chosen;
+}
+function startDash(p){
+ const [x,y]=p._dngLastMove??[p.face||1,0];
+ p.dashDir=x;p.dashY=y;
+ if(Math.abs(x)>.075)p.face=Math.sign(x);
+}
+function dashVelocity(p,speed){p.vx=p.dashDir*speed;p.vy=p.dashY*speed;}
 function move(p,x,y){
  const prior=[p.x,p.y];p.x=x;p.y=y;
  return p.isP?bound(p,prior):enemyBound(p,prior);
@@ -194,6 +239,7 @@ function trigger(r){S.fighting=r.id;S.waves=encounters[r.id].map(a=>a.slice());R
 function safeEntry(r,p){return p.x-r.x>46&&r.x+r.w-p.x>46&&p.y-r.y>46&&r.y+r.h-p.y>46;}
 function input(){const p=G.players[0];if(!p)return;p.buf.jump=0;delete p.inp.held.jump;
  if(S.transition?.kind==='exit'){p.inp.held={};for(const k in p.buf)p.buf[k]=0;}
+ else dashInput(p);
  if(p.buf.light>0||p.buf.heavy>0){
   const obj=S.props.find(o=>o.kind==='crate'&&!o.broken&&distance(p,o)<60&&Math.sign(o.x-p.x)===p.face);
   if(obj&&G.frame-(obj.last||-999)>24){obj.last=G.frame;obj.hitF=S.clock;obj.hp-=p.buf.heavy>0?2:1;if(obj.hp<=0){obj.broken=true;obj.brokenF=S.clock;scatter(obj.x,obj.y,2);emit('crate',obj.x,obj.y);sfx('break');}}
@@ -342,8 +388,16 @@ function mount(){
   b.onpointerdown=e=>{e.preventDefault();if(!act){S.interact=true;return;}b.setPointerCapture(e.pointerId);devPress(DEV.solo,act);};b.onpointerup=b.onpointercancel=()=>{if(act)devRelease(DEV.solo,act);};
  }
  const stick=shell.querySelector('#dngStick'),dot=stick.firstChild;let id=null;
- function joy(e){if(e.pointerId!==id)return;const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width*.5,y=e.clientY-r.top-r.height*.5,n=Math.max(r.width*.35,Math.hypot(x,y));dot.style.transform='translate('+x/n*14+'px,'+y/n*14+'px)';for(const [k,q] of [['left',x<-8],['right',x>8],['up',y<-8],['down',y>8]])DEV.solo.held[k]=q;}
- stick.onpointerdown=e=>{id=e.pointerId;stick.setPointerCapture(id);joy(e);};stick.onpointermove=joy;stick.onpointerup=stick.onpointercancel=()=>{id=null;for(const k of ['left','right','up','down'])devRelease(DEV.solo,k);dot.style.transform='';};
+ function joy(e){
+  if(e.pointerId!==id)return;
+  const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width*.5,y=e.clientY-r.top-r.height*.5;
+  const n=Math.max(r.width*.35,Math.hypot(x,y));
+  dot.style.transform='translate('+x/n*14+'px,'+y/n*14+'px)';
+  S.stick=direction(x,y,r.width*.11);
+ }
+ function release(e){if(e.pointerId!==id)return;id=null;if(S)S.stick=null;dot.style.transform='';}
+ stick.onpointerdown=e=>{id=e.pointerId;stick.setPointerCapture(id);joy(e);};
+ stick.onpointermove=joy;stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=release;
 }
 function boot(){
  const css=document.createElement('link');css.rel='stylesheet';css.href='dungeon-world/ui.css';document.head.append(css);
@@ -353,6 +407,6 @@ function boot(){
  V.ready.then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
 }
 addEventListener('keydown',e=>{if(active()&&!e.repeat&&e.code==='KeyX')S.interact=true;});
-window.DungeonWorld=Object.freeze({active,scope,unscope,input,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,actor,exit,paint,unpaint,depth,hud,tick,snapshot});
+window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,actor,exit,paint,unpaint,depth,hud,tick,snapshot});
 document.addEventListener('DOMContentLoaded',boot,{once:true});
 })();
