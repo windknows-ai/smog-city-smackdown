@@ -9,17 +9,18 @@ const assert=require('node:assert/strict'),pw=require('puppeteer-core');
   await p.goto(u); await p.waitForFunction(()=>typeof CINE_ART!=='undefined'&&typeof CINE_ART.wukong==='function');
   await p.waitForFunction(()=>['wu-hair-cast','wu-double-rush','wu-heaven-raise','wu-heaven-slam','wu-nimbus'].every(fxOk));
   await p.evaluate(()=>{
-   const draw=CINE_ART.wukong, orig=ctx.drawImage, sound=draw.sound;
+   const draw=CINE_ART.wukong, beam=CINE_F_LOCAL.wukong, orig=ctx.drawImage, sound=draw.sound;
    const evidence=window.actualCinema={draws:[],audio:[],active:null};
    ctx.drawImage=function(im,...a){
-    if(evidence.active){for(const k of ['wu-hair-cast','wu-double-rush','wu-heaven-raise','wu-heaven-slam','wu-nimbus'])if(FXI[k]===im)evidence.active.assets.push(k);}
+    if(evidence.active){for(const k of ['wu-hair-cast','wu-double-rush','wu-heaven-raise','wu-heaven-slam','wu-nimbus'])if(FXI[k]===im||im?.src?.endsWith("/"+k+".webp"))evidence.active.assets.push(k);}
     return orig.call(this,im,...a);
    };
-   CINE_ART.wukong=(actor,cue,g)=>{
+   const measure=(draw)=>(actor,cue,g)=>{
     const row={id:cue.id,slot:cue.slot,p:cue.progress,frame:G.frame,hp:G.players.map(p=>p.hp),assets:[]};
     evidence.active=row;
     try{return draw(actor,cue,g);}finally{evidence.active=null;evidence.draws.push(row);}
    };
+   CINE_ART.wukong=measure(draw); CINE_F_LOCAL.wukong=measure(beam);
    CINE_ART.wukong.sound=(cue,actor)=>{evidence.audio.push(cue.id);return sound(cue,actor);};
   });
  }
@@ -58,7 +59,7 @@ const assert=require('node:assert/strict'),pw=require('puppeteer-core');
    assert(draws.every(r=>r.frame===draws[0].frame),'battleground advanced during presentation');
    assert(draws.every(r=>r.hp.every(h=>h===650)),'damage during frozen presentation');
    const assets=new Set(draws.flatMap(r=>r.assets));
-   for(const k of (slot==='beam'?['wu-hair-cast','wu-double-rush']:['wu-heaven-raise','wu-heaven-slam']))assert(assets.has(k),'did not paint authored animation '+k);
+   for(const k of (slot==='beam'?['wu-double-rush']:['wu-heaven-raise','wu-heaven-slam']))assert(assets.has(k),'did not paint authored animation '+k);
   }
   stats[slot]={acceptedFrom:i?'guest':'host',hostDraws:observations[0].draws.length,guestDraws:observations[1].draws.length,unchangedBattleFrame:hf,finalHp:actual};
  }

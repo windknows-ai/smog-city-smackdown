@@ -4,6 +4,7 @@
 // keeps the original timing until all playing clients support the cue protocol.
 const CINE_PROFILE = Object.create(null);
 const CINE_ART = Object.create(null);
+const CINE_F_LOCAL = Object.create(null);
 const CINE_GAP = 120; // Two seconds of actual battle frames between cut-ins.
 const CINE_VERSION = 1;
 const CINE_SOUNDED = new WeakMap();
@@ -86,9 +87,14 @@ function pvpCinematicAdvance(){
   return 1;
 }
 
-function drawPvpCinematic(){
-  const cue=pvpCinematicView();
-  if(!cue) return;
+function pvpLocalBeamActor(p,cue){
+  if(cue?.slot!=='beam'||p.idx!==cue.player||p.uid!==cue.uid)return p;
+  const cast=cue.skill, wind=Math.max(1,HK[cast]?.at||8);
+  return {...p,state:'cast',cast,t:Math.max(1,Math.floor(cue.progress*wind)), vx:0,vy:0,lean:0,spinA:0,inv:0};
+}
+
+function drawPvpCinematic(localPass=false, cue=pvpCinematicView()){
+  if(!cue || localPass!==(cue.slot==='beam')) return;
   const p=G.players.find(p=>p.idx===cue.player&&p.uid===cue.uid);
   const art=p&&CINE_ART[p.cls];
   if(!art) return;
@@ -98,7 +104,15 @@ function drawPvpCinematic(){
       CINE_SOUNDED.set(G,cue.id);
       art.sound?.(cue,p);
     }
-    art(p,cue,ctx);
+    if(cue.slot==='beam'){
+      // Native world camera. A physical canvas clip protects the arena even if
+      // a future callback accidentally paints a backdrop or applies a transform.
+      const draw=CINE_F_LOCAL[p.cls];
+      if(!draw)return;
+      const y=p.y-(p.z||0);
+      ctx.beginPath();ctx.rect(p.x-208,y-184,416,290);ctx.clip();
+      draw(p,cue,ctx);
+    }else art(p,cue,ctx);
   } catch(err) { console.warn('Cinematic artwork skipped:',err); }
   finally { ctx.restore(); }
 }

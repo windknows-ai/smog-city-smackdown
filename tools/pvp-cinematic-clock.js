@@ -36,10 +36,12 @@ const url=process.argv[2]||'http://127.0.0.1:8765/index.html';
     expect(ints(a,b)===freeze,'combat advanced on the acceptance tick');
     if(cue){
      let drawn=0,last=-1,heard=0;
-     CINE_ART.wukong=(_body,c)=>{drawn++;last=c.progress;};
+     const oldF=CINE_F_LOCAL.wukong,oldU=CINE_ART.wukong;
+     CINE_F_LOCAL.wukong=(_body,c)=>{drawn++;last=c.progress;};
+     CINE_ART.wukong=()=>{throw Error("F incorrectly drew the full movie");};
      CINE_ART.wukong.sound=()=>{heard++;};
      render();step();render();expect(drawn===2&&last>0&&heard===1,'independent artwork progress / one-time sound');
-     delete CINE_ART.wukong;
+     CINE_F_LOCAL.wukong=oldF; CINE_ART.wukong=oldU;
      press('solo','jump');devPress(DEV.solo,'right');
      for(let i=0;i<8;i++)step();
      expect(ints(a,b)===freeze&&a.buf.jump===0,'fight, projectile/summon/status or input advanced during cutscene');
@@ -57,6 +59,8 @@ const url=process.argv[2]||'http://127.0.0.1:8765/index.html';
    }
    for(const outcome of ['Q','E','R','PvE F','PvE ult','unconfigured','energy','cooldown','hurt','conflicting Q']){
     const[a]=train(!outcome.startsWith('PvE'),outcome==='unconfigured'?'ranger':'wukong');
+    const oldRanger=CINE_PROFILE.ranger;
+    if(outcome==='unconfigured')delete CINE_PROFILE.ranger;
     let slot={Q:'gale',E:'root',R:'vac','PvE ult':'ult'}[outcome]||'beam';
     if(outcome==='energy')a.meter=49;
     if(outcome==='cooldown')a.cds.beam=7;
@@ -64,6 +68,7 @@ const url=process.argv[2]||'http://127.0.0.1:8765/index.html';
     if(outcome==='conflicting Q')press('solo','gale');
     const f=G.frame;press('solo',slot);step();
     expect(!view()&&G.frame===f+1,outcome+' should never pause the clock');
+    if(outcome==='unconfigured'&&oldRanger)CINE_PROFILE.ranger=oldRanger;
    }
    {
     const[a,b]=train();

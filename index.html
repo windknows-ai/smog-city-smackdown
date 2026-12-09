@@ -13,6 +13,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <body>
 <div id="wrap"><canvas id="c" width="960" height="540"></canvas></div>
 <script src="pvp-cinematic.js"></script>
+<script src="heroes/f-local-art.js"></script>
 <script src="heroes/imperial.js"></script>
 <script src="heroes/yuanzhang-redesign.js"></script>
 <script src="heroes/yuanzhang-cinematic.js"></script>
@@ -6947,7 +6948,7 @@ HK.pcguernica = {at:10, dur:22, fn:(p, lv) => { const T = lv >= 3 ? 150 : 90, L 
       sparks(e.x,e.y-e.z-40,1,8,true);
       if(pcMass(e)<mass)pcMark(o.by,e,3,19);
     }
-    sfx('boom');sfx('picasso-paper');G.flash=.3;
+    sfx('boom');sfx('picasso-paper');
   }});
   sfx('picasso-paper');hkPop(p, 'GUERNICA', '#e8e8e8'); }};
 hkKind('grey',o=>{if(typeof PICASSO_BATTLE!=='undefined')PICASSO_BATTLE.graphite(o);},true);
@@ -7373,7 +7374,7 @@ HK.mdreact = {at:12,dur:26,tick:(p,t)=>{
     const before=mdImpactState(e);hkHit(p,e,{dmg:d,kb:6,stun:lv>=3?60:20,el:p.el,hs:4,shake:6});
     const el=pick(L);if(mdImpactState(e)<before)mdContact(p,e,mdElAt(el),0);
   }
-  G.flash=Math.max(G.flash,.25);sfx('md-reaction');hkPop(p, `CHEMICAL REACTION ×${n}`, '#c08bff');
+  sfx('md-reaction');hkPop(p, `CHEMICAL REACTION ×${n}`, '#c08bff');
 }};
 HULT.mendeleev = {tick:(p, T, fire) => { if(!fire) return;
   hkFx({kind:'ptable', by:p, x:W/2, y:GB, a:T, life:170, tick:o => {
@@ -11901,7 +11902,8 @@ function render(){
   ctx.setTransform(RS,0,0,RS,0,0);
   ctx.save();
   UIR = []; TIP = null;
-  if(G.shake>0 && SET.shake) ctx.translate(rand(-1,1)*G.shake, rand(-1,1)*G.shake);
+  const battleCue=pvpCinematicView(), localBeam=battleCue?.slot==='beam';
+  if(G.shake>0 && SET.shake && !localBeam) ctx.translate(rand(-1,1)*G.shake, rand(-1,1)*G.shake);
   drawBackground();
   drawRoots();
   for(const p of G.players)if(p.cls==='ranger'&&p.state==='cast'&&p.cast==='rglance'&&p.t<14){
@@ -11921,7 +11923,7 @@ function render(){
     shadow(p.x,p.y,p.z,34);
     const sprite = sprOf(p);
     if(sprite) for(const g of p.ghosts) ents.push({y:g.y-0.1, d:()=>drawSpritePlayer({...p,...g}, g.life/14, sprite)});
-    ents.push({y:p.y, d:()=>drawPlayer(p, 0, targets.has(p))});
+    ents.push({y:p.y, d:()=>drawPlayer(pvpLocalBeamActor(p,battleCue), 0, targets.has(p))});
   }
   for(const pr of G.props) ents.push({y:pr.y, d:()=>drawProp(pr)});
   for(const k of G.pickups) ents.push({y:k.y, d:()=>drawPickup(k)});
@@ -11956,6 +11958,7 @@ function render(){
   if(inGame){
     for(const e of G.enemies) drawStatusFx(e);
     for(const p of G.players) drawStatusFx(p);
+    if(localBeam) drawPvpCinematic(true,battleCue);
     layoutTags(G.players);
     for(const p of G.players) drawPlayerTag(p, targets.has(p));
     drawQueuedTargetMarks();
@@ -11963,10 +11966,10 @@ function render(){
   drawTexts();
   if(inGame) for(const p of G.players) drawQte(p);
   ctx.restore();
-  if(G.flash>0){ ctx.fillStyle=`rgba(255,255,240,${G.flash})`; ctx.fillRect(0,0,W,H); }
-  if(G.hurtFlash>0){ ctx.strokeStyle=`rgba(255,40,40,${G.hurtFlash/12*0.7})`; ctx.lineWidth=24; ctx.strokeRect(0,0,W,H); }
-  if(inGame) drawCutins();
-  if(inGame) drawPvpCinematic();
+  if(G.flash>0 && !localBeam){ ctx.fillStyle=`rgba(255,255,240,${G.flash})`; ctx.fillRect(0,0,W,H); }
+  if(G.hurtFlash>0 && !localBeam){ ctx.strokeStyle=`rgba(255,40,40,${G.hurtFlash/12*0.7})`; ctx.lineWidth=24; ctx.strokeRect(0,0,W,H); }
+  if(inGame && !localBeam) drawCutins();
+  if(inGame && !localBeam) drawPvpCinematic(false,battleCue);
   if(inGame && G.state==='play') drawHUD();
   drawOverlay();
   drawTip();
@@ -12541,7 +12544,6 @@ hkKind('md-reaction',o=>MEND_ART.reaction(ctx,o));
 hkKind('md-reaction-hit',o=>MEND_ART.hit(ctx,o),true);
 const ETK = Object.keys(ET), PRK = ['can','tire','barrel'], GSK = ['CO2','CH4','NO2'], CST = ['gale','root','vac','beam','taunt','slam','guard','charge','crush','bloom','garden','pollen','regrow','sunbeam','turbine','orb','photon','freeze','cyclone','cage','sink','blink','kunai','smoke','clone','turret','shock','drone','emp'], SKK = ['gale','root','vac','beam'];
 for(const c of DEBUT_ROSTER) for(const [id] of CLASSES[c.id].sk) if(!CST.includes(id)) CST.push(id);
-for(const id of ['pcsmear','pccubism','pcpalette','pcguernica'])if(!CST.includes(id))CST.push(id);
 // Append legacy Ronaldo poses without renumbering any previously published cast ID.
 CST.push('crstep','crknuckle','crsiu','crbicycle');
 // Append only: stable indices for all legacy/debut casts; Confucius uses its own guest pose timelines.
@@ -12573,6 +12575,7 @@ CINE_ART.darwin=DARWIN_ART.cinema;
 for(const [id] of CLASSES.carney.sk) if(!CST.includes(id)) CST.push(id);
 // Buffett's authored guest pose inputs are appended to the published catalog.
 for(const [id] of CLASSES.buffett.sk) if(!CST.includes(id)) CST.push(id);
+for(const id of ['pcsmear','pccubism','pcpalette','pcguernica'])if(!CST.includes(id))CST.push(id);
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
@@ -13129,6 +13132,7 @@ function bgTick(){
   setInterval(() => { if(!wk) bgTick(); netKA(); }, 100);   // without a worker: the old 100 ms ticks
 })();
 if(typeof CINE_PROFILE!=='undefined' && typeof CINE_ART!=='undefined'){
+  Object.assign(CINE_F_LOCAL,F_LOCAL);
   CINE_PROFILE.wukong=WUKONG_CINEMA.profile;
   if(CINE_ART.gojo) CINE_PROFILE.gojo={beam:.82,ult:1.62};
   CINE_ART.wukong=(p,cue,g)=>WUKONG_CINEMA.draw({
