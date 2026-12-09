@@ -32,7 +32,7 @@ function cineDuration(p, slot){
 // this check never writes skill state, cooldowns, hp, stats, or energy.
 function cineIntent(p){
   if(p.hp<=0||p.elim||p.out||p.netGone) return null;
-  if(p.buf.ult>1&&ultCmdState(p)&&p.meter>=ultCost(1,p)) return 'ult';
+  if(p.buf.ult>1&&!(typeof NW_CAP!=='undefined'&&NW_CAP.releasing(p))&&ultCmdState(p)&&p.meter>=ultCost(1,p)) return 'ult';
   if(p.buf.beam<=1||!canCast(p, p.t+1)) return null;
   const nextFrame=G.frame+1, noCooldown=G.training?.noCooldown;
   const C=classOf(p), S=sigOf(p);

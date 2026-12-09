@@ -1,0 +1,31 @@
+
+# Captain America · private gameplay candidate
+
+Base: original 51 at 79025df. Default URL remains original 51. Captain registers only on localhost with newKits=captain. No suspended prototype files restored, no production release.
+
+## Mechanics
+
+- Q: one damage contact per enemy for a throw; returning shield follows the Captain's position. Each grazed teammate receives up to 7 barrier once on return, never on the outward leg.
+- E: front-only damage reduction during the advance; each nearby rear teammate gains +12% on their next successful Q/E/R/F hit within 5 s. Misses, blocks, basics and reflected hits do not spend it. No stacking.
+- R: 12 shield on the nearest living ally in range, self if none, with strike ahead of their position. No stacking.
+- F: frontal in-hand strike or the captured trajectory of the still-airborne shield. Commits to its route at activation, not after extra wind-up; 50 energy. Ordinary dodge invulnerability alone does not stop an in-lane hit; other protection remains.
+- I: 155 energy. Initial cast releases into a 3.5 s independent moving defence with a single 24 HP team pool. Front hits can consume it for nearby allies behind; solo Captain can use the pool. Press I again to trade the remaining pool for a wave, up to 18 neutral PvP damage, reusing the one existing cast budget. PvP release cannot pick up someone outside the initial activation's eligible lane. PvE has no PvP time stop or global projectile purge from this ability.
+- Passive: +3 energy on actual protection absorbed from his grants, once per 6 s; not on cast.
+
+## Calibration versus original support roles
+
+Rank-I base cooldown seconds after the unmodified engine multiplier. Q/E/R/F raw damage remains 6.5 / 5.2 / 2.6 / 11.7. Energy stays 0 / 0 / 0 / 50 as in old supports. Actual damage varies with role and elemental matchup, PvE environment, and opponent state.
+
+| Role | PvP HP | Q / E / R / F cooldown | PvP I energy | Native F / I damage cap |
+|---|---:|---|---:|---|
+| Captain | 115 | 7 / 9 / 10.52 / 13 | 155 | 13 / 22.75 |
+| Ranger | 130 | 6.5 / 7.8 / 11.7 / 9.1 | 120 | 13 / 22.75 |
+| Gates | 132 | 6.5 / 7.15 / 11.7 / 11.05 | 120 | 13 / 22.75 |
+| Yuan Longping | 132 | 6.5 / 7.15 / 11.7 / 9.1 | 120 | 13 / 22.75 |
+
+PvE dummy actual Q/E/R/F: 6.435 / 5.148 / 2.574 / 11.583. PvP test Q 3.2955, F held 5.9319, optional I 18 for an eligible opponent and zero for a later entrant. The E test was 2.6208 → 2.935296 (+12%). Layered shield example: front hits split the pool down to 10.8 then 0, a rear hit did not deduct from 24, and the passive awarded exactly 3.
+
+## Evidence boundaries
+
+The browser local tests use real input and manually stage player/target positions; PvE Boss verification uses normal native target/damage functions in a fixture. No human balance or physical phone acceptance. The separate four-tab test uses the existing relay and observes the authoritative combat results on each peer. No accepted portrait / Sprite / individual animations / custom plaque or final F/I effects in this gameplay-only lane. Original stars are test visuals, not proposed assets. The pool value is synced for its test effect but still needs a finished readout treatment with approved art.
+
