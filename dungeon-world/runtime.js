@@ -4,6 +4,12 @@
 if(!SOLO_DUNGEON)return;
 const A=window.DungeonMap, V=window.DungeonScene;
 const RANKS=['gale','root','vac','beam'];
+const growthOwner='local', growthKeys={Q:'gale',E:'root',R:'vac',F:'beam'}, growthSlots=Object.keys(growthKeys);
+// No approved reward schedule yet. Loopback-only developer fixtures are not
+// available on preview/production hosts, even if a query parameter is supplied.
+const growthFixture=new URLSearchParams(location.search).get('soloDungeonGrowth')==='1' &&
+ ['localhost','127.0.0.1','[::1]'].includes(location.hostname)?window.__DUNGEON_GROWTH_FIXTURE_RULES__:null;
+let growthSerial=0;
 const encounters={
  'fight-a':[['gob','bot'],['gob','blob']],
  'fight-b':[['bot','brute'],['gob','gob']],
@@ -14,6 +20,85 @@ const encounters={
 const labels={start:'检修入口','fight-a':'废气回收间','fight-b':'净化泵房','fight-c':'污染实验室',shop:'维修商店',chest:'封存仓库',elite:'高压反应室',boss:'污染核心',exit:'升降梯'};
 let S=null, overlay=null, shell=null;
 function active(){return !!(S&&typeof G!=='undefined'&&G===S.game);}
+function growthActive(){return !!(active()&&S.progression&&MODE==='solo'&&G.run&&!G.pvp&&!G.training&&!NET.role&&!RUN?.co&&G.players.length===1);}
+function startGrowth(p){
+ if(!growthFixture||!window.DungeonProgression||MODE!=='solo'||!G.run||G.pvp||G.training||NET.role||RUN?.co||G.players.length!==1)return;
+ const hero=p.cls,configured=growthFixture.upgrades?.[hero]??{}, skills=runSk(p),upgrades={};
+ const cls=classOf(p);
+ for(const [slot,key] of Object.entries(growthKeys)){
+  const def=configured[slot],i=SLOTS.indexOf(key),sk=cls.sk[i];
+  // Native ordinary ranks cap at III; use their actual entries, not a second multiplier.
+  upgrades[slot]={max:3,cost:typeof def?.cost==='function'?def.cost:()=>0,
+   preview:lv=>({cooldownSeconds:skillCdFrames(sk,hero,lv,p,pvePolicy())/60,energy:sk[3]||0,description:Lx(skillLevels(hero,i)[lv-1],0)})};
+ }
+ const maxHpRule=growthFixture.stats?.maxHp;
+ const rules={...growthFixture,stats:maxHpRule?{maxHp:maxHpRule}:{},upgrades:{[hero]:upgrades}};
+ S.growthId='solo-growth-'+(++growthSerial);S.growthNative={applied:0,nextExpire:Infinity};S.growthDeferred=new Map();S.growthAugmentations=rules.augmentations;
+ S.progression=DungeonProgression.createRun({id:S.growthId,mode:'solo-roguelike',rules,
+  players:[{id:growthOwner,hero,skills:Object.fromEntries(growthSlots.map(k=>[k,skills[growthKeys[k]]])),stats:{maxHp:p.maxHp}}]});
+}
+function growthSnapshot(){
+ if(!growthActive())return null;
+ const data=S.progression.snapshot(growthOwner);
+ if(!data)return null;
+ const p=G.players[0],hp=data.stats.maxHp;
+ if(hp)data.stats.maxHp={...hp,label:'最大生命',gear:p.maxHp-hp.final,final:p.maxHp};
+ const buffs=data.buffs.map(b=>b.stat==='maxHp'?{...b,name:'临时最大生命强化'}:b);
+ const augmentationDetails=Object.fromEntries(Object.keys(data.augmentations).flatMap(id=>{
+  const a=Object.hasOwn(S.growthAugmentations??{},id)&&S.growthAugmentations[id];
+  return a?[[id,{name:a.name,skill:a.skill,effect:a.effect,description:a.description,tier:a.tier}]]:[];
+ }));
+ return {...data,buffs,augmentationDetails,runId:S.growthId,deferred:[...S.growthDeferred.values()].map(x=>({...x}))};
+}
+function growthPreview(skill){
+ if(!growthActive())return null;
+ const p=G.players[0],value=S.progression.preview(growthOwner,skill);
+ if(skill==='I')return value&&{...value,available:false,current:{cooldownSeconds:PVE_CD_EXTRA/60,energy:ultCost(1,p),description:'大招的能量档位不是技能等级；尚未接入可分配的独立成长效果。'}};
+ return value;
+}
+function refreshGrowthStats(p){
+ if(!growthActive())return;
+ const values=S.progression.snapshot(growthOwner);if(!values)return;
+ const n=S.growthNative,d=values.stats.maxHp;
+ n.nextExpire=values.buffs.reduce((f,b)=>b.stat==='maxHp'?Math.min(f,S.clock+b.remaining):f,Infinity);
+ if(d){
+  // Preserve existing vest/native max-HP contributions separately. Repeating a
+  // receipt, rendering, and floor transitions do not compound the grant.
+  const extra=d.final-d.base,base=p.maxHp-n.applied;
+  if(extra!==n.applied){p.maxHp=Math.max(1,base+extra);p.hp=Math.min(p.hp,p.maxHp);n.applied=p.maxHp-base;}
+ }
+}
+function growthDispatch(cmd){
+ if(!growthActive()||!cmd)return {status:'inactive'};
+ const p=G.players[0],key=growthKeys[cmd.skill];
+ if(cmd.type==='upgrade'){
+  if(!growthSlots.includes(cmd.skill))return {status:'unavailable-skill'};
+  const lv=runSk(p)[key];S.progression.syncSkillLevel(growthOwner,cmd.skill,lv);
+  if(lv!==S.progression.snapshot(growthOwner).skills[cmd.skill])return {status:'native-level-mismatch'};
+ }
+ const pending=cmd.type==='cancel'?S.progression.snapshot(growthOwner).pending.find(x=>x.rewardId===cmd.rewardId):null;
+ const result=S.progression.dispatch(growthOwner,cmd);
+ if(result.replayed)return result;
+ if(result.status==='cancelled'&&pending)S.growthDeferred.set(cmd.rewardId,pending);
+ if(result.status==='replacement-required'||result.status==='selection-required'||result.status==='applied'||result.status==='declined')S.growthDeferred.delete(cmd.rewardId);
+ if(result.status==='applied'){
+  if(key&&cmd.type==='upgrade')runSk(p)[key]=result.level;
+  refreshGrowthStats(p);
+  if(result.amount)receive('bless','技能点 +'+result.amount,1);
+  if(result.delta)receive('bless','最大生命 '+(result.delta>0?'+':'')+result.delta,1);
+  if(result.relic)receive('gear',result.relic.name,1,Number(result.relic.tier)||0);
+  if(result.augmentation)receive('bless',result.augmentation.name,1);
+ }
+ return result;
+}
+function queueGrowthReward(d){
+ if(!growthActive()||!d||!Number.isFinite(d.x??G.players[0].x)||!Number.isFinite(d.y??G.players[0].y))return false;
+ const p=G.players[0],x=d.x??p.x,y=d.y??p.y;
+ if(!A.isFloor(S.map,x,y)||S.progression.issue({...d,owner:growthOwner}).status!=='issued')return false;
+ // Reuse the existing reward arc and pickup animation; stop before grants until
+ // the magnet intersects the player. Fixture art is not new relic art.
+ scatter(x,y,d.id,1,'reward');return true;
+}
 function scope(){W=S.map.w;GT=0;GB=S.map.h;}
 function unscope(){W=960;GT=335;GB=505;}
 const center=r=>[r.x+r.w/2,r.y+r.h/2];
@@ -200,7 +285,13 @@ function receive(kind,name,amount,tier=0,stat=null){
  if(list.length>pickupLimit)list.length=pickupLimit;
 }
 function settleDrop(d,p){
- if(d.kind==='energy'){
+ if(d.kind==='reward'){
+  const id='pickup:'+d.v;
+  const r=growthDispatch({id,type:'claim',rewardId:d.v});
+  if(!r.replayed&&(r.status==='replacement-required'||r.status==='selection-required'))
+   queueMicrotask(()=>{if(growthActive())window.SoloCharacterPanel?.open?.();});
+  if(r.status!=='applied'&&r.status!=='replacement-required'&&r.status!=='selection-required'){d.mode='done';return;}
+ } else if(d.kind==='energy'){
   const before=p.meter;p.meter=Math.min(MAXM,p.meter+d.v);
   receive('energy','能量芯',p.meter-before);
  } else if(d.kind==='gear'){
@@ -240,14 +331,16 @@ function resetFloor(seed,carry){
 }
 function begin(hero){
  window.SoloCharacterPanel?.close(false);
+ S?.progression?.end();
  initAudio();MODE='solo';PVP=null;RUNON=true;LEVEL=0;SOLO_CLS=hero;
  RUN={v:1,hero,world:0,stage:0,loop:0,cr:0,gas:0,sk:Object.fromEntries(RANKS.map(k=>[k,1])),ult:false,perks:[],hp:1,meter:125,seed:93711,rr:0,diff:DIFF};
  newGame('play');
  G.wave=0;G.waves=[{name:'DUNGEON',spawns:[],max:1,d:0}];if(overlay){overlay.remove();overlay=null;}if(shell){shell.remove();shell=null;}
  S={game:G,map:null,floor:1,seed:seedSelected(),current:'start',msg:'',until:0,clock:0};
+ startGrowth(G.players[0]);
  resetFloor(S.seed,false);mount();
 }
-function exit(){window.SoloCharacterPanel?.close(false);if(shell)shell.remove();shell=null;if(overlay)overlay.remove();overlay=null;S=null;unscope();}
+function exit(){window.SoloCharacterPanel?.close(false);S?.progression?.end();if(shell)shell.remove();shell=null;if(overlay)overlay.remove();overlay=null;S=null;unscope();}
 function refreshDoors(){
  S.closed=entryDoors().filter(d=>d.room===S.fighting||d.room==='exit'&&!S.rooms.boss.clear);
  const set=new Set(S.closed);if(!S.gates)S.gates=new Map();
@@ -298,6 +391,7 @@ function takeShop(i,p){
   else if(item.k==='energy')receive('energy','能量芯',p.meter-before.en);
   else if(item.k==='scroll'){
    const j=SLOTS.indexOf(item.slot),lv=runSk(p)[item.slot]|0;
+   if(growthActive())S.progression.syncSkillLevel(growthOwner,growthSlots[j],lv);
    receive('scroll',KEYLAB.solo[j]+' · '+L(classOf(p).sk[j][1])+' '+ROMAN[lv],Math.max(0,lv-before.level),lv);
   } else if(item.k==='gear'){
    const lvl=gearOf(p)[item.g]|0;
@@ -377,6 +471,7 @@ function finish(){if(S.done)return;S.done=true;G.state='pause';showEnd();}
 function tick(){
  const p=G.players[0];if(!p||p.hp<=0||G.state!=='play')return;
  S.clock++;S.pickups=S.pickups.filter(r=>S.clock-r.last<pickupLife);S.events=S.events.filter(e=>S.clock-e.f<145);
+ if(growthActive()){S.progression.advance(S.clock);if(S.clock>=S.growthNative.nextExpire)refreshGrowthStats(p);}
  if(S.transition){const age=S.clock-S.transition.start;if(S.transition.kind==='exit'){const o=S.props.find(v=>v.kind==='portal');if(o&&age>=5&&age<=31){move(p,p.x+(o.x-p.x)*.075,p.y+(o.y+23-p.y)*.075);}if(age>=40){finish();return;}}if(S.transition.kind==='enter'&&age>=36)S.transition=null;}
  for(const o of S.props)if(o.kind==='chest'&&o.openF!=null&&!o.dropped&&S.clock-o.openF>=23){o.dropped=true;S.rooms[o.room].clear=true;scatter(o.x,o.y+23,5,4);scatter(o.x+16,o.y+17,28,1,'energy');sfx('perk');say('宝箱开启 · 拾取奖励');}
  const r=at(p);S.current=r?.id??'corridor';
@@ -441,13 +536,14 @@ function hud(){
  if(G.state==='over'&&!overlay)showEnd(true);
 }
 function showEnd(failed=false){
+ if(failed)S.progression?.end();
  overlay=document.createElement('section');overlay.className='dng-overlay';overlay.innerHTML='<article><small>METRO UNDERWORLD</small><h2>'+ (failed?'撤离失败':'本层净化完成')+'</h2><p>探索 '+Object.values(S.rooms).filter(r=>r.visited).length+' / '+S.map.rooms.length+' 间 · '+RUN.cr+' CR</p><button id="dngAgain">重新开始</button>'+(failed?'':'<button id="dngNext">乘升降梯 · 下一层试跑</button>')+'</article>';
  document.body.append(overlay);overlay.querySelector('#dngAgain').onclick=()=>begin(G.players[0].cls);
  if(!failed)overlay.querySelector('#dngNext').onclick=()=>{overlay.remove();overlay=null;S.floor++;S.seed=(S.map.seed+9973)>>>0;S.current='start';resetFloor(S.seed,true);cue('portal');};
 }
 function mount(){
  shell=document.createElement('aside');shell.id='dngControls';shell.innerHTML='<button id="dngReset">重开</button><div class="dng-mobile"><div id="dngStick"><i></i></div><div id="dngActions"></div></div>';
- document.body.append(shell);window.SoloCharacterPanel?.mount(shell);shell.querySelector('#dngReset').onclick=()=>begin(G.players[0].cls);
+ document.body.append(shell);window.SoloCharacterPanel?.mount(shell,growthActive()?{snapshot:growthSnapshot,preview:growthPreview,dispatch:growthDispatch}:undefined);shell.querySelector('#dngReset').onclick=()=>begin(G.players[0].cls);
  for(const [key,act] of [['J','light'],['K','heavy'],['L','dash'],['交互',null],['Q','gale'],['E','root'],['R','vac'],['F','beam'],['I','ult']]){
   const b=document.createElement('button');b.textContent=key;b.dataset.action=act||'interact';shell.querySelector('#dngActions').append(b);
   b.onpointerdown=e=>{e.preventDefault();if(!act){S.interact=true;return;}b.setPointerCapture(e.pointerId);devPress(DEV.solo,act);};b.onpointerup=b.onpointercancel=()=>{if(act)devRelease(DEV.solo,act);};
@@ -472,6 +568,7 @@ function boot(){
  V.ready.then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
 }
 addEventListener('keydown',e=>{if(active()&&!e.repeat&&e.code==='Key'+V.interactKey)S.interact=true;});
-window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot});
+window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,growthSnapshot});
+if(growthFixture)window.__DUNGEON_GROWTH_TEST__=Object.freeze({queue:queueGrowthReward,dispatch:growthDispatch,preview:growthPreview});
 document.addEventListener('DOMContentLoaded',boot,{once:true});
 })();

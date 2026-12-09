@@ -52,3 +52,31 @@
  #dngCharacterSheet [data-overview-section=identity]>img{grid-row:span 2}
  #dngCharacterSheet [data-overview-section=identity]>.overview-lookup{grid-column:1/-1}
 }
+
+/* Growth rows are rendered only with an authoritative PvE view adapter. */
+#dngCharacterSheet .overview-growth-message{padding:5px 20px 0;color:#ffcc8a}
+#dngCharacterSheet .overview-growth-message:empty{display:none}
+#dngCharacterSheet .overview-growth-points{margin:0 0 10px;padding:8px 10px;border:1px solid #796b50;border-radius:8px;background:#322f27;color:var(--gold);font-weight:750}
+#dngCharacterSheet .overview-growth-stat{border-bottom:1px solid var(--line)}
+#dngCharacterSheet .overview-growth-stat>summary{display:flex;justify-content:space-between;gap:6px;padding:5px 0;cursor:pointer}
+#dngCharacterSheet .overview-growth-action{border:1px solid #769793;border-radius:8px;padding:6px 10px;min-height:38px;background:#24424a;color:var(--ink);cursor:pointer;font:700 13px/1.2 system-ui,sans-serif;touch-action:manipulation}
+#dngCharacterSheet .overview-growth-action:disabled{opacity:.55;cursor:default}
+#dngCharacterSheet .overview-growth-action[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+#dngCharacterSheet .overview-growth-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#dngCharacterSheet .overview-growth-slot{min-width:0;min-height:34px;padding:6px;border-radius:7px;border:1px solid #41575c;background:#101e25}
+#dngCharacterSheet .overview-growth-item{min-width:0;padding:6px 8px;border-radius:5px;border-left:2px solid #a7b4b8;background:#101e25;overflow-wrap:anywhere}
+#dngCharacterSheet .overview-growth-item>small{display:block;color:var(--quiet)}
+#dngCharacterSheet .overview-growth-item[data-quality=uncommon]{border-color:#7ac997}
+#dngCharacterSheet .overview-growth-item[data-quality=rare]{border-color:#78bdee}
+#dngCharacterSheet .overview-growth-item[data-quality=epic]{border-color:#c5a4ef}
+#dngCharacterSheet .overview-growth-item[data-quality=legendary],#dngCharacterSheet .overview-growth-item[data-quality=boss]{border-color:var(--gold)}
+#dngCharacterSheet .overview-growth-icon{float:left;width:31px;height:31px;object-fit:contain;margin:1px 6px 2px 0}
+#dngCharacterSheet [data-overview-section=rewards]{grid-column:1/-1;grid-row:1}
+#dngCharacterSheet .overview-growth-reward{display:flex;flex-wrap:wrap;align-items:start;gap:8px;margin:8px 0;border:1px solid var(--line);padding:9px;border-radius:8px}
+#dngCharacterSheet .overview-growth-reward h4,#dngCharacterSheet .overview-growth-reward .overview-lookup{flex:0 0 100%;margin:0}
+#dngCharacterSheet .overview-growth-reward .overview-growth-item{flex:1 1 124px;animation:overview-offer-arrive 160ms ease-out}
+#dngCharacterSheet .overview-growth-reward .overview-growth-action{margin-top:4px}
+#dngCharacterSheet .overview-growth-offer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:0 0 100%;gap:8px}
+@keyframes overview-offer-arrive{from{transform:translateY(4px);opacity:.4}to{transform:translateY(0);opacity:1}}
+@media(max-width:540px){#dngCharacterSheet .overview-growth-offer{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){#dngCharacterSheet .overview-growth-reward .overview-growth-item{animation:none}}
