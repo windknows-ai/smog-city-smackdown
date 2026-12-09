@@ -24,7 +24,7 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
  await place(c.x-187,c.y+91);
  await p.waitForFunction(()=>DungeonWorld.snapshot().popup?.icon==='scroll',{timeout:5000});
  const b4=await p.evaluate(()=>{const it=G.shop.items[2];return {slot:it.slot,price:it.price,rank:runSk(G.players[0])[it.slot],money:RUN.cr};});
- await p.keyboard.press('x');
+ await p.keyboard.press('g');
  await p.waitForFunction(slot=>runSk(G.players[0])[slot]>1,{timeout:5000},b4.slot);
  assert.equal(await p.evaluate(()=>RUN.cr),b4.money-b4.price);
  const keys={gale:'q',root:'e',vac:'r',beam:'f'};const key=keys[b4.slot];

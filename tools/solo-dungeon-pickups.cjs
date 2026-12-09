@@ -12,7 +12,7 @@ try {
  const shot=(name)=>p.screenshot({path:path.join(process.env.TEMP,name+'.png')});
  const box=prop('chest','chest');
  await place(box.x,box.y+65);a.equal((await snap()).pickupFeed.length,0);await p.evaluate(()=>{window._labels=[];const old=ctx.fillText.bind(ctx);ctx.fillText=(txt,x,y,...args)=>{if(x>760&&txt==='+20 CR'){_labels.push([ctx.globalAlpha,x,y]);}return old(txt,x,y,...args);};});
- await p.keyboard.press('x');
+ await p.keyboard.press('g');
  await p.waitForFunction(()=>DungeonWorld.snapshot().chest[0].openF!=null);
  a.equal((await snap()).pickupFeed.length,0,'opening is not payment');
  await p.waitForFunction(()=>DungeonWorld.snapshot().credits===20);
@@ -21,12 +21,12 @@ try {
  await p.waitForFunction(()=>DungeonWorld.snapshot().pickupFeed.some(x=>x.kind==='energy'&&x.amount===28));
  await sleep(320);await shot('smog-pickup-chest');
  const stand=prop('shop','counter');await place(stand.x-95,stand.y+89);
- await p.keyboard.press('x');await sleep(170);
+ await p.keyboard.press('g');await sleep(170);
  a.ok((await snap()).pickupFeed.every(x=>x.kind!=='heal'),'blocked purchase created no heal');
  await p.evaluate(()=>{RUN.cr=280;G.players[0].hp=30;});
- await p.keyboard.press('x');await p.waitForFunction(()=>DungeonWorld.snapshot().pickupFeed.some(x=>x.kind==='heal'));
+ await p.keyboard.press('g');await p.waitForFunction(()=>DungeonWorld.snapshot().pickupFeed.some(x=>x.kind==='heal'));
  const healed=(await snap());a.equal(healed.credits,250);a.ok(healed.pickupFeed.find(x=>x.kind==='heal').amount>50);
- await place(stand.x-187,stand.y+88);await p.keyboard.press('x');
+ await place(stand.x-187,stand.y+88);await p.keyboard.press('g');
  await p.waitForFunction(()=>DungeonWorld.snapshot().pickupFeed.some(x=>x.kind==='scroll'));
  a.equal((await snap()).pickupFeed.find(x=>x.kind==='scroll').amount,1);
  await sleep(350);await shot('smog-pickup-shop');

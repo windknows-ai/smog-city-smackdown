@@ -471,7 +471,7 @@ function boot(){
  document.body.append(overlay);const choices=[...overlay.querySelectorAll('[data-dungeon-hero]')];for(const b of choices){b.disabled=true;b.onclick=()=>begin(b.dataset.dungeonHero);}
  V.ready.then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
 }
-addEventListener('keydown',e=>{if(active()&&!e.repeat&&e.code==='KeyX')S.interact=true;});
+addEventListener('keydown',e=>{if(active()&&!e.repeat&&e.code==='Key'+V.interactKey)S.interact=true;});
 window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot});
 document.addEventListener('DOMContentLoaded',boot,{once:true});
 })();

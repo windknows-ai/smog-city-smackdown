@@ -30,18 +30,18 @@ const assert=require('node:assert/strict'), pp=require(process.env.SOLO_PUPPETEE
  const counter=r('shop').props.find(i=>i.kind==='counter');await y(counter.y+98);await x(counter.x+95);
  await wait(()=>DungeonWorld.snapshot().prompt.includes('电芯'));await shot('shop');console.log('market',await st());
  // Verify real native credit deduction using sufficient fixture credits for this branch only.
- await p.evaluate(()=>{RUN.cr=Math.max(50,RUN.cr);});const before=await st();await p.keyboard.press('x');await p.waitForFunction(n=>DungeonWorld.snapshot().credits<n,{timeout:3500},before.credits);
+ await p.evaluate(()=>{RUN.cr=Math.max(50,RUN.cr);});const before=await st();await p.keyboard.press('g');await p.waitForFunction(n=>DungeonWorld.snapshot().credits<n,{timeout:3500},before.credits);
  // Backtrack through the cleared room. No respawn and camera follows.
  await y(cy('shop')+100);await x(cx('shop'));await y(cy('fight-a'));assert.equal((await st()).fighting,null);assert.ok((await st()).cleared.includes('fight-a'));
  // Route to boss through a second ordinary fight.
  await move('ArrowLeft',()=>DungeonWorld.snapshot().fighting==='fight-b');await clear('fight-b');await y(cy('fight-b'));await move('ArrowLeft',()=>DungeonWorld.snapshot().fighting==='boss');
  await wait(()=>DungeonWorld.snapshot().enemy>0);assert.equal((await st()).ult,true);await shot('boss');console.log('boss',await st());
  await clear('boss');await x(cx('boss'));const port=r('exit').props.find(v=>v.kind==='portal');
- await y(cy('exit'));await x(port.x);await y(port.y-45);await wait(()=>DungeonWorld.snapshot().prompt.includes('升降梯'));await shot('exit');await p.keyboard.press('x');await wait(()=>DungeonWorld.snapshot().done);await p.click('#dngNext');await wait(()=>DungeonWorld.snapshot().floor===2);assert.notEqual((await st()).seed,2);
+ await y(cy('exit'));await x(port.x);await y(port.y-45);await wait(()=>DungeonWorld.snapshot().prompt.includes('升降梯'));await shot('exit');await p.keyboard.press('g');await wait(()=>DungeonWorld.snapshot().done);await p.click('#dngNext');await wait(()=>DungeonWorld.snapshot().floor===2);assert.notEqual((await st()).seed,2);
  const q=await b.newPage();await q.goto(base+'?soloDungeon=1&seed=2');await q.click('[data-dungeon-hero=tesla]:enabled');
  await q.keyboard.down('ArrowLeft');await q.waitForFunction(()=>DungeonWorld.snapshot().current==='chest',{timeout:14000});await q.keyboard.up('ArrowLeft');
  const chest=r('chest').props.find(v=>v.kind==='chest');
  const m=async(axis,coord)=>{const a=await q.evaluate(()=>DungeonWorld.snapshot());if(Math.abs(a[axis]-coord)<8)return;const k=axis==='x'?(a.x>coord?'ArrowLeft':'ArrowRight'):(a.y>coord?'ArrowUp':'ArrowDown');await q.keyboard.down(k);try{await q.waitForFunction((ax,c)=>Math.abs(DungeonWorld.snapshot()[ax]-c)<8,{timeout:7000},axis,coord);}finally{await q.keyboard.up(k);}};
- await m('x',chest.x);await m('y',chest.y+52);await q.waitForFunction(()=>DungeonWorld.snapshot().prompt.includes('宝箱'),{timeout:3500});await q.keyboard.press('x');await q.waitForFunction(()=>DungeonWorld.snapshot().cleared.includes('chest'),{timeout:3500});
+ await m('x',chest.x);await m('y',chest.y+52);await q.waitForFunction(()=>DungeonWorld.snapshot().prompt.includes('宝箱'),{timeout:3500});await q.keyboard.press('g');await q.waitForFunction(()=>DungeonWorld.snapshot().cleared.includes('chest'),{timeout:3500});
  assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);console.log('PASS real keyboard world/camera, two rooms and entry gates, native casts, merchant, backtrack, boss and portal, new floor + optional chest; fixture-assisted combat clearance.');
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

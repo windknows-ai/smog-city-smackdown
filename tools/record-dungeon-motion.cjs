@@ -152,7 +152,7 @@ async function recordStop(page,filename){
    await stage(chest.x-135,chest.y+10);
    await shot('01-chest','01 / 靠近显示宝箱说明 · 实机',true,async()=>{
     await point('x',chest.x-65);await wait(()=>!!DungeonWorld.snapshot().prompt);
-    await sleep(1800);await press('x');await wait(()=>DungeonWorld.snapshot().chest.some(c=>c.openF!=null));
+    await sleep(1800);await press('g');await wait(()=>DungeonWorld.snapshot().chest.some(c=>c.openF!=null));
     await sleep(900);
    });
    const counter=rr('shop').props.find(o=>o.kind==='counter');
@@ -160,7 +160,7 @@ async function recordStop(page,filename){
    await page.evaluate(()=>{RUN.cr=110;const p=G.players[0];p.hp=p.maxHp*.42;});
    await shot('02-shop','02 / 商品说明与购买 · 辅助置位及金币',true,async()=>{
     await point('y',counter.y+91);await wait(()=>!!DungeonWorld.snapshot().prompt);
-    await sleep(2200);await press('x');await wait(()=>RUN.cr===80);await sleep(900);
+    await sleep(2200);await press('g');await wait(()=>RUN.cr===80);await sleep(900);
    });
    const entry=layout.corridors.flatMap(c=>c.doors).find(d=>d.room==='fight-a'&&d.side==='south');
    if(entry){
@@ -180,7 +180,7 @@ async function recordStop(page,filename){
     await point('y',counter.y+80);await wait(()=>DungeonWorld.snapshot().prompt.includes('技能强化'));
     const prices=await page.evaluate(()=>G.shop.items.filter(it=>it.k==='scroll').map(it=>({price:it.price,slot:it.slot})));
     assert.equal(prices.length,1);
-    await press('x');
+    await press('g');
     await wait((p,k)=>RUN.cr===250-p&&RUN.sk[k]===2,prices[0].price,prices[0].slot);
     console.log('native scroll',JSON.stringify(prices[0]));
    });
@@ -189,7 +189,7 @@ async function recordStop(page,filename){
    const chest=rr('chest').props.find(v=>v.kind==='chest'); await stage(chest.x-121,chest.y+15,1);
    await shot('01-chest','01 / 开宝箱 · 掉落拾取',false,async()=>{
     await point('x',chest.x-72);await wait(()=>!!DungeonWorld.snapshot().prompt);const n=(await S()).credits;
-    await press('x');await wait(()=>DungeonWorld.snapshot().chest.some(o=>o.openF!=null&&!o.dropped));
+    await press('g');await wait(()=>DungeonWorld.snapshot().chest.some(o=>o.openF!=null&&!o.dropped));
     await wait(()=>DungeonWorld.snapshot().drop.some(d=>d.mode==='air'));
     await wait(()=>DungeonWorld.snapshot().drop.some(d=>d.mode==='floor'||d.mode==='magnet'));
     await sleep(580);
@@ -214,7 +214,7 @@ async function recordStop(page,filename){
    await page.evaluate(()=>{RUN.cr=Math.max(100,RUN.cr);G.players[0].meter=40;});
    await shot('03-shop','03 / 商店购买与补给',false,async()=>{
     await point('y',counter.y+84);await wait(()=>!!DungeonWorld.snapshot().prompt);
-    const before=await page.evaluate(()=>[RUN.cr,G.players[0].meter]);await press('x');
+    const before=await page.evaluate(()=>[RUN.cr,G.players[0].meter]);await press('g');
     await wait(n=>DungeonWorld.snapshot().credits<n,before[0]);await sleep(750);
    });
    const crate=first.props.filter(v=>v.kind==='crate').sort((a,b)=>b.x-a.x)[0];
@@ -237,7 +237,7 @@ async function recordStop(page,filename){
    await stage(portal.x,portal.y-143);
    await shot('06-portal','06 / 传送门与下一层',false,async()=>{
     await point('y',portal.y-56);await wait(()=>!!DungeonWorld.snapshot().prompt);
-    await press('x');await wait(()=>DungeonWorld.snapshot().done);
+    await press('g');await wait(()=>DungeonWorld.snapshot().done);
     await sleep(1300);await page.click('#dngNext');await wait(()=>DungeonWorld.snapshot().floor===2);await sleep(1000);
    });
    }

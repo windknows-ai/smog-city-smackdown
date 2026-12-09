@@ -13,10 +13,10 @@ const assert=require('node:assert/strict'), pp=require(process.env.SOLO_PUPPETEE
  for(const {scale,axis,drift} of models){assert.ok(Math.abs(axis-scale)<1e-6);assert.ok(drift<1e-6);}
  const start=(await read()).chest[0];await p.evaluate(({x,y})=>{const p=G.players[0];Object.assign(p,{x,y:y+68,vx:0,vy:0});DungeonWorld.bound(p,[x,y+68]);},start);await p.waitForFunction(()=>DungeonWorld.snapshot().prompt.includes('宝箱'));
  await p.evaluate(()=>{window._motion=[];const f=()=>{const s=DungeonWorld.snapshot();window._motion.push(s);if(_motion.length<220)requestAnimationFrame(f);};requestAnimationFrame(f);});
- const ticks=(await read()).clock;await p.keyboard.press('x');
+ const ticks=(await read()).clock;await p.keyboard.press('g');
  await p.waitForFunction(()=>DungeonWorld.snapshot().chest[0].openF!=null);
  assert.equal((await read()).credits,0);assert.equal((await read()).drop.length,0);
- await p.keyboard.press('x');
+ await p.keyboard.press('g');
  await p.waitForFunction(()=>DungeonWorld.snapshot().drop.some(v=>v.mode==='air'&&v.z>25),{timeout:4500});
  await p.waitForFunction(()=>DungeonWorld.snapshot().credits===20,{timeout:5500});
  const samples=await p.evaluate(()=>window._motion);
@@ -25,6 +25,6 @@ const assert=require('node:assert/strict'), pp=require(process.env.SOLO_PUPPETEE
  const arrived=samples.find(x=>x.credits>0), launched=samples.find(x=>x.drop.length>0),first=samples.find(x=>x.chest[0].openF!=null);
  assert.ok(launched.clock-first.chest[0].openF>=23);assert.ok(arrived.clock-launched.clock>27);assert.ok((await read()).chest[0].dropped);
  assert.equal((await read()).credits,20);assert.ok((await read()).cleared.includes('chest'));
- await p.keyboard.press('x');await new Promise(r=>setTimeout(r,400));assert.equal((await read()).credits,20);
+ await p.keyboard.press('g');await new Promise(r=>setTimeout(r,400));assert.equal((await read()).credits,20);
  assert.deepEqual(errors,[]);console.log('PASS separated chest latch, arc / bounce / ground / magnet, credited once.',{ticks,launch:launched.clock,credit:arrived.clock,air:counts('air'),ground:counts('floor'),magnet:counts('magnet')});
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
