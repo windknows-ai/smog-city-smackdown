@@ -6,7 +6,8 @@ let dialog, opener, stylesheet;
 const books=['Q','E','R','F'], marks=['','I','II','III','IV','V'];
 const canOpen=()=>window.DungeonWorld?.active() && MODE==='solo' && !G.pvp && !NET.role && !RUN?.co && G.state==='play' && G.players[0]?.hp>0;
 const isOpen=()=>!!dialog?.open;
-const zh=()=>LANG==='zh';
+const zh=()=>true;
+const copy=s=>typeof s==='string'&&s?Lx(s,0):s;
 const tr=(a,b)=>zh()?a:b;
 const number=n=>Number(n||0).toLocaleString(zh()?'zh-CN':'en-CA',{maximumFractionDigits:2});
 const seconds=n=>number(Math.max(0,n)/60)+' '+tr('秒','s');
@@ -47,16 +48,16 @@ function clearInput(){
  MOUSE.click=false;
 }
 function baseCard(box,p,c){
- const name=L(c.name);
+ const name=copy(c.name);
  const img=add(box,'img','','overview-portrait');
  img.src='art/'+p.cls+'.webp';img.alt=name;
  img.addEventListener('error',()=>{img.hidden=true;},{once:true});
  add(box,'h4',name);
  const element=elOf(p);
  const names={flow:tr('流动','Flow'),energy:tr('能量','Energy'),nature:tr('自然','Nature'),smog:tr('雾霾','Smog'),steel:tr('钢铁','Steel')};
- kv(box,[[tr('角色定位','Role'),L(c.role||c.arch)],[tr('当前属性','Current element'),names[element]||tr('无','None')],
+ kv(box,[[tr('角色定位','Role'),copy(c.role||c.arch)],[tr('当前属性','Current element'),names[element]||tr('无','None')],
   [tr('基础生命','Base HP'),number(c.hp)],[tr('当前层数','Floor'),String(window.DungeonWorld.snapshot().floor)]]);
- if(c.passive?.[0])group(box,tr('被动','Passive')+' · '+L(c.passive[0]),L(c.passive[1]||''));
+ if(c.passive?.[0])group(box,tr('被动','Passive')+' · '+copy(c.passive[0]),copy(c.passive[1]||''));
 }
 function skillCard(box,p,c,index,key){
  const ult=key==='ult',sk=ult?null:c.sk[index],level=ult?Math.max(1,p.ultTier||1):Number(runSk(p)[key]||0);
@@ -65,7 +66,7 @@ function skillCard(box,p,c,index,key){
  const cost=ult?ultCost(1,p):(sk[3]||0);
  const charges=ult?0:sigChg(p,key);
  const count=charges?(p.chg[key]??charges):0;
- const name=L(ult?c.ult:sk[1]), label=ult?'I':books[index];
+ const name=copy(ult?c.ult:sk[1]), label=ult?'I':books[index];
  const card=add(box,'details','','overview-skill');
  Object.assign(card.dataset,{skill:key,locked:String(locked),cooldown:cd,nominal:base});
  const summary=add(card,'summary');summary.dataset.openSkill=key;
@@ -79,19 +80,19 @@ function skillCard(box,p,c,index,key){
  const more=add(card,'div','','overview-skill-details');more.dataset.skillDetails=key;
  if(locked&&ult)add(more,'p',tr('进入首领战后解锁。本页列出解锁后的能耗。','Unlocks on entering the boss fight. Listed costs apply after unlock.'));
  else if(locked)add(more,'p',tr('需要先取得对应技能卷。','Obtain this ability’s scroll to unlock it.'));
- add(more,'p',L(ult?c.ud:sk[4]));
+ add(more,'p',copy(ult?c.ud:sk[4]));
  const parts=[[tr('标准冷却','Standard cooldown'),seconds(base)],[tr('剩余冷却','Remaining cooldown'),seconds(cd)]];
  if(charges)parts.push([tr('充能','Charges'),count+'/'+charges]);
  if(ult)parts.push([tr('最近施放档位','Last cast tier'),p.ultTier&&p.ultTier>1?marks[level]:tr('I / 初始','I / initial')]);
  kv(more,parts);
  if(ult){
-  for(const tier of matchUltimateTiers(p.cls,false,p))group(more,tier.label+' · '+tier.cost+' EN',tier.effect.replaceAll('\n',' · '));
+  for(const tier of matchUltimateTiers(p.cls,false,p,1,'zh'))group(more,tier.label+' · '+tier.cost+' EN',tier.effect.replaceAll('\n',' · '));
  }else{
   const descriptions=SKLV_TXT[sk[0]];
   if(level)group(more,tr('普通技能等级倍率','Normal skill rank multiplier'),'×'+number(1+0.3*(level-1))+' · '+tr('限施放后 6 秒内符合条件的非普攻、非投掷、非大招及可产能命中；额外成长由技能自身决定。','Applies within 6 s to eligible hits that are not basic, throws, Ultimate, or marked as no-meter; the move can also have specific growth.'));
   for(let i=1;i<=3;i++){
    const entry=group(more,tr('等级 ','Rank ')+marks[i]+(i===level?' · '+tr('当前','CURRENT'):''),
-     (descriptions?.[i-1]?L(descriptions[i-1]):tr('无单独数值说明；以实际机制为准。','No standalone numeric breakdown; resolved by the skill.'))+
+     (descriptions?.[i-1]?copy(descriptions[i-1]):tr('无单独数值说明；以实际机制为准。','No standalone numeric breakdown; resolved by the skill.'))+
      ' · '+tr('标准冷却 ','Standard CD ')+seconds(skillCdFrames(sk,p.cls,i,p,pvePolicy())));
    if(i===level)entry.classList.add('overview-current');
   }
@@ -155,13 +156,13 @@ function activeCard(box,p){
  for(const [id,rank] of gear){
   const g=GEAR[id],raw=gearV(p,id);
   const percent=x=>number(100*x)+'%';
-  let detail=L(g.d(raw));
+  let detail=copy(g.d(raw));
   if(id==='gloves')detail='+'+percent(raw)+' '+tr('伤害','damage');
   if(id==='battery')detail='+'+percent(raw)+' '+tr('能量获取','energy gain');
   if(id==='magnet')detail='+'+percent(raw)+' '+tr('怪物掉落信用点','monster credits');
   if(id==='watch')detail='−'+percent(Math.min(.30,raw))+' '+tr('技能冷却 · 装备减免上限 30%','skill cooldown · gear reduction cap 30%');
   if(id==='mask')detail='−'+percent(Math.min(.45,raw))+' '+tr('承受伤害 · 装备减免上限 45%','damage taken · gear mitigation cap 45%');
-  const row=group(box,L(g.n)+' '+marks[rank],detail);
+  const row=group(box,copy(g.n)+' '+marks[rank],detail);
   row.dataset.gear=id;
   add(row,'small',tr('来源：本局装备　·　持续：装备期间','Source: run equipment · while equipped'));
  }
@@ -170,7 +171,7 @@ function activeCard(box,p){
  const meta=mtOf();
  if(!perks.length&&!meta.hp&&!meta.dmg)add(box,'p',tr('暂无已记录的祝福或基础属性加成。','No tracked blessings or baseline upgrades.'),'overview-note');
  for(const perk of perks){
-  const row=group(box,L(perk.name),L(perk.desc));
+  const row=group(box,copy(perk.name),copy(perk.desc));
   row.dataset.blessing=perk.id;
   add(row,'small',tr('来源：本局祝福　·　持续：本局','Source: blessing · this run'));
  }
@@ -201,6 +202,7 @@ function show(trigger){
  opener=trigger;
  dialog=document.createElement('dialog');
  dialog.id='dngCharacterSheet';
+ dialog.lang='zh-Hans';
  dialog.setAttribute('aria-labelledby','dngOverviewTitle');
  const top=add(dialog,'header','','overview-top');
  const h=add(top,'div');

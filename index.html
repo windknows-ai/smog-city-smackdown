@@ -4073,41 +4073,42 @@ function skillLevelText(sk, cls, level, text){
   const cd = fmtCd(skillCdFrames(sk,cls,level+1,null,true));
   return [ULT_TIER_NUMERALS[level], L(sk[1]), L(text)].join(separator) + ' · ' + L('CD ' + cd);
 }
-function matchUltimateTiers(cls, versus, p=null, scale=1){
+function matchUltimateTiers(cls, versus, p=null, scale=1, language=LANG){
+  const copy = language===LANG ? L : language==='zh' ? s=>Lx(s,0) : s=>s;
   const C = CLASSES[cls];
   const cap = previewNumber(pvpSlotCap(cls, 4));
   return ULT_TIER_NUMERALS.map((label, index) => {
     const tier = index+1, lock = versus && tier>1;
     const cost = ultCost(tier, p || {cls}, versus && !lock);
     let effect;
-    if(lock) effect = L('PvP uses only tier I and spends only one tier of energy.');
+    if(lock) effect = copy('PvP uses only tier I and spends only one tier of energy.');
     else if(versus && cls==='einstein'){
       const damage = previewNumber(neutralPvpHit(cls, 4, 48, scale));
-      effect = LANG==='zh' ? `演出后战斗继续，3 秒后爆发，造成 ${damage} 点中立伤害（未计被动和防御）。` : `Combat continues after the intro. The burst lands after 3 s for ${damage} neutral damage before passives and defence.`;
+      effect = language==='zh' ? `演出后战斗继续，3 秒后爆发，造成 ${damage} 点中立伤害（未计被动和防御）。` : `Combat continues after the intro. The burst lands after 3 s for ${damage} neutral damage before passives and defence.`;
     } else if(versus && cls==='shakespeare'){
       const damage = previewNumber(neutralPvpHit(cls, 4, 30, scale));
-      effect = L(`Stun marked fighters, then spotlight them one by one for ${damage} neutral damage before passives and defence.`);
+      effect = copy(`Stun marked fighters, then spotlight them one by one for ${damage} neutral damage before passives and defence.`);
     } else if(versus && cls==='jensen'){
       const damage = previewNumber(neutralPvpHit(cls,4,25,scale));
-      effect = LANG==='zh'
+      effect = language==='zh'
         ? `固定机架尝试五次调度。五次都命中未减伤的中性目标时共 ${damage} 点中性伤害；属性克制和离开范围会改变实际结果。`
         : `The fixed rack attempts five dispatches. All five deal ${damage} total neutral damage before defenses. Matchups and leaving range change the result.`;
     } else if(versus && cls==='ponyma'){
-      effect = L('Mark fighters for 3 s and briefly stun them. The final burst uses 20 base damage plus 60% of the damage dealt during the mark, before PvP modifiers.');
+      effect = copy('Mark fighters for 3 s and briefly stun them. The final burst uses 20 base damage plus 60% of the damage dealt during the mark, before PvP modifiers.');
     } else if(cls==='mendeleev'){
       const damage = mdPulseDamage(tier);
-      effect = L('Five blasts mark the nearest target in range one at a time. Move off the marked ground to dodge.');
-      effect += ' ' + L(versus ? `${previewNumber(neutralPvpHit(cls,4,damage,scale))} neutral damage per blast before passives and defence.` :
+      effect = copy('Five blasts mark the nearest target in range one at a time. Move off the marked ground to dodge.');
+      effect += ' ' + copy(versus ? `${previewNumber(neutralPvpHit(cls,4,damage,scale))} neutral damage per blast before passives and defence.` :
         `${damage} base damage per blast.`);
     } else if(cls==='einstein'){
       const seconds=previewNumber(3 + 0.5*index);
-      effect = LANG==='zh' ? `记录 ${seconds} 秒内对怪物的命中伤害，随后按 120% 结算；怪物和敌方弹幕照常行动。` : `Record damage to monsters for ${seconds} s, then apply 120% of it. Monsters and hostile shots keep moving.`;
+      effect = language==='zh' ? `记录 ${seconds} 秒内对怪物的命中伤害，随后按 120% 结算；怪物和敌方弹幕照常行动。` : `Record damage to monsters for ${seconds} s, then apply 120% of it. Monsters and hostile shots keep moving.`;
     } else if(cls==='shakespeare'){
-      effect = L(`Stun nearby enemies, then hit them one at a time for ${30 + 10*index} base damage.`);
-    } else if(index===0 || versus) effect = L((versus && PVP_ULT_COPY[cls]) || C.ud || '');
-    else effect = L('Keeps the previous tiers and adds the effect below.');
-    if(!lock && tier>1) effect = [effect, L(TIER_FX[tier]) + ' · ' + L(TIER_TXT[tier])].join('\n');
-    if(versus && tier===1) effect = [effect, L(`Each cast is capped at ${cap} damage per opponent.`)].filter(Boolean).join('\n');
+      effect = copy(`Stun nearby enemies, then hit them one at a time for ${30 + 10*index} base damage.`);
+    } else if(index===0 || versus) effect = copy((versus && PVP_ULT_COPY[cls]) || C.ud || '');
+    else effect = copy('Keeps the previous tiers and adds the effect below.');
+    if(!lock && tier>1) effect = [effect, copy(TIER_FX[tier]) + ' · ' + copy(TIER_TXT[tier])].join('\n');
+    if(versus && tier===1) effect = [effect, copy(`Each cast is capped at ${cap} damage per opponent.`)].filter(Boolean).join('\n');
     return {label, cost, lock, effect};
   });
 }

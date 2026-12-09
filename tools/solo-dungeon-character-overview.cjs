@@ -3,9 +3,14 @@ const assert=require('node:assert/strict'),pp=require(process.env.SOLO_PUPPETEER
 const base=process.argv[2]||'http://127.0.0.1:54399',out=process.argv[3];
 (async()=>{const b=await pp.launch({headless:true,executablePath:process.env.CHROME_BIN||'C:/Program Files/Google/Chrome/Application/chrome.exe'});try{
  const p=await b.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.setViewport({width:1360,height:800});
+ await p.evaluateOnNewDocument(()=>localStorage.setItem('ssm_lang','en'));
  await p.goto(base+'/?soloDungeon=1&seed=2');await p.click('[data-dungeon-hero=wukong]:enabled');
  const open=()=>p.waitForSelector('#dngCharacterSheet[open]',{timeout:3000});
  await p.keyboard.press('c');await open();
+ assert.equal(await p.$eval('#dngOverviewTitle',x=>x.textContent),'角色总览');
+ assert.equal(await p.$eval('#dngCharacterSheet',x=>x.lang),'zh-Hans');
+ assert.equal(await p.evaluate(()=>localStorage.getItem('ssm_lang')),'en');
+ assert.match(await p.$eval('[data-skill=gale] .overview-skill-name',x=>x.innerText),/\p{Script=Han}/u);
  assert.equal(await p.$$eval('#dngCharacterSheet [data-overview-section]',x=>x.length),3);
  assert.equal(await p.$$eval('#dngCharacterSheet [data-skill]',x=>x.length),5);
  assert.match(await p.$eval('[data-skill=ult]',x=>x.innerText),/LOCKED|未解锁/);
