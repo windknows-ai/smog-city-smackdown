@@ -2350,6 +2350,7 @@ function hitEnemy(e, a, dir){
 function kill(e, dir, a){
   if(trainingTargetInvincible(e)) return;
   if(e.type==='stack' && !e.dead && stackKill(e)) return;
+  if(window.DungeonWorld?.active()&&!e.dead)DungeonWorld.onDeath(e);
   { const kb = a && a.by !== undefined ? a.by : ME; if(kb && !e.dead){ sigKill(kb, e); elKill(kb, e); } }
   e.dead = true; e.state = 'air'; releaseToken(e); e.rooted = 0;
   for(const p of G.players) if(p.held===e) p.held = null;
@@ -12819,7 +12820,7 @@ function drawOverlay(){
   else if(G.state==='perk'){}
   else if(G.state==='over' || G.state==='win') drawResults();
 }
-const tagBaseY = p => p.y - p.z - (p.state==='down' ? 50 : (sprOf(p) ? 28 : 0) + 136);
+const tagBaseY = p => p.y - p.z - (p.state==='down' ? 50 : (sprOf(p) ? 28 : 0) + 136)*(window.DungeonWorld?.active() ? DungeonWorld.scale(p) : 1);
 function tagLabel(p){
   if(p.trainingAlly) return L('ALLY DUMMY');
   if(p.trainingOpponent) return L(p.trainingDummy ? 'OPPONENT DUMMY' : 'SPARRING FIGHTER');
@@ -13077,12 +13078,12 @@ function render(){
   if(inGame&&!blStage)for(const p of G.players)if(p.cls==='brucelee'&&p.state==='ult')BRUCE_ART.liveUlt(p,p.ultTier||1,p.t);
   const ents = [];
   for(const o of G.hk||[])if(o.kind==='seedrow'&&!o.dead)YUAN_DATA.bankFront(o,ents);
-  for(const e of G.enemies){ shadow(e.x,e.y,e.z,e.T.w*(e.mini?1.5:1)); ents.push({y:e.y, d:()=>{ drawEnemy(e); bossDraw(e); }}); }
+  for(const e of G.enemies){ shadow(e.x,e.y,e.z,e.T.w*(e.mini?1.5:1)*(connectedView?.scale?.(e)??1)); ents.push({y:e.y, d:()=>{ if(connectedView?.actor)connectedView.actor(e,()=>drawEnemy(e)); else drawEnemy(e); bossDraw(e); }}); }
   if(inGame) for(const p of G.players){
-    shadow(p.x,p.y,p.z,34);
+    shadow(p.x,p.y,p.z,34*(connectedView?.scale?.(p)??1));
     const sprite = sprOf(p);
-    if(sprite&&(p.cls!=='bolt'||(p.state==='dash'&&!p.running))) for(const g of p.ghosts) ents.push({y:g.y-0.1, d:()=>drawSpritePlayer({...p,...g}, g.life/14, sprite)});
-    ents.push({y:p.y, d:()=>drawPlayer(p.cls==='naiwa'?NAIWA_ART.cueActor(p,battleCue):p.cls==='brucelee'?BRUCE_ART.cueActor(p,battleCue):skStage&&p.cls==='shakespeare'?SHAKESPEARE_STAGE.cueActor(p,battleCue):pvpLocalBeamActor(p,battleCue), 0, targets.has(p))});
+    if(sprite&&(p.cls!=='bolt'||(p.state==='dash'&&!p.running))) for(const g of p.ghosts) ents.push({y:g.y-0.1, d:()=>{const ghost={...p,...g}; if(connectedView?.actor)connectedView.actor(ghost,()=>drawSpritePlayer(ghost,g.life/14,sprite),true);else drawSpritePlayer(ghost,g.life/14,sprite);}});
+    ents.push({y:p.y, d:()=>{const a=p.cls==='naiwa'?NAIWA_ART.cueActor(p,battleCue):p.cls==='brucelee'?BRUCE_ART.cueActor(p,battleCue):skStage&&p.cls==='shakespeare'?SHAKESPEARE_STAGE.cueActor(p,battleCue):pvpLocalBeamActor(p,battleCue);if(connectedView?.actor)connectedView.actor(p,()=>drawPlayer(a,0,targets.has(p)));else drawPlayer(a,0,targets.has(p));}});
   }
   for(const o of G.hk||[]){
     if(o.kind==='decoy'&&o.by?.cls==='turing')ents.push({y:o.y-.15,d:()=>TU_ART.copy(o)});
