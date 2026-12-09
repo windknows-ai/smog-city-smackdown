@@ -320,10 +320,7 @@
         for(const side of [-1,1]){
           qinProp('qin-court',0,o.x+side*spread,o.y+dy-h*.37,85,h,a*(age<0?.42+.43*lead:.96),-side*(age<0?.36-.29*lead:.05),side);
         }
-      }else if(phase===1){
-        const slash=age<0?0:ease(age/10),x=o.x+d*(slash-.5)*o.r*.92;
-        qinProp('qin-court',1,x,o.y-39-12*(1-lead),Math.min(318,o.r*1.6),135,
-          a*(age<0?.45+lead*.40:1-slash*.28),d*(-.25+(age<0?lead*.34:slash*.38)),d);
+
       }else if(phase===2){
         const u=age<0?ease((age+9)/9):1,h=126;
         qinProp('qin-court',2,o.x,o.y-h*.43-(1-u)*46,157,h,a*(age<0?.14+lead*.78:1),d*.06*(1-u),d);
@@ -346,6 +343,16 @@
         ctx.stroke();ctx.restore();
         qinPuffs(o,age,phase===1?'#cc9959':'#a88775',phase===2?7:5);
       }
+    }
+    function qinCourtHalberd(o){
+      // The moving physical blade is airborne during the second beat. Its
+      // footprint, impact mark and ground dust still belong below fighters.
+      const [first,beat]=QIN_COURT_BEATS,t=o.t;
+      if(t<=first+11||t>beat+11)return;
+      const d=qinFace(o),a=artFade(o,5,19),age=t-beat;
+      const lead=ease(1-(beat-t)/17),slash=age<0?0:ease(age/10),x=o.x+d*(slash-.5)*o.r*.92;
+      qinProp('qin-court',1,x,o.y-39-12*(1-lead),Math.min(318,o.r*1.6),135,
+        a*(age<0?.45+lead*.40:1-slash*.28),d*(-.25+(age<0?lead*.34:slash*.38)),d);
     }
     const qinPainters={'qi-lane':qinLane,'qi-sentinel':qinSentinel,'qi-circle':qinCourt};
     // Bypass only Qin's previous generic painting. Keep all other heroes' fallback mappings.
@@ -377,6 +384,8 @@
       }
       ctx.restore();
     },top);
+
+    HKD['qi-circle'].foreground=qinCourtHalberd;
 
     hkHero('qin',{
       ult:'IMPERIAL ARRAY',ud:'Gain a shield. Three staggered attacks hit the marked court.',
