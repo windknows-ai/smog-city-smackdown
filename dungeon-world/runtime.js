@@ -25,28 +25,111 @@ function obstructions(){return S.props.filter(p=>!p.broken&&p.kind!=='portal');}
 function entryDoors(){return S.map.corridors.flatMap(c=>c.doors);}
 function locked(){const pending=[];for(const [d,m] of S.gates??[]){if(m.open&&m.from>.35&&S.clock-m.f<8)pending.push(d);}return pending.length?S.closed.concat(pending):S.closed;}
 function bodyOK(x,y,r){return A.canStand(S.map,x,y,r,locked(),obstructions());}
-function slide(o,prev,r,bounds){
- const [ox,oy]=prev,tx=o.x,ty=o.y,n=Math.max(1,Math.ceil(Math.hypot(tx-ox,ty-oy)/6));let x=ox,y=oy;
- const allow=(a,b)=> (!bounds||a>=bounds.x+r&&b>=bounds.y+r&&a<=bounds.x+bounds.w-r&&b<=bounds.y+bounds.h-r)&&bodyOK(a,b,r);
- if(!allow(x,y)){if(allow(tx,ty))return;o.x=x;o.y=y;return;}
- for(let j=0;j<n;j++){const dx=(tx-ox)/n,dy=(ty-oy)/n;if(allow(x+dx,y+dy)){x+=dx;y+=dy;}else{if(allow(x+dx,y))x+=dx;if(allow(x,y+dy))y+=dy;}}
- if(Math.abs(o.x-x)>.1)o.vx=0;if('vy' in o&&Math.abs(o.y-y)>.1)o.vy=0;o.x=x;o.y=y;
+// Every dungeon body shares this planar solver, regardless of native animation height.
+function solver(r,bounds){
+ const doors=locked(),props=obstructions();
+ return (x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&
+  (!bounds||x>=bounds.x+r&&y>=bounds.y+r&&x<=bounds.x+bounds.w-r&&y<=bounds.y+bounds.h-r)&&A.canStand(S.map,x,y,r,doors,props);
 }
-function bound(p,prev){slide(p,prev,11,null);}
-function enemyBound(e,prev){
+function recover(allow,anchors){
+ for(const q of anchors)if(q&&allow(...q))return q;
+ for(const q of anchors){
+  if(!q||!q.every(Number.isFinite))continue;
+  for(let d=12;d<=384;d+=12)for(let i=0;i<16;i++){
+   const a=i*Math.PI/8,x=q[0]+d*Math.cos(a),y=q[1]+d*Math.sin(a);
+   if(allow(x,y))return [x,y];
+  }
+ }
+ return null;
+}
+function slide(o,prev,r,bounds,anchor){
+ const tx=o.x,ty=o.y,allow=solver(r,bounds);
+ let origin=prev&&allow(...prev)?prev:null;
+ if(!origin)origin=recover(allow,[S.legal.get(o),anchor,bounds&&center(bounds),!bounds&&center(room('start'))]);
+ if(!origin)return false;
+ let [x,y]=origin;
+ const d=Math.hypot(tx-x,ty-y);
+ if(Number.isFinite(d)&&d>0){
+  // Cap malformed displacements, but preserve their direction. Six units is smaller
+  // than the thinnest blocker and the minimum body diameter.
+  const k=Math.min(1,(S.map.w+S.map.h)/d),n=Math.ceil(d*k/6),dx=(tx-x)*k/n,dy=(ty-y)*k/n;
+  for(let j=0;j<n;j++){
+   if(allow(x+dx,y+dy)){x+=dx;y+=dy;continue;}
+   let moved=false;
+   if(dx&&allow(x+dx,y)){x+=dx;moved=true;}
+   if(dy&&allow(x,y+dy)){y+=dy;moved=true;}
+   if(!moved)break;
+  }
+ }
+ if(!Number.isFinite(o.z)){o.z=0;if('vz' in o)o.vz=0;}
+ if('vx' in o&&(!Number.isFinite(o.vx)||!Number.isFinite(tx)||Math.abs(tx-x)>.1))o.vx=0;
+ if('vy' in o&&(!Number.isFinite(o.vy)||!Number.isFinite(ty)||Math.abs(ty-y)>.1))o.vy=0;
+ o.x=x;o.y=y;S.legal.set(o,[x,y]);return true;
+}
+function bound(p,prev){return slide(p,prev,11,null);}
+function move(p,x,y){
+ const prior=[p.x,p.y];p.x=x;p.y=y;
+ return p.isP?bound(p,prior):enemyBound(p,prior);
+}
+function enemyBound(e,prev,steer=false){
  const r=room(e._dungeonRoom||S.fighting);if(!r)return;
+ const fresh=!S.legal.has(e),rad=Math.min(16,(e.T.w||24)*.35);
  if(!e._dungeonRoom)e._dungeonRoom=r.id;
- slide(e,prev,Math.min(16,(e.T.w||24)*.35),r);
- if(!e.dead&&e.state==='move'&&Math.hypot(e.x-prev[0],e.y-prev[1])<.2){
-  // Choose a short side step around a blocking object; otherwise leave native approach unchanged.
-  const p=G.players[0],a=Math.atan2(p.y-e.y,p.x-e.x);const order=(e.id%2)?[1,-1]:[-1,1];
+ if(fresh&&!solver(rad,r)(e.x,e.y)){
+  // Native boss/add creation often requests the original arena edge.
+  const allow=solver(rad,r),hint=[clamp(e.x,r.x+32,r.x+r.w-32),clamp(e.y,r.y+32,r.y+r.h-32)];
+  const spot=recover(allow,[hint,center(r)]);if(!spot){e.remove=true;return;}
+  [e.x,e.y]=spot;prev=spot;
+ }
+ slide(e,prev||S.legal.get(e)||[e.x,e.y],rad,r);
+ if(steer&&prev&&!e.dead&&e.state==='move'&&Math.hypot(e.x-prev[0],e.y-prev[1])<.2){
+  const p=G.players[0],a=Math.atan2(p.y-e.y,p.x-e.x),order=(e.id%2)?[1,-1]:[-1,1];
   for(const side of order){const t=a+side*1.13,x=e.x+Math.cos(t)*2.0,y=e.y+Math.sin(t)*2.0;
-   if(x>r.x+17&&y>r.y+17&&x<r.x+r.w-17&&y<r.y+r.h-17&&bodyOK(x,y,13)){e.x=x;e.y=y;break;}}
+   if(solver(rad,r)(x,y)){e.x=x;e.y=y;S.legal.set(e,[x,y]);break;}
+  }
  }
 }
-function blockShot(x,y,tx,ty){
- const steps=Math.max(1,Math.ceil(Math.hypot(tx-x,ty-y)/7));
- for(let n=1;n<=steps;n++){const a=x+(tx-x)*n/steps,b=y+(ty-y)*n/steps;if(!bodyOK(a,b,2))return true;}
+function settle(){
+ const changed=o=>{const q=S.legal.get(o);return !q||q[0]!==o.x||q[1]!==o.y||!Number.isFinite(o.z);};
+ for(const p of G.players)if(changed(p))bound(p,S.legal.get(p));
+ for(const e of G.enemies)if(changed(e))enemyBound(e);
+}
+// Keep actual world actors in bounds; purely visual effects still use their authored offsets.
+const HK_BODIES=new Set(['decoy','robovac','mifan','speaker','train','car','coil','tower','tank','tree','sapling','pal']);
+function effect(o,x,y){
+ if(!o.by||!HK_BODIES.has(o.kind))return;
+ const anchor=[o.by.x,o.by.y],prior=S.legal.get(o)||anchor;
+ if(x!==undefined){o.x=x;o.y=y;}
+ slide(o,prior,8,null,anchor);
+}
+function deployable(o){
+ if(o.kind!==5||!o.by)return;
+ const anchor=[o.by.x,o.by.y];
+ slide(o,S.legal.get(o)||anchor,8,null,anchor);
+}
+function sprintLane(p){
+ const r=at(p);return r?[r.x+14,r.x+r.w-14]:[p.x-140,p.x+140];
+}
+function foes(by){
+ const p=G.players.includes(by)?by:G.players[0],r=p&&at(p);
+ return r?G.enemies.filter(e=>e._dungeonRoom===r.id):[];
+}
+function clipProjectile(pr){
+ const r=pr.kind==='clone'?7:2;
+ if(!Number.isFinite(pr.x)||!Number.isFinite(pr.y)||!Number.isFinite(pr.vx))return true;
+ const from=pr.by||pr.from;
+ if(!S.projectiles.has(pr)){
+  S.projectiles.add(pr);
+  if(from&&blockShot(from.x,from.y,pr.x,pr.y,r))return true;
+ }
+ return blockShot(pr.x,pr.y,pr.x+pr.vx,pr.y,r);
+}
+function blockShot(x,y,tx,ty,r=2){
+ if(![x,y,tx,ty].every(Number.isFinite))return true;
+ const allow=solver(r,null);
+ const d=Math.hypot(tx-x,ty-y);if(d>Math.hypot(S.map.w,S.map.h))return true;
+ const steps=Math.max(1,Math.ceil(d/7));
+ for(let n=1;n<=steps;n++){const a=x+(tx-x)*n/steps,b=y+(ty-y)*n/steps;if(!allow(a,b))return true;}
  return false;
 }
 function blockHit(e,a){const p=a?.by||ME;if(!p||!G.players.includes(p)||!e._dungeonRoom)return false;return at(p)?.id!==e._dungeonRoom;}
@@ -72,10 +155,10 @@ function seedSelected(){const q=new URLSearchParams(location.search).get('seed')
 function resetFloor(seed,carry){
  const p=G.players[0];S.map=A.make(seed);S.rooms=Object.fromEntries(S.map.rooms.map(r=>[r.id,{visited:r.id==='start',clear:false}]));
  S.props=S.map.rooms.flatMap(r=>r.props.map(o=>({...o,id:r.id+':'+o.kind+':'+o.x,room:r.id,hp:o.kind==='crate'?2:Infinity})));
- S.drops=[];S.events=[];S.gates=null;S.waves=[];S.spawnAt=0;S.clearAt=0;S.fighting=null;S.done=false;S.interact=false;S.shopItems=null;S.bossEndF=null;S.portalReadyF=null;S.transition=carry?{start:S.clock,kind:'enter'}:null;
+ S.legal=new WeakMap();S.projectiles=new WeakSet();S.drops=[];S.events=[];S.gates=null;S.waves=[];S.spawnAt=0;S.clearAt=0;S.fighting=null;S.done=false;S.interact=false;S.shopItems=null;S.bossEndF=null;S.portalReadyF=null;S.transition=carry?{start:S.clock,kind:'enter'}:null;
  G.enemies=[];G.boss=null;G.queue=[];G.proj=[];G.roots=[];G.hk=[];G.zones=[];G.bhz=[];G.parts=[];G.texts=[];G.props=[];G.mols=[];G.pickups=[];G.winT=0;G.between=0;G.tstop=0;G.banner=0;G.aq=G.aqFloor=100;G.truckT=9999999;
  const [x,y]=center(room('start'));Object.assign(p,{x,y,z:0,vx:0,vy:0,vz:0,state:'idle',t:0,face:1});if(carry){RUN.ult=true;G.state='play';}
- S.cam={x:x-480,y:y-270,at:performance.now()};refreshDoors();say(carry?'进入下一层试跑':'沿走廊探索；小地图只记走过的房间');
+ S.legal.set(p,[x,y]);S.cam={x:x-480,y:y-270,at:performance.now()};refreshDoors();say(carry?'进入下一层试跑':'沿走廊探索；小地图只记走过的房间');
 }
 function begin(hero){
  initAudio();MODE='solo';PVP=null;RUNON=true;LEVEL=0;SOLO_CLS=hero;
@@ -103,7 +186,7 @@ function spawnWave(){
  wave.forEach((type,j)=>{const e=spawn(type);let q={x:cx+(j%2?-1:1)*(105+j*42),y:cy+(j%3-1)*95};
   if(distance(G.players[0],q)<128||!bodyOK(q.x,q.y,17))q={x:cx-95+j*95,y:cy+110};
   Object.assign(e,{x:clamp(q.x,r.x+34,r.x+r.w-34),y:clamp(q.y,r.y+32,r.y+r.h-32),_dungeonRoom:r.id,_worldSpawnF:S.clock,cd:Math.max(e.cd,35),elite:r.type==='elite'||e.elite});
-  emit('spawn',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss)emit('boss',e.x,e.y,{boss:true});
+  enemyBound(e,[e.x,e.y]);emit('spawn',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss)emit('boss',e.x,e.y,{boss:true});
  });
  S.spawnAt=0;
 }
@@ -191,7 +274,7 @@ function finish(){if(S.done)return;S.done=true;G.state='pause';showEnd();}
 function tick(){
  const p=G.players[0];if(!p||p.hp<=0||G.state!=='play')return;
  S.clock++;S.events=S.events.filter(e=>S.clock-e.f<145);
- if(S.transition){const age=S.clock-S.transition.start;if(S.transition.kind==='exit'){const o=S.props.find(v=>v.kind==='portal');if(o&&age>=5&&age<=31){p.x+=(o.x-p.x)*.075;p.y+=(o.y+23-p.y)*.075;}if(age>=40){finish();return;}}if(S.transition.kind==='enter'&&age>=36)S.transition=null;}
+ if(S.transition){const age=S.clock-S.transition.start;if(S.transition.kind==='exit'){const o=S.props.find(v=>v.kind==='portal');if(o&&age>=5&&age<=31){move(p,p.x+(o.x-p.x)*.075,p.y+(o.y+23-p.y)*.075);}if(age>=40){finish();return;}}if(S.transition.kind==='enter'&&age>=36)S.transition=null;}
  for(const o of S.props)if(o.kind==='chest'&&o.openF!=null&&!o.dropped&&S.clock-o.openF>=23){o.dropped=true;S.rooms[o.room].clear=true;scatter(o.x,o.y+23,5,4);scatter(o.x+16,o.y+17,28,1,'energy');sfx('perk');say('宝箱开启 · 拾取奖励');}
  const r=at(p);S.current=r?.id??'corridor';
  if(r){S.rooms[r.id].visited=true;if(!S.fighting&&!S.rooms[r.id].clear&&encounters[r.id]&&safeEntry(r,p))trigger(r);}
@@ -204,7 +287,6 @@ function tick(){
    else{S.rooms[target.id].clear=true;S.fighting=null;const [x,y]=center(target);scatter(x,y,10);if(target.type==='elite'&&!(gearOf(p).vest>=1))scatter(x+28,y,1,1,'gear');if(target.type==='boss'){const po=S.props.find(o=>o.kind==='portal');S.portalReadyF=S.clock;emit('portal',po.x,po.y,{birth:true});scatter(x+23,y+13,4,3);scatter(x-15,y+10,50,1,'energy');cue('portal');}G.boss=null;G.bhz=[];sfx('clear');say(target.type==='boss'?'核心已清除 · 升降梯开放':'净化完成 · 门已开启');refreshDoors();}
   }
  }
- for(const e of G.enemies){if(!e._dungeonRoom&&S.fighting){const q=room(S.fighting);e._dungeonRoom=q.id;e.x=clamp(e.x,q.x+21,q.x+q.w-21);e.y=clamp(e.y,q.y+21,q.y+q.h-21);}}
  dropStep(p);
  S.prompt=nearestPopup(r,p);
  if(S.interact){S.interact=false;const o=S.prompt;o?.do?.();if(o?.do)S.prompt=nearestPopup(r,p);}
@@ -271,6 +353,6 @@ function boot(){
  V.ready.then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
 }
 addEventListener('keydown',e=>{if(active()&&!e.repeat&&e.code==='KeyX')S.interact=true;});
-window.DungeonWorld=Object.freeze({active,scope,unscope,input,bound,enemyBound,blockShot,blockHit,loot,onDeath,scale,actor,exit,paint,unpaint,depth,hud,tick,snapshot});
+window.DungeonWorld=Object.freeze({active,scope,unscope,input,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,actor,exit,paint,unpaint,depth,hud,tick,snapshot});
 document.addEventListener('DOMContentLoaded',boot,{once:true});
 })();

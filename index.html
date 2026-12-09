@@ -1373,7 +1373,7 @@ function pvpHittable(q){
   return true;
 }
 // who my attacks can hit: monsters in co-op, the other side's fighters in PvP
-function foes(by){ return G.pvp ? G.players.filter(q => !(by && sameSide(q, by)) && pvpHittable(q)) : G.enemies; }
+function foes(by){ return G.pvp ? G.players.filter(q => !(by && sameSide(q, by)) && pvpHittable(q)) : window.DungeonWorld?.active()?DungeonWorld.foes(by):G.enemies; }
 // who my heals and shields reach: the whole squad in co-op, only my side in PvP
 function allies(p){ return G.pvp ? G.players.filter(q => sameSide(q, p)) : G.players; }
 const emptyPvpStats = () => ({dmg:0, ko:0, combo:0, taken:0, casts:[0,0,0,0,0]});
@@ -3435,10 +3435,10 @@ function doBlink(){
   smogPuff(p.x, p.y-p.z-40, 6); p.ghosts.push({x:p.x,y:p.y,z:p.z,face:p.face,life:14,lean:0.35,cyc:p.cyc});
   if(t){
     const back = t.face || (t.x>p.x ? -1 : 1);
-    p.x = clamp(t.x - back*(t.T.w*0.5 + 26), 30, W-30); p.y = t.y; p.face = t.x>=p.x ? 1 : -1;
+    placeCombatBody(p,clamp(t.x-back*(t.T.w*.5+26),30,W-30),t.y); p.face = t.x>=p.x ? 1 : -1;
     hitEnemy(t, {dmg:12, knockdown:true, kb:9, hs:7, shake:6, unblock:true}, p.face);
     sparks(t.x, t.y-t.z-t.T.h*0.5, p.face, 12, true);
-  } else p.x = clamp(p.x + p.face*170, 30, W-30);
+  } else placeCombatBody(p,clamp(p.x+p.face*170,30,W-30),p.y);
   p.inv = Math.max(p.inv, 10);
   popText(p.x, p.y-p.z-110, 'SHADOW STEP!', '#c08bff', 20, 35);
 }
@@ -3875,7 +3875,7 @@ function updateScarf(p){
 
 /* ---------------- PROJECTILES ---------------- */
 function updateProj(pr){
-  if(window.DungeonWorld?.active() && DungeonWorld.blockShot(pr.x,pr.y,pr.x+pr.vx,pr.y)){pr.life=0;return;}
+  if(window.DungeonWorld?.active() && DungeonWorld.clipProjectile(pr)){pr.life=0;return;}
   pr.x += pr.vx; pr.life--;
   if(pr.ret && pr.life===pr.ret) pr.vx = -pr.vx;
   if(pr.kind==='smog' && G.frame%3===0) G.parts.push({type:'smoke',x:pr.x,y:pr.y-pr.z,vx:-pr.vx*0.1,vy:-0.4,life:18,max:18,r:7,color:pr.owner==='player'?'rgba(120,255,200,':'rgba(70,66,60,'});
@@ -5324,15 +5324,15 @@ function pinPassive(p, key, e, fighterFrames, enemyFrames){
   if(!(recent.get(e) > G.frame) && pinE(e, null, fighterFrames, enemyFrames)) recent.set(e, G.frame + 120);
 }
 const bossy = e => !!(e && e.T && e.T.boss), hugeE = e => !!(e && e.T && (e.T.boss || e.T.bossy));   // fighters have no T
-function hkFx(o){ const fx = Object.assign({t:0, life:60, r:0, a:0, b:0, z:0}, o); if(SRC && !fx._src) fx._src = SRC; fx._x0 = fx.x; fx._y0 = fx.y; (G.hk = G.hk || []).push(fx); return fx; }   // return the live object: callers keep wiring it up
+function hkFx(o){ const fx = Object.assign({t:0, life:60, r:0, a:0, b:0, z:0}, o); if(window.DungeonWorld?.active()) DungeonWorld.effect(fx); if(SRC && !fx._src) fx._src = SRC; fx._x0 = fx.x; fx._y0 = fx.y; (G.hk = G.hk || []).push(fx); return fx; }   // return the live object: callers keep wiring it up
 function hkTick(){
   if(!G.hk) return;
-  const keepS = SRC;
+  const keepS = SRC, world=window.DungeonWorld?.active()?DungeonWorld:null;
   for(const o of G.hk){
     if(o.pvpRound !== undefined && (G.pvp?.round !== o.pvpRound || G.pvp.st !== 'fight')){ o.dead = true; continue; }
     o.t++; SRC = o._src || null;
-    if(o.tick && !o.dead){ const keep = ME; ME = o.by || ME; THEME_P = o.by; TICKOBJ = o; o.tick(o); TICKOBJ = null; ME = keep; }
-    if(o.t >= o.life && o.end && !o.ended){ o.ended = true; const keep = ME; ME = o.by || ME; o.end(o); ME = keep; }
+    if(o.tick && !o.dead){ const keep = ME; ME = o.by || ME; THEME_P = o.by; TICKOBJ = o; o.tick(o);if(world){world.effect(o);world.settle();} TICKOBJ = null; ME = keep; }
+    if(o.t >= o.life && o.end && !o.ended){ o.ended = true; const keep = ME; ME = o.by || ME; o.end(o);if(world)world.settle(); ME = keep; }
   }
   SRC = keepS;
   G.hk = G.hk.filter(o => o.t < o.life && !o.dead);
@@ -5552,7 +5552,12 @@ function hkHeroNow(id, K){
   if(K.heal) RHEAL.add(id);
 }
 const hkPop = (p, s, col) => popText(p.x, p.y-p.z-112, s, col, 20, 36);
-function hkDash(p, x, y){ if(pinned(p) || !Number.isFinite(x) || !Number.isFinite(y)) return; p.ghosts.push({x:p.x, y:p.y, z:p.z, face:p.face, life:14, lean:0.35, cyc:p.cyc}); p.x = clamp(x, 30, W-30); p.y = clamp(y, GT, GB); }
+// Native modes keep their original clamps; the isolated Solo dungeon adds world collision.
+function placeCombatBody(p,x,y){
+  if(window.DungeonWorld?.active()) DungeonWorld.move(p,x,y);
+  else {p.x=x;p.y=y;}
+}
+function hkDash(p, x, y){ if(pinned(p) || !Number.isFinite(x) || !Number.isFinite(y)) return; p.ghosts.push({x:p.x, y:p.y, z:p.z, face:p.face, life:14, lean:0.35, cyc:p.cyc}); placeCombatBody(p,clamp(x,30,W-30),clamp(y,GT,GB)); }
 // Existing illustrated vehicles.
 const HKSPR = {};
 for(const n of ['su7','starship','robovac']){ const im = new Image(); im.onload = () => { HKSPR[n] = im; }; im.src = 'fx/' + n + '.webp'; }
@@ -5910,9 +5915,10 @@ HK.ljsu7 = {at:1, dur:200, move:true, fn:(p, lv) => {
   p.inv = Math.max(p.inv, 30);
   const finish = G.pvp ? clamp(p.x+p.face*(W*2/3),30,W-30) : null;
   hkFx({kind:'car', by:p, x:p.x, y:p.y, a:p.face, b:lv, life:400, tick:o => {
-    const q = o.by; o.x = finish===null ? o.x+o.a*17 : o.a>0 ? Math.min(finish,o.x+17) : Math.max(finish,o.x-17); o.hit = o.hit || new Set(); if(pinned(q)){ o.dead = true; q.state = 'idle'; q.t = 0; return; } q.x = clamp(o.x, 30, W-30); q.y = o.y; q.face = o.a; q.inv = Math.max(q.inv, 6); q.t = Math.min(q.t, 100);
+    const q = o.by; o.x = finish===null ? o.x+o.a*17 : o.a>0 ? Math.min(finish,o.x+17) : Math.max(finish,o.x-17); o.hit = o.hit || new Set(); if(pinned(q)){ o.dead = true; q.state = 'idle'; q.t = 0; return; } const want=o.x, world=window.DungeonWorld?.active(); placeCombatBody(q,clamp(want,30,W-30),o.y); const stopped=world&&Math.abs(q.x-want)>.1; if(world){o.x=q.x;o.y=q.y;} q.face=o.a; q.inv = Math.max(q.inv, 6); q.t = Math.min(q.t, 100);
     for(const e of foes(q)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < 60 && Math.abs(e.y - o.y) < (o.b >= 2 ? 55 : 40)){ o.hit.add(e); const hp=e.hp,barrier=e.barrier||0; hkHit(q, e, {dmg:o.b >= 2 ? 18 : 14, launch:G.pvp ? 0 : 9, kb:10, stun:30, el:'energy', hs:4, shake:5}, o.a); if(e.hp<hp||(e.barrier||0)<barrier){ LEI_ART.emit(LEI_ART.ACT.bump,q,14,{x:e.x,y:e.y,z:e.z});sfx('lj-contact'); } }
-    if(finish!==null && o.x===finish){ o.dead=true; q.state='idle'; q.t=0; }
+    if(stopped&&o.b>=3&&!o.back){o.back=true;o.a=-o.a;o.hit.clear();}
+    else if(stopped||finish!==null && o.x===finish){ o.dead=true; q.state='idle'; q.t=0; }
     else if(o.x < 20 || o.x > W - 20){ if(o.b >= 3 && !o.back){ o.back = true; o.a = -o.a; o.hit.clear(); } else { o.dead = true; q.state = 'idle'; q.t = 0; } }
   }});
   sfx('lj-drive'); hkPop(p, 'XIAOMI SU7!', '#ff9d3d');
@@ -6062,7 +6068,7 @@ HULT.brucelee = {authoredDraw:true, tick:(p, T, fire) => {
     if(t) hkFx({kind:'duel', by:p, x:t.x, y:t.y, tg:t, life:ultDur(p) - 42}); }
   const t = p.ultTg; if(!t || !live(t) || p.t <= 42) return;
   const k = p.t - 42, end = ultDur(p) - 44;
-  if(k % 5 === 0 && k < end){ p.face = Math.random() < 0.5 ? 1 : -1; p.x = clamp(t.x - p.face*(fw(t)*0.5 + 26), 30, W-30); p.y = t.y; p.ghosts.push({x:p.x, y:p.y, z:p.z, face:p.face, life:10, lean:0.3, cyc:p.cyc});
+  if(k % 5 === 0 && k < end){ p.face = Math.random() < 0.5 ? 1 : -1; placeCombatBody(p,clamp(t.x-p.face*(fw(t)*.5+26),30,W-30),t.y); p.ghosts.push({x:p.x, y:p.y, z:p.z, face:p.face, life:10, lean:0.3, cyc:p.cyc});
     const before=BRUCE_ART.vitality(t),x=t.x-p.face*fw(t)*.28,y=t.y-t.z-(t.isP?112:fh(t))*.58;
     hkHit(p, t, {dmg:6 + 2*(T-1), stun:30, kb:0, ult:true, noMeter:true, el:'flow', hs:2, shake:3}, p.face);
     hkFx({kind:'duel',by:p,x,y,a:1,b:p.face,r:(BRUCE_ART.vitality(t)<before?1:0)+2*((k/5)%2),life:10});
@@ -7524,9 +7530,9 @@ hkHero('biden', {heal:true, ult:'HIGH-SPEED RAIL', ud:BD_ULT_TEXT,
 const bdVital=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0);
 const bdPaint=(p,r,x,y,life,meta={})=>hkFx({kind:'bd-art',by:p,r,x,y,life,a:p.face,pvpRound:G.pvp?.round,...meta});
 HK.bdtrain = {at:1, dur:200, move:true, fn:(p, lv) => { p.inv = Math.max(p.inv, 30);
-  hkFx({kind:'train', by:p, x:p.x, y:p.y, a:p.face, b:lv, life:400, load:new Set(), tick:o => { const q = o.by; o.x += o.a*14; q.x = clamp(o.x, 30, W-30); q.y = o.y; q.face = o.a; q.inv = Math.max(q.inv, 6); q.t = Math.min(q.t, 100);
+  hkFx({kind:'train', by:p, x:p.x, y:p.y, a:p.face, b:lv, life:400, load:new Set(), tick:o => { const q = o.by; o.x += o.a*14; const want=o.x, world=window.DungeonWorld?.active(); placeCombatBody(q,clamp(want,30,W-30),o.y); const stopped=world&&Math.abs(q.x-want)>.1; if(world){o.x=q.x;o.y=q.y;} q.face=o.a; q.inv = Math.max(q.inv, 6); q.t = Math.min(q.t, 100);
     for(const e of foes(q)) if(live(e) && Math.abs(e.x - o.x) < BIDEN_ART.Q_X && Math.abs(e.y - o.y) < BIDEN_ART.Q_Y){ if(!o.load.has(e)){ o.load.add(e); const v=bdVital(e); hkHit(q, e, {dmg:o.b >= 2 ? 10 : 8, kb:0, stun:30, el:'steel'}, o.a); if(bdVital(e)<v){bdPaint(q,1,e.x,e.y,18,{a:o.a,z:e.z});sfx('bd-clack');} } if(!bossy(e)){ e.x = clamp(o.x + o.a*60, 20, W-20); if(!e.isP) e.stun = Math.max(e.stun|0, 6); } }
-    if(o.x < 30 || o.x > W - 30){ o.dead = true; q.state = 'idle'; q.t = 0; if(o.b >= 3) for(const e of o.load) if(live(e)) hkHit(q, e, {dmg:2, kb:8, knockdown:true, el:'steel'}, o.a); } }});
+    if(stopped||o.x < 30 || o.x > W - 30){ o.dead = true; q.state = 'idle'; q.t = 0; if(o.b >= 3) for(const e of o.load) if(live(e)) hkHit(q, e, {dmg:2, kb:8, knockdown:true, el:'steel'}, o.a); } }});
   sfx('bd-doors'); hkPop(p, 'ALL ABOARD AMTRAK!', '#ffcf3a'); }};
 hkKind('train', o=>BIDEN_ART.railBounds(ctx,o,false));
 HKD.train.foreground=o=>BIDEN_ART.train(ctx,o,false);
@@ -8432,13 +8438,15 @@ HULT.bolt = {tick:(p,T,fire)=>{
   if(fire){
     // The first tier has 37 combat ticks from the starting gun to the end of the cast.
     // Fit two whole legs in the existing clock instead of clipping the return at x=320.
-    const speed=T===1?Math.ceil((W-80)/Math.floor((ultDur(p)-p.t+1)/2)):40;
-    p.u958={dir:p.x<W/2?1:-1,n:0,hit:new Set(),opened:new WeakSet(),speed,legs:T===1?2:3};
-    p.x=p.u958.dir>0?40:W-40;
+    const lane=window.DungeonWorld?.active()?DungeonWorld.sprintLane(p):null;
+    const lo=lane?.[0]??40,hi=lane?.[1]??W-40;
+    const speed=T===1?Math.ceil((hi-lo)/Math.floor((ultDur(p)-p.t+1)/2)):40;
+    p.u958={dir:p.x<(lo+hi)/2?1:-1,n:0,hit:new Set(),opened:new WeakSet(),speed,legs:T===1?2:3,lane};
+    placeCombatBody(p,p.u958.dir>0?lo:hi,p.y);
   }
   const u=p.u958;if(!u||u.n>=u.legs||p.t<24)return;
   p.inv=Math.max(p.inv,4);p.ghosts.push({x:p.x,y:p.y,z:p.z,face:u.dir,life:12,lean:.4,cyc:p.cyc});
-  const ox=p.x;p.x=clamp(p.x+u.dir*u.speed,40,W-40);p.face=u.dir;
+  const ox=p.x,lo=u.lane?.[0]??40,hi=u.lane?.[1]??W-40,tx=clamp(p.x+u.dir*u.speed,lo,hi);placeCombatBody(p,tx,p.y);p.face=u.dir;
   if(!u.fx){u.fx=btFx(p,-47,ox,p.y,36,{px:p.x,py:p.y,a:u.dir,b:u.n});sfx('bt-run');}
   const pts=[];
   for(const e of foes(p))if(live(e)&&!u.hit.has(e)&&(e.x-ox)*(e.x-p.x)<=0&&Math.abs(e.y-p.y)<90){
@@ -8453,7 +8461,7 @@ HULT.bolt = {tick:(p,T,fire)=>{
     if(btHealth(e)<hp){if(opening)u.opened.add(e);pts.push(pt);}
   }
   u.fx.px=p.x;u.fx.py=p.y;if(pts.length)u.fx.pts=pts.slice(0,12);
-  if(p.x===40||p.x===W-40){u.n++;u.fx.b=u.n;u.fx.z=1;u.dir=-u.dir;u.hit.clear();u.fx=null;sfx('swing');sfx('bt-tape');}
+  if(p.x===lo||p.x===hi||u.lane&&Math.abs(p.x-tx)>.1){u.n++;u.fx.b=u.n;u.fx.z=1;u.dir=-u.dir;u.hit.clear();u.fx=null;sfx('swing');sfx('bt-tape');}
 },draw:(p,T,k)=>USAIN_VIS.raceWorld(ctx,p,k)};
 
 /* ===================== LINCOLN · the rail-splitter who held the Union together ===================== */
@@ -8498,7 +8506,7 @@ hkHero('lincoln', {ult:'UNITED WE STAND', ud:'Every foe is bound together under 
 HK.lnstride = {at:4, dur:30, move:true, fn:(p, lv) => { const tx = clamp(p.x + p.face*(lv >= 2 ? 340 : 260), 40, W-40); p.lnFrom = p.x; p.lnTo = tx; p.inv = Math.max(p.inv, 24);
   lnCue(p,1,p.x,p.y,{px:tx,py:p.y,life:18,tick:o=>{if(p.cast!=='lnstride')o.dead=true;}});
   sfx('swing'); hkPop(p, 'LONG STRIDE!', '#c8d0dc'); },
-  tick:(p, t, lv) => { if(t < 4 || p.lnTo === undefined) return; const k = Math.min(1, (t - 4)/18); p.x = lerp(p.lnFrom, p.lnTo, k); p.z = Math.sin(Math.PI*k)*90;
+  tick:(p, t, lv) => { if(t < 4 || p.lnTo === undefined) return; const k = Math.min(1, (t - 4)/18); placeCombatBody(p,lerp(p.lnFrom,p.lnTo,k),p.y); p.z = Math.sin(Math.PI*k)*90;
     if(k >= 1){ p.z = 0; p.lnTo = undefined; dust(p.x, p.y, 10); G.shake = 6;
       for(const e of foes(p)) if(live(e) && Math.hypot(e.x - p.x, (e.y - p.y)*1.8) < 90) hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:8, knockdown:lv >= 3, stun:24, el:'steel'});
       lnCue(p,2,p.x,p.y,{life:21});sfx('heavy');sfx('lincoln-step');
@@ -9229,7 +9237,7 @@ hkHero('washington', {ult:'CONTINENTAL ARMY', ud:'For 8 s, three scouts close in
   tips:['Count to three: the third hit is double.','Valley Forge before a boss slam, heal it back after.','Use Founding Sword to focus the army. Move with the squad to keep enemies in reach.']});
 HK.gwboat = {at:4, dur:30, move:true, fn:(p, lv) => { p.gwb = {hit:new Set(), to:clamp(p.x + p.face*(lv >= 2 ? 380 : 300), 40, W-40), from:p.x}; if(!G.pvp) p.inv = Math.max(p.inv, 20); sfx('wave');sfx('gw-keel'); hkPop(p, 'CROSSING THE DELAWARE!', '#6fa8ff');
   hkFx({kind:'boat', by:p, life:24, tick:o => { o.x = o.by.x; o.y = o.by.y; o.a = o.by.face; }}); }, tick:(p, t, lv) => {
-  const s = p.gwb; if(!s || t < 4 || t > 24) return; p.x = lerp(s.from, s.to, (t - 4)/20); if(!G.pvp) p.inv = Math.max(p.inv, 4);
+  const s = p.gwb; if(!s || t < 4 || t > 24) return; placeCombatBody(p,lerp(s.from,s.to,(t-4)/20),p.y); if(!G.pvp) p.inv = Math.max(p.inv, 4);
   for(const e of foes(p)) if(live(e) && !s.hit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 40 && Math.abs(e.y - p.y) < 50){ s.hit.add(e); const mass=gwHealthMass(e); hkHit(p, e, {dmg:lv >= 2 ? 13 : 10, kb:8, knockdown:!G.pvp && lv >= 3, stun:24, el:'steel'}, p.face); if(gwHealthMass(e)<mass)gwContact(p,e.x,e.y,e.z+20,p.face); if(!e.isP && !bossy(e)) e.y = clamp(e.y + (e.y >= p.y ? 50 : -50), GT, GB); } }};
 hkKind('boat',gwBoatBack);
 HK.gwsword = {at:8, dur:18, fn:(p, lv) => { hkShot(p, 'swave', {x:p.x + p.face*40, y:p.y, z:60, vx:p.face*14, a:p.face, life:45, rad:20, pierce:lv >= 3, onHit:(q, e) => { const hp=e.hp, mass=gwHealthMass(e);
@@ -9364,7 +9372,7 @@ hkHero('buffett', {ult:'BERKSHIRE HATHAWAY', ud:'Open a market for 5 s. It pays 
       ['a crash down your lane: 24 damage and knockdown','30 damage','then the market rebounds: a green candle launches them']]],
   tips:['Keep hitting: every hit compounds, every hit you take halves it.','Dig the Moat before you trade blows up close.','Mr. Market hits the whole lane: line foes up first.']});
 HK.bfdip = {at:3, dur:22, move:true, fn:(p, lv) => { p.bfd = {hit:new Set(), from:p.x, to:clamp(p.x + p.face*(lv >= 2 ? 300 : 240), 40, W-40), ref:false}; p.inv = Math.max(p.inv, 10); BF_ART.emit(BF_ART.ACT.dip,p,21,{x:p.bfd.from,px:p.bfd.to,py:p.y,b:lv}); sfx('bf-dip'); hkPop(p, 'BUY THE DIP!', '#7dff9b'); },
-  tick:(p, t, lv) => { const s = p.bfd; if(!s || t < 3 || t > 18) return; p.x = lerp(s.from, s.to, (t - 3)/15); p.inv = Math.max(p.inv, 3);
+  tick:(p, t, lv) => { const s = p.bfd; if(!s || t < 3 || t > 18) return; placeCombatBody(p,lerp(s.from,s.to,(t-3)/15),p.y); p.inv = Math.max(p.inv, 3);
     for(const e of foes(p)) if(live(e) && !s.hit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 36 && Math.abs(e.y - p.y) < 48){ s.hit.add(e);
       hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, launch:6, kb:3, stun:20, el:'steel'}, p.face);
       if(lv >= 3 && !s.ref){ s.ref = true; p.cds.gale = Math.round((p.cds.gale|0)*0.5); popText(p.x, p.y-p.z-130, 'BOUGHT LOW', '#7dff9b', 14, 30); } } }};
@@ -9444,7 +9452,7 @@ HK.fgleap = {at:4, dur:34, move:true, fn:(p, lv) => { p.fgl = {n:lv >= 3 ? 2 : 1
       s.from = p.x; s.to = clamp(p.x + p.face*(lv >= 3 ? 200 : 260), 40, W-40);
       NAIWA_ART.wet(p,FG_M.launch,s.from,p.y,{r,px:s.to,py:p.y,life:17});sfx('fg-hop');
     }
-    const f = (j + 1)/L; p.x = lerp(s.from, s.to, f); p.z = Math.sin(Math.PI*f)*90; p.vz = 0;
+    const f = (j + 1)/L; placeCombatBody(p,lerp(s.from,s.to,f),p.y); p.z = Math.sin(Math.PI*f)*90; p.vz = 0;
     if(j === L - 1){ p.z = 0; NAIWA_ART.wet(p,FG_M.land,p.x,p.y,{r,life:24});
       dust(p.x, p.y, 10); G.shake = Math.max(G.shake, 6); sfx('fg-land');
       for(const q of allies(p)) if(q!==p && q.hp>0 && Math.hypot(q.x-p.x,(q.y-p.y)*1.8)<r && !s.protected.has(q)){
@@ -10219,19 +10227,23 @@ function simStep(M){
   }
   for(const p of G.players){ THEME_P = p.state==='ult' || p.state==='cast' ? p : null; const prior=connect?[p.x,p.y]:null; updatePlayer(p); if(connect) connect.bound(p,prior); }
   THEME_P = null;
+  connect?.settle?.();
   ME = G.players[0];
   const ts = G.slow>0 ? 0.3 : 1; if(G.slow>0) G.slow--;
-  for(const e of G.enemies){ if(e.ko || G.tstop > 0) continue; e.acc += ts; while(e.acc>=1){ e.acc -= 1; const at=connect?.enemyBound?[e.x,e.y]:null; updateEnemy(e); if(at)connect.enemyBound(e,at); } }
+  for(const e of G.enemies){ if(e.ko || G.tstop > 0) continue; e.acc += ts; while(e.acc>=1){ e.acc -= 1; const at=connect?.enemyBound?[e.x,e.y]:null; updateEnemy(e); if(at)connect.enemyBound(e,at,true); } }
   for(const pr of G.proj){ if(pr.owner==='enemy'){ if(G.tstop > 0) continue; pr.acc=(pr.acc||0)+ts; while(pr.acc>=1){ pr.acc-=1; updateProj(pr); } } else { SRC = pr._src || null; updateProj(pr); SRC = null; } }
   G.proj = G.proj.filter(pr => pr.life>0);
   updateProps();
   updateTruck();
   G.enemies = G.enemies.filter(e => !e.remove);
   updateRoots(); SRC = null;
+  if(connect?.deployable)for(const z of G.zones)connect.deployable(z);
   updateZones(); SRC = null; TICKOBJ = null;
+  connect?.settle?.();
   updateHazards();
   elHazTick();
   bossTick();
+  connect?.settle?.();
   hkTick();
   hkBlock();
   nwBowl();
@@ -10259,6 +10271,7 @@ function simStep(M){
 
   if(G.banner>0) G.banner--;
   const alive = G.enemies.length;
+  connect?.settle?.();
   if(connect) connect.tick();
   else if(G.training) trainingTick();
   else if(G.pvp) pvpTick();
