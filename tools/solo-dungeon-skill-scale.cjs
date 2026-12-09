@@ -68,6 +68,3 @@ const assert=require('node:assert/strict'),pp=require(process.env.SOLO_PUPPETEER
  assert.deepEqual(errors,[]);
  console.log('PASS 51 roster routes / 255 slots (existence only); real dungeon keyboard Wukong Q/E/R/F/I, cloud Z; player projectile + generic prop scale, enemy projectile and collision fields stay unchanged, matrix restores after exception, nondungeon identity; no browser errors.');
  }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
-
-
-

@@ -43,4 +43,3 @@ try {
  console.log('PASS chest drop commits and merges 4/20; energy +28; blocked purchase emits nothing; heal/scroll receipt; slide/fade; elite armor +15 (enemy-clear fixture).');
 }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
-

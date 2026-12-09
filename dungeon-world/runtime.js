@@ -417,7 +417,7 @@ function hud(){
  const p=G.players[0];V.hud(ctx,S,labels,p);
  if(!matchMedia('(pointer:coarse)').matches){
   drawSkillRow(p,353,491,38,5,true);
-  for(const [i,k] of RANKS.entries()){const cost=classOf(p).sk[i][3]||0;const left=p.cds[k]||0;txt(left>0?(left/60).toFixed(1)+'s':cost+' EN',372+43*i,536,8,700,'#c4dfd5','center');}
+  for(const [i,k] of RANKS.entries()){const cost=classOf(p).sk[i][3]||0;txt(cost+' EN',372+43*i,536,8,700,'#c4dfd5','center');}
  }
  if(shell&&G.frame%7===0){
   for(const [i,k] of RANKS.entries()){const btn=shell.querySelector('[data-action='+k+']');if(btn){const n=p.cds[k]||0;btn.dataset.sub=n>0?(n/60).toFixed(1)+'s':(classOf(p).sk[i][3]||0)+' EN';}}

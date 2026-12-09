@@ -96,5 +96,3 @@ const sqrt=Math.SQRT1_2;
   console.log('PASS dungeon dash: 8 keyboard directions / 155.25 units / 18 ticks, memory + facing, analog pad and touch, deadzone, closed gate and corner, actual-direction sparks, legacy PvP unchanged.');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
-
-
