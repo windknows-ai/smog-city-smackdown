@@ -87,9 +87,40 @@ const visual={gale:'boat',root:'saber',vac:'frost,forge',beam:'cannon',ult:'army
    await b.evaluate(()=>{MYLINE=['washington'];sendLine();}); await a.evaluate(()=>{MYLINE=['odin'];sendLine();RULES.mode=1;RULES.fmt=1;RULES.haz=0;syncPVP();});
    await new Promise(r=>setTimeout(r,850));await a.evaluate(()=>startRoom());
    for(const p of [a,b])await p.waitForFunction(()=>G.pvp?.st==='fight'&&G.players[1].cls==='washington',{timeout:14000});
+   for(const [slot,kind] of [['gale','boat'],['root','swave'],['vac','forge'],['beam','cannon']]){
+    await a.waitForFunction(()=>!['cast','ult'].includes(G.players[1].state)&&G.frame>=(G.cineNext||0),{timeout:8000});
+    await a.evaluate(slot=>{
+     const [e,p]=G.players,y=(GT+GB)/2;
+     Object.assign(e,{x:slot==='beam'?485:435,y,z:0,vx:0,vy:0,vz:0,face:-1,hp:650,maxHp:650,inv:0,state:'idle',stun:0,hardStun:0,ncombo:0});
+     Object.assign(p,{x:315,y,z:0,vx:0,vy:0,vz:0,face:1,hp:650,maxHp:650,meter:170,inv:0,state:'idle',vfT:0});
+    },slot);
+    await b.evaluate(slot=>{for(const k of ['gale','root','vac','beam'])devRelease(DEV.solo,k);devPress(DEV.solo,slot);},slot);
+    if(slot==='beam'){
+     const [hostId,guestId]=await Promise.all([a,b].map(p=>p.waitForFunction(()=>pvpCinematicView()?.slot==='beam'&&pvpCinematicView().id,{timeout:8000}).then(h=>h.jsonValue())));
+     assert.equal(hostId,guestId,'F hold ID differed by peer');
+    }
+    await Promise.all([a,b].map(p=>p.waitForFunction(k=>G.hk.some(o=>o.kind===k&&o.by?.cls==='washington'),{timeout:8000},kind)));
+    if(slot==='vac'){
+     const received=await a.evaluate(()=>{
+      const [e,p]=G.players;
+      const probe=()=>{p.hp=650;p.inv=0;p.ncombo=0;p.state='idle';hitPvP(p,{by:e,dmg:20,id:'L1',chip:true},-1);return 650-p.hp;};
+      const end=p.vfT,mitigated=probe();p.vfT=0;const baseline=probe();p.vfT=end;
+      return {mitigated,baseline};
+     });
+     assert.ok(received.baseline>0&&Math.abs(received.mitigated*2-received.baseline)<.25,JSON.stringify(received));
+     await b.waitForFunction(h=>Math.abs(G.players[1].hp-h)<.11,{timeout:8000},650-received.baseline);
+    }else await Promise.all([a,b].map(p=>p.waitForFunction(()=>G.players[0].hp<650,{timeout:9000})));
+    console.log('PASS live guest '+slot+' same '+kind+' event on both peers and '+(slot==='vac'?'active 50% reduction':'authoritative HP change'));
+    // Don't let an earlier artillery shell claim the next fixture target.
+    if(slot==='beam')await a.waitForFunction(()=>!G.hk.some(o=>['cannon','ball'].includes(o.kind)&&o.by?.cls==='washington'),{timeout:8000});
+    await new Promise(r=>setTimeout(r,450));
+   }
+   await a.waitForFunction(()=>G.frame>=(G.cineNext||0),{timeout:8000});
    await b.evaluate(()=>{const f=ctx.drawImage;globalThis.__gwProof=new Set();ctx.drawImage=function(i,...v){const src=i?.getAttribute?.('src')||'';if(src.startsWith('fx/washington-'))__gwProof.add(src);return f.call(this,i,...v);};});
    await a.evaluate(()=>{const [e,p]=G.players,y=(GT+GB)/2;Object.assign(e,{x:435,y,face:-1,hp:650,maxHp:650,inv:0,state:'idle'});Object.assign(p,{x:315,y,face:1,hp:650,maxHp:650,meter:300,inv:0,state:'idle',ultCool:0});});
    await b.evaluate(()=>devPress(DEV.solo,'ult'));
+   const ids=await Promise.all([a,b].map(p=>p.waitForFunction(()=>pvpCinematicView()?.slot==='ult'&&pvpCinematicView().id,{timeout:8000}).then(h=>h.jsonValue())));
+   assert.equal(ids[0],ids[1],'U hold ID differed by peer');
    await b.waitForFunction(()=>G.hk.filter(o=>o.kind==='soldier'&&o.by?.cls==='washington').length===6,{timeout:7000});
    await b.waitForFunction(()=>[...__gwProof].some(s=>s.includes('army-scout'))&&[...__gwProof].some(s=>s.includes('army-support')),{timeout:7000});
    await b.waitForFunction(()=>G.players[0].hp<650,{timeout:9000});
