@@ -214,8 +214,14 @@ async function network(b){
   if(slot==='ult'){
    let synchronised=false;
    for(let bar=1;bar<7&&!synchronised;bar++){
-    await h.waitForFunction(n=>G.hk.some(o=>o.kind==='jupiter'&&o.by===G.players[1]&&o.t>=40*n+29&&o.t<40*n+35),{timeout:5000},bar).catch(()=>{});
-    await g.evaluate(()=>{devRelease(DEV.solo,'light');devPress(DEV.solo,'light');});
+    // Press from the live player's display, inside the real input window,
+    // rather than relying on network/CDP lag to carry an early press forward.
+    const observation=await g.waitForFunction(n=>{
+      const o=G.hk.find(r=>r.kind==='jupiter'&&r.by===G.players[1]);
+      if(!o||o.b!==0||Math.floor(o.t/40)!==n||o.t%40<32||o.t%40>35)return false;
+      devRelease(DEV.solo,'light');devPress(DEV.solo,'light');return o.t;
+    },{timeout:3100},bar).then(handle=>handle.jsonValue(),()=>null);
+    if(observation===null)continue;
     synchronised=await g.waitForFunction(n=>G.hk.some(o=>o.kind==='jupiter'&&o.by===G.players[1]&&Math.floor(o.t/40)===n&&o.b===2),{timeout:560},bar).then(()=>true,()=>false);
    }
    assert.ok(synchronised,'no accepted accent from remote player reached a real host/guest score');
