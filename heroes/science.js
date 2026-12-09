@@ -110,17 +110,270 @@
       flight(p,ahead(p,-305),d,600,34+4*T,12,true);
       hkFx({kind:'none',by:p,life:47,end:()=>{if(live(p))flight(p,clamp(p.x+d*300,35,W-35),-d,600,28+4*T,10,true);}});
     }};
-    set('alproto',7,19,(p,l)=>shots(p,2,l,14));
-    set('alassist',7,20,(p,l)=>aid(p,2,ahead(p,78),p.y,l===3?110:85,9+4*l,8+(l===3?3:0)));
-    set('alsandbox',5,18,(p,l)=>{shield(p,6+3*l,2);
-      hkFx({kind:'none',by:p,life:181,tick:o=>{if(!live(p)){o.dead=true;return;}
-        if(o.t<171&&!(p.barrier>0)){gainMeter(p,10,true);o.dead=true;}}});
-      if(l===3)shield(nearbyTeammate(p),5,2);sfx('clang');
+    // Published new-grid/new-screen indexes are unchanged. Their Altman-only
+    // a/b modes carry presentation and keep all original radii/ticks separate.
+    const altKeys=['pose-send','pose-supply','pose-sandbox','pose-arm','pose-demo','pose-release','chip','tray','glass','rig','cards','fragments','beta-patch','beta-release'];
+    for(const k of altKeys){
+      const im=new Image();im.src='fx/altman-'+k+'.webp';FXI['altman-'+k]=im;
+    }
+    delete DEBUT_FIELD_PAINT['new-grid'];
+    const apaint=(k,x,y,w,h,a=1,rot=0,d=1)=>drawWidePaint('altman-'+k,x,y,w,h,a,rot,d);
+    const afade=(o,n=13)=>clamp((o.life-o.t)/n,0,1);
+    const afoot={send:.50,supply:.52,sandbox:.50,arm:.50,demo:.52,release:.50};
+    function aPose(k,h=SPR_H,a=1,rot=0){
+      const key='altman-pose-'+k;if(!fxOk(key))return false;
+      const im=FXI[key],w=h*im.naturalWidth/im.naturalHeight;
+      ctx.save();ctx.rotate(rot);ctx.globalAlpha*=a;ctx.drawImage(im,-w*afoot[k],-h,w,h);ctx.restore();return true;
+    }
+    function aLine(pts,col,a,w=1.5){
+      if(!pts.length||a<=0)return;
+      ctx.save();ctx.globalAlpha*=a;ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.lineJoin='round';
+      ctx.beginPath();ctx.moveTo(...pts[0]);for(const at of pts.slice(1))ctx.lineTo(...at);ctx.stroke();ctx.restore();
+    }
+    function aPing(x,y,d,col,a){
+      aLine([[x-d*6,y],[x-d*1,y+4],[x+d*7,y-4]],col,a,1.65);
+    }
+    function aPip(x,y,ang,a,col='#9ce5cc'){
+      ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.globalAlpha*=a;ctx.fillStyle=col;ctx.fillRect(-2.5,-1.3,5,2.6);ctx.restore();
+    }
+    function aRipple(x,y,r,depth,s,a,col){
+      for(let i=0;i<6;i++){
+        const a0=i*Math.PI/3,x1=Math.cos(a0)*r*s,y1=Math.sin(a0)*depth*s;
+        aLine([[x+x1*.42,y+y1*.43],[x+x1*.66,y+y1*.65-5],[x+x1,y+y1]],col,a*.62,2+i%3*.35);
+      }
+    }
+    function aGrid(o){
+      const x=o.x,y=o.y,r=o.r,p=o.by,z=o.z||0,m=o.a,warm=o.b||1,t=o.t-warm,u=clamp(o.t/warm,0,1),f=afade(o);
+      if(m===11||m===12){
+        const d=o.px||1, yy=y-z-5,deg=.045*Math.sin(o.t*.43+m);
+        apaint('chip',x,yy,56,33,f,deg,d);
+        aLine([[x-d*53,yy+6],[x-d*27,yy+4],[x-d*15,yy]],m===12?'#e8d7a4':'#b0e9df',f*.67,2.1);
+        for(let i=0;i<3;i++)aPip(x-d*(23+i*12),yy+1+(i%2)*5,.22,f*.59,i%2?'#d8f2ed':'#4cab9d');
+        return;
+      }
+      if(m===51||m===52||m===54){
+        if(!p||p.hp<=0)return;
+        const d=p.face||1,px=p.x-d*25,yy=p.y-p.z-57;
+        if(m===51){
+          for(let i=0;i<8;i++)aPip(px-d*(i%4)*5,yy+Math.floor(i/4)*5,0,i<r?.91:.20);
+        }else if(m===52){
+          for(let i=0;i<4;i++)aPip(px-d*i*7,yy-9-o.t*.19,.13*i,f*(i===r?.98:.26),i===r?'#f5d799':'#c5f4e3');
+          aPing(px-d*r*7,yy-15-o.t*.31,d,'#e9f7d6',f*.77);
+        }else{
+          aPing(p.x+d*29,yy-2,d,'#f7e1a9',.95*f);
+          aPip(p.x+d*33,yy+5,-.24,.72*f,'#a6edcf');
+        }
+        return;
+      }
+      if(m===55||m===57||m===58){
+        if(m===57){apaint('fragments',p?.x??x,(p?p.y-(p.z||0):y)-34+o.t*.37,72+o.t*2,53,f,0,p?.face||1);return;}
+        if(m===58){apaint('fragments',x,y-z-28,54+o.t*1.4,36,f*.72,.104*o.t,p?.face||1);return;}
+        const q=o.t/o.life,e=o.tg,tx=e?.x??x,ty=(e?.y??y)-(e?.z||0)-39,d=Math.sign(tx-(o.px??x))||1;
+        const cx=lerp(o.px??x,tx,q),cy=lerp((o.py??y)-30,ty,q)-18*Math.sin(Math.PI*q);
+        apaint('chip',cx,cy,31,22,f*.88,.21*q*d,d);
+        if(o.r>0)aPing(tx+d*6,ty-3,d,'#a8edc1',f);
+        return;
+      }
+      if(m===21){
+        vfxRangeOval(x,y,r,r/1.85,'#95e1c8',t<0?.36:.54*f);
+        const g=clamp(o.t/12,0,1);
+        apaint('tray',x,y-17,114+g*11,63,f*(.55+g*.4),-.22*(1-g));
+        if(t>=0&&o.life-o.t>9)for(const d of [-1,1])aPip(x+d*(11+Math.sin(o.t*.071)*2),y-25,-.08,.67);
+        return;
+      }
+      const ext=r+(G.pvp?PT.w*.4:0),pilot=m===32,localCol=pilot?'#ead19a':'#a8e4d4';
+      if(m===31||pilot){
+        if(t<=1)vfxRangeOval(x,y,ext,r*.54,localCol,.53+.12*u);
+        if(t<=0){
+          apaint('rig',x,y-23,55+111*u,46+45*u,.42+.46*u,0,o.px||1);
+          if(u>.49)for(const d of [-1,1])aLine([[x+d*24,y-20],[x+d*(31+15*u),y-21],[x+d*(45+17*u),y-14]],localCol,.44+u*.28,1.6);
+        }else{
+          apaint('rig',x,y-36,Math.min(ext*1.8,157+t*5),102,f,0,o.px||1);
+          apaint('fragments',x,y-15,Math.min(ext*1.8,76+t*6),49,f*.48,0,o.px||1);
+          aRipple(x,y-6,ext,r*.54,clamp(.57+t*.047,.54,1),f,localCol);
+        }
+        return;
+      }
+      if(m>=41&&m<=43){
+        const type=m-41,hue=['#9de1c7','#98bccf','#f5dfa7'][type],kick=t<0?clamp(1-(-t-3)/21,0,1):1;
+        if(t<=2)vfxRangeOval(x,y,ext,r*.54,hue,.41+.19*kick);
+        const key=['cards','beta-patch','beta-release'][type],w=type===0?135:type===1?192:224;
+        apaint(key,x,y-(type===2?63:42),w*(.51+.49*kick),83+type*14,f*(.54+.45*kick),-.07+type*.031,o.px||1);
+        if(t>=0){
+          aRipple(x,y-10,ext,r*.54,clamp(.58+t*.037,.55,1),f,hue);
+          if(type===2)apaint('fragments',x,y-18,171+6*t,58,f*.60,0,o.px||1);
+          if(type===1)for(let i=0;i<3;i++)apaint('chip',x+(i-1)*(25+t*4),y-38-(i%2)*13,30,22,f*.72,.16*t*(i-1),i<1?-1:1);
+        }
+      }
+    }
+    HKD['new-grid'].draw=aGrid;
+    const oldScreen=HKD['new-screen'].draw;
+    HKD['new-screen'].draw=o=>{
+      if(o.a!==2||!o.b){oldScreen(o);return;}
+      const p=o.by,f=afade(o),x=p?.x??o.x,y=(p?p.y-(p.z||0):o.y-(o.z||0))-43;
+      const remaining=clamp((p?.barrier??o.r)/(o.r||1),.18,1),age=clamp(o.t/8,0,1),own=o.b===1;
+      apaint('glass',x,y,own?108:79,own?108:77,f*(.56+.39*age),.055*(1-age),p?.face||1);
+      if(remaining<.55){
+        const side=p?.face||1;
+        aLine([[x+side*27,y-27],[x+side*15,y-14],[x+side*30,y-8],[x+side*22,y+13]],'#ecc6a0',f*.79,1.45);
+      }
+    };
+    const altCasts={alproto:'send',alassist:'supply',alsandbox:'sandbox',aldemo:'arm'};
+    HERO_ACT_POSE.altman=p=>{
+      const k=p.state==='ult'?'release':p.cast==='aldemo'&&p.t>=10?'demo':altCasts[p.cast];
+      if(!k)return false;
+      return aPose(k,SPR_H*(k==='supply'?.83:k==='sandbox'?.95:1),1,k==='demo'?.036:0);
+    };
+    if(typeof CINE_ART!=='undefined'){
+      CINE_PROFILE.altman={beam:.93,ult:1.82};
+      const local=(p,c,g)=>{
+        const u=c.reducedMotion ? .68 : c.progress,d=p.face||1,x=p.x,y=p.y-(p.z||0),f=.42+.53*u;
+        // Original world camera and actor; only the handheld tablet projects nearby hardware.
+        g.save();
+        apaint('cards',x+d*(32+21*u),y-64,53+28*u,56,f,-d*.18,d);
+        apaint('rig',x+d*(43+33*u),y-39,66+37*u,49,f*.82,.04*d,d);
+        for(let i=0;i<5;i++)aPip(x+d*(18+i*9+26*u),y-43-i*4,0,f,i%2?'#eedab2':'#a2eacf');
+        g.restore();return true;
+      };
+      const whole=(p,c,g)=>{
+        if(c.slot==='beam')return local(p,c,g);
+        const u=c.reducedMotion ? .70 : c.progress,d=p.face||1,x=p.x,y=p.y-(p.z||0);
+        const cx=clamp(x+d*(102+48*u),95,W-95),phase=u<.34?0:u<.68?1:2,k=['cards','beta-patch','beta-release'][phase];
+        g.save();
+        const layer=g.createLinearGradient(0,0,W,H);
+        layer.addColorStop(0,'rgba(13,21,31,.64)');layer.addColorStop(.63,'rgba(6,61,52,.36)');layer.addColorStop(1,'rgba(14,27,41,.75)');
+        g.fillStyle=layer;g.fillRect(0,0,W,H);
+        apaint('glass',cx-32*d,y-96,173+85*u,163,.36+u*.19,.11*d,d);
+        apaint(k,cx,y-77,174+u*136,123+phase*14,.82,-.048,d);
+        if(phase>0)apaint('cards',cx-d*112,y-82,132,107,.49,-.15,d);
+        g.save();g.translate(x,y);g.scale(d,1);aPose('release',121,1,-.035);g.restore();
+        for(let i=0;i<8;i++){
+          const q=(i*.103+u*.53)%1;
+          aPip(cx+(i-3.5)*19*d,y-44-55*q,.12*i,.58,i%2?'#e6d3aa':'#c1e8df');
+        }
+        g.restore();return true;
+      };
+      whole.sound=c=>{if(AC?.state==='running')sfxX(c.slot==='beam'?'al-cut-plug':'al-cut-beta',1);};
+      CINE_ART.altman=whole;
+      if(typeof CINE_F_LOCAL!=='undefined')CINE_F_LOCAL.altman=local;
+    }
+    Object.assign(HERO_SFX,{
+      sk_alproto:()=>tone('triangle',385,860,.135,.24,0,.12),
+      'al-proto-start':()=>{noise(.13,.20,2480,1.6,'bandpass',0,.12,3400);tone('triangle',636,1172,.16,.19,.03,.14);},
+      'al-proto-hit':()=>tone('sine',1204,510,.09,.17,0,.08),
+      sk_alassist:()=>tone('triangle',326,183,.12,.18),
+      'al-tray':()=>{noise(.14,.22,958,.83,'bandpass',0,.15,1475);tone('sine',464,222,.145,.16);},
+      'al-refill':()=>arp([440,660,895],.025,.10,.15,'sine',0,.16),
+      sk_alsandbox:()=>{tone('sine',191,379,.24,.23,0,.16);tone('triangle',571,620,.16,.12,.06,.09);},
+      'al-case-fail':()=>{noise(.20,.31,3090,1.23,'bandpass',0,.21,950);tone('triangle',528,221,.17,.19);},
+      'al-test-validated':()=>arp([587,784,1175],.044,.12,.18,'triangle',0,.20),
+      'al-iterate':()=>arp([1520,760],.027,.085,.17,'triangle',0,.16),
+      sk_aldemo:()=>tone('triangle',222,653,.19,.24,0,.18),
+      'al-demo-open':()=>{tone('triangle',148,69,.20,.31);noise(.29,.38,1557,1.28,'bandpass',.015,.17,723);},
+      'al-pilot':()=>arp([370,492],.046,.14,.18,'triangle',0,.25),
+      'al-stage-one':()=>{tone('sine',193,312,.32,.26,0,.19);noise(.18,.20,1310,1.31,'bandpass',0,.13,450);},
+      'al-stage-two':()=>{tone('triangle',491,285,.26,.24);noise(.34,.26,2335,.95,'bandpass',0,.23,656);},
+      'al-stage-live':()=>{tone('sine',141,38,.42,.54,0,.27);noise(.27,.32,3030,1.13,'bandpass',0,.27,314);},
+      'al-cut-plug':()=>{arp([465,698,932],.065,.15,.19,'triangle',0,.21);noise(.30,.26,2324,1.02,'bandpass',.22,.14,1246);},
+      'al-cut-beta':()=>pad([98,146,196,293],1.43,.41,'sine',0,.43),
     });
-    set('aldemo',10,25,(p,l)=>area(p,2,ahead(p,145),p.y,l>=2?165:141,27,l===3?38:29,{support:o=>aux(o,6,7)}));
-    HULT.altman={tick(p,T,fire){if(!fire)return;const x=ahead(p,110),y=p.y;
-      for(let i=0;i<3;i++)area(p,2,x,y,134+i*31,31+i*59,22+T*4,{ult:true,support:o=>i===2?aux(o,7,9):aux(o,0,0,9+T)});
+    const aFX=(p,mode,x,y,r,b,life,extra={})=>hkFx({kind:'new-grid',by:p,x,y,r,a:mode,b,life,...extra});
+    function aReceipt(p,q,x,y,healed,life=14){
+      aFX(p,55,q.x,q.y,healed?1:0,0,life,{px:x,py:y,tg:q});
+    }
+    function aShield(p,n,mode,t=180){
+      if(!p||!live(p))return false;
+      const before=p.barrier||0;
+      p.barrier=Math.min(25,before+n);p.barrierT=Math.max(p.barrierT||0,t);
+      hkFx({kind:'new-screen',by:p,x:p.x,y:p.y,r:Math.max(1,p.barrier),a:2,b:mode,life:t,tick:o=>{
+        o.x=p.x;o.y=p.y;o.z=p.z;
+        if(!live(p)||p.barrier<=0)o.dead=true;
+      }});
+      return p.barrier>before;
+    }
+    function aPatch(p,x,y,r,l){
+      const met=new Set();
+      aFX(p,21,x,y,r,12,240,{tick:o=>{
+        if(o.t<12||!live(p))return;
+        for(const q of allies(p))if(live(q)&&!met.has(q)&&inZone(q,x,y,r)){
+          met.add(q);const hp=q.hp;healP(q,9+4*l);gainMeter(q,8+(l===3?3:0),true);
+          aReceipt(p,q,x,y,q.hp>hp);sfx('al-refill');
+        }
+      }});
+    }
+    function aPulse(p,mode,x,y,r,warm,dmg,ult,shieldMode,sh,energy,heal,sound){
+      aFX(p,mode,x,y,r,warm,warm+15,{px:p.face,py:y,tick:o=>{
+        if(!live(p)||o.t!==warm)return;
+        hkArea(p,x,y,r,{dmg,el:roster[2].el,kb:3,stun:17,ult:!!ult,noMeter:!!ult},undefined,r*.54);
+        for(const q of allies(p))if(live(q)&&inZone(q,x,y,r)){
+          const hp=q.hp;if(sh)aShield(q,sh,shieldMode,135);if(heal)healP(q,heal);gainMeter(q,energy,true);
+          aReceipt(p,q,x,y,q.hp>hp);
+        }
+        sfx(sound);
+      }});
+    }
+    set('alproto',7,19,(p,l)=>{
+      const d=p.face,trial=p.altTrial;
+      const emit=(y,mode)=>hkShot(p,'new-grid',{x:p.x+d*23,y,z:29,vx:d*(l>=2?15:12),r:33,a:mode,b:0,life:42,pierce:true,px:d,py:y,onHit:(o,e)=>{
+        const hp=e.hp,s=e.barrier||0;
+        atk(p,e,14+(l>=2?4:0),roster[2].el,{altProbe:trial});
+        if(e.hp<hp||(e.barrier||0)<s){aFX(p,58,e.x,e.y,0,0,12,{z:e.z||0});sfx('al-proto-hit');}
+      }});
+      emit(p.y,11);if(l===3)emit(clamp(p.y+64,GT,GB),12);
+      sfx('al-proto-start');
+    });
+    set('alassist',7,20,(p,l)=>{aPatch(p,ahead(p,78),p.y,l===3?110:85,l);sfx('al-tray');});
+    set('alsandbox',5,18,(p,l)=>{
+      const before=p.barrier||0,armed=aShield(p,6+3*l,1),trial=p.altTrial={until:G.frame+171,valid:armed,used:false,remaining:Math.max(0,p.barrier-before),last:p.barrier||0};
+      hkFx({kind:'none',by:p,life:181,tick:o=>{
+        if(!live(p)){if(p.altTrial===trial)trial.valid=false;o.dead=true;return;}
+        // Base-game shields are pooled: conservatively debit observed loss from
+        // this sandbox first. Other incoming shields never re-arm validation.
+        const current=p.barrier||0;trial.remaining-=Math.max(0,trial.last-current);trial.last=current;
+        if(trial.remaining<=0)trial.valid=false;
+        if(o.t<171&&!(p.barrier>0)){
+          gainMeter(p,10,true);trial.valid=false;o.dead=true;
+          aFX(p,57,p.x,p.y,0,0,16);sfx('al-case-fail');
+        }
+      }});
+      if(l===3)aShield(nearbyTeammate(p),5,2);
+    });
+    set('aldemo',10,25,(p,l)=>{
+      const pilot=p.altValidationUntil>G.frame&&!!p.inp?.held?.down;
+      if(pilot){p.altValidationUntil=0;if(p.altValidatedFx)p.altValidatedFx.dead=true;sfx('al-pilot');}
+      aPulse(p,pilot?32:31,ahead(p,pilot?75:145),p.y,l>=2?165:141,27,l===3?38:29,false,3,6,7,0,'al-demo-open');
+    });
+    HULT.altman={authoredDraw:true,draw:(p,T,t)=>{
+      if(t>=42)return;
+      const q=clamp(t/42,0,1),x=ahead(p,58),y=p.y-p.z-70;
+      apaint('cards',x,y,63+q*80,69+q*35,.30+.48*q,.11*(1-q),p.face||1);
+    },tick(p,T,fire){
+      if(!fire)return;const x=ahead(p,110),y=p.y;
+      for(let i=0;i<3;i++)aPulse(p,41+i,x,y,134+i*31,31+i*59,22+T*4,true,4,i===2?7:0,i===2?9:0,i===2?0:9+T,
+        ['al-stage-one','al-stage-two','al-stage-live'][i]);
     }};
+    function altmanHit(p,e,a,d,blocked){
+      if(d<=0||blocked)return;
+      const trial=a.altProbe;
+      if(trial&&trial===p.altTrial&&trial.valid&&!trial.used&&trial.until>G.frame&&p.barrier>0&&trial.remaining>Math.max(0,trial.last-p.barrier)){
+        trial.used=true;p.altValidationUntil=G.frame+150;
+        if(p.altValidatedFx)p.altValidatedFx.dead=true;
+        p.altValidatedFx=aFX(p,54,p.x,p.y,0,0,150);
+        sfx('al-test-validated');
+      }
+      if(!regular(a))return;
+      if(activate(p,a,d,blocked,8)){
+        const k=SLOTS.reduce((a,b)=>p.cds[a]>p.cds[b]?a:b),before=p.cds[k];
+        p.cds[k]=Math.max(0,before-60);
+        if(before>p.cds[k]){aFX(p,52,p.x,p.y,SLOTS.indexOf(k),0,18);sfx('al-iterate');}
+      }
+      if(!p.altIteration||p.altIteration.dead||!G.hk?.includes(p.altIteration)){
+        p.altIteration=aFX(p,51,p.x,p.y,p.sigK%8,0,1e7,{tick:o=>{
+          if(!live(p)||p.cls!=='altman'||!G.players.includes(p)){o.dead=true;return;}
+          o.r=p.sigK%8;
+        }});
+      }else p.altIteration.r=p.sigK%8;
+    }
     set('opquark',7,20,(p,l)=>shots(p,3,l,15));
     set('oporbit',8,23,(p,l)=>{for(let i=0;i<(l===3?4:3);i++)
       area(p,3,ahead(p,77+i*96),p.y,69,16+i*19,l>=2?18:14);
@@ -175,15 +428,15 @@
     ]);
     add('altman',['PUBLIC BETA','公开测试'],['Three waves expand from a hub, damaging foes and healing or shielding nearby allies.','测试中心扩散三次波动，伤害敌人，并给周围友军回复或护盾。'],
       [['Iteration','迭代'],['Every eighth unblocked damaging basic hit cuts one second off your longest remaining cooldown.','每第八次未被格挡、造成伤害的普攻使剩余冷却最长的技能缩短一秒。'],{
-        hit(p,e,a,d,b){if(activate(p,a,d,b,8)){const k=SLOTS.reduce((a,b)=>p.cds[a]>p.cds[b]?a:b);p.cds[k]=Math.max(0,p.cds[k]-60);}}
+        reset(p){p.altTrial=p.altIteration=p.altValidatedFx=null;p.altValidationUntil=0;},hit:altmanHit
       }],[
       ['alproto',['Rapid Prototype','快速原型'],320,['Send a piercing prototype down the lane.','向正前方发送可穿透敌人的原型。'],'DAMAGE',
         [['One prototype.','发射一个原型。'],['Faster and stronger prototype.','原型飞得更快，伤害提高。'],['A second parallel prototype.','平行路线额外发射一个。']]],
       ['alassist',['Assistant Loop','助手循环'],405,['A patch heals each entering ally and grants energy once.','每位进入补丁区的友军获得一次回血和能量。'],'HEAL',
         [['Patch lasts four seconds.','补丁区持续四秒。'],['Stronger healing.','回血量提高。'],['Wider patch with more energy.','范围扩大，提供更多能量。']]],
-      ['alsandbox',['Sandbox','沙盒'],470,['Gain a shield. If it breaks before it expires, gain energy.','获得护盾；护盾提前被打破时回能。'],'SHIELD',
+      ['alsandbox',['Sandbox','沙盒'],470,['Gain a shield. Early break returns energy. A clean Q fired and landed while a newly added sandbox shield holds validates one close Demo.','获得护盾，提前破盾时回能。新增沙盒护盾仍在时发出并有效命中 Q，可验证一次近距演示。'],'SHIELD',
         [['9 shield for 3 s; a break grants 10 energy.','3 秒内获得 9 点护盾，破盾回 10 能量。'],['12 shield.','12 点护盾。'],['15 shield and a smaller one for a nearby ally.','15 点护盾，附近队友也获得小护盾。']]],
-      ['aldemo',['Demo Day','演示日'],550,['Mark an area, then damage foes and give allies inside shields and energy.','标记演示区域，延迟爆发伤害敌人，并为圈内队友提供护盾和能量。'],'ZONE',
+      ['aldemo',['Demo Day','演示日'],550,['Damage foes and resupply allies in a delayed field. Hold Down to spend a validation from the last 2.5 s and place the same field closer (75 instead of 145).','延迟伤害区域内的敌人并补给友军。按住向下可消耗 2.5 秒内的验证，将同一范围从前方 145 改到前方 75。'],'ZONE',
         [['One delayed demo pulse.','一次延迟演示脉冲。'],['A larger demo.','演示范围扩大。'],['The pulse hits harder.','脉冲伤害提高。']]]
     ]);
     add('oppenheimer',['BIRTH OF A STAR','恒星诞生'],['Three clearly marked rings expand from a miniature star. Leave the colored area before each pulse.','小恒星扩张三道明示星环。每次脉冲前可走出标记区域。'],
