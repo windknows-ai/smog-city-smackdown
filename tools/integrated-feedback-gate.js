@@ -12,9 +12,11 @@ const tests=[
  ['roster-matchup-fixtures',[]],
  ['roster-picker-ui',[path.join(out,'picker')],net?{PICKER_ONLINE:'1'}:{}],
  ['einstein-redesign',[]],
+ ['edison-sweat-combat',[]],
+ ['edison-performance',net?['--online']:[]],
  ['tesla-redesign',[],net?{TS_NET:'1'}:{}],
  ['greta-51',[]],
- ['buffett-performance',[]],
+ ['buffett-performance',net?['--online']:[]],
  ['darwin-redesign',[]],
  ['bolt-multihit',['--expect-fixed']],
  ['jensen-ult-budget',[path.join(out,'jensen.json'),'--expect-35']]

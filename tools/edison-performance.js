@@ -152,12 +152,13 @@ function watch(p,errors){p.on('pageerror',e=>errors.push(e.message));p.on('conso
     render();const A=ctx.getImageData(0,0,cv.width,cv.height).data;
     if(slot==='beam')CINE_F_LOCAL.edison=out;else CINE_ART.edison=out;
     render();const B=ctx.getImageData(0,0,cv.width,cv.height).data;
-    let full=0,far=0;
+    let full=0,far=0,farPoints=[];
     for(let y=2;y<cv.height;y+=3)for(let x=2;x<cv.width;x+=3){const i=(y*cv.width+x)*4;
-     if(A[i]===B[i]&&A[i+1]===B[i+1]&&A[i+2]===B[i+2])continue;full++;
-     if(x<(p.x-208)*RS-2||x>(p.x+208)*RS+2||y<(p.y-184)*RS-2||y>(p.y+106)*RS+2)far++;
+     // Ignore one-LSB canvas compositing noise; count all visible changes.
+     if(Math.max(...[0,1,2].map(j=>Math.abs(A[i+j]-B[i+j])))<=1)continue;full++;
+     if(x<(p.x-208)*RS-2||x>(p.x+208)*RS+2||y<(p.y-184)*RS-2||y>(p.y+106)*RS+2){far++;if(farPoints.length<6)farPoints.push([x,y,A[i],B[i],A[i+1],B[i+1],p.x,p.y,RS]);}
     }
-    while(G.cine)step();results.push({slot,len:cue.duration,pre,freeze,end:read(),full,far});
+    while(G.cine)step();results.push({slot,len:cue.duration,pre,freeze,end:read(),full,far,farPoints});
    }
    return results;
   });
@@ -208,7 +209,19 @@ async function online(b){
  await new Promise(r=>setTimeout(r,730));await host.evaluate(()=>startRoom());
  for(const p of [host,guest])await p.waitForFunction(()=>G.pvp?.st==='fight'&&G.players[1]?.cls==='edison',{timeout:17000});
  await host.waitForFunction(()=>NET.inSeq[G.players[1].peer]?.cv===1,{timeout:5200});
- try{for(const slot of slots){
+ try{
+ await host.evaluate(()=>{
+  const [e,p]=G.players,y=(GT+GB)/2;G.truck=null;G.pvp.chaos=false;
+  Object.assign(e,{x:566,y,z:0,face:1,vx:0,vy:0,vz:0,hp:810,maxHp:810,state:'idle',t:0,inv:0});
+  Object.assign(p,{x:603,y,z:0,face:-1,vx:0,vy:0,vz:0,state:'idle',t:0,inv:0,sweat:96,sweatArm:false});
+ });
+ await guest.waitForFunction(()=>Math.abs(G.players[1]?.x-603)<2&&G.players[0]?.x===566,{timeout:4500});
+ await guest.keyboard.down('j');
+ await host.waitForFunction(()=>G.players[1].sweatArm&&G.players[0].hp<810,{timeout:4000});
+ await guest.keyboard.up('j');
+ await guest.waitForFunction(()=>G.hk.some(o=>o.kind==='sweat'&&o.by?.idx===1&&o.a===99),{timeout:4500});
+ await host.waitForFunction(()=>G.players[1].state==='idle',{timeout:4500});
+  for(const slot of slots){
   const cine=slot==='beam'||slot==='ult';
   if(cine)await host.waitForFunction(()=>G.frame>=(G.cineNext||0),{timeout:10500});
   await host.evaluate(k=>{
@@ -251,6 +264,16 @@ async function online(b){
     const q=await host.evaluate(()=>({a:G.players.map(p=>[p.cls,p.hp,p.x,p.state,p.t,p.cast,p.inp?.held]),fx:G.hk.map(o=>[o.kind,o.t,o.a,o.b,o.x])}));
     throw Error(slot+' '+error.message+' '+JSON.stringify(q));
   });
+  if(slot==='gale'||slot==='root'){
+   const expected=slot==='gale',state=await host.evaluate(()=>{
+    const [e,p]=G.players;return [!!p.sweatArm,!!p.srcTok?.perspiration,e.hp];
+   });
+   assert.deepEqual(state.slice(0,2),[expected,!expected],slot+' authoritative Sweat state');
+   if(!expected){
+    await guest.waitForFunction(hp=>Math.abs(G.players[0]?.hp-hp)<=.5&&!G.hk.some(o=>o.kind==='sweat'&&o.by?.idx===1&&o.a===99),{timeout:4500},state[2]);
+    console.log('PASS actual network input: last basic arms Sweat, Q recall preserves it, E consumes it with matching remote HP to display precision');
+   }
+  }
   if(slot==='beam'){
    await host.waitForFunction(()=>G.hk.some(o=>o.kind==='ed-lob'&&o.r===1&&o.a===483),{timeout:3500});
    await guest.keyboard.up('k');

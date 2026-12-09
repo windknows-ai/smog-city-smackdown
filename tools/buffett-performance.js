@@ -128,6 +128,18 @@ async function online(b){
  await new Promise(r=>setTimeout(r,730));await host.evaluate(()=>startRoom());
  for(const p of [host,guest])await p.waitForFunction(()=>G.pvp?.st==='fight'&&G.players[1]?.cls==='buffett',{timeout:16000});
  await host.waitForFunction(()=>NET.inSeq[G.players[1].peer]?.cv===1,{timeout:5000});
+ await host.evaluate(()=>{
+  window.buffettDividends=[];
+  const actual=hkArea;
+  hkArea=function(p,x,y,r,a,...rest){
+   const e=G.players[0],o=TICKOBJ;
+   if(p!==G.players[1]||o?.kind!=='cash'||!a?.ult)return actual.call(this,p,x,y,r,a,...rest);
+   const before=e.hp,eligible=pvpHittable(e);
+   const n=actual.call(this,p,x,y,r,a,...rest);
+   window.buffettDividends.push({t:o.t,eligible,loss:Math.round((before-e.hp)*1e4)/1e4,state:e.state});
+   return n;
+  };
+ });
  for(const slot of ['gale','root','vac','beam','ult']){
   const cinema=slot==='beam'||slot==='ult';
   if(cinema)await host.waitForFunction(()=>G.frame>=(G.cineNext||0),{timeout:9000});
@@ -155,6 +167,14 @@ async function online(b){
     if(slot==='beam')return L.some(o=>o.kind==='chart'&&o.a===-1)&&e.hp<800;
     return e.hp<800&&L.some(o=>o.kind==='cash')&&L.some(o=>o.kind==='bf-scene'&&o.a===4&&o.tg===e);
   },{timeout:8500},slot);
+  if(slot==='ult'){
+   await host.waitForFunction(()=>window.buffettDividends?.length===5,{timeout:10000});
+   const {pulses,hp}=await host.evaluate(()=>({pulses:window.buffettDividends,hp:G.players[0].hp}));
+   assert.deepEqual(pulses.map(p=>p.t),[30,90,150,210,270]);
+   assert.ok(pulses.every(p=>p.eligible&&p.loss>0&&p.state!=='down'),JSON.stringify(pulses));
+   await guest.waitForFunction(hp=>Math.abs(G.players[0]?.hp-hp)<=.5,{timeout:4500},hp);
+   console.log('PASS Buffett real Internet-relay all five damage pulses '+JSON.stringify(pulses)+' host lost '+(800-hp).toFixed(4)+' and guest agreed');
+  }
   if(cinema)for(const p of [host,guest]){
    const a=await p.evaluate(id=>window.buffettFilms[id],cue);assert.ok(a?.n>5&&a?.s===1&&a?.p>.66);
   }
