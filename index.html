@@ -55,6 +55,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/vangogh-redesign.js"></script>
 <script src="heroes/bruce-combat.js"></script>
 <script src="heroes/gates-redesign.js"></script>
+<script src="heroes/naiwa-combat.js"></script>
 <script>
 try{ for(const key of ['ssm_run','ssm_run_best','ssm_solo','ssm_meta']){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
@@ -2976,7 +2977,7 @@ function startUlt(tier){
   if(G.pvp) pst(p).casts[SLOTS.length]++;
   p.state='ult'; p.t=0; p.ultTok = mkSrc(p, 'ult'); p.ultTier = tier; p.meter = Math.max(0, p.meter - cost);
   p.ultCool = G.training?.noCooldown ? 0 : 360;
-  sfx(p.cls==='shakespeare'?'sk-curtain-rise':p.cls==='brucelee'?'bl-duel':'ult_' + archOf(p)); p.ultBeams = null; p.running = false; p.qte = null;
+  sfx(p.cls==='shakespeare'?'sk-curtain-rise':p.cls==='brucelee'?'bl-duel':p.cls==='naiwa'?'fg-pull-cork':'ult_' + archOf(p)); p.ultBeams = null; p.running = false; p.qte = null;
   if(G.pvp){ popText(W/2, 160, `P${p.idx+1} ULTIMATE: DASH TO DODGE!`, p.col.tag, 24, 50); sfx('warn'); }
   if(p.held){ p.held.state='hurt'; p.held.t=0; p.held.stun=10; p.held=null; }
   dropCarry(p);
@@ -9134,10 +9135,15 @@ hkKind('cash',o=>BF_ART.market(o));
 /* ===================== MILK FROG · leaps, tongue, milk ===================== */
 hkHero('naiwa', {ult:'MILK FLOOD', ud:'He uncorks the bottle of his life: a wave of milk floods the street, slamming every foe and healing allies',
   jumps:3,
-  sig:{name:'Milk Break', desc:'The Milk Frog can triple-jump. Below 35% HP, he drinks milk to restore 20% of max HP before mode healing modifiers. This can trigger once every 25 s.',
+  sig:{name:'Milk Break', authoredCast:(p,ult)=>ult||['fgleap','fgtongue','fgspill','fgcroak'].includes(p.cast),
+    desc:'The Milk Frog can triple-jump. Below 35% HP, he drinks milk to restore 20% of max HP before mode healing modifiers. This can trigger once every 25 s.',
     descPve:'The Milk Frog can triple-jump. Below 35% HP, he drinks milk to restore 13% of maximum HP, once every 25 s.',
     descPvp:'The Milk Frog can triple-jump. Below 35% HP, he drinks milk to restore 5.2% of maximum HP, once every 25 s.',
-    tick:p => { if(p.hp > 0 && p.hp < p.maxHp*0.35 && G.frame >= (p.fgMilkT|0)){ p.fgMilkT = G.frame + 1500; healP(p, p.maxHp*0.2); popText(p.x, p.y-p.z-130, 'GULP! MILK BREAK', '#fff6e0', 16, 50); sfx('pickup'); ring(p.x, p.y-p.z-50, 16, 6, 20, '#fff6e0', false); } }},
+    tick:p => { if(p.hp > 0 && p.hp < p.maxHp*0.35 && G.frame >= (p.fgMilkT|0)){
+      p.fgMilkT = G.frame + 1500;
+      const gained=healP(p,p.maxHp*.2);
+      if(gained>0){NAIWA_ART.actual(p,p,FG_M.drink,{life:27});sfx('fg-drink');}
+    } }},
   sk:[
     ['fgleap','Frog Leap',300,0,'Leap and slam: shield teammates near the landing','MOVE',
       ['leap 260; deal 10 damage and grant nearby teammates an 8 HP shield for 3 s','12 damage over a wider area','leaps twice']],
@@ -9148,41 +9154,84 @@ hkHero('naiwa', {ult:'MILK FLOOD', ud:'He uncorks the bottle of his life: a wave
     ['fgcroak','Mega Croak',420,50,'Puff up and croak a shockwave in front of him','DAMAGE',
       ['a cone shockwave: 24 damage and a big push','30 damage','foes hit are stunned for 1 s']]],
   tips:['Leap in, slam, then Tongue Lash the one who ran.','Fight inside your own milk puddle.','Low on health? Hold on: the milk break comes by itself.']});
-HK.fgleap = {at:4, dur:34, move:true, fn:(p, lv) => { p.fgl = {n:lv >= 3 ? 2 : 1, from:p.x, to:p.x, protected:new WeakSet()}; sfx('jump'); hkPop(p, 'FROG LEAP!', '#ffd84a'); },
+const FG_M=NAIWA_ART.M;
+HK.fgleap = {at:4, dur:34, move:true, fn:(p, lv) => { p.fgl = {n:lv >= 3 ? 2 : 1, from:p.x, to:p.x, protected:new WeakSet()}; },
   tick:(p, t, lv) => { const s = p.fgl; if(!s) return; const L = 14, i = t - 4; if(i < 0) return; const k = Math.floor(i/L); if(k >= s.n) return;
-    const j = i % L; if(j === 0){ s.from = p.x; s.to = clamp(p.x + p.face*(lv >= 3 ? 200 : 260), 40, W-40); }
+    const j = i % L,r=lv>=2?120:95;
+    if(j === 0){
+      s.from = p.x; s.to = clamp(p.x + p.face*(lv >= 3 ? 200 : 260), 40, W-40);
+      NAIWA_ART.wet(p,FG_M.launch,s.from,p.y,{r,px:s.to,py:p.y,life:17});sfx('fg-hop');
+    }
     const f = (j + 1)/L; p.x = lerp(s.from, s.to, f); p.z = Math.sin(Math.PI*f)*90; p.vz = 0;
-    if(j === L - 1){ p.z = 0; const r = lv >= 2 ? 120 : 95; ring(p.x, p.y - 10, 20, r/10, 18, '#ffd84a', false); dust(p.x, p.y, 10); G.shake = Math.max(G.shake, 6); sfx('heavy');
-      for(const q of allies(p)) if(q!==p && q.hp>0 && Math.hypot(q.x-p.x,(q.y-p.y)*1.8)<r && !s.protected.has(q)){ s.protected.add(q); supportBarrier(q, 8); }
+    if(j === L - 1){ p.z = 0; NAIWA_ART.wet(p,FG_M.land,p.x,p.y,{r,life:24});
+      dust(p.x, p.y, 10); G.shake = Math.max(G.shake, 6); sfx('fg-land');
+      for(const q of allies(p)) if(q!==p && q.hp>0 && Math.hypot(q.x-p.x,(q.y-p.y)*1.8)<r && !s.protected.has(q)){
+        s.protected.add(q);const before=q.barrier||0;supportBarrier(q,8);
+        if(q.barrier>before){let timer=q.barrierT;NAIWA_ART.actual(p,q,FG_M.shield,{life:180,tick:o=>{
+          if(q.hp<=0||q.barrier<=0||q.barrier>8||q.barrierT>timer)o.dead=true;else timer=q.barrierT;
+        }});}
+      }
       hkArea(p, p.x, p.y, r, {dmg:lv >= 2 ? 12 : 10, kb:6, stun:22, el:'flow', hs:3, shake:4}); } }};
 HK.fgtongue = {at:6, dur:22, fn:(p, lv) => { const reach = lv >= 2 ? 340 : 280, n = lv >= 3 ? 2 : 1;
   const L = foes(p).filter(e => live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < reach + fw(e)*0.5 && Math.abs(e.y - p.y) < 50).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x)).slice(0, n);
-  let far = reach;
+  const pts=[];let far = reach;
   L.forEach((e, i) => { far = Math.min(far, Math.abs(e.x - p.x));
+    const h=(e.isP?112:fh(e))*.62,d=p.face;
+    pts.push([e.x-d*fw(e)*.24,e.y-e.z-h]);
     if(!hugeE(e)){ e.x = clamp(p.x + p.face*(fw(e)*0.5 + 40 + i*30), 30, W-30); e.y = lerp(e.y, p.y, 0.8); }
+    pts.push([e.x-d*fw(e)*.24,e.y-e.z-h]);
     hkHit(p, e, {dmg:8, kb:0, stun:30, el:'flow', hs:3, shake:2}, -p.face); });
-  hkFx({kind:'tongue', by:p, x:p.x, y:p.y, a:p.face, b:L.length ? far : reach, life:14});
-  sfx('swing'); hkPop(p, 'TONGUE LASH!', '#ff8ab0'); }};
-hkKind('tongue', o => { const p=o.by, d=o.a||1, k=o.t<5?o.t/5:Math.max(0,1-(o.t-5)/9); if(!p) return;
-  const reach=(o.b||130)*k; skillArt('jade-tongue',p.x+d*(24+reach/2),p.y-p.z-72,reach,27,1,0,d); });
+  hkFx({kind:'tongue', by:p, x:p.x, y:p.y, z:p.z, a:p.face, b:L.length ? far : reach, r:reach, life:14,
+    ...(pts.length?{pts,tgs:L}:{})});
+  sfx('fg-tongue'); }};
+hkKind('tongue', o => {
+  if(o.r&&NAIWA_ART.ready())return; // Painted mouth-to-target path is a front layer.
+  const p=o.by, d=o.a||1, k=o.t<5?o.t/5:Math.max(0,1-(o.t-5)/9); if(!p) return;
+  const reach=(o.b||130)*k; skillArt('jade-tongue',p.x+d*(24+reach/2),p.y-p.z-72,reach,27,1,0,d);
+});
+HKD.tongue.foreground=o=>{if(NAIWA_ART.ready())NAIWA_ART.tongue(ctx,o);};
 HK.fgspill = {at:8, dur:18, fn:(p, lv) => { const T = lv >= 2 ? 420 : 300, r = lv >= 3 ? 150 : 110, x = clamp(p.x + p.face*70, 60, W-60);
-  hkFx({kind:'milk', by:p, x, y:p.y, r, life:T, tick:o => { const inM = q => Math.hypot(q.x - o.x, (q.y - o.y)*2.2) < o.r;
-    if(o.t % 10 === 0) for(const e of foes(o.by)) if(live(e) && inM(e)) pinE(e, o, 18, 32);
-    if(o.t % 60 === 30) for(const q of allies(o.by)) if(q.hp > 0 && inM(q)) healP(q, 2); }});
-  sfx('sink'); hkPop(p, 'SPILLED MILK!', '#fff6e0'); }};
-hkKind('milk', o => skillZone(o,'milk-splash',o.r||104,.47));
+  NAIWA_ART.wet(p,FG_M.spill,x,p.y,{px:p.x,py:p.y,life:19});
+  NAIWA_ART.wet(p,FG_M.pool,x,p.y,{r,life:T,tick:o => {
+    const inM=q=>Math.hypot(q.x-o.x,(q.y-o.y)*2.2)<o.r;
+    if(o.t % 10 === 0) for(const e of foes(o.by)) if(live(e) && inM(e) && pinE(e,o,18,32)){
+      NAIWA_ART.actual(o.by,e,FG_M.pin,{life:Math.max(1,e.pinUntil-G.frame)});sfx('fg-pin');
+    }
+    if(o.t % 60 === 30) for(const q of allies(o.by)) if(q.hp > 0 && inM(q) && healP(q,2)>0)
+      NAIWA_ART.actual(o.by,q,FG_M.heal,{life:23});
+  }});
+  sfx('fg-spill'); }};
+hkKind('milk', o => {
+  if(NAIWA_ART.ready()&&NAIWA_ART.milkBack(ctx,o))return;
+  if(o.a===FG_M.pool||!o.a)skillZone(o,'milk-splash',o.r||104,.47);
+});
+HKD.milk.foreground=o=>{if(NAIWA_ART.ready())NAIWA_ART.milkFront(ctx,o);};
 HK.fgcroak = {at:14, dur:30, fn:(p, lv) => {
   for(const e of foes(p)) if(live(e)){ const dx = (e.x - p.x)*p.face; if(dx > 0 && dx < 300 + fw(e)*0.5 && Math.abs(e.y - p.y) < 40 + dx*0.25)
     hkHit(p, e, {dmg:lv >= 2 ? 30 : 24, kb:14, stun:lv >= 3 ? 60 : 24, el:'flow', hs:5, shake:6}, p.face); }
-  hkFx({kind:'croak', by:p, x:p.x + p.face*30, y:p.y, a:p.face, life:24}); G.shake = Math.max(G.shake, 8); sfx('boom'); hkPop(p, 'CROAAAK!', '#ffd84a'); },
+  hkFx({kind:'croak', by:p, x:p.x, y:p.y, z:p.z, a:p.face, b:1,r:300,life:24}); G.shake = Math.max(G.shake, 8); sfx('fg-croak'); },
   tick:(p, t) => { if(t < 14) p.sy = 1 + t*0.02; }};
-hkKind('croak', o => { const d=o.a||1,k=o.t/o.life; skillArt('milk-splash',o.x+d*(37+k*135),o.y-51,105+k*240,80+k*95,1-k,0,d); }, true);
-HULT.naiwa = {tick:(p, T, fire) => { if(!fire) return;
+hkKind('croak', o => {
+  if(o.b&&NAIWA_ART.ready()&&NAIWA_ART.croakGround(ctx,o))return;
+  const d=o.a||1,k=o.t/o.life; skillArt('milk-splash',o.x+d*(37+k*135),o.y-51,105+k*240,80+k*95,1-k,0,d);
+});
+HKD.croak.foreground=o=>{if(NAIWA_ART.ready())NAIWA_ART.croak(ctx,o);};
+HULT.naiwa = {authoredDraw:true,tick:(p, T, fire) => { if(!fire) return;
+  const targets=autoFoes(p).map(e=>[e,NAIWA_ART.health(e),e.x,e.y,e.z]);
   ultHitAll(p, {dmg:26 + 8*(T-1), kb:12, knockdown:true, el:'flow'});
-  for(const q of allies(p)) if(q.hp > 0) healP(q, q.maxHp*0.2);
-  hkFx({kind:'mwave', by:p, x:0, y:0, a:p.face, life:60});
-  popText(W/2, 220, 'MILK FLOOD!', '#fff6e0', 30, 70); }};
-hkKind('mwave', o => { const d=o.a||1,k=o.t/o.life,x=d>0?-200+k*(W+400):W+200-k*(W+400); skillArt('milk-splash',x,(GT+GB)/2-26,350,242,artFade(o),0,d); skillArt('golden-frog',x-d*52,GT+8,96,96,artFade(o),0,d); }, true);
+  for(const [e,old,x,y,z] of targets)if(NAIWA_ART.health(e)<old)
+    hkFx({kind:'mwave',by:p,x,y,z,a:Math.sign(x-p.x)||p.face,b:2,life:28,tg:e});
+  for(const q of allies(p)) if(q.hp > 0 && healP(q,q.maxHp*.2)>0)NAIWA_ART.actual(p,q,FG_M.heal,{life:33});
+  hkFx({kind:'mwave', by:p, x:p.x,y:p.y,a:p.face,b:1,r:AUTO_TARGET_RANGE,life:60});
+  sfx('fg-flood');
+}};
+hkKind('mwave', o => {
+  if(NAIWA_ART.ready()&&NAIWA_ART.waterBack(ctx,o))return;
+  const d=o.a||1,k=o.t/o.life,x=d>0?-200+k*(W+400):W+200-k*(W+400);
+  skillArt('milk-splash',x,(GT+GB)/2-26,350,242,artFade(o),0,d);
+});
+HKD.mwave.foreground=o=>{if(NAIWA_ART.ready())NAIWA_ART.waterFront(ctx,o);};
+NAIWA_ART.install();
 // New effect kinds go at the end so the older effects keep their network IDs.
 hkKind('teamward',o=>o.a===0?GATES_ART.cartridge(o):drawTeamWard(o),true);
 hkKind('carbon', drawCarbonZone);
@@ -10978,7 +11027,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(!ghost&&p.cls==='musk'&&MUSK_ART.pose(ctx,p,bob))return;
     if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
     if(!ghost&&p.cls==='darwin'&&DARWIN_ART.pose(ctx,p,bob))return;
-    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||p.cls==='lincoln'||p.cls==='davinci'||p.cls==='bolt'||p.cls==='brucelee')&&HERO_ACT_POSE[p.cls]?.(p))return;
+    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||p.cls==='lincoln'||p.cls==='davinci'||p.cls==='bolt'||p.cls==='brucelee'||p.cls==='naiwa')&&HERO_ACT_POSE[p.cls]?.(p))return;
     if(fr){ bodyK(fr); return; }
     if(wf >= 0){ const j = wf|0, t = wf - j; bodyW(j, 1); if(t > 0.55) bodyW((j + 1) % 4, (t - 0.55)/0.45); return; }
     bodyS();
@@ -11122,7 +11171,7 @@ function drawStatusFx(e){
   if(mask & S.shield && (!e.isP||e.barrier>0||e.tileHp>0)){
     const statusArt=sigOf(e);
     if(statusArt.ownsShieldPaint?.(e))statusArt.paintWardFallback?.(e);
-    else if(!wuStoneState(e)&&!globalThis.ZHU_ART?.ownsShield?.(e)&&!(typeof WR_ART!=='undefined'&&WR_ART.ownsShieldPaint(e))&&!globalThis.HAW_ART?.ward?.(e))paintFx('status-protection',0,x,y-h*.43,w*(3.1+pulse*.13),h*1.19,.72+pulse*.14,0,1,'projection');
+    else if(!NAIWA_ART.ownsShell(e)&&!wuStoneState(e)&&!globalThis.ZHU_ART?.ownsShield?.(e)&&!(typeof WR_ART!=='undefined'&&WR_ART.ownsShieldPaint(e))&&!globalThis.HAW_ART?.ward?.(e))paintFx('status-protection',0,x,y-h*.43,w*(3.1+pulse*.13),h*1.19,.72+pulse*.14,0,1,'projection');
   }
   if(mask & S.immune && adaptation!==ADAPT_FORMS.length && !(e.cls==='leijun'&&typeof LEI_ART!=='undefined'&&LEI_ART.mount(e))){
     const riding=e.cls==='confucius'&&e.state==='cast'&&e.cast==='cfcart'&&confCart(e), conducting=e.cls==='confucius'&&e.state==='ult';
@@ -11130,6 +11179,7 @@ function drawStatusFx(e){
     else if(conducting)drawWidePaint('confucius-bell',x-51*e.face,y-h*.94,19,23,.66+pulse*.17,.16*pulse*e.face);
     else if(e.cls==='buffett'&&typeof BF_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&e.cast==='bfdip'))BF_ART.immune(e,pulse);
     else if(e.cls==='earhart'&&typeof EAR_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&['msnut','msdribble'].includes(e.cast)))EAR_ART.immune(e,pulse);
+    else if(e.cls==='naiwa'&&e.state==='ult'&&NAIWA_ART.ready()){}
     else if(e.cls==='brucelee'&&BRUCE_ART.ownsImmune(e)){}
     else if(e.cls==='greta'&&e.state==='cast'&&e.cast==='grmarch')drawIco('spark',x-e.face*29,y-10,14+4*pulse,0,e.face,.82);
     else if(e.cls==='greta'&&e.state==='ult')GRETA_VIS.immunity(ctx,e,pulse);
@@ -12637,7 +12687,7 @@ function drawQte(p){
 function hsh(i){ const s = Math.sin(i*127.1 + 311.7)*43758.5453; return s - Math.floor(s); }
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
 function drawUltFx(p, lead=true){
-  if(p.cls==='brucelee')return; // Rooftop lighting is below bodies; exact contact is above them.
+  if(p.cls==='brucelee'||p.cls==='naiwa')return; // Rooftop lighting is below bodies; exact contact is above them.
   if(p.cls==='oppenheimer'&&OP_ART.ready())return;
   if(p.cls==='jensen'){JH_ART.nativeU(ctx,p);return;}
   if(p.cls==='tesla'){TS_ART.nativeU(ctx,p);return;}
@@ -12728,7 +12778,9 @@ function render(){
   drawTruckWarn();
   const inGame = !['title','lobby','joincode','guestwait','classpick','heroes','settings','splash','dex','vault','guide'].includes(G.state);
   const blStage=battleCue?.slot==='ult'&&G.players.find(p=>p.idx===battleCue.player&&p.uid===battleCue.uid&&p.cls==='brucelee');
-  if(inGame&&(skStage||blStage))drawPvpCinematic(false,battleCue); // Backdrops remain behind bodies and health.
+  const fgStage=battleCue?.slot==='ult'&&G.players.find(p=>p.idx===battleCue.player&&p.uid===battleCue.uid&&p.cls==='naiwa');
+  if(inGame&&(skStage||blStage||fgStage))drawPvpCinematic(false,battleCue); // Backdrops remain behind bodies and health.
+  if(inGame&&!fgStage)for(const p of G.players)if(p.cls==='naiwa'&&p.state==='ult')NAIWA_ART.liveUlt(p,p.ultTier||1,p.t);
   if(inGame&&!blStage)for(const p of G.players)if(p.cls==='brucelee'&&p.state==='ult')BRUCE_ART.liveUlt(p,p.ultTier||1,p.t);
   const ents = [];
   for(const o of G.hk||[])if(o.kind==='seedrow'&&!o.dead)YUAN_DATA.bankFront(o,ents);
@@ -12737,7 +12789,7 @@ function render(){
     shadow(p.x,p.y,p.z,34);
     const sprite = sprOf(p);
     if(sprite&&(p.cls!=='bolt'||(p.state==='dash'&&!p.running))) for(const g of p.ghosts) ents.push({y:g.y-0.1, d:()=>drawSpritePlayer({...p,...g}, g.life/14, sprite)});
-    ents.push({y:p.y, d:()=>drawPlayer(p.cls==='brucelee'?BRUCE_ART.cueActor(p,battleCue):skStage&&p.cls==='shakespeare'?SHAKESPEARE_STAGE.cueActor(p,battleCue):pvpLocalBeamActor(p,battleCue), 0, targets.has(p))});
+    ents.push({y:p.y, d:()=>drawPlayer(p.cls==='naiwa'?NAIWA_ART.cueActor(p,battleCue):p.cls==='brucelee'?BRUCE_ART.cueActor(p,battleCue):skStage&&p.cls==='shakespeare'?SHAKESPEARE_STAGE.cueActor(p,battleCue):pvpLocalBeamActor(p,battleCue), 0, targets.has(p))});
   }
   for(const o of G.hk||[]){
     if(o.kind==='decoy'&&o.by?.cls==='turing')ents.push({y:o.y-.15,d:()=>TU_ART.copy(o)});
@@ -12769,6 +12821,7 @@ function render(){
   if(inGame) for(const p of G.players) drawBeam(p);
   drawHazards(true);
   hkDraw(true);
+  if(inGame&&fgStage)NAIWA_ART.cineFront(fgStage,battleCue,ctx);
   if(inGame&&blStage)BRUCE_ART.cineFront(blStage,battleCue,ctx);
   drawParts();
   for(const m of G.mols) drawMol(m);
@@ -12794,7 +12847,7 @@ function render(){
   if(G.flash>0 && !localBeam){ ctx.fillStyle=`rgba(255,255,240,${G.flash})`; ctx.fillRect(0,0,W,H); }
   if(G.hurtFlash>0 && !localBeam){ ctx.strokeStyle=`rgba(255,40,40,${G.hurtFlash/12*0.7})`; ctx.lineWidth=24; ctx.strokeRect(0,0,W,H); }
   if(inGame && !localBeam) drawCutins();
-  if(inGame && !localBeam && !skStage && !blStage) drawPvpCinematic(false,battleCue);
+  if(inGame && !localBeam && !skStage && !blStage && !fgStage) drawPvpCinematic(false,battleCue);
   if(inGame && G.state==='play') drawHUD();
   if(inGame && battleCue) drawPvpSkillName(battleCue);
   drawOverlay();
