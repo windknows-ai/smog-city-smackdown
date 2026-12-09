@@ -69,6 +69,16 @@ const MB_CINE=(()=>{
     ctx.restore();
   }
   const fadeLate=k=>windowAt(k,.83,.99);
+  function localF(p,cue){
+    const k=sat(cue.progress),d=p.face||1,y=p.y-(p.z||0);
+    const plant=windowAt(k,.23,.5),travel=windowAt(k,.57,.87),fade=1-fadeLate(k);
+    const ballX=p.x+d*(23+112*travel);
+    const ballY=y-3-24*travel-13*Math.sin(travel*Math.PI);
+    image('cut',p.x-d*20,y+8,26,envelope(k,.04,.14,.31,.46),d);
+    image('turf',p.x+d*9,y+7,34,plant*fade*.84,d);
+    image('strike',ballX-d*14,ballY+9,26,envelope(k,.55,.66,.8,.94)*.78,d,-d*.10);
+    image('ball',ballX,ballY,17,fade,d,cue.reducedMotion?0:d*travel*5);
+  }
   function bleachers(){
     for(let row=0;row<4;row++){
       const y=68+row*31;
@@ -166,6 +176,11 @@ const MB_CINE=(()=>{
   function body(p){
     if(p.cls!=='mbappe')return false;
     if(p.state==='cast'&&p.cast==='mbappFinish'){
+      const cue=typeof pvpCinematicView==='function'?pvpCinematicView():null;
+      if(cue?.slot==='beam'&&cue.player===p.idx&&cue.uid===p.uid){
+        const pose=cue.progress<.26?'pose-cut':cue.progress<.59?'pose-load':'pose-shot';
+        return image(pose,0,0,SPR_H*.95,1,1,0,pose==='pose-load'?.85:pose==='pose-cut'?.42:.50);
+      }
       const shot=(G.hk||[]).find(o=>o.by===p&&o.kind==='mbapp-lane'&&o.life===30);
       return shot?.z?image('pose-shot',0,0,SPR_H*.95,1,1,0,.50):image('pose-load',0,0,SPR_H*.95,1,1,0,.85);
     }
@@ -204,9 +219,10 @@ const MB_CINE=(()=>{
   }
   const draw=(p,cue)=>{if(cue.slot==='beam')closeShot(p,sat(cue.progress),cue.reducedMotion);else if(cue.slot==='ult')pitch(p,sat(cue.progress),cue.reducedMotion);};
   draw.sound=sound;
-  return {draw,body,world,loaded:()=>Object.values(assets).every(i=>i.naturalWidth>0)};
+  return {draw,localF,body,world,loaded:()=>Object.values(assets).every(i=>i.naturalWidth>0)};
 })();
 if(typeof CINE_PROFILE!=='undefined'&&typeof CINE_ART!=='undefined'){
   CINE_PROFILE.mbappe={beam:.82,ult:1.62};
   CINE_ART.mbappe=MB_CINE.draw;
+  if(typeof CINE_F_LOCAL!=='undefined')CINE_F_LOCAL.mbappe=MB_CINE.localF;
 }
