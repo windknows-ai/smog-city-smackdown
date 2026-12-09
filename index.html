@@ -39,6 +39,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/mrbeast-visual.js"></script>
 <script src="heroes/usain-visual.js"></script>
 <script src="heroes/biden-rail.js"></script>
+<script src="heroes/yuan-redesign.js"></script>
 <script>
 try{ for(const key of ['ssm_run','ssm_run_best','ssm_solo','ssm_meta']){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
@@ -3932,8 +3933,8 @@ const PVP_SKILL_COPY = {
   tuhalt:'Mark one fighter for 4 s. The loop can stun during the first 1.5 s; when it ends, it replays lost HP as a new capped hit.',
   vgnight:'For 5 s, restore 0.52 HP every half second to allies in the area.',
   gtvax:'Restore 3.9 HP. For 5 s, the nearest ally resists one knockdown. Protects you if no ally is nearby.',
-  ylhybrid:'Restore 3.12 HP to yourself and the nearest ally. Your next hit deals 50% more damage and the ally’s deals 15% more.',
-  ylharvest:'Harvest your paddies to damage fighters and restore 2.08 HP to allies in range per paddy. Grow a paddy under you if needed.',
+  ylhybrid:YUAN_DATA.rPvp,
+  ylharvest:YUAN_DATA.fPvp,
   gwforge:'Take 50% less damage for 5 s, then recover 7.8% of the damage you took.',
   fgspill:'A 5 s puddle briefly roots each foe once and restores 0.52 HP per second to allies inside.',
   jbfield:'The field only bends monster projectiles. It does not block player attacks.',
@@ -5075,6 +5076,7 @@ function hkDraw(top){
     txt(String(Math.ceil(G.tstop/60)),W/2,279,44,900,'#ffe3a0','center');
   }
   if(top && G.state==='play')for(const p of G.players)if(p.cls==='einstein'&&p.hp>0)EIN_ART.meter(ctx,p);
+  if(!top) YUAN_DATA.drawWindups(ctx);
   if(!top) for(const p of G.players){
     confWindup(p);
     if(p.cls==='confucius'&&p.state==='ult')HULT.confucius.draw(p,p.ultTier||1,p.t);
@@ -8378,45 +8380,18 @@ HULT.churchill.draw = (p,T,k) => {
 };
 
 /* ===================== YUAN LONGPING · rice that feeds the world ===================== */
-hkHero('yuan', {heal:true, ult:'RICE FIELDS EVERYWHERE', ud:'Allies heal amid the fields for 10 s; each foe is briefly rooted once',
-  sig:{name:'Dream of Shade Under the Rice', desc:'Inspired by his dream of resting in the shade of tall rice. Standing still for 1 s grows a paddy, up to five. Inside, teammates take 15% less damage and heal 1% base max HP per second.',
-    descPve:'Stand still for 1 s to grow a rice paddy, up to five. Yuan and teammates inside take 15% less damage and heal 0.65% of their maximum HP per second.',
-    descPvp:'Stand still for 1 s to grow a rice paddy, up to five. Yuan and teammates inside take 15% less damage and heal 0.26% of their maximum HP per second.',
-    tick:p => { const still = Math.abs(p.vx) < 0.6 && Math.abs(p.vy) < 0.6 && p.hp > 0 && p.z <= 0;
-      if(still){ if((p.ylStill = (p.ylStill||0) + 1) === 60 && !inPaddy(p)){ const L = (G.hk||[]).filter(o => o.kind === 'paddy' && o.by === p); if(L.length >= 5) L[0].dead = true; yuanPaddy(p, p.x, p.y, 1e6); } } else p.ylStill = 0; },
-    dmg:(p, e, a) => p.hvT > G.frame ? 1.5 : 1,
-    hit:(p, e, a) => { if(p.hvT > G.frame && !a.sig){ p.hvT = 0; } }},
-  sk:[
-    ['ylplant','Transplanting',300,0,'Step back while planting a row of seedlings that block foes','MOVE',
-      ['step back 160, a row of seedlings blocks foes for 4 s','6 s','the row is also a paddy']],
-    ['ylsickle','Sickle Sweep',330,0,'One low sweep that cuts down a whole row of foes','DAMAGE',
-      ['16 damage to every foe in a wide row in front','20 damage','knocks them down and leaves a paddy']],
-    ['ylhybrid','Hybrid Vigour',540,0,'Heal yourself and the nearest ally and boost each next hit','HEAL',
-      ['heal 7.8 HP each. Your next hit deals 50% more damage, and the ally’s next hit deals 15% more.','heal 10.4 HP','+15 energy too']],
-    ['ylharvest','Harvest',420,50,'Harvest your paddies to hurt foes and heal allies. Grows one beneath you if needed','DAMAGE',
-      ['each paddy bursts, dealing 20 base damage to foes and healing allies for 5.2 HP','26 base damage, heals 6.5 HP','the paddies stay']]],
-  tips:['Stand still between fights to grow paddies, then fight on them.','Harvest when foes are standing in your paddies.','Transplanting puts a wall of seedlings between you and a rush.']});
-function yuanPaddy(p, x, y, life){ return hkFx({kind:'paddy', by:p, x:clamp(x, 40, W-40), y:clamp(y, GT+10, GB), r:70, life}); }
-hkKind('paddy', o => skillZone(o,'rice-paddy',o.r||100,.57));
-HK.ylplant = {at:2, dur:18, move:true, fn:(p, lv) => { const ox = p.x, T = lv >= 2 ? 360 : 240; hkDash(p, p.x - p.face*160, p.y);
-  hkFx({kind:'seedrow', by:p, x:ox, y:p.y, a:p.face, life:T, block:[16, 70], tick:o => { for(const e of foes(o.by)) if(live(e) && !bossy(e) && Math.abs(e.x - o.x) < 26 && Math.abs(e.y - o.y) < 80){ e.x = o.x + o.a*28; } }});
-  if(lv >= 3) yuanPaddy(p, ox, p.y, T); sfx('perk'); hkPop(p, 'TRANSPLANTING', '#e8d25a'); }};
-hkKind('seedrow', o => { for(let i=-2;i<=2;i++) skillArt('rice-paddy',o.x,o.y+i*30,89,53,artFade(o)); });
-HK.ylsickle = {at:10, dur:22, fn:(p, lv) => { let n = 0;
-  for(const e of foes(p)) if(live(e) && (e.x - p.x)*p.face > -10 && (e.x - p.x)*p.face < 150 && Math.abs(e.y - p.y) < 90){ hkHit(p, e, {dmg:lv >= 2 ? 20 : 16, kb:8, knockdown:lv >= 3, stun:24, el:'nature', hs:3, shake:4}, p.face); n++; }
-  if(lv >= 3) yuanPaddy(p, p.x + p.face*80, p.y, 600);
-  hkFx({kind:'sweep', by:p, x:p.x, y:p.y, a:p.face, life:14}); sfx('swing'); hkPop(p, n > 2 ? `HARVESTED ×${n}` : 'SICKLE SWEEP!', '#e8d25a'); }};
-hkKind('sweep', drawSkillSweep);
-HK.ylhybrid = {at:6, dur:16, fn:(p, lv) => { const h = lv >= 2 ? 16 : 12; healP(p, h); const q = G.players.filter(o => o !== p && o.hp > 0 && sameSideOk(o, p)).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0]; if(q){ healP(q, h); q.paddyStrike = G.frame + 360; }
-  p.hvT = G.frame + 360; if(lv >= 3) gainMeter(p, 15, true); leaves(p.x, p.y - 40, 8); sfx('perk'); hkPop(p, 'HYBRID VIGOUR', '#e8d25a'); }};
-HK.ylharvest = {at:10, dur:24, fn:(p, lv) => { const L = (G.hk||[]).filter(o => o.kind === 'paddy' && o.by === p && !o.dead); if(!L.length) L.push(yuanPaddy(p, p.x, p.y, 40));
-  for(const o of L){ ring(o.x, o.y - 20, 20, 8, 22, '#e8d25a', true); for(const e of foes(p)) if(live(e) && Math.hypot(e.x - o.x, (e.y - o.y)*1.8) < o.r + 20) hkHit(p, e, {dmg:lv >= 2 ? 26 : 20, kb:6, launch:6, el:'nature', hs:3, shake:4});
-    for(const q of allies(p)) if(q.hp > 0 && Math.hypot(q.x - o.x, (q.y - o.y)*1.8) < o.r + 20) healP(q, lv >= 2 ? 10 : 8); if(lv < 3) o.life = o.t + 20; }
-  sfx('boom'); hkPop(p, `HARVEST ×${L.length}`, '#e8d25a'); }};
-HULT.yuan = {tick:(p, T, fire) => { if(!fire) return;
-  hkFx({kind:'fields', by:p, a:T, life:600, tick:o => { if(o.t % 30) return; for(const q of allies(o.by)) if(q.hp > 0) healP(q, q.maxHp*0.012*(1 + 0.25*(o.a - 1))); for(const e of autoFoes(o.by)) pinE(e, o, 18, 36); }});
-  ultHitAll(p, {dmg:15 + 6*(T-1), kb:3, stun:30, el:'nature'}); popText(W/2, 220, 'NO ONE GOES HUNGRY', '#e8d25a', 26, 70); }};
-hkKind('fields', o => { for(let i=0;i<4;i++) skillArt('rice-paddy',W/8+i*W/4,(GT+GB)/2,W/4+24,GB-GT+12,artFade(o)*.73); });
+hkHero('yuan',YUAN_DATA.kit);
+function yuanPaddy(p,x,y,life){
+  const plots=(G.hk||[]).filter(o=>o.kind==='paddy'&&o.by===p&&!o.dead);
+  if(plots.length>=5)plots[0].dead=true;
+  return hkFx({kind:'paddy',by:p,x:clamp(x,40,W-40),y:clamp(y,GT+10,GB),r:70,life});
+}
+hkKind('paddy',YUAN_DATA.drawPaddy);
+hkKind('seedrow',YUAN_DATA.bankBase);
+hkKind('sweep',YUAN_DATA.drawSweep,true);
+hkKind('fields',o=>YUAN_DATA.flood(ctx,o));
+Object.assign(HK,YUAN_DATA.casts);
+HULT.yuan=YUAN_DATA.ult;
 
 /* ===================== WASHINGTON · the first general ===================== */
 
@@ -12228,6 +12203,7 @@ function drawQte(p){
 function hsh(i){ const s = Math.sin(i*127.1 + 311.7)*43758.5453; return s - Math.floor(s); }
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
 function drawUltFx(p, lead=true){
+  if(p.cls==='yuan'&&YUAN_DATA.ready())return;
   if(p.cls==='wright'&&typeof WR_ART!=='undefined')return;
   if(p.cls==='buffett'&&typeof BF_ART!=='undefined')return;
   if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')return;
@@ -12306,6 +12282,7 @@ function render(){
   drawTruckWarn();
   const inGame = !['title','lobby','joincode','guestwait','classpick','heroes','settings','splash','dex','vault','guide'].includes(G.state);
   const ents = [];
+  for(const o of G.hk||[])if(o.kind==='seedrow'&&!o.dead)YUAN_DATA.bankFront(o,ents);
   for(const e of G.enemies){ shadow(e.x,e.y,e.z,e.T.w*(e.mini?1.5:1)); ents.push({y:e.y, d:()=>{ drawEnemy(e); bossDraw(e); }}); }
   if(inGame) for(const p of G.players){
     shadow(p.x,p.y,p.z,34);
@@ -13653,5 +13630,6 @@ document.addEventListener('DOMContentLoaded',()=>{
  ]){I18N.s[en]=cn;I18N_LC.set(en.toLowerCase(),cn);}
 },{once:true});
 </script>
+<script>YUAN_DATA.install();</script>
 </body>
 </html>
