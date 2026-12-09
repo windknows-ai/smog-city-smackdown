@@ -1,21 +1,34 @@
 'use strict';
 
 (()=>{
-  const imgs={acts:new Image(),props:new Image(),riders:new Image()};
-  imgs.acts.src='fx/gy-acts.webp';imgs.props.src='fx/gy-props.webp';imgs.riders.src='fx/gy-riders.webp';
+  const imgs={acts:new Image(),props:new Image(),riders:new Image(),rail:new Image()};
+  imgs.acts.src='fx/gy-acts.webp';imgs.props.src='fx/gy-props.webp';imgs.riders.src='fx/gy-riders.webp';imgs.rail.src='fx/gy-gate-rail.webp';
   const mode={step:20,mark:21,blade:22,latch:23,ward:24,fracture:25,gate:26,threshold:27,dragon:31,pledge:29,focus:30};
   const readyKey=k=>!!(imgs[k].complete&&imgs[k].naturalWidth);
   const ready=()=>readyKey('acts')&&readyKey('props');
   const sat=v=>Math.max(0,Math.min(1,v)),ease=v=>{const n=sat(v);return n*n*(3-2*n);};
   function art(g,key,tile,x,y,h,alpha=1,angle=0,face=1,stretch=1){
     if(!readyKey(key)||alpha<=0||h<=0)return false;
-    const image=imgs[key],sw=image.naturalWidth/(key==='acts'?12:key==='riders'?2:9),sh=image.naturalHeight,w=sw*h/sh;
+    const image=imgs[key],sw=image.naturalWidth/(key==='acts'?12:key==='props'?9:2),sh=image.naturalHeight,w=sw*h/sh;
     g.save();g.translate(x,y);g.rotate(angle);g.scale(face,stretch);g.globalAlpha*=sat(alpha);
     g.drawImage(image,tile*sw,0,sw,sh,-w/2,-h,w,h);g.restore();return true;
   }
   const hasWard=e=>readyKey('props')&&e.barrier>0&&G.hk?.some(o=>!o.dead&&
     ((o.z===mode.ward&&o.by===e&&o.kind==='gy-ring')||(o.z===mode.pledge&&o.tg===e&&o.kind==='gy-ring')));
-  globalThis.GUAN_ART={art,ready,hasWard,mode};
+  const gateReach=l=>l>=2?318:265;
+  const gateOffset=r=>Math.round(r*.60),GATE_BAND=48,GATE_STEP_CAP=42;
+  function gateSeam(g,x,y,b,alpha,armed){
+    if(alpha<=0)return;
+    const painted=art(g,'rail',armed?1:0,x,y+b+9,b*2+23,alpha*(armed?1:.84));
+    if(!painted)for(const side of [-1,1])
+      art(g,'props',3,x,y+side*(b-5),29,alpha*.82,-side*.055);
+    // The hairline is a footprint aid, not the primary stage artwork.
+    g.save();g.globalAlpha*=alpha*(painted?.43:.82);g.strokeStyle=armed?'#d7edba':'#d0ca8b';g.lineWidth=armed?1.2:1;
+    if(!armed)g.setLineDash([5,4]);
+    g.beginPath();g.moveTo(x,y-b);g.lineTo(x,y+b);g.stroke();
+    g.restore();
+  }
+  globalThis.GUAN_ART={art,ready,hasWard,mode,gateReach,gateOffset,gateBand:GATE_BAND,gateSeam,railReady:()=>readyKey('rail')};
   (globalThis.SMOG_DEBUT ||= []).push({roster:[],install(){
     const jade='#81d5a9',pale='#d2facd',bronze='#dabc79',dark='#486c60';
     const c=(i,x,y,h,a=1,angle=0,d=1,stretch=1)=>art(ctx,'props',i,x,y,h,a,angle,d,stretch);
@@ -143,22 +156,21 @@
       }else old['gy-ring'](o);
     };
     HKD['gy-lane'].draw=o=>{
-      if(o.z!==mode.gate||!readyKey('props'))return old['gy-lane'](o);
+      if(o.z!==mode.gate)return old['gy-lane'](o);
       const {x,y,t,r,b}=o,d=o.a<0?-1:1,f=artFade(o,3,14),before=t<27,low=before?.8:.57,back=before&&G.pvp?PT.w*.5:0;
-      ctx.save();ctx.globalAlpha*=f*low;ctx.strokeStyle=before?pale:jade;ctx.lineWidth=1.4;ctx.setLineDash([7,4]);
-      ctx.strokeRect(d>0?x-back:x-r,y-b,r+back,2*b);ctx.restore();
+      const cross=o.px??x+d*gateOffset(r);
       if(before){
+        ctx.save();ctx.globalAlpha*=f*low;ctx.strokeStyle=pale;ctx.lineWidth=1.4;ctx.setLineDash([7,4]);
+        ctx.strokeRect(d>0?x-back:x-r,y-b,r+back,2*b);ctx.restore();
+        gateSeam(ctx,cross,y,b,f*(.36+.16*ease(t/23)),false);
         for(const s of [-1,1])for(let i=0;i<6;i++){
           const px=x+d*(11+i*(r-22)/5),py=y+s*(b-4);const a=sat((t-i*2)/9);
           if(a){ctx.save();ctx.globalAlpha*=a*f;line(bronze,2,[px-d*6,py,px,py-s*4,px+d*6,py]);ctx.restore();}
         }
         c(5,x+d*29,y-14,82,f*.88,d*(.34-.47*ease(t/26)),d);
       }else{
-        const a=ease((t-27)/13),foot=Math.min(3,Math.max(2,Math.round(r/96)));
-        for(let i=0;i<foot;i++){
-          const joint=x+d*r*((i+.45)/foot),gy=y+b*.41;
-          c(2,joint,gy+11*(1-a),94,f*(.67+.31*a),d*.087,d,.51+.25*a);
-        }
+        const a=ease((t-27)/10);
+        gateSeam(ctx,cross,y,b,f*(.73+.25*a),true);
         const age=t-27,wh=1-ease(age/14);
         if(wh>0){const tip=x+d*r*ease(age/10);slash(tip,y-9,98,64,d,wh*f);c(0,tip,y-6,88,f*wh,d*.29,d);}
       }
@@ -217,10 +229,22 @@
       sfx('gy-oath');
     }};
     HK.gyGate={...HK.gyGate,fn:(p,l)=>{
-      emit('gy-lane',mode.gate,p,{x:p.x,y:p.y,r:l>=2?318:265,a:p.face,b:48,life:l>=3?175:147,tick:o=>{
+      const r=gateReach(l),samples=new WeakMap();
+      emit('gy-lane',mode.gate,p,{x:p.x,y:p.y,r,a:p.face,b:GATE_BAND,px:Math.round(p.x+p.face*gateOffset(r)),py:p.y,life:l>=3?175:147,tick:o=>{
         if(o.t===27){hkLine(o.by,o.x,o.y,o.a,o.r,o.b,atk(23+3*l,{kb:2,stun:18}));sfx('gy-sill');}
-        if(o.t>27)for(const e of foes(o.by))if(live(e)&&insideLane(o,e)&&pinE(e,o,30,65))
-          emit('gy-moon',mode.threshold,o.by,{x:e.x,y:e.y,tg:e,a:o.a,life:15});
+        if(o.t<=27)return;
+        for(const e of foes(o.by)){
+          if(!live(e)||!insideLane(o,e))continue;
+          const was=samples.get(e),side=Math.sign(e.x-o.px);
+          // A sampled step may be a normal dash or a shove, but a large one-tick
+          // placement (blink, revive, snap) is not travel through the crossbar.
+          const continuous=was?.tick===o.t-1&&Math.hypot(e.x-was.x,e.y-was.y)<=GATE_STEP_CAP;
+          // Exact-centre feet don't arm or fire the trap themselves. They can
+          // remember the side they walked in from only on a continuous path.
+          samples.set(e,{tick:o.t,x:e.x,y:e.y,side:side||(continuous?was.side:0)});
+          if(!continuous||!was.side||!side||was.side===side||!pinE(e,o,30,65))continue;
+          emit('gy-moon',mode.threshold,o.by,{x:e.x,y:e.y,tg:e,a:o.a,life:15});sfx('gy-latch');
+        }
       }});
       sfx('gy-rope');
     }};

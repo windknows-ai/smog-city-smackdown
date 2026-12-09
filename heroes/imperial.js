@@ -25,7 +25,7 @@
     lbBreak:'After a 0.55 s warning, hit the marked lane once. Fighters can still dodge or block.',
     gyCrescent:'Send a jade crescent down the lane. A clean hit pins briefly.',
     gyWard:'Gain a 10 HP shield. A nearby fighter who breaks it is briefly stunned.',
-    gyGate:'Strike the marked lane. A ward remains for 2 s and pins each opponent briefly on first contact.',
+    gyGate:'Strike the marked lane, then leave a crossbar for 2 s. It briefly pins grounded opponents on their first crossing.',
   },
   zhPairs:[
     ['A defensive fighter who turns an empty lane into a formation.','擅长就地布阵，以旗墙和兵马俑守住阵线。'],
@@ -39,7 +39,7 @@
     ['Weave in two basics before the next damaging skill.','先打中两次普攻，再接伤害技能。'],
     ['Use the straight charge to set up the close sweep.','先直线突进拉近距离，再接横扫。'],
     ['Use the crescent to create time to step toward the enemy.','先用月牙斩定住对手，再趁机靠近。'],
-    ['Use the gate to hold a lane for your teammate.','用封关守住队友需要的路线。'],
+    ['After the first slash, opponents can go around either end of the crossbar or jump over it.','第一斩过后，对手可以从横栏两端绕过，或者跳过横栏。'],
     ['A short straight lane is struck.','打击前方一小段直线范围。'],
     ['Reach increased.','攻击距离增加。'],
     ['Strikes harder.','提高伤害。'],
@@ -109,7 +109,11 @@
     ['Step forward and sweep the landing area.','前踏并横扫落脚点附近。'],
     ['Send one crescent along the lane to briefly pin on contact.','沿兵线打出月牙，命中时短暂定身。'],
     ['Raise a shield. If it shatters in PvE, briefly stagger a nearby foe.','获得护盾。护盾在 PvE 中破裂时，短暂打断一名附近怪物。'],
-    ['Strike a marked lane and establish a brief ward.','攻击标记的兵线并留下短暂封锁。'],
+    ['Slash the marked lane, then briefly pin grounded opponents who cross the bar.','先斩击标记的路线，再短暂禁锢在地面跨过横栏的对手。'],
+
+    ['First a lane strike, then one pin per opponent crossing.','先斩击路线，每名跨栏的对手最多被禁锢一次。'],
+    ['Longer strike and farther crossbar.','斩击距离更长，横栏架得更远。'],
+    ['Stronger hit and longer-lasting crossbar.','斩击更强，横栏持续更久。'],
     ['The First Emperor','始皇'],['The Hongwu Founder','洪武开国者'],['The Flying General','飞将'],['The Jade General','青龙将军'],
     ['Imperial Court','秦廷'],['Ming Court','明廷'],['Three Kingdoms','三国'],
     ['IMPERIAL ARRAY','天下一阵'],['HONGWU MUSTER','洪武大集'],['SKY-SPLITTING STANDARD','飞将破阵'],['JADE DRAGON PASS','青龙过关'],
@@ -128,7 +132,7 @@
     ['After a 0.55 s warning, hit the marked lane once. Fighters can still dodge or block.','出现 0.55 秒预警后攻击标记兵线一次，可闪避或格挡。'],
     ['Send a jade crescent down the lane. A clean hit pins briefly.','向前挥出青龙月牙，未被格挡的命中会短暂定身。'],
     ['Gain a 10 HP shield. A nearby fighter who breaks it is briefly stunned.','获得 10 点护盾，在附近打破盾的对手会短暂眩晕。'],
-    ['Strike the marked lane. A ward remains for 2 s and pins each opponent briefly on first contact.','攻击标记兵线，再留下持续 2 秒的封锁，短暂定住首次接触的对手。'],
+    ['Strike the marked lane, then leave a crossbar for 2 s. It briefly pins grounded opponents on their first crossing.','先斩击标记的路线，再留下持续 2 秒的横栏。对手在地面首次跨过横栏时会被短暂禁锢。'],
   ],
   install(){
     const gold='#fbd375', red='#fc9a72', blush='#f574a3', jade='#68e5bc';
@@ -560,8 +564,8 @@
         sk('gyStep','Crossing Step',325,0,'Step forward and sweep the landing area.','MOVE','Step 105 and sweep.','Step farther.','The sweep grows.'),
         sk('gyCrescent','Jade Crescent',420,0,'Send one crescent along the lane to briefly pin on contact.','CONTROL','The first opponent hit is briefly pinned.','Longer reach.','Pierces one additional target.'),
         sk('gyWard','Oath Ward',550,0,'Raise a shield. If it shatters in PvE, briefly stagger a nearby foe.','SHIELD','Gain a shield with a short interruption on break.','Shield stronger.','Shield lasts longer.'),
-        sk('gyGate','Crescent Gate',520,50,'Strike a marked lane and establish a brief ward.','ZONE','Damage followed by single pins.','Ward is longer.','Stronger hit and longer ward.')
-      ],tips:['Use the crescent to create time to step toward the enemy.','Use the gate to hold a lane for your teammate.']
+        sk('gyGate','Crescent Gate',520,50,'Slash the marked lane, then briefly pin grounded opponents who cross the bar.','ZONE','First a lane strike, then one pin per opponent crossing.','Longer strike and farther crossbar.','Stronger hit and longer-lasting crossbar.')
+      ],tips:['Use the crescent to create time to step toward the enemy.','After the first slash, opponents can go around either end of the crossbar or jump over it.']
     });
     HK.gyStep={at:6,dur:20,move:true,fn:(p,l)=>{hkDash(p,ahead(p,l>=2?145:105),p.y);const r=l>=3?117:92;
       hkArea(p,p.x,p.y,r,atk(12+3*l),null,43);

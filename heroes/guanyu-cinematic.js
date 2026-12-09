@@ -33,60 +33,6 @@
     }
   }
   const draw=(g,k,i,x,y,h,a=1,tilt=0,d=1,z=1)=>A.art(g,k,i,x,y,h,a,tilt,d,z);
-  function doorLeaf(g,h,angle,side,base){
-    const f=sat(angle),z=196*f,x=side*(z+2),s=side;
-    g.save();g.translate(base,0);
-    poly(g,'#493439',[s*196,176,x,198-f*43,x,450+f*18,s*196,466],'#b88958',2);
-    for(let k=0;k<5;k++){
-      const u=mix(x,s*196,(k+.12)/5),v=mix(x,s*196,(k+.31)/5),sk=Math.abs(u)/32;
-      poly(g,k%2?'#584047':'#5c403e',[u,192+sk,v,192+sk,v,442+sk,u,444+sk],'#715548',.8);
-      g.fillStyle='#d3a764';g.fillRect(u-1,233+sk,3,3);g.fillRect(u-1,403+sk,3,3);
-    }
-    const h0=432-h;
-    poly(g,'#634f46',[s*190,171+f*5,x,191+f*7,x,192+f*14,s*190,181+f*6],'#8d6c55',1.4);
-    ink(g,'#c4a07a',3,[x,441,s*196,449]);
-    light(g,x+8*s,h0,41,'#ffee9877');g.fillStyle='#ac864e';g.fillRect(x+3*s,h0-4,7,7);
-    g.restore();
-  }
-  function pass(g,t,d){
-    // A tight doorway shot, first open onto the canyon. Pulling the glaive butt
-    // rotates two physical doors in opposite directions before the field resumes.
-    grad(g,[[0,'#332a36'],[.49,'#66534c'],[1,'#352b35']]);
-    const close=span(t,.27,.69),slam=span(t,.49,.63)*(1-span(t,.66,.84));
-    const shift=d*(20*(1-close)-9*slam);
-    g.save();g.translate(shift,5*slam);
-    light(g,483,226,244,'#eac48670');
-    poly(g,'#4c5053',[-100,431,53,230,152,265,222,182,263,278,309,242,335,307,409,233,462,262,501,221,574,277,635,208,700,256,751,213,832,292,984,211,1051,444]);
-    poly(g,'#3c4148',[-95,388,9,327,88,341,212,289,317,365,441,324,491,372,585,320,728,357,816,303,1010,366,1050,564,-100,564]);
-    poly(g,'#70584c',[-110,469,302,384,652,384,1066,470,1066,606,-114,606],'#b59068',1.5);
-    for(let i=0;i<10;i++){
-      const y=410+i*i*2.3;
-      ink(g,i%2?'#4d3f43':'#9f765a',1.5,[-125,y+67,470,y,1076,y+57]);
-    }
-    for(const side of [-1,1]){
-      const x=480+side*196;
-      poly(g,'#282835',[x-side*17,102,x+side*33,82,x+side*51,109,x+side*49,492,x+side*23,510,x-side*15,489],'#876b56',2);
-      ink(g,'#766756',3,[x+side*26,127,x+side*27,472,x+side*36,495]);
-      doorLeaf(g,113+2*side,1-close,side,480);
-    }
-    poly(g,'#312b34',[192,169,225,153,265,123,384,112,422,86,536,86,568,112,680,123,735,158,767,171,705,187,258,189],'#aa8565',2);
-    poly(g,'#544036',[229,176,271,164,431,153,521,154,668,164,728,175,683,192,275,193],'#987457',1.4);
-    for(let i=0;i<15;i++)ink(g,'#7a6152',1,[299+i*25,153,317+i*23,178]);
-    const hero=480-d*(166+54*close),y=492+slam*9;
-    const lightning=span(t,.51,.63)*(1-span(t,.68,.83));
-    if(lightning>0){
-      const reach=345*lightning;
-      g.save();g.globalAlpha*=lightning*.82;
-      poly(g,'#cce4ab',[479,443,477+d*reach*.62,403,479+d*reach,408,479+d*reach*.73,412,479+d*reach*.42,439]);
-      poly(g,'#d6b876',[479,440,479-d*reach*.48,408,479-d*reach*.68,411,479-d*reach*.41,421,479-d*reach*.61,423]);
-      debris(g,slam,490,446,d,37,'#eac886');g.restore();
-    }
-    draw(g,'acts',t<.40?6:7,hero,y,284+39*close,1,d*(.03*(1-close)+slam*.035),d);
-    draw(g,'props',3,480,449,217,close*.38,0,1);
-    for(let j=0;j<4;j++)mist(g,294+j*130+83*t*d,464-j*12,134,8+j*2,'#c6b39656');
-    g.restore();
-    g.fillStyle='#241f2c';g.fillRect(0,0,W,15);g.fillRect(0,H-15,W,15);
-  }
   function moonstroke(g,x,y,d,spanX,alpha,rot,age){
     g.save();g.translate(x,y);g.rotate(rot);g.scale(d,1);g.globalAlpha*=alpha;
     g.fillStyle='#4c9a89';g.beginPath();g.moveTo(-spanX*.62,61);
@@ -143,6 +89,7 @@
     }
   }
   const film=(actor,cue,g)=>{
+    if(cue.slot==='beam')return;
     const t=sat(cue.progress),alpha=span(t,0,.10)*(1-span(t,.85,1));
     if(alpha<=0||!A.ready())return;
     const d=actor.face<0?-1:1;
@@ -153,7 +100,7 @@
         g.beginPath();g.rect(0,0,W,H);g.rect(d>0?0:W-rim,0,rim,H);g.clip('evenodd');
       }
       g.globalAlpha*=alpha;
-      (cue.slot==='ult'?river:pass)(g,t,d);
+      river(g,t,d);
     }finally{g.restore();}
   };
   film.sound=cue=>{
@@ -173,6 +120,32 @@
       arp([447,640,853],.068,.175,.091,'sine',1.23,.146);
     }
   };
+  // Match the exact numerical seam position the host serializes on cast.
+  const crossbar=(p,cue,g)=>{
+    const t=sat(cue.progress),alpha=span(t,0,.16)*(1-span(t,.86,1));
+    if(alpha<=0)return;
+    const d=p.face<0?-1:1,r=A.gateReach(hkLv(p,'gyGate')),b=A.gateBand,x=p.x,y=p.y;
+    const seam=Math.round(x+d*A.gateOffset(r));
+    g.save();
+    try{
+      g.globalAlpha*=alpha;
+      g.strokeStyle='#c1e7b3';g.lineWidth=1.2;g.setLineDash([6,5]);
+      const back=PT.w*.5;
+      const width=r;
+      g.strokeRect(d>0?x-back:x-width,y-b,width+back,b*2);
+      g.setLineDash([]);
+      A.gateSeam(g,seam,y,b,.36+.62*span(t,.14,.78),false);
+      const q=span(t,.24,.79);
+      if(q>0){
+        const z=Math.min(46,14+31*q);
+        ink(g,'#c9b075',1.45,[seam-d*z,y+5,seam-d*z*.69,y-2,seam-d*z*.83,y-9]);
+        ink(g,'#c9b075',1.45,[seam+d*z,y+5,seam+d*z*.69,y-2,seam+d*z*.83,y-9]);
+      }
+    }finally{g.restore();}
+  };
+  if(typeof F_LOCAL!=='undefined')F_LOCAL.guanyu=crossbar;
+  if(typeof CINE_F_LOCAL!=='undefined')CINE_F_LOCAL.guanyu=crossbar;
+  else (globalThis.CINE_F_LOCAL??={}).guanyu=crossbar;
   CINE_PROFILE.guanyu={beam:.94,ult:1.65};
   CINE_ART.guanyu=film;
 })();

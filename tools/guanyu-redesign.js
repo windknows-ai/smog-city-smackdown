@@ -6,7 +6,7 @@ const assert=require('node:assert/strict'),pw=require('puppeteer-core'),fs=requi
  const p=await browser.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.evaluateOnNewDocument(()=>requestAnimationFrame=()=>1);
  await p.goto(process.argv[2]||'http://127.0.0.1:52071/index.html');
  assert(await p.evaluate(()=>!!globalThis.GUAN_ART),'Guan Yu painted module not loaded');
- await p.waitForFunction(()=>GUAN_ART.ready(),{timeout:10000});
+ await p.waitForFunction(()=>GUAN_ART.ready()&&GUAN_ART.railReady(),{timeout:10000});
  const result=await p.evaluate(()=>{
   const check=(v,m)=>{if(!v)throw Error(m);};
   const report=[],frames={};
@@ -29,9 +29,10 @@ const assert=require('node:assert/strict'),pw=require('puppeteer-core'),fs=requi
    }else check(!pvpCinematicView()&&state()!==before,'PvE/non-cinematic cast must advance: '+slot);
    a.buf[slot]=0;
    if(['beam','ult'].includes(slot))check(a.meter===0,'wrong initial resource cost: '+slot);
-   const seen=new Set(),props=new Set(),hits=[],phases=[],draw=ctx.drawImage;
+   const seen=new Set(),props=new Set(),rails=new Set(),hits=[],phases=[],draw=ctx.drawImage;
    ctx.drawImage=function(im,...args){if(im.src?.endsWith('gy-acts.webp'))seen.add(Math.round(args[0]/args[2]));
-    if(im.src?.endsWith('gy-props.webp'))props.add(Math.round(args[0]/args[2]));return draw.call(this,im,...args);};
+    if(im.src?.endsWith('gy-props.webp'))props.add(Math.round(args[0]/args[2]));
+    if(im.src?.endsWith('gy-gate-rail.webp'))rails.add(args[0]/args[2]);return draw.call(this,im,...args);};
    let ward=0,pin=false;
    const picks={gale:[2,7,10,17],root:[2,10,19,27],vac:[2,6,16,27],beam:[4,9,16,33,38,45,62,105],ult:[18,49,64,73,78,82,106,143]}[slot];
    try{
@@ -49,7 +50,7 @@ const assert=require('node:assert/strict'),pw=require('puppeteer-core'),fs=requi
    if(slot==='gale')check(a.x===x+105&&hits.length===1&&!pin,'Q must move 105 and strike only landing');
    if(slot==='root')check(a.x===x&&hits.length===1&&pin,'E must launch single real moving hit and pin');
    if(slot==='vac')check(ward===(pvp?10:16)&&hits.length===0,'R must give live shield but no damage by itself');
-   if(slot==='beam')check(hits.length===1&&pin,'F must land one hit and then pin');
+   if(slot==='beam')check(hits.length===1&&!pin&&rails.has(0)&&rails.has(1),'F must land one hit, draw both rail states, and leave a stationary enemy unpinned');
    if(slot==='ult')check(ward===(pvp?9:15)&&hits.length===(pvp?2:3)&&[31,32,33].every(k=>phases.includes(k)),'Ultimate must shield and hit actual marked lane '+JSON.stringify({pvp,hits,ward,phases}));
    report.push({pvp,slot,hits,ward,pin,poses:[...seen],props:[...props],phases});
   }
@@ -68,19 +69,27 @@ const assert=require('node:assert/strict'),pw=require('puppeteer-core'),fs=requi
    check(distance===90?b.stun>0:!b.stun,'only an in-range actual PvP breaker may be stunned');
   }
   const canvas=document.createElement('canvas');canvas.width=960;canvas.height=540;const g=canvas.getContext('2d');
-  const mounted=new Set(), doors=new Set(), paint=g.drawImage;
+  const mounted=new Set(), paint=g.drawImage;
   g.drawImage=function(im,...args){
    if(im.src?.endsWith('gy-riders.webp'))mounted.add(args[0]/args[2]);
-   if(im.src?.endsWith('gy-props.webp'))doors.add(args[0]/args[2]);
    return paint.call(this,im,...args);
   };
   for(const slot of ['beam','ult'])for(const t of [0,.19,.42,.61,.81,1]){
-   g.clearRect(0,0,960,540);CINE_ART.guanyu({face:1},{slot,progress:t},g);
-   const a=g.getImageData(480,270,1,1).data[3];check((t!==0&&t!==1)?a>80:a===0,'empty or blocked transition: '+slot+' '+t);
+   const actor={cls:'guanyu',face:1,x:280,y:413},cue={slot,progress:t};
+   g.clearRect(0,0,960,540);CINE_ART.guanyu(actor,cue,g);
+   if(slot==='beam'){
+    check(!g.getImageData(480,270,1,1).data[3],'F painted outside the fight');
+    CINE_F_LOCAL.guanyu(actor,cue,g);
+    const values=g.getImageData(438,397,4,32).data;
+    const visible=values.some((v,i)=>i%4===3&&v>20);
+    check(visible===(t!==0&&t!==1),'F must show one precise crossbar at the real crossing coordinate');
+   }else{
+    const a=g.getImageData(480,270,1,1).data[3];check((t!==0&&t!==1)?a>80:a===0,'empty or blocked Ultimate transition: '+t);
+   }
    check(g.globalAlpha===1&&g.getTransform().isIdentity,'cine leaked canvas state');
    frames['cine-'+slot+'-'+t]=canvas.toDataURL();
   }
-  check(mounted.size===2&&doors.has(3),'mounted film needs both painted gallop frames and the pass needs the painted gate');
+  check(mounted.size===2,'mounted film needs both painted gallop frames');
   check(frames['cine-beam-0.61']!==frames['cine-ult-0.61'],'distinct scenes must not render same');
   return {frames,report};
  });
