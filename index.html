@@ -46,6 +46,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/usain-visual.js"></script>
 <script src="heroes/mozart-performance.js"></script>
 <script src="heroes/greta-field.js"></script>
+<script src="heroes/trump-construction.js"></script>
 <script src="heroes/biden-rail.js"></script>
 <script src="heroes/yuan-redesign.js"></script>
 <script src="heroes/shakespeare-stage.js"></script>
@@ -5086,6 +5087,7 @@ function hkTick(){
 }
 function hkDraw(top){
   if(!top)for(const p of G.players)if(p.cls==='greta'&&p.hp>0)GRETA_VIS.preCast(ctx,p);
+  if(!top)for(const p of G.players)if(p.cls==='trump'&&p.hp>0)TRUMP_VIS.pre(ctx,p);
   if(!top&&typeof BF_ART!=='undefined')for(const p of G.players)if(p.cls==='buffett'&&p.hp>0)BF_ART.world(p);
   if(!top&&typeof EAR_ART!=='undefined')for(const p of G.players)if(p.cls==='earhart'&&p.state==='ult'&&p.t<42)EAR_ART.groundRange(p.x,p.y,AUTO_TARGET_RANGE,.34*Math.min(1,p.t/25),'#a7d5d3');
   if(!top&&typeof MB_CINE!=='undefined')MB_CINE.world();
@@ -6636,7 +6638,15 @@ hkKind('spot', o => {
 SHAKESPEARE_STAGE.install();
 
 /* ===================== TRUMP · walls, tariffs, firing ===================== */
-hkHero('trump', {ult:'THE TOWER', ud:'A golden tower drops on the crowd and stays as cover for 8 s',
+const TR_ULT_COPY='Place a tower at the densest column of nearby enemies. Hit hard near its landing, lighter farther away, and leave fixed cover for 8 s.';
+const TR_F_COPY='Marks the healthiest eligible foe by maximum HP. The stamp resolves after one second; it cannot execute a fighter.';
+const TR_R_COPY='Draw nearby foes toward the barrier and push them off its center. Only monster-owned projectiles can be stopped.';
+for(const [en,zh] of [
+ [TR_ULT_COPY,'在附近敌人最密集的一列落下金塔。落点附近重击，外圈较轻，之后留下 8 秒固定掩体。'],
+ [TR_F_COPY,'标记范围内最大生命值最高的敌人，1 秒后盖章结算；不会秒杀玩家角色。'],
+ [TR_R_COPY,'把附近敌人拉向路障，并从路障中心推开。只拦截怪物投射物。']
+]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
+hkHero('trump',{ult:'THE TOWER',ud:TR_ULT_COPY,
   sig:{name:'Tariffs', desc:'Inspired by his tariff policies. Enemies he hits deal 15% less damage for 3 s. In PvE, monster projectiles deal 40% less damage to him.', projK:0.6,
     descPvp:'Inspired by his tariff policies. Opponents he hits deal 15% less damage for 3 s.',
     hit:(p, e) => { if(live(e)){ if(!(e.tariffT > G.frame)) popText(e.x, e.y-e.z-fh(e)-20, 'TARIFFED', '#ffcf3a', 12, 24); e.tariffT = G.frame + 180; } }},
@@ -6645,47 +6655,51 @@ hkHero('trump', {ult:'THE TOWER', ud:'A golden tower drops on the crowd and stay
       ['charge and push foes, 8 damage when you stop','10 damage','a longer charge that knocks them down']],
     ['trgavel','Gavel Boomerang',300,0,'Throw the gavel out and catch it on the way back','DAMAGE',
       ['hits going out and coming back, 9 damage each','12 damage','throws two gavels at once']],
-    ['trwall','Build the Wall',540,0,'A wall that stops shots and pulls foes in to beat on it','SHIELD',
+    ['trwall','Build the Wall',540,0,TR_R_COPY,'SHIELD',
       ['a 4 s wall: blocks shots, foes near it get stuck on it','lasts 6 s','the wall blows up at the end: 16 damage around it']],
-    ['trfired','You\'re Fired!',480,50,'Stamp a foe; a second later it is kicked off the screen','DAMAGE',
+    ['trfired','You\'re Fired!',480,50,TR_F_COPY,'DAMAGE',
       ['normal foes are gone; elites and bosses take 50','70 to elites and bosses','fires two foes at once']]],
   tips:['Tariffs: hit a foe once and it hits you softer.','Build the Wall in front of the shooters.','Save You\'re Fired! for elites and bosses near the end.']});
 HK.trbull = {at:1, dur:40, move:true, fn:() => {}, tick:(p, t, lv) => {
   const L = lv >= 3 ? 30 : 20; if(t === 1 || !p.bull){ p.bull = new Set(); hkPop(p, 'BULLDOZER!', '#ffcf3a'); }
-  if(t <= L){ p.vx = p.face*10; for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < fw(e)*0.5 + 40 && Math.abs(e.y - p.y) < 40){ p.bull.add(e); e.x = p.x + p.face*(fw(e)*0.5 + 34); if(e.isP) stunP(e, 10); else { e.state = 'hurt'; e.t = 0; e.stun = Math.max(e.stun|0, 10); } } if(t % 3 === 0) dust(p.x, p.y, 1); }
-  if(t === L + 1){ for(const e of p.bull) if(live(e)) hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:12, knockdown:lv >= 3, stun:30, el:'steel', hs:4, shake:5}, p.face); p.vx = 0; sfx('heavy'); }
+  if(t <= L){ p.vx = p.face*10; for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < fw(e)*0.5 + TRUMP_VIS.Q_X && Math.abs(e.y - p.y) < TRUMP_VIS.Q_Y){ p.bull.add(e); e.x = p.x + p.face*(fw(e)*0.5 + 34); if(e.isP) stunP(e, 10); else { e.state = 'hurt'; e.t = 0; e.stun = Math.max(e.stun|0, 10); } } if(t % 3 === 0) dust(p.x, p.y, 1); if(t === 1 || t % 7 === 0)sfx('tr-step'); }
+  if(t === L + 1){ for(const e of p.bull) if(live(e)) hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:12, knockdown:lv >= 3, stun:30, el:'steel', hs:4, shake:5}, p.face); p.vx = 0; TRUMP_VIS.fx(p,1,p.x,p.y,24); sfx('tr-brake'); }
   if(t > L + 8){ p.state = 'idle'; p.t = 0; p.bull = null; }
 }};
 HK.trgavel = {at:6, dur:18, fn:(p, lv) => { for(const dy of lv >= 3 ? [-30, 30] : [0]) hkFx({kind:'gavel', by:p, x:p.x + p.face*20, y:clamp(p.y + dy, GT+10, GB), z:56, a:p.face*13, b:lv, life:70, tick:o => {
-    if(o.t === 24){ o.a = -o.a; o.hit = new Set(); } if(o.t > 24){ const q = o.by; const dx = q.x - o.x; o.a = Math.sign(dx)*13; o.y = lerp(o.y, q.y, 0.1); if(Math.abs(dx) < 20) o.dead = true; }
+    if(o.t === 24){ o.a = -o.a; o.hit = new Set(); sfx('tr-return'); } if(o.t > 24){ const q = o.by; const dx = q.x - o.x; o.a = Math.sign(dx)*13; o.y = lerp(o.y, q.y, 0.1); if(Math.abs(dx) < 20) o.dead = true; }
     o.x += o.a; o.hit = o.hit || new Set();
-    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 14 && Math.abs(e.y - o.y) < 40){ o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 12 : 9, kb:5, stun:24, el:'steel'}, Math.sign(o.a)); } }});
-  sfx('throw'); hkPop(p, 'ORDER!', '#ffcf3a'); }};
-hkKind('gavel', o => skillProp(o,'judges-gavel',52,46,0,artFade(o,3,8),o.t*.26), true);
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 14 && Math.abs(e.y - o.y) < TRUMP_VIS.E_Y){ o.hit.add(e); const v=TRUMP_VIS.vital(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 12 : 9, kb:5, stun:24, el:'steel'}, Math.sign(o.a)); if(TRUMP_VIS.vital(e)<v)TRUMP_VIS.fx(o.by,2,e.x,e.y,15,{z:e.z,a:Math.sign(o.a),b:+(o.t>=24)}); } }});
+  sfx('tr-gavel'); hkPop(p, 'ORDER!', '#ffcf3a'); }};
+hkKind('gavel',o=>TRUMP_VIS.gavel(ctx,o),true);
 HK.trwall = {at:8, dur:20, fn:(p, lv) => { const x = clamp(p.x + p.face*80, 40, W-40);
-  hkFx({kind:'wall', by:p, x, y:p.y, a:lv, life:lv >= 2 ? 360 : 240, block:[30, 90], tick:o => {
-    for(const e of foes(o.by)) if(live(e) && !bossy(e)){ const d = e.x - o.x; if(Math.abs(d) < 260 && Math.abs(e.y - o.y) < 90){ if(Math.abs(d) < 46){ e.x = o.x + Math.sign(d || -o.by.face)*46; e.stun = Math.max(e.stun|0, 6); } else e.x -= Math.sign(d)*1.2; } } },
+  hkFx({kind:'wall', by:p, x, y:p.y, a:lv, b:p.face, life:lv >= 2 ? 360 : 240, block:[30,90], onBlock:(o,pr)=>TRUMP_VIS.fx(o.by,3,pr.x,pr.y,18,{z:pr.z||40}), tick:o => {
+    for(const e of foes(o.by)) if(live(e) && !bossy(e)){ const d = e.x - o.x; if(Math.abs(d) < TRUMP_VIS.PULL_X && Math.abs(e.y - o.y) < TRUMP_VIS.PULL_Y){ if(Math.abs(d) < TRUMP_VIS.WALL_EDGE){ e.x = o.x + Math.sign(d || -o.by.face)*TRUMP_VIS.WALL_EDGE; e.stun = Math.max(e.stun|0, 6); } else e.x -= Math.sign(d)*1.2; } } },
     end:o => { if(o.a >= 3) hkBoom(o.by, o.x, o.y, 140, 16, '#ffcf3a'); }});
-  dust(x, p.y, 10); sfx('clang'); hkPop(p, 'BUILD THE WALL!', '#ffcf3a'); }};
-hkKind('wall', o => { const h=138*Math.min(1,(o.t+1)/10); skillArt('gold-wall',o.x,o.y-h/2,96,h,artFade(o)); });
+  dust(x, p.y, 10); sfx('tr-wall'); hkPop(p, 'BUILD THE WALL!', '#ffcf3a'); }};
+hkKind('wall',o=>TRUMP_VIS.wall(ctx,o,false));
+HKD.wall.foreground=o=>TRUMP_VIS.wall(ctx,o,true);
 HK.trfired = {at:6, dur:20, fn:(p, lv) => { const L = foes(p).filter(e => live(e) && Math.abs(e.y - p.y) < 120 && Math.abs(e.x - p.x) < 520).sort((a, b) => (b.maxHp||0) - (a.maxHp||0)).slice(0, lv >= 3 ? 2 : 1);
-  if(!L.length){ hkPop(p, 'NOBODY TO FIRE', '#ffe08a'); return; }
+  if(!L.length){ hkPop(p, 'NOBODY TO FIRE', '#ffe08a');return; }
+  sfx('tr-book');
   for(const e of L) hkFx({kind:'stamp', by:p, x:e.x, y:e.y, life:60, tg:e, a:lv, tick:o => { if(live(o.tg)){ o.x = o.tg.x; o.y = o.tg.y; o.z = o.tg.z; } },
-    end:o => { const t = o.tg; if(!live(t)) return; const big = t.isP || t.T.boss || t.T.bossy || t.mini || t.elite;
+    end:o => { const t = o.tg; if(!live(t)) return; const v=TRUMP_VIS.vital(t),big = t.isP || t.T.boss || t.T.bossy || t.mini || t.elite;
       if(big) hkHit(o.by, t, {dmg:o.a >= 2 ? 70 : 50, kb:16, knockdown:true, stagger:100, el:'steel', hs:8, shake:10}, o.by.face);
       else { t.hp = 0; hkHit(o.by, t, {dmg:1, kb:30, knockdown:true, el:'steel', hs:8, shake:10}, Math.sign(t.x - o.by.x) || 1); }
-      popText(t.x, t.y-t.z-fh(t)-40, 'YOU\'RE FIRED!', '#ff5a3a', 24, 50); sfx('heavy'); }});
+      if(TRUMP_VIS.vital(t)<v){TRUMP_VIS.fx(o.by,4,t.x,t.y,29,{z:t.z,b:+big});sfx('tr-stamp');}
+      popText(t.x, t.y-t.z-fh(t)-40, 'YOU\'RE FIRED!', '#ff5a3a', 24, 50); }});
   hkPop(p, 'YOU\'RE FIRED…', '#ffcf3a'); }};
-hkKind('stamp',o=>queueTargetMark(o.tg,'lion-standard','#ffd27a',o),true);
+hkKind('stamp',o=>TRUMP_VIS.mark(ctx,o),true);
 HULT.trump = {tick:(p, T, fire) => {
   if(!fire) return; const L = autoFoes(p); let bx = p.x + p.face*260, best = -1;
   for(const e of L){ const n = L.filter(o => Math.abs(o.x - e.x) < 200).length; if(n > best){ best = n; bx = e.x; } }
   bx = clamp(bx, 80, W-80);
-  hkFx({kind:'ttower', by:p, x:bx, y:(GT + GB)/2 + 20, a:T, life:40 + 480, block:[70, 120], tick:o => { if(o.t === 40){ G.shake = 24; G.flash = 0.5; sfx('boom'); dust(o.x, o.y, 20);
-      for(const e of autoFoes(o.by, o.x, o.y)){ const near = Math.abs(e.x - o.x) < 220; hkHit(o.by, e, {dmg:near ? 40 + 12*(o.a - 1) : 14, kb:near ? 14 : 4, knockdown:near, stagger:near ? 100 : 0, ult:true, noMeter:true, el:'steel'}); } }
-    if(o.t > 40) for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < 70 && Math.abs(e.y - o.y) < 110) e.x = o.x + Math.sign(e.x - o.x || 1)*70; }});
+  hkFx({kind:'ttower', by:p, x:bx, y:(GT + GB)/2 + 20, a:T, life:40 + 480, block:[70, 120], tick:o => { if(o.t === 40){ G.shake = 24; G.flash = 0.16; TRUMP_VIS.fx(o.by,5,o.x,o.y,28,{z:0}); sfx('tr-tower'); dust(o.x, o.y, 20);
+      for(const e of autoFoes(o.by, o.x, o.y)){ const near=Math.abs(e.x-o.x)<TRUMP_VIS.U_NEAR,v=TRUMP_VIS.vital(e); hkHit(o.by,e,{dmg:near?40+12*(o.a-1):14,kb:near?14:4,knockdown:near,stagger:near?100:0,ult:true,noMeter:true,el:'steel'}); if(TRUMP_VIS.vital(e)<v)TRUMP_VIS.fx(o.by,6,e.x,e.y,25,{b:+near,z:e.z,a:e.x>=o.x?1:-1}); } }
+    if(o.t > 40) for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < TRUMP_VIS.U_WALL_X && Math.abs(e.y - o.y) < TRUMP_VIS.U_WALL_Y) e.x = o.x + Math.sign(e.x - o.x || 1)*70; }});
 }};
-hkKind('ttower', o => { const f=Math.min(1,(o.t+1)/40); skillArt('gold-skyscraper',o.x,o.y-136-(1-f*f)*700,148,272,artFade(o)); });
+hkKind('ttower',o=>TRUMP_VIS.towerGround(ctx,o));
+HKD.ttower.foreground=o=>TRUMP_VIS.tower(ctx,o);
 /* ---- batch 6 reworks: Ranger, MrBeast, Greta, Carney, Jack Ma, Pony Ma, Biden, da Vinci, Picasso, Confucius ---- */
 // marks that make a foe take more damage
 function hkTaken(e){
@@ -10972,7 +10986,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(cfPose[1]<1){ctx.save();ctx.globalAlpha*=1-cfPose[1];bodyBase();ctx.restore();}
     drawConfBody(cfPose);
   };
-  if(xf&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
+  if(xf&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
   if(fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1]){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
@@ -11007,7 +11021,7 @@ function drawAura(p){
   }
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
   else if(p.odT > 0){ fxDraw('flare', p.x, y0 - 46, 110, 110, G.frame*0.04, C.col, 0.35 + 0.15*Math.sin(G.frame*0.4)); }
-  if(p.state==='ult' && p.cls!=='bolt' && p.cls!=='jackma' && p.cls!=='biden' && p.cls!=='turing' && p.cls!=='mozart' && p.cls!=='edison' && p.cls!=='greta' && p.cls!=='tesla' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
+  if(p.state==='ult' && p.cls!=='trump' && p.cls!=='bolt' && p.cls!=='jackma' && p.cls!=='biden' && p.cls!=='turing' && p.cls!=='mozart' && p.cls!=='edison' && p.cls!=='greta' && p.cls!=='tesla' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
 }
 function drawChargeArt(p){
   const combo = p.state==='qte', q = p.qte, tick = combo ? G.frame : p.t;
@@ -11117,6 +11131,7 @@ function drawStatusFx(e){
     else if(e.cls==='brucelee'&&BRUCE_ART.ownsImmune(e)){}
     else if(e.cls==='greta'&&e.state==='cast'&&e.cast==='grmarch')drawIco('spark',x-e.face*29,y-10,14+4*pulse,0,e.face,.82);
     else if(e.cls==='greta'&&e.state==='ult')GRETA_VIS.immunity(ctx,e,pulse);
+    else if(e.cls==='trump'&&e.state==='ult')drawIco('spark',x+e.face*37,y-28,15+4*pulse,Math.PI*.12,e.face,.67);
     else if(e.cls==='biden'&&BIDEN_ART.immune(ctx,e,pulse)){}
     else if(e.cls==='jackma'&&JM_ART.immunity(e,pulse)){}
     else if(e.cls==='edison'&&(e.state==='ult'||e.state==='cast'&&e.cast==='recall'))ED_ART.immune(e,pulse);
@@ -11142,7 +11157,7 @@ function drawCutins(){
   for(const p of G.players){
     if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')continue;
     if(p.cls==='wright'&&typeof WR_ART!=='undefined')continue;
-    if(p.cls==='bolt'||p.cls==='biden'||p.cls==='mozart'||p.cls==='greta'||p.cls==='tesla')continue;
+    if(p.cls==='trump'||p.cls==='bolt'||p.cls==='biden'||p.cls==='mozart'||p.cls==='greta'||p.cls==='tesla')continue;
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())continue;
     if(p.cls==='jobs'||p.cls==='turing'||p.cls==='edison'||p.cls==='jackma'||(p.cls==='churchill'&&globalThis.CC_CIVIC?.ready())||(p.cls==='curie'&&globalThis.CURIE_ART?.ready()))continue;
@@ -12631,7 +12646,7 @@ function drawUltFx(p, lead=true){
   if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')return;
   if(p.cls==='mbappe'&&typeof MB_CINE!=='undefined')return;
   if(p.cls==='leijun'&&typeof LEI_ART!=='undefined')return;
-  if(p.cls==='biden'||p.cls==='mozart'||p.cls==='greta')return;
+  if(p.cls==='trump'||p.cls==='biden'||p.cls==='mozart'||p.cls==='greta')return;
   if(p.cls==='bolt'){HULT.bolt.draw(p,p.ultTier||1,p.t);return;}
   if(p.cls==='carney'){HULT.carney.draw(p,p.ultTier||1,p.t);return;}
   if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())return;
@@ -14148,5 +14163,18 @@ document.addEventListener('DOMContentLoaded',()=>{
 </script>
 <script>OP_ART.install();</script>
 <script src="heroes/jackma-performance.js"></script>
+<script>
+HERO_ACT_POSE.trump=p=>TRUMP_VIS.pose(ctx,p);
+Object.assign(HERO_SFX,TRUMP_VIS.sounds);
+CINE_PROFILE.trump=TRUMP_VIS.profile;
+CINE_ART.trump=TRUMP_VIS.cinema;
+CINE_F_LOCAL.trump=TRUMP_VIS.localF;
+// Trump appends optional IDs, leaving any previously released registry position untouched.
+document.addEventListener('DOMContentLoaded',()=>{
+  for(const [id] of CLASSES.trump.sk)if(!CST.includes(id))CST.push(id);
+  hkKind('tr-gesture',o=>TRUMP_VIS.event(ctx,o,false));
+  HKD['tr-gesture'].foreground=o=>TRUMP_VIS.event(ctx,o,true);
+},{once:true});
+</script>
 </body>
 </html>
