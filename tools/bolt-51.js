@@ -87,7 +87,10 @@ function tap(p,a){p.on('pageerror',e=>a.push(e.message));p.on('console',m=>{if(m
   },base);
   assert.deepEqual(res.bad,[]);
   if(base){console.log(JSON.stringify(res.rows));return;}
-  if(process.env.BOLT_BASE)assert.deepEqual(res.rows,JSON.parse(fs.readFileSync(process.env.BOLT_BASE,'utf8').trim().replace(/^\uFEFF/,'')),'original skill simulation changed');
+    if(process.env.BOLT_BASE){
+   const original=JSON.parse(fs.readFileSync(process.env.BOLT_BASE,'utf8').trim().replace(/^\uFEFF/,''));
+   assert.deepEqual(res.rows.filter(r=>r.slot!=='ult'),original.filter(r=>r.slot!=='ult'),'Q/E/R/F baseline changed');
+  }
   await p.waitForFunction(()=>[...Object.values(USAIN_VIS.images),...Object.values(USAIN_VIS.props)].every(i=>i.complete&&i.naturalWidth));
   assert.deepEqual(await p.evaluate(()=>Object.entries({...USAIN_VIS.images,...USAIN_VIS.props}).filter(([_,i])=>{
     const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);
@@ -138,7 +141,7 @@ async function net(b){
    await h.waitForFunction(()=>G.frame>=(G.cineNext||0),{timeout:9000});
    await h.evaluate(slot=>{
      const [e,p]=G.players,y=(GT+GB)/2;
-     const [x,z]=slot==='beam'?[755,870]:[350,444];
+     const [x,z]=slot==='beam'?[755,870]:slot==='ult'?[350,340]:[350,444];
      Object.assign(e,{x:z,y,z:0,face:-1,inv:0,state:'idle',hp:667,maxHp:667,vx:0,vy:0});
      Object.assign(p,{x,y,z:0,face:1,inv:0,state:'idle',meter:slot==='ult'?ultCost(1,p):178,vx:0,vy:0});
    },slot);
@@ -155,6 +158,13 @@ async function net(b){
    });
    await g.waitForFunction(k=>G.hk.some(o=>o.by?.cls==='bolt'&&(o.kind===k||o.kind+'/'+o.r===k)),{timeout:9500},evt);
    if(hits)await g.waitForFunction(()=>G.players[0].hp<667,{timeout:10000});
+   if(slot==='ult') {
+     // Each browser must see both health thresholds and the direction change,
+     // not just the first hit followed by a visual-only return.
+     for(const p of [h,g])await p.waitForFunction(()=>G.players[0].hp<640&&G.hk.some(o=>o.r===-47&&o.a===-1&&o.pts?.length),{timeout:11000});
+     const health=await Promise.all([h,g].map(p=>p.evaluate(()=>G.players[0].hp)));
+     assert.equal(Number(health[0].toFixed(1)),health[1],"guest HP uses one decimal in snapshots");assert.ok(Math.abs(health[0]-(667-28.1295))<.1,'online two-hit result '+health);
+   }
    await new Promise(r=>setTimeout(r,430));
  }
  assert.deepEqual(errors,[]);console.log('PASS real host+guest running accumulation, five valid skills and same F/U pause events with live hits');

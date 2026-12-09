@@ -8066,12 +8066,12 @@ HULT.edison={authoredDraw:true,impactFlash:()=>CINE_MOTION.matches?0:.16,draw:(p
 
 /* ===================== BOLT · speed, every way it can be used ===================== */
 const BT_LANE=18,BT_MOMENTUM=120,BT_STRIDE=1.5,BT_BRAKE=3,BT_CROSS=12,BT_LINK=24;
-const BT_ULT_COPY='Sprints between the two ends of the street, ploughing through foes in his lane on each pass until the clock ends.';
+const BT_ULT_COPY='Sprints across the street and doubles back. In PvP, the first pass staggers grounded fighters and the return can launch them. Step out of the lane or dash through a pass.';
 const BT_SPRINT_COPY='Double-tap a direction to sprint. A steady straight sprint builds up to 30% movement speed. Turning, braking or leaving the lane sheds speed. He can triple-jump.';
 const BT_PVE_COPY=BT_SPRINT_COPY+' Reaching top speed also knocks nearby monsters aside for 5 damage.';
 const BT_Q_COPY='Hold to charge the dash. A charge of at least 0.4 s links into a sprint if you still hold forward, without changing its damage.';
 for(const [en,zh] of [
-  [BT_ULT_COPY,'在街道两端之间来回冲刺，每趟撞击同跑道敌人，直到大招时间结束。'],
+  [BT_ULT_COPY,'冲过街道再高速折返。PvP 中，首趟打出硬直，折返可以击飞；可离开跑道，或用闪避冲刺躲过撞击。'],
   [BT_SPRINT_COPY,'双击左右进入冲刺。持续直线冲刺最高增加 30% 移速；刹车、掉头或出跑道都会减速。可三段跳。'],
   [BT_PVE_COPY,'双击左右进入冲刺。持续直线冲刺最高增加 30% 移速；刹车、掉头或出跑道都会减速。可三段跳。满速可撞开附近怪物，造成 5 点伤害。'],
   [BT_Q_COPY,'按住蓄力再冲出。蓄力至少 0.4 秒并继续按住前进方向，落地接续冲刺，不改变伤害。']
@@ -8177,15 +8177,28 @@ HK.btline = {at:6,dur:60,move:true,fn:p=>{
 }};
 HULT.bolt = {tick:(p,T,fire)=>{
   if(p.t===1)p.u958=null; // No leftover lanes or early contacts from a previous ultimate.
-  if(fire){p.u958={dir:p.x<W/2?1:-1,n:0,hit:new Set()};p.x=p.u958.dir>0?40:W-40;}
-  const u=p.u958;if(!u||u.n>=3||p.t<24)return;
+  if(fire){
+    // The first tier has 37 combat ticks from the starting gun to the end of the cast.
+    // Fit two whole legs in the existing clock instead of clipping the return at x=320.
+    const speed=T===1?Math.ceil((W-80)/Math.floor((ultDur(p)-p.t+1)/2)):40;
+    p.u958={dir:p.x<W/2?1:-1,n:0,hit:new Set(),opened:new WeakSet(),speed,legs:T===1?2:3};
+    p.x=p.u958.dir>0?40:W-40;
+  }
+  const u=p.u958;if(!u||u.n>=u.legs||p.t<24)return;
   p.inv=Math.max(p.inv,4);p.ghosts.push({x:p.x,y:p.y,z:p.z,face:u.dir,life:12,lean:.4,cyc:p.cyc});
-  const ox=p.x;p.x=clamp(p.x+u.dir*40,40,W-40);p.face=u.dir;
+  const ox=p.x;p.x=clamp(p.x+u.dir*u.speed,40,W-40);p.face=u.dir;
   if(!u.fx){u.fx=btFx(p,-47,ox,p.y,36,{px:p.x,py:p.y,a:u.dir,b:u.n});sfx('bt-run');}
   const pts=[];
   for(const e of foes(p))if(live(e)&&!u.hit.has(e)&&(e.x-ox)*(e.x-p.x)<=0&&Math.abs(e.y-p.y)<90){
     u.hit.add(e);const hp=btHealth(e),pt=[e.x,e.y-e.z-fh(e)*.51];
-    hkHit(p,e,{dmg:14+6*(T-1),kb:14,launch:9,el:'flow',ult:true,noMeter:true,hs:2,shake:4},u.dir);if(btHealth(e)<hp)pts.push(pt);
+    // Grounded PvP opener: brief hitstun, not automatic knockdown protection.
+    // Keep the old 15% first-juggle scaling on an already-hit grounded foe.
+    // The return is an ordinary hit, not a special exception to i-frames or the cast cap.
+    const opening=!!G.pvp&&u.n===0;
+    const continuation=!!G.pvp&&u.n>0&&u.opened.has(e)&&e.z<=2&&e.state!=='down';
+    hkHit(p,e,{dmg:(14+6*(T-1))*(continuation?.85:1),kb:opening?0:14,stun:opening?20:16,
+      launch:opening?0:9,el:'flow',ult:true,noMeter:true,hs:2,shake:4},u.dir);
+    if(btHealth(e)<hp){if(opening)u.opened.add(e);pts.push(pt);}
   }
   u.fx.px=p.x;u.fx.py=p.y;if(pts.length)u.fx.pts=pts.slice(0,12);
   if(p.x===40||p.x===W-40){u.n++;u.fx.b=u.n;u.fx.z=1;u.dir=-u.dir;u.hit.clear();u.fx=null;sfx('swing');sfx('bt-tape');}
