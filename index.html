@@ -59,8 +59,9 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/gates-redesign.js"></script>
 <script src="heroes/naiwa-combat.js"></script>
 <script>
-const SOLO_ROUTE_SAMPLE = new URLSearchParams(location.search).get('soloRoutes')==='1';
-const soloRouteKey = key => SOLO_ROUTE_SAMPLE ? key + '_street_sample' : key;
+const SOLO_ROOM_SAMPLE = new URLSearchParams(location.search).get('soloRooms')==='1';
+const SOLO_ROUTE_SAMPLE = SOLO_ROOM_SAMPLE || new URLSearchParams(location.search).get('soloRoutes')==='1';
+const soloRouteKey = key => SOLO_ROOM_SAMPLE ? key + '_district_sample' : SOLO_ROUTE_SAMPLE ? key + '_street_sample' : key;
 try{ for(const key of (SOLO_ROUTE_SAMPLE ? [] : ['ssm_run','ssm_run_best','ssm_solo','ssm_meta'])){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
 /* =========================================================
@@ -4213,6 +4214,7 @@ function runNew(hero){
   RUN = {v:1, hero, world:0, stage:0, loop:0, cr:0, gas:0, sk:{gale:1, root:0, vac:0, beam:0}, ult:false, perks:[], hp:1, meter:0,
     seed:(Math.random()*1e9)|0, rr:0, diff:DIFF};
   if(SOLO_ROUTE_SAMPLE){ RUN.route = 'start'; for(const k of SLOTS) RUN.sk[k] = 1; }
+  if(SOLO_ROOM_SAMPLE) RUN.districtVisited=[];
   runStartMeta(); runEnter();
 }
 function coRunStart(players){
@@ -4229,7 +4231,7 @@ function runEnter(){
     if(RUN.stage===2){ newGame('shop', ps); runOpenShop(); } else newGame('play', ps); return; }
   RUNON = true; MODE = 'solo'; PVP = null; SOLO_CLS = RUN.hero; LEVEL = RUN.world; DIFF = RUN.diff;
   const chance = RUN.chance; RUN.chance = false; runSave();
-  if(routeRun() && ['choose','reward','done'].includes(RUN.route)){ newGame('rclear'); return; }
+  if(routeRun() && (['choose','reward','done'].includes(RUN.route)||RUN.route.startsWith('room:'))){ newGame('rclear'); if(districtRoom()) districtPlace(); return; }
   if(RUN.stage===2){ newGame('shop'); runOpenShop(); }
   else if(RUN.eliteBless && RUN.stage===3){ newGame('rclear'); runEliteBless(); }
   else newGame('play');
@@ -4331,7 +4333,7 @@ function runStageClear(){
   if(routeRun()){
     if(boss){ R.route = 'done'; runSave(); }
     else if(R.stage===1 && (R.route==='start' || R.route==='fight')){
-      R.route = R.route==='fight' ? 'reward' : 'choose'; runSave();
+      R.route = R.route==='fight' ? 'reward' : 'choose'; if(districtRoom()&&R.route==='choose')districtPlace(); runSave();
     }
   }
   G.routeSel = 0;
@@ -4347,11 +4349,151 @@ function chooseSoloRoute(i){
   } else if(RUN.route==='choose' && i===1){
     RUN.route='fight'; runCapture(p); runEnter();
   } else if(RUN.route==='reward' && SLOTS[i]){
-    RUN.route='upgraded'; const k=SLOTS[i]; RUN.sk[k]=Math.min(3,(RUN.sk[k]|0)+1); runNext();
+    RUN.route='upgraded'; const k=SLOTS[i]; RUN.sk[k]=Math.min(3,(RUN.sk[k]|0)+1);
+    if(districtRoom()) districtClaim('combat'); else runNext();
   } else if(RUN.route==='done' && i===0){
     runEnd(); toTitle();
   }
 }
+
+const districtText=(en,zh)=>LANG==='zh'?zh:en;
+const districtRoom=()=>SOLO_ROOM_SAMPLE && routeRun() && G.run;
+const districtExploring=()=>districtRoom() && G.state==='rclear' && (RUN.route==='choose'||RUN.route.startsWith('room:'));
+const DISTRICT_EXITS=[
+  {id:'repair',x:145,col:'#5df5ba',title:'REPAIR',zh:'维修站',reward:'+35% HP',rz:'回血 35%'},
+  {id:'combat',x:365,col:'#ff826e',title:'LOCKDOWN',zh:'封锁区',reward:'WAVE / SKILL RANK',rz:'战斗 / 升一招'},
+  {id:'cache',x:585,col:'#ffc76a',title:'SUPPLY CACHE',zh:'补给仓',reward:'CREDITS',rz:'领取金币'},
+  {id:'shrine',x:800,col:'#b8a4ff',title:'SHRINE',zh:'祝福厅',reward:'RUN BLESSING',rz:'本局祝福'},
+  {id:'market',x:480,y:467,col:'#9ab5ce',title:'MARKET',zh:'直达商店',reward:'EXIT DISTRICT',rz:'离开街区'},
+];
+function districtDoors(){return DISTRICT_EXITS.filter(d=>!RUN.districtVisited.includes(d.id));}
+function districtClaim(id){
+  if(!districtRoom() || RUN.stage!==1 || RUN.districtVisited.includes(id) || RUN.districtVisited.length>=2)return;
+  RUN.districtVisited.push(id); const p=G.players[0];
+  if(RUN.districtVisited.length===2){RUN.route='district-finished';runNext();return;}
+  RUN.route='choose';runCapture(p);runEnter();
+}
+function districtEnter(d){
+  if(d.id==='market'){RUN.route='district-finished';runNext();return;}
+  if(d.id==='combat'){chooseSoloRoute(1);return;}
+  RUN.route='room:'+d.id;runCapture(G.players[0]);runEnter();
+}
+function districtCollect(id){
+  const p=G.players[0], roll=mulberry(RUN.seed^0x7d91);
+  if(id==='repair')p.hp=Math.min(p.maxHp,p.hp+p.maxHp*.35);
+  if(id==='cache')RUN.cr+=24+Math.floor(roll()*13);
+  if(id==='shrine'){
+    const pool=PERKS.filter(v=>!RUN.perks.includes(v.id));
+    if(pool.length){p.perks=RUN.perks.concat(pool[Math.floor(roll()*pool.length)].id);G.perks=p.perks.slice();}
+  }
+  sfx('pickup');districtClaim(id);
+}
+function districtMoveRoom(M){
+  const p=G.players[0];gatherInputs(false);
+  const h=p.inp.held, dx=+!!h.right-+!!h.left, dy=+!!h.down-+!!h.up;
+  let vx=dx,vy=dy;if(dx||dy)G.districtDest=null;
+  if(G.districtDest){vx=G.districtDest.x-p.x;vy=G.districtDest.y-p.y;}
+  const n=Math.hypot(vx,vy);if(n>.01){
+    const k=G.districtDest?Math.min(4/n,1):4/n;
+    p.x=clamp(p.x+vx*k,75,885);p.y=clamp(p.y+vy*k,GT+9,GB-14);
+    if(Math.abs(vx)>.01)p.face=Math.sign(vx);p.state='walk';p.cyc+=.16;
+  }
+  if(n<=.01)p.state='idle';p.z=0;
+  if(G.frame<5)return;
+  const nearby=(x,y,r=17)=>Math.hypot(p.x-x,p.y-y)<=r;
+  if(RUN.route==='choose'){
+    const d=districtDoors().find(d=>nearby(d.x,d.y||358)&&((n>.01)||M.start));
+    if(d)districtEnter(d);
+  }else if(nearby(480,382)&&((n>.01)||M.start))districtCollect(RUN.route.slice(5));
+}
+function districtPlace(){
+  const p=G.players[0];p.x=480;p.y=428;p.z=0;p.vx=p.vy=0;p.state='idle';p.t=0;
+  G.districtDest=null; G.truck=null; G.props=[]; G.parts=[]; G.zones=[]; G.fx=[]; G.hk=[]; G.roots=[];
+}
+function districtTravelSurface(){
+  const living=G.state==='play', hub=RUN.route==='choose', special=RUN.route.startsWith('room:'),
+    accent=hub?'#79dce6':special?DISTRICT_EXITS.find(d=>d.id===RUN.route.slice(5))?.col||'#7ee6c5':RUN.stage===4?'#f4ab73':'#75d3b2';
+  ctx.save();
+  const wall=ctx.createLinearGradient(0,96,0,GT);wall.addColorStop(0,'#111f28');wall.addColorStop(1,'#243843');
+  ctx.fillStyle=wall;ctx.fillRect(32,132,W-64,GT-130);
+  ctx.fillStyle='#162930';ctx.fillRect(32,GT,W-64,GB-GT+1);
+  ctx.strokeStyle='#2d4854';ctx.lineWidth=1;
+  for(let x=46;x<=W;x+=82){ctx.beginPath();ctx.moveTo(W/2+(x-W/2)*.8,GT);ctx.lineTo(x,GB);ctx.stroke();}
+  for(let i=1;i<=8;i++){const y=GT+(GB-GT)*Math.pow(i/8,1.45);ctx.beginPath();ctx.moveTo(32,y);ctx.lineTo(W-32,y);ctx.stroke();}
+  ctx.strokeStyle=hexA(accent,.72);ctx.lineWidth=2;ctx.strokeRect(33,132,W-66,GB-132);
+  ctx.fillStyle='#0c171e';ctx.fillRect(32,132,W-64,20);
+  for(const x of [39,905]){
+    ctx.fillStyle='#253a45';ctx.fillRect(x,152,16,GB-151);ctx.fillStyle=hexA(accent,.55);ctx.fillRect(x+5,171,4,70);
+  }
+  if(hub){
+    const open=new Set(districtDoors().map(d=>d.id));
+    for(const d of DISTRICT_EXITS){
+      const y=d.y||358, col=d.col, available=open.has(d.id), w=d.y?122:144, hh=d.y?39:123;
+      if(!d.y){ctx.fillStyle=available?hexA(col,.24):'#1d2b31';ctx.fillRect(d.x-w/2,y-hh,w,hh);
+      ctx.strokeStyle=available?hexA(col,.75):'#47565c';ctx.lineWidth=4;ctx.strokeRect(d.x-w/2,y-hh,w,hh);
+      ctx.fillStyle='#101d25';ctx.fillRect(d.x-w/2+12,y-hh+15,w-24,hh-24);
+      for(let j=0;j<3;j++){ctx.fillStyle=available?hexA(col,.45):'#2e3e45';ctx.fillRect(d.x-w/2+20,y-hh+28+j*17,w-40,2);}
+      ctx.fillStyle=available?col:'#6d787b';ctx.fillRect(d.x-w/2+10,y-7,w-20,4);
+      txt(districtText(d.title,d.zh),d.x,y-90,15,900,available?'#f4fafa':'#9aabb3','center');
+      txt(available?districtText(d.reward,d.rz):districtText('CLEARED','已探索'),d.x,y-68,11,800,available?col:'#a4afab','center');
+      }else{
+        ctx.fillStyle=hexA(col,.16);ctx.fillRect(d.x-w/2,y-hh,w,hh);
+        txt(districtText(d.title,d.zh),d.x,y-14,13,900,col,'center');
+      }
+      if(available)hot(d.x-w/2,y-hh,w,hh+14,()=>{G.districtDest={x:d.x,y};});
+    }
+  }else if(special){
+    const d=DISTRICT_EXITS.find(d=>d.id===RUN.route.slice(5));
+    ctx.fillStyle=hexA(d.col,.16);ctx.fillRect(373,212,214,139);ctx.strokeStyle=d.col;ctx.strokeRect(373,212,214,139);
+    txt(districtText(d.title,d.zh),480,252,26,900,d.col,'center');
+    txt(districtText(d.reward,d.rz),480,281,16,800,'#fff','center');
+    txt(districtText('WALK UP / TAP TO COLLECT','走上前领取 / 点按前往'),480,321,11,700,'#b7d4d4','center');
+    hot(373,212,214,183,()=>{G.districtDest={x:480,y:382};});
+    ctx.fillStyle=d.col;ctx.fillRect(445,380,70,3);
+  }else if(living){
+    ctx.fillStyle='#101b22';ctx.fillRect(406,206,148,126);ctx.strokeStyle=hexA(accent,.66);ctx.strokeRect(406,206,148,126);
+    for(let i=0;i<6;i++){ctx.fillStyle='#233944';ctx.fillRect(416,218+16*i,128,7);}
+    txt(districtText('COMBAT SEALED','清场前封门'),480,273,13,900,accent,'center');
+  }
+  ctx.restore();
+}
+function districtHUD(){
+  const p=G.players[0],hub=RUN.route==='choose',special=RUN.route.startsWith('room:');
+  panel(14,12,228,103,'#57aba3');
+  fitTxt(L(classOf(p).name),27,36,195,15,900,'#e7fffa');
+  bar(26,47,198,13,p.hp/p.maxHp,'#e04d64','#fe9249','HP '+hpText(p.hp));drawHealthShield(p,26,43,198);
+  meterBar(p,26,68,198,9);txt(districtText('ENERGY','能量')+' '+Math.floor(p.meter),26,92,11,800,'#8ef4d0');
+  txt(RUN.cr+' CR',222,92,12,900,'#ffd782','right');
+  panel(294,12,364,49,'#3c6774');
+  txt(hub?districtText('ROUTE HUB','路线大厅'):special?districtText('SIDE ROOM','支线房间'):districtText('COMBAT ROOM','战斗房间'),476,33,15,900,'#e4ffff','center');
+  txt(hub?districtText('Walk or tap a door  /  '+RUN.districtVisited.length+'/2 visits','走向任意门，可探索 '+RUN.districtVisited.length+'/2 间'):special?districtText('Claim the room reward','领取房间奖励'):runTag()+'   '+districtText('WAVE','波次')+' '+Math.max(1,G.wave+1)+'/'+waveTotal()+'   AQ '+Math.round(G.aq)+'%',476,49,10,750,'#a3c8cc','center');
+  panel(716,12,228,108,'#5577aa');txt(districtText('DISTRICT MAP','街区地图'),729,31,12,900,'#cde9ff');
+  const xs=[735,776,819,868,917];ctx.strokeStyle='#6c8a99';ctx.beginPath();ctx.moveTo(xs[0],60);ctx.lineTo(xs[4],60);ctx.stroke();
+  xs.forEach((x,i)=>{ctx.fillStyle=i===RUN.stage?'#a9f7e3':i<RUN.stage?'#578f90':'#33475d';ctx.fillRect(x-6,54,13,13);txt('1-'+(i+1),x,83,9,800,i===RUN.stage?'#fff':'#a5b9c2','center');});
+  if(hub||special){
+    const done=new Set(RUN.districtVisited);
+    DISTRICT_EXITS.slice(0,4).forEach((d,i)=>{
+      const x=766+i*42;
+      ctx.fillStyle=done.has(d.id)?'#456064':d.col;ctx.fillRect(x,99,17,6);
+    });
+  }
+  if(!hub&&!special){
+    const slots=skillBar(p); const width=38,gap=6,x0=(W-(5*width+4*gap))/2,y=482;
+    for(let i=0;i<5;i++){
+      const key=['Q','E','R','F','I'][i], lock=i===4&&!RUN.ult, col=lock?'#77818b':i===4?'#f9d369':'#99ede3', x=x0+i*(width+gap);
+      const b=slots[i<4?i:6], frac=lock?1:skillFrac(p,b), count=p.cds[b[0]]||0;
+      panel(x,y,width,35,frac>0?null:col);
+      if(frac>0){ctx.fillStyle='rgba(0,0,0,.32)';ctx.fillRect(x+3,y+4,width-6,27*frac);}
+      txt(key,x+width/2,y+16,14,900,frac>0?'#aab8ba':col,'center');
+      if(count>0)txt(String(Math.ceil(count/60)),x+width/2,y+29,9,800,'#aab8ba','center');
+      else if(i<4)txt('I'.repeat(RUN.sk[b[0]]||1),x+width/2,y+29,8,800,col,'center');
+      if(!lock && frac<=0)hot(x,y,width,35,()=>{devPress(DEV.solo,b[0]);devRelease(DEV.solo,b[0]);});
+    }
+    if(!RUN.ult)txt(districtText('I LOCKED UNTIL 1-5','大招：击败 1-5 Boss 解锁'),W/2,531,10,800,'#c0cbd1','center');
+  }
+}
+
+
 function drawSoloRoute(){
   const mode=RUN.route, p=G.players[0], win=mode==='done', reward=mode==='reward', cards=reward ?
     SLOTS.map((k,i)=>[KEYLAB.solo[i]+'  '+L(classOf(p).sk[i][1]),'RANK I  /  RANK II',UI.gold]) :
@@ -4491,6 +4633,7 @@ function shopStep(M){
 }
 function runClearStep(M){
   if(M.pause){ if(NET.role==='host') return; toTitle(); return; }
+  if(districtRoom()&&(RUN.route==='choose'||RUN.route.startsWith('room:'))){districtMoveRoom(M);return;}
   if(routeRun() && ['choose','reward','done'].includes(RUN.route)){
     const n=RUN.route==='choose'?2:RUN.route==='reward'?4:1;
     if(M.mup || M.mleft) G.routeSel=((G.routeSel|0)+n-1)%n;
@@ -4605,6 +4748,7 @@ function drawShop(){
   hints([[['↑','↓'],'choose'], [['Enter'],'buy'], [['1-7'],'quick buy'], [['Esc'],'title (progress saved)']], 528);
 }
 function drawRunClear(){
+  if(districtRoom()&&(RUN.route==='choose'||RUN.route.startsWith('room:')))return;
   if(routeRun() && ['choose','reward','done'].includes(RUN.route)){ drawSoloRoute(); return; }
   const R = G.rc || {bonus:0, interest:0, earned:0, boss:false, ultNew:false}, p = G.players.find(isMe) || G.players[0]; if(!p) return;
   dim(0.66);
@@ -12897,6 +13041,7 @@ function render(){
   const skStage=battleCue?.slot==='ult'&&G.players.some(p=>p.idx===battleCue.player&&p.uid===battleCue.uid&&p.cls==='shakespeare');
   if(G.shake>0 && SET.shake && !localBeam) ctx.translate(rand(-1,1)*G.shake, rand(-1,1)*G.shake);
   drawBackground();
+  if(districtRoom()&&(G.state==='play'||G.state==='rclear'&&(RUN.route==='choose'||RUN.route.startsWith('room:'))))districtTravelSurface();
   drawRoots();
   for(const p of G.players)if(p.cls==='ranger'&&p.state==='cast'&&p.cast==='rglance'&&p.t<14){
     const band=hkLv(p,'rglance')>=3?46:30;
@@ -12938,7 +13083,7 @@ function render(){
     if(o.kind==='ed-street')ED_ART.cityLamps(o);
   }
   for(const pr of G.props) ents.push({y:pr.y, d:()=>drawProp(pr)});
-  for(const k of G.pickups) ents.push({y:k.y, d:()=>drawPickup(k)});
+  if(!districtExploring()) for(const k of G.pickups) ents.push({y:k.y, d:()=>drawPickup(k)});
   for(const pr of G.proj) ents.push({y:pr.y, d:()=>drawProj(pr)});
   if(G.truck && G.truck.state==='drive'){ const T = G.truck;
     if(T.kind===1) for(const yy of [GT+22, (GT+GB)/2 + 4, GB-8]) ents.push({y:yy+1, d:()=>drawTruck({x:T.x - (yy-GT)*0.15*T.dir, y:yy, dir:T.dir, electric:T.electric})});
@@ -12960,7 +13105,7 @@ function render(){
   if(inGame&&fgStage)NAIWA_ART.cineFront(fgStage,battleCue,ctx);
   if(inGame&&blStage)BRUCE_ART.cineFront(blStage,battleCue,ctx);
   drawParts();
-  for(const m of G.mols) drawMol(m);
+  if(!districtExploring()) for(const m of G.mols) drawMol(m);
   if(inGame){
     let lead = null;
     for(const p of G.players) if(p.state==='ult' && (!lead || (p.ultTier||1) > (lead.ultTier||1))) lead = p;
@@ -12985,7 +13130,8 @@ function render(){
   // PvP already names the cast in its synchronized, hero-themed cue.
   if(inGame && !G.pvp && !localBeam) drawCutins();
   if(inGame && !localBeam && !skStage && !blStage && !fgStage) drawPvpCinematic(false,battleCue);
-  if(inGame && G.state==='play') drawHUD();
+  if(districtRoom()&&(G.state==='play'||G.state==='rclear'&&(RUN.route==='choose'||RUN.route.startsWith('room:'))))districtHUD();
+  else if(inGame && G.state==='play') drawHUD();
   if(inGame && battleCue) drawPvpSkillName(battleCue);
   drawOverlay();
   drawTip();
