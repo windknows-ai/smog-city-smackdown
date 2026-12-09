@@ -197,6 +197,32 @@ const DV_BATTLE=(()=>{
   }
   function theatre(o){
     const a=artFade(o,10,15);
+    if(o.b===2){
+      // At coincident footholds, show the first scheduled strike so stacked art
+      // never looks like a larger hit. Distinct committed footprints stay visible.
+      const left=o.life-o.t;
+      if(G.hk.some(w=>w!==o&&w.kind==='supper'&&w.b===2&&w.by===o.by&&
+        Math.abs(w.x-o.x)<=3&&Math.abs(w.y-o.y)<=3&&w.life-w.t<left))return;
+      const x=o.x,y=o.y,f=unit(o.t,0,DV_SUPPER_WARN),rx=DV_SUPPER_R,ry=DV_SUPPER_Y;
+      const d=dir(x-o.px,o.by?.face||1), k=o.r%13, t=s(f);
+      // Make the poised performer the cue. Only a thin footprint projects the exact check.
+      const fore=x-d*(34-11*t), foot=y+5-(1-t)*34;
+      ellipse(ctx,fore,y-1,16+3*t,5,.30+.20*t);
+      guide(ctx,x,y,rx,ry,.54+.31*f,0,paper);
+      fit(ctx,'player-'+(k%3+1),fore,foot,53+7*t,68+11*t,.64+.26*t,-.23*d+.29*d*t,d,true);
+      if(o.px!==undefined){
+        ctx.save();ctx.globalAlpha*=.25+.25*f;
+        ctx.beginPath();ctx.moveTo(o.px,o.py);ctx.quadraticCurveTo((o.px+x)*.5,Math.min(o.py+115,349),fore,foot-48);
+        ctx.strokeStyle=gold;ctx.lineWidth=1.12;ctx.stroke();ctx.restore();
+      }
+      return;
+    }
+    if(o.b===3){
+      const f=unit(o.t,0,o.life),k=o.r%13,d=dir(o.x-o.px,o.by?.face||1),a=(1-f)*.65;
+      fit(ctx,'player-'+(k%3+1),o.x+d*12*f,o.y,52,66,a,.12*d,d,true);
+      guide(ctx,o.x,o.y,DV_SUPPER_R,DV_SUPPER_Y,a*.60,0,steel);
+      return;
+    }
     if(o.b===1){
       const k=o.r%13;
       const [sx,sy]=[o.px,o.py],d=dir(o.x-sx,o.by?.face||1);
@@ -225,4 +251,5 @@ HERO_SFX['dv-crossbow']=()=>{tone('triangle',586,142,.126,.091);noise(.088,.06,1
 HERO_SFX['dv-wall']=()=>tone('triangle',197,89,.19,.086,.02,.16);
 HERO_SFX['dv-rivet']=()=>{tone('triangle',761,323,.091,.087,0,.18);noise(.11,.066,643,1.4,'lowpass',.027,.11);};
 HERO_SFX['dv-compass']=()=>{tone('sine',570,278,.151,.07,0,.24);noise(.12,.044,1270,2,'bandpass',.02,.19);};
+HERO_SFX['dv-seat']=()=>tone('triangle',374,219,.083,.055,0,.19);
 HERO_SFX['dv-join']=()=>{tone('triangle',264,124,.09,.058,0,.2);tone('sine',398,192,.09,.045,.018,.34);};

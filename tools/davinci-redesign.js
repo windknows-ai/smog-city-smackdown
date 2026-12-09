@@ -172,5 +172,24 @@ async function online(browser){
   }
   console.log('PASS live '+slot+' guest '+key+(slot==='vac'?' with front deflect/rear damage':slot==='root'?' with confirmed wall pin':''));
  }
+ await host.waitForFunction(()=>G.frame>=(G.cineNext||0),{timeout:8500});
+ await prep('ult',503,299);
+ const move=host.waitForFunction(()=>{
+   const o=G.hk.find(q=>q.kind==='supper'&&q.b===2&&q.r===0);
+   if(!o)return false;
+   devRelease(DEV.solo,'up');devPress(DEV.solo,'up'); // Real local movement input, not a coordinate assignment.
+   return [o.x,o.y,o.t];
+ },{timeout:9000});
+ const preview=guest.waitForFunction(()=>{
+   const o=G.hk.find(q=>q.kind==='supper'&&q.b===2&&q.r===0);
+   return o?[o.x,o.y]:false;
+ },{timeout:9000});
+ await press('ult');
+ const [at,gAt]=await Promise.all([move,preview].map(async h=>(await h).jsonValue()));
+ assert(Math.abs(at[0]-gAt[0])<.051&&Math.abs(at[1]-gAt[1])<.051,'different fixed footprint on relay peers');
+ try{
+   for(const p of tabs)await p.waitForFunction(([x,y])=>G.hk.some(o=>o.kind==='supper'&&o.b===3&&o.r===0&&o.t<8&&Math.abs(o.x-x)<.051&&Math.abs(o.y-y)<.051)&&G.players[0].hp===650,{timeout:7000},at);
+ }finally{await host.evaluate(()=>devRelease(DEV.solo,'up'));}
+ console.log('PASS live The Last Supper: real opponent input left fixed patch, both peers saw the same whiff and unchanged HP');
  assert.deepEqual(errors,[]);
 }

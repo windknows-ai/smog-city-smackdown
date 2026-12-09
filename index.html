@@ -6935,7 +6935,11 @@ function dvCue(kind,p,x,y,opts){
   if(typeof DV_BATTLE==='undefined')return;
   return hkFx({kind,by:p,x,y,life:17,fxOnly:true,pvpRound:G.pvp?.round,...opts});
 }
-hkHero('davinci', {heal:true, ult:'THE LAST SUPPER', ud:'A giant painting; thirteen figures step out one by one to strike',
+const DV_SUPPER_FIRST=20,DV_SUPPER_BEAT=8,DV_SUPPER_COUNT=15,DV_SUPPER_WARN=18,DV_SUPPER_R=64,DV_SUPPER_Y=38;
+const DV_SUPPER_DESC='Thirteen figures take turns striking marked footsteps. Leave a mark before its strike to avoid it.';
+I18N.s[DV_SUPPER_DESC]='十三名画中人物依次攻击标记的落脚点。命中前走出标记即可躲开该次攻击。';
+I18N_LC.set(DV_SUPPER_DESC.toLowerCase(),I18N.s[DV_SUPPER_DESC]);
+hkHero('davinci', {heal:true, ult:'THE LAST SUPPER', ud:DV_SUPPER_DESC,
   sk:[
     ['dvglider','Ornithopter',360,0,'Glide over the crowd on his flying machine, dropping stones','MOVE',
       ['a 1 s glide, 3 stones (6 damage each)','1.5 s glide','5 bigger stones']],
@@ -6960,18 +6964,35 @@ HK.dvglider = {at:1, dur:96, move:true, fn:() => {}, tick:(p, t, lv) => { const 
 hkKind('stone',o=>typeof DV_BATTLE==='undefined'?skillArt('debris-trail',o.x,o.y-o.z*(1-o.t/o.life),52,30,artFade(o)):DV_BATTLE.falling(o),true);
 HULT.davinci={tick:(p,T,fire)=>{
   if(!fire)return;
-  hkFx({kind:'supper',by:p,x:W/2,y:200,life:13*8+30,a:T,tick:o=>{
-    if(o.t<20||(o.t-20)%8)return;
-    const e=autoPick(autoFoes(o.by));
-    if(!e)return;
-    const mass=dvMass(e);
-    hkHit(o.by,e,{dmg:10+3*(o.a-1),kb:6,stun:30,ult:true,noMeter:true,el:'steel'});
-    sparks(e.x,e.y-e.z-50,1,8,true);
-    if(typeof DV_BATTLE!=='undefined'){
-      const i=((o.t-20)/8)%13,[px,py]=DV_BATTLE.seat(o.by,i),landed=dvMass(e)<mass;
-      dvCue('supper',o.by,e.x,e.y,{z:e.z,b:1,r:i,a:landed?1:0,px,py,life:22});
-      if(landed)sfx('dv-join');
+  hkFx({kind:'supper',by:p,x:W/2,y:200,life:13*8+30,a:T,plans:new Map(),tick:o=>{
+    // Schedule at original damage time minus the warning. Players can now leave the
+    // committed footing patch; its seat and target never get substituted mid-count.
+    const lead=o.t+DV_SUPPER_WARN-DV_SUPPER_FIRST, round=lead/DV_SUPPER_BEAT;
+    if(Number.isInteger(round)&&round>=0&&round<DV_SUPPER_COUNT){
+      const tg=autoPick(autoFoes(o.by));
+      if(tg){
+        const x=tg.x,y=tg.y,i=round%13;
+        const pos=typeof DV_BATTLE==='undefined'?[W*.5,190]:DV_BATTLE.seat(o.by,i);
+        const warning=dvCue('supper',o.by,x,y,{b:2,r:i,px:pos[0],py:pos[1],life:DV_SUPPER_WARN+1});
+        o.plans.set(o.t+DV_SUPPER_WARN,{tg,x,y,i,pos,warning});sfx('dv-seat');
+      }
     }
+    const plan=o.plans.get(o.t);if(!plan)return;
+    o.plans.delete(o.t);
+    const {tg,x,y,i,pos,warning}=plan;
+    if(warning)warning.dead=true;
+    const inPatch=Math.hypot((tg.x-x)/DV_SUPPER_R,(tg.y-y)/DV_SUPPER_Y)<=1;
+    const legal=inPatch&&autoPick(autoFoes(o.by).filter(e=>e===tg))===tg;
+    if(!legal){
+      dvCue('supper',o.by,x,y,{b:3,r:i,px:pos[0],py:pos[1],life:15});
+      return;
+    }
+    const mass=dvMass(tg);
+    hkHit(o.by,tg,{dmg:10+3*(o.a-1),kb:6,stun:30,ult:true,noMeter:true,el:'steel'});
+    sparks(tg.x,tg.y-tg.z-50,1,8,true);
+    const landed=dvMass(tg)<mass;
+    dvCue('supper',o.by,tg.x,tg.y,{z:tg.z,b:1,r:i,a:landed?1:0,px:pos[0],py:pos[1],life:22});
+    if(landed)sfx('dv-join');
   }});
 }};
 hkKind('supper',o=>typeof DV_BATTLE==='undefined'?upperBattlePaint('banquet-fx-wide',636,137,artFade(o,14,14)*.86):DV_BATTLE.theatre(o),true);
