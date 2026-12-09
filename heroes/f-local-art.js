@@ -4,7 +4,7 @@
 const F_LOCAL = (() => {
   const imgs = {};
   const files = ['wu-hair-cast','wu-hair-tuft','wu-hair-split','wu-hair-nimbus','wu-hair-petals','wu-double-rush','wu-staff','gojo-blue','gojo-red','gojo-purple','naruto-disc',
-    'zeus-fork','zeus-braid','qin-banner','qin-seal','confucius-slip','confucius-tablet','newton-bob','newton-lever',
+    'zeus-sheet','zeus-fork','zeus-braid','qin-banner','qin-seal','confucius-slip','confucius-tablet','newton-bob','newton-lever',
     'mbappe-ball','mbappe-strike','lincoln-axe','lincoln-rail','washington-cannon','robovac',
     'mendeleev-reaction','picasso-gris','picasso-planes','ranger-lance','carney-stamp','darwin-pose-fossil'];
   for (const id of files) { const im=new Image(); im.src='fx/'+id+'.webp'; imgs[id]=im; }
@@ -80,7 +80,7 @@ const F_LOCAL = (() => {
       const n=Math.max(0,Math.min(3,Number(p.zeusCharge??p.sigS)||0));
       for(let i=0;i<3;i++){
         const z=rise(t,.15+i*.13,.52+i*.13),xx=x+d*(32+i*31);
-        if(z){fork(g,x+d*18,y-94,xx,y-57-i*12,i<n?'#fff4a0':'#9de9ff',a*z,2.1);spot(g,xx,y-57-i*12,3+i,4,'#edfcff',a*z);}
+        if(z){const yy=y-57-i*12, dx=xx-(x+d*18),dy=yy-(y-94), l=Math.hypot(dx,dy),k=i<n?'zeus-sheet':'zeus-fork'; img(g,k,x+d*18+dx*.5,y-94+dy*.5,l,l*1.38,a*z,Math.atan2(dy,dx)-Math.PI*.5,d); img(g,k,xx,yy,12+5*i,19+4*i,a*z,.3*d,d);}
       }
       img(g,'zeus-braid',x+d*(35+31*q),y-61,88+26*q,67,a*q,0,d);
     },
@@ -152,7 +152,7 @@ const F_LOCAL = (() => {
     },
     darwin(g,p,t,x,y,d,a){
       const q=rise(t,.12,.75),settle=rise(t,.78,1);
-      object(g,2,x+d*(19+18*q),y-62-17*q,70+47*q,a*q*(1-.21*settle),d,(-.43+.50*q)*d);
+      object(g,2,x+d*(51+19*q),y-48-14*q,54+32*q,a*q*(1-.21*settle),d,(-.43+.50*q)*d);
     },
     picasso(g,p,t,x,y,d,a){
       const q=rise(t,.10,.87),xx=x+d*(34+14*q),yy=y-61;

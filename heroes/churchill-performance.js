@@ -25,13 +25,13 @@
   function nativeUlt(p){
     if(p?.cls!=='churchill'||!ready())return false;
     const k=p.t,d=face(p),y=p.y-(p.z||0),a=Math.min(1,k/9)*lim((ultDur(p)-k)/18);
-    if(k<42)prop(6,p.x+31*d,y-52,53,64,a*.92,-.15*d,d);
+    if(k<42)prop(6,p.x+52*d,y-34,47,52,a*.92,-.15*d,d);
     return true;
   }
   function immune(p){
     if(p?.cls!=='churchill'||p.state!=='ult'||!loaded('prop'))return false;
     const d=face(p);
-    prop(5,p.x-25*d,p.y-(p.z||0)-66,54,66,.69,.34*d,d);
+    prop(5,p.x-49*d,p.y-(p.z||0)-34,43,50,.69,.34*d,d);
     return true;
   }
   function mark(x,y,w,h,a,oval=false){
@@ -183,14 +183,14 @@
       if(o.by?.cls!=='churchill'||!loaded('prop'))return;
       const {a,x,y,t,r,tg}=o,d=faceOf(o),u=lim(t/o.life),al=artFade(o,2,9),xx=tg?.x??x,yy=(tg?.y??y)-(tg?.z||0);
       if(a===mode.charge&&tg&&t<18){
-        prop(5,xx+d*35,yy-39,83,72,al*.89,d*(.86-.38*ease(t/10)),d);
+        prop(5,xx+d*54,yy-29,57,52,al*.89,d*(.86-.38*ease(t/10)),d);
       }else if(a===mode.chargeHit||a===mode.bladeHit||a===mode.clash||a===mode.last){
         const anchor=a===mode.clash?xx+d*22:xx;
         prop(a===mode.last?8:3,anchor+d*11*u,yy-22-25*u,110+26*u,106,al*.91,d*(u*.40-.17),d);
         if(a===mode.last||a===mode.clash&&r===2)prop(4,xx+d*18,yy-20,104,101,al*.91,d*.1,d);
       }else if(a===mode.brace&&tg&&live(tg)){
         const f=face(tg),brace=tg.state==='cast'&&tg.cast==='ccnever'&&tg.t>=2&&tg.t<16;
-        if(!brace)prop(5,xx+18*f,yy-38,86,77,.88*al,-.56*f,f);
+        if(!brace)prop(5,xx+face(tg)*52,yy-28,46,51,.90*al,-.28*f,f);
         prop(4,xx-9*f,yy+17,89,54,.69*al,0,f);
       }else if(a===mode.combo){
         const variant=[3,1,2,8][r-1],amp=r===4?1.42:1,s=tg?1:.71;
@@ -201,11 +201,11 @@
       }else if(a===mode.station){
         const f=tg?face(tg):d,draw=(1-ease(Math.max(0,t-42)/16))*al;
         prop(9,xx-f*74,yy-2,102,104,draw*.9,0,f);
-        prop(7,xx+f*31,yy-115-20*ease(t/42),98,110,draw*.93,f*(.14*Math.sin(t*.18)),f);
+        prop(7,xx+f*66,yy-47-11*ease(t/42),65,70,draw*.93,f*(.14*Math.sin(t*.18)),f);
       }else if(a===mode.echo){
         prop(8,xx,yy-13-32*u,111+32*u,122,al*.89,d*(u*.55-.2),d);
       }else if(a===mode.morale&&tg&&live(tg)&&!allyMode(tg,mode.station)){
-        prop(7,xx-face(tg)*42,yy-69,38,43,.76*al,face(tg)*.14);
+        prop(7,xx-face(tg)*57,yy-50,38,43,.76*al,face(tg)*.14);
       }
     };
   }});

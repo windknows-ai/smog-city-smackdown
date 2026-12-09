@@ -66,7 +66,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
   for(const c of stats){assert.deepEqual(c.q,[true,true,true]);assert.deepEqual(c.e,Array(6).fill(true));assert.deepEqual(c.r,Array(7).fill(true));assert.deepEqual(c.f,Array(c.mode?8:7).fill(true));assert.deepEqual(c.u,Array(7).fill(true));}
   const frames=await page.evaluate(()=>{
    const a=[];
-   for(const slot of ['beam','ult'])for(const progress of [.13,.34,.59,.85]){
+   for(const slot of ['beam','ult'])for(const progress of [.24,.34,.59,.85]){
     ctx.clearRect(0,0,960,540);(slot==='beam'&&typeof CINE_F_LOCAL!=='undefined'?CINE_F_LOCAL.darwin:CINE_ART.darwin)(G.players[0],{slot,progress},ctx);
     const d=ctx.getImageData(0,0,960,540).data;let sum=0,count=0;
     for(let i=0;i<d.length;i+=48){sum=(sum*31+d[i]+d[i+1]*3+d[i+2]*7)>>>0;if(d[i+3])count++;}
@@ -74,7 +74,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
    }
    return a;
   });
-  assert.equal(new Set(frames.map(f=>f.sum)).size,8);assert.ok(frames.every(f=>f.count>20000));
+  assert.equal(new Set(frames.map(f=>f.sum)).size,8);assert.ok(frames.every(f=>f.slot==="beam"?f.count>6&&f.count<1750:f.count>20000),JSON.stringify(frames.map(({slot,progress,count})=>({slot,progress,count}))));
   if(process.env.DR_SHOTS)for(const f of frames)fs.writeFileSync(path.join(process.env.DR_SHOTS,f.slot+'-'+f.progress+'.png'),Buffer.from(f.png.split(',')[1],'base64'));
   if(process.env.DR_NET==='1'){
    const host=await launch(true),guest=await launch(true),pages=[host,guest];

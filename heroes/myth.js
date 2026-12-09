@@ -806,29 +806,23 @@
     function zdrawPose(p,k,h,rot=0){
       ctx.save();ctx.translate(p.x,p.y-p.z);ctx.scale(p.face||1,1);zeusPose(k,h,1,rot);ctx.restore();
     }
-    function zline(pts,color,alpha,w){
-      if(alpha<=0||!pts.length)return;
-      ctx.save();ctx.globalAlpha*=alpha;ctx.strokeStyle=color;ctx.lineWidth=w;ctx.lineJoin='round';ctx.lineCap='round';
-      ctx.beginPath();ctx.moveTo(...pts[0]);for(const pt of pts.slice(1))ctx.lineTo(...pt);ctx.stroke();ctx.restore();
+    // Use the same painted lightning family for the branches and the main strike.
+    // Ground guides are the only vector strokes: they report the real hit footprint.
+    function zarc(x,y,tx,ty,alpha,k='fork',scale=1){
+      const dx=tx-x,dy=ty-y,len=Math.hypot(dx,dy);
+      if(len<3||alpha<=0)return;
+      zpaint(k,(x+tx)*.5,(y+ty)*.5,len*scale,len*1.36,alpha,Math.atan2(dy,dx)-Math.PI*.5,dx<0?-1:1);
     }
-    function zdiamond(x,y,r,a,hot=false){
-      ctx.save();ctx.globalAlpha*=a;ctx.fillStyle=hot?'#fff1bc':'#b7f1ff';ctx.strokeStyle=hot?'#bc914d':'#427d9e';ctx.lineWidth=1;
-      ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r*.63,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r*.63,y);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();
+    function zcharge(x,y,w,a,hot=false){
+      zpaint(hot?'sheet':'fork',x,y,w,w*1.7,a,.38);
     }
-    function zfork(x,y,tx,ty,alpha,seed,w=2,lit='#c9f8ff'){
-      const pts=[[x,y]];
-      for(let i=1;i<6;i++){
-        const q=i/6,dev=Math.sin(seed*1.71+i*2.19)*(8+11*Math.sin(Math.PI*q));
-        pts.push([lerp(x,tx,q)+dev,lerp(y,ty,q)+dev*.14]);
-      }
-      pts.push([tx,ty]);zline(pts,lit,alpha,w);
-    }
-    function zbranch(x,y,r,depth,phase,f,color){
-      for(let i=0;i<6;i++){
-        const a=i*Math.PI/3+phase*.024,dx=Math.cos(a)*r,dy=Math.sin(a)*depth;
-        const k=clamp(.46+phase*.045,.3,1);
-        zline([[x+dx*.09,y+dy*.11],[x+dx*.36,y+dy*.4-7],[x+dx*.52,y+dy*.49],[x+dx*k,y+dy*k]],color,f*.56,1.3+i%3*.66);
-      }
+    function zbranch(x,y,r,depth,phase,a,hot=false){
+      if(a<=0)return;
+      const swell=clamp((phase+1)/11,0,1);
+      // Low, widening electrical wash: the painted crest already includes the
+      // fine roots and glow. Don't paint an opaque overlay over the target.
+      zpaint('crest',x,y+2,Math.min(260,r*(.79+.92*swell)),10+depth*.29,a*.89,-.015);
+      if(hot)zpaint('sheet',x,y-10,Math.min(130,r*1.05),29+depth*.37,a*.28,.025);
     }
     const zeusChargeShown=p=>NET.role==='guest'?(G.hk.find(o=>o.by===p&&o.kind==='zeusStorm'&&o.z===41)?.r||0):(p.zeusCharge||0);
     function zeusFieldArt(o){
@@ -838,11 +832,10 @@
         if(!p||p.hp<=0)return;
         const face=p.face||1,wx=p.x-face*28,wy=p.y-p.z-65;
         if(z===41){
-          for(let i=0;i<3;i++)zdiamond(wx-face*i*7,wy-4+i*.8,i<r?3.9:2.5,i<r?.91:.25,i<r&&r===3);
+          for(let i=0;i<3;i++)zcharge(wx-face*i*9,wy-4+i*.8,i<r?9:6,i<r?.91:.22,i<r&&r===3);
         }else{
           const k=t/o.life,xx=lerp(x,wx,k),yy=lerp(y-20,wy,k)-19*Math.sin(k*Math.PI);
-          zfork(xx-9*face,yy-6,xx,yy,g*.85,5+t,1.45,r===3?'#ffe9a9':'#d7faff');
-          zdiamond(xx,yy,4.5+2*k,g,r===3);
+          zarc(xx-14*face,yy-9,xx,yy,g*.75); zcharge(xx,yy,9+4*k,g,r===3);
         }
         return;
       }
@@ -850,11 +843,11 @@
         if(age<=1)vfxRangeOval(x,y,range,o.a,'#83ddff',.57);
         if(age<0){
           const h=15+118*u*u;
-          zfork(x-3,y-9,x+11,y-h,.31+.52*u,19,1.2,'#c0f1ff');
-          zdiamond(x,y-6,4+3*u,.68+.18*u);
+          zarc(x+11,y-h,x-3,y-9,.24+.63*u);
+          zcharge(x,y-9,10+8*u,.68+.18*u);
         }else{
           const f=g*clamp(1-age*.064,0,1);
-          zground('fork',x,y-3,85,180,f,-.035);zbranch(x,y-5,range,o.a,age,g,'#b8eeff');
+          zground('fork',x,y-3,85,180,f,-.035);zbranch(x,y-5,range,o.a,age,g);
         }
         return;
       }
@@ -862,25 +855,22 @@
         const ix=z-2,pow=1+ix*.12,near=clamp(1-(-age-6)/15,0,1);
         if(age<=1)vfxRangeOval(x,y,range,o.a,'#8fdeef',.36+.20*near);
         const tx=o.px??x,ty=o.py??y,f=age<0?.14+.44*near:g*.69;
-        zline([[tx,ty-4],[lerp(tx,x,.32),lerp(ty,y,.32)-10],[lerp(tx,x,.64),lerp(ty,y,.64)+3],[x,y-4]],'#7ac6e1',f,1.5);
+        if(age<0)zarc(tx,ty-5,x,y-4,f*.51);
         const ride=age<0?clamp((age+18)/18,0,1):1,w=age<0?37+50*ride:Math.min(range*1.78,113+age*6);
         const sx=lerp(tx,x,ride),sy=lerp(ty,y,ride)-12;
         zpaint('crest',sx,sy,w,pow*(38+Math.max(age,0)*1.2),f*(age<0?.81:1.31),0,d);
-        if(age>=0)zbranch(x,y-3,range*.75,o.a*.62,age,g*.62,'#d0f3ff');
+        if(age>=0)zbranch(x,y-3,range*.75,o.a*.62,age,g*.69);
         return;
       }
       if(z===5){
         if(age<=1)vfxRangeOval(x,y,range,o.a,'#99cadd',.51);
         const h=49+Math.sin(t*.132)*4,oY=y-h;
         zpaint('cloud',x,oY,146+u*15,83,g*(age<0?.92:Math.max(0,1-age*.035)),.018*Math.sin(t*.125),o.px||1);
-        for(let i=0;i<13;i++){
-          const dx=(i%7-3)*15+Math.sin(i*11.2)*9,drop=(t*2.7+i*13)%35,rx=x+dx,ry=oY+16+drop;
-          zline([[rx,ry],[rx-4,ry+9+i%4]],'#abd5eb',g*(age<0?.29:.51),1.1);
-        }
+
         if(age>=0){
           const f=g*clamp(1-age*.068,0,1);
-          for(const side of [-1,1])zfork(x+side*40,oY+7,x+side*8,y-4,f,7+side,2.15);
-          zbranch(x,y-3,range*.9,o.a*.73,age,g,'#86c4e9');
+          for(const side of [-1,1])zarc(x+side*32,oY+7,x+side*7,y-2,f);
+          zbranch(x,y-3,range*.9,o.a*.73,age,g);
         }
         return;
       }
@@ -890,15 +880,15 @@
         const high=y-128-ix*8,near=clamp(1-(-age-4)/20,0,1),a=age<0?.23+.54*near:g;
         if(age<1){
           const from=o.px??x,fy=o.py??y;
-          zfork(from,fy-105,x,high,.23+.44*near,ix+55,1.6,tint);
-          zdiamond(x,high,6+4*u,a,k>0);
-          for(let i=0;i<k;i++)zdiamond(x+Math.cos(i*2.09+t*.045)*21,high+Math.sin(i*2.09+t*.045)*12,3.2,a,true);
+          zarc(from,fy-105,x,high,.23+.44*near,k>0?"braid":"fork");
+          zcharge(x,high,15+8*u,a,k>0);
+          for(let i=0;i<k;i++)zcharge(x+Math.cos(i*2.09+t*.045)*21,high+Math.sin(i*2.09+t*.045)*12,8,a,true);
         }
         if(age>=0){
           const f=g*clamp(1-age*.044,0,1);
           zground('braid',x,y-3,110+8*k,173+k*5,f,(ix-1)*.035,d);
-          for(let i=0;i<k;i++)zfork(x+(i-1)*16,high-6,x+(i-1)*29,y-4,f*.56,5+i*9+ix,1.75,tint);
-          zbranch(x,y-4,range*.92,o.a*.76,age,g,tint);
+          for(let i=0;i<k;i++)zarc(x+(i-1)*16,high-6,x+(i-1)*29,y-4,f*.6,"sheet");
+          zbranch(x,y-4,range*.92,o.a*.76,age,g,k>0);
         }
         return;
       }
@@ -908,23 +898,22 @@
         zpaint('canopy',x,ny,range*2.22,125,g*(.45+.36*u),ix%2?-.035:.025,o.px||1);
         if(age<0){
           const u0=clamp((age+13)/13,0,1);
-          zfork(x-36,ny+20,x+8,ny+31,.39+.47*u0,ix+13,2+.9*u0,'#fff1c0');
-          for(let i=0;i<12;i++){
-            const dx=(i-5.5)*22,sy=ny+23+((t*2+i*6)%34);
-            zline([[x+dx,sy],[x+dx-4,sy+12]],'#b9c9db',g*.28,1.4);
-          }
+          zarc(x-37,ny+16,x+24,ny+34,.37+.49*u0,'sheet');
         }else{
           const f=g*clamp(1-age*.041,0,1);
           zground('sheet',x,y-2,Math.min(225,range*1.38),236,f,(ix-1)*.045,o.px||1);
-          for(const side of [-1,1])zfork(x+side*37,ny+22,x+side*(49+ix*9),y-7,f*.67,ix*8+side,2.7,'#fff2bc');
-          zbranch(x,y-3,range,o.a*.86,age,g,'#fff2c7');
+          for(const side of [-1,1])zarc(x+side*37,ny+22,x+side*(49+ix*9),y-7,f*.58,'sheet');
+          zbranch(x,y-3,range,o.a*.86,age,g,true);
         }
       }
     }
     HKD.zeusStorm.draw=zeusFieldArt;
     const zeusCasts={debutZeusBolt:'bolt',debutZeusRoll:'roll',debutZeusCloud:'drop',debutZeusCircuit:'gather'};
     HERO_ACT_POSE.zeus=p=>{
-      const k=p.state==='ult'?'olympus':p.cast==='debutZeusCircuit'&&p.t>=10?'conduct':zeusCasts[p.cast];
+      const cue=typeof pvpCinematicView==='function'?pvpCinematicView():null;
+      const f=cue?.slot==='beam'&&cue.player===p.idx&&cue.uid===p.uid;
+      const k=f?(cue.reducedMotion||cue.progress>=.57?'conduct':'gather'):
+        p.state==='ult'?'olympus':p.state==='cast'?(p.cast==='debutZeusCircuit'&&p.t>=10?'conduct':zeusCasts[p.cast]):null;
       if(!k)return false;
       const h=SPR_H*(k==='roll'?.84:k==='drop'?.94:1);
       return zeusPose(k,h,1,k==='drop'?-.069:k==='conduct'?.045:0);
@@ -935,7 +924,7 @@
         const u=c.reducedMotion ? .69 : c.progress,x=p.x,y=p.y-p.z,d=p.face||1,k=zeusChargeShown(p);
         g.save();
         if(c.slot==='beam'){
-          const dy=y-160,tint=k?'#fff0bd':'#d0f5ff';
+          const dy=y-160;
           const grad=g.createLinearGradient(0,40,0,y+35);
           grad.addColorStop(0,'rgba(9,37,63,.56)');grad.addColorStop(.65,'rgba(8,34,51,.29)');grad.addColorStop(1,'rgba(7,22,35,.62)');
           g.fillStyle=grad;g.fillRect(0,0,W,H);
@@ -944,9 +933,9 @@
           for(let i=0;i<3;i++){
             const a=clamp(u*1.48-i*.18,.08,1),tx=clamp(x+d*(74+84*i),72,W-72);
             const nx=lerp(x+d*18,tx,a),ny=lerp(y-76,dy-11*i+8*(i%2),a);
-            zfork(ax,ay,nx,ny,.48+.45*a,9+i*11,2.8,tint);
-            zdiamond(nx,ny,9+i*2,a,i<k);
-            if(i<k)zdiamond(nx+d*11,ny+7,4.4,a,true);
+            zarc(ax,ay,nx,ny,.48+.45*a,i<k?"braid":"fork");
+            zcharge(nx,ny,18+i*4,a,i<k);
+            if(i<k)zcharge(nx+d*11,ny+7,9,a,true);
             if(i>0&&a>.45){
               const angle=Math.atan2(ny-ay,nx-ax)-Math.PI*.5;
               zpaint('braid',(ax+nx)*.5,(ay+ny)*.5,100,Math.min(113,22+Math.hypot(nx-ax,ny-ay)),a*.53,angle,d);
@@ -961,14 +950,10 @@
           for(let j=2;j>=0;j--){
             const sx=ax+d*(j-1)*(137+u*29),sy=sk+17*j;
             zpaint('canopy',sx,sy,352+u*160,128+j*13,.52+j*.17,-.04+j*.035,d);
-            for(let i=0;i<8;i++){
-              const xx=sx+(i-3)*34,yy=sy+38+((i*7+j*13+u*91)%28);
-              zline([[xx,yy],[xx-7*d,yy+22]],'#90b2c9',.18+j*.07,1.8);
-            }
-            zfork(sx-33,sy+17,sx+24,sy+28,.42+u*.34,12+j*8,2+j*.65,'#fff3c9');
+            zarc(sx-33,sy+17,sx+24,sy+28,.42+u*.34,'sheet');
           }
           zdrawPose(p,'olympus',125,-.032);
-          zdiamond(x+d*18,y-119,6+u*7,.85,true);
+          zcharge(x+d*18,y-119,14+u*12,.85,true);
         }
         g.restore();return true;
       };
@@ -1045,7 +1030,7 @@
       if(t>=42)return;
       const u=clamp(t/42,0,1),x=at(p,78),y=p.y-p.z-169,d=p.face;
       zpaint('canopy',x,y,178+u*154,87+u*27,.33+.48*u,.025,d);
-      if(u>.5)zfork(x+d*38,y+12,x+d*65,y+24,.71*u,13+T,2,'#fff0b8');
+      if(u>.5)zarc(x+d*38,y+12,x+d*65,y+24,.71*u,'sheet');
     },tick:(p,T,fire)=>{
       if(p.t===1)sfx('ze-olympus-ready');
       if(fire)for(let i=0;i<3;i++){

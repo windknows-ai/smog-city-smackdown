@@ -76,3 +76,20 @@
  .roster-cta{min-height:36px;min-width:35%}
 }
 @media(prefers-reduced-motion:reduce){#smog-roster *,#smog-roster *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Tactical matchup previews live inside the same scrollable detail column. */
+.roster-matchup-back{max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-bottom:.65rem}
+.roster-matchups{margin-top:1.05rem;padding-top:.75rem;border-top:1px solid #b8d8c138}
+.roster-matchups h3{font-size:clamp(11px,1.22cqw,17px);font-weight:850;color:#f1f9ef;margin:0}
+.roster-matchup-hint,.matchup-empty{font-size:clamp(10px,.94cqw,13px);line-height:1.35;color:#aebfb6;margin:.35em 0 .65em}
+.roster-matchup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.matchup-group{min-width:0}
+.matchup-group h4{color:#96e7b9;font-size:clamp(10px,1cqw,15px);margin:.35em 0 .35em}
+.matchup-group.weak h4{color:#f3b3a6}
+.matchup-chip{display:flex;align-items:flex-start;gap:6px;width:100%;margin-bottom:5px;padding:5px;background:#263831;border:1px solid #aac5b42e;text-align:left;white-space:normal;font-size:clamp(10px,.95cqw,14px)!important}
+.matchup-chip:hover{background:#395145}
+.matchup-chip img{width:clamp(25px,2.42cqw,38px);height:clamp(29px,2.85cqw,44px);flex-shrink:0;object-fit:cover;background:#151e1a}
+.matchup-chip span{display:block;min-width:0}
+.matchup-chip strong{display:block;line-height:1.2;font-weight:850;color:#eef7ed}
+.matchup-chip strong+span{color:#becdc5;font-size:.92em;line-height:1.28;margin-top:2px}
+@media(orientation:portrait) and (max-width:700px){.roster-matchup-grid{grid-template-columns:minmax(0,1fr)}}

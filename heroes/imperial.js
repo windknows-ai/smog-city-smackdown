@@ -158,13 +158,15 @@
     }
     const in01=v=>clamp(v,0,1), ease=v=>{const u=in01(v);return u*u*(3-2*u);};
     const qinFace=o=>o.a<0?-1:1;
-    function qinProp(key,tile,x,y,maxW,maxH,alpha=1,angle=0,face=1){
+    function qinProp(key,tile,x,y,maxW,maxH,alpha=1,angle=0,face=1,wearer=null){
       if(!fxOk(key)||alpha<=0||maxW<=0||maxH<=0)return;
       const im=FXI[key], cw=im.naturalWidth/qinTiles[key], ch=im.naturalHeight;
       const fit=Math.min(maxW/cw,maxH/ch), w=cw*fit,h=ch*fit;
       ctx.save();ctx.translate(x,y);ctx.rotate(angle);if(face<0)ctx.scale(-1,1);
       ctx.globalAlpha*=in01(alpha);
-      ctx.drawImage(im,tile*cw,0,cw,ch,-w/2,-h/2,w,h);ctx.restore();
+      ctx.drawImage(im,tile*cw,0,cw,ch,-w/2,-h/2,w,h);
+      if(wearer)qinArmour(wearer,im,tile*cw,cw,ch,-w/2,-h/2,w,h);
+      ctx.restore();
     }
     const qinCastActs={
       qiEdict:['qin-acts-a',0,3,8,18,122,117],
@@ -173,13 +175,73 @@
       qiWall:['qin-acts-b',0,1,11,24,117,107],
       ultimate:['qin-acts-b',2,3,42,65,125,119],
     };
+    // Per-frame anchors match the cuirass and waist guards already painted
+    // into each pose (x, y, width radius, height radius in source pixels).
+    // The mask changes the material of those pixels, not the body silhouette.
+    const qinMaterialAnchors={
+      qin:[[119,108,32,39],[125,182,58,42]],
+      qin_k0:[[134,106,30,36],[131,181,62,41]],
+      qin_k1:[[127,106,30,37],[112,176,43,36]],
+      qin_k2:[[129,104,33,38],[122,181,65,44]],
+      qin_k3:[[133,99,30,38],[126,177,58,45]],
+      qin_w:[[144,115,41,41],[142,174,62,44]],
+      qin_h:[[147,106,36,42],[139,182,61,41]],
+      'qin-acts-a':[
+        [[163,104,32,40],[161,161,43,38]],
+        [[207,149,31,44],[155,181,45,36]],
+        [[167,107,34,40],[167,157,43,38]],
+        [[156,128,38,31],[135,178,53,34]],
+        [[153,104,32,40],[154,160,47,39]],
+        [[176,116,40,43],[177,174,68,47]],
+      ],
+      'qin-acts-b':[
+        [[175,106,34,39],[172,169,58,41]],
+        [[179,142,42,39],[168,196,57,34]],
+        [[174,107,41,33],[169,162,53,44]],
+        [[175,133,37,43],[159,188,57,40]],
+      ],
+    };
+    const qinMaterialCache=new WeakMap();
+    function qinArmourLayer(im,sx,sw,sh){
+      const k=im.src.split('/').at(-1)?.split('.')[0],tile=Math.round(sx/sw),areas=qinMaterialAnchors[k];
+      const anchors=k?.startsWith('qin-acts-')?areas?.[tile]:areas;
+      if(!anchors)return null;
+      const frames=qinMaterialCache.get(im)||new Map();qinMaterialCache.set(im,frames);
+      if(frames.has(tile))return frames.get(tile);
+      const layer=document.createElement('canvas');layer.width=sw;layer.height=sh;
+      const lc=layer.getContext('2d',{willReadFrequently:true});
+      lc.drawImage(im,sx,0,sw,sh,0,0,sw,sh);
+      const pixels=lc.getImageData(0,0,sw,sh),data=pixels.data;
+      for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){
+        const i=(y*sw+x)*4,r=data[i],g=data[i+1],b=data[i+2];
+        let region=0;
+        for(const [px,py,rx,ry] of anchors)region=Math.max(region,ease((1-Math.hypot((x-px)/rx,(y-py)/ry))*5));
+        // Preserve coral fabric, skin and bright gold inlays. Read the texture
+        // underneath so every buckle, groove and engraved highlight stays put.
+        const metal=ease((g-b-(r-g)*.68+3)/12),light=1-ease((r-142)/46),v=.22*r+.67*g+.11*b;
+        if(data[i+3]<246||region<=0||metal<=0||light<=0){data[i+3]=0;continue;}
+        data[i]=v*.53;data[i+1]=Math.min(255,v*1.50+22);data[i+2]=Math.min(255,v*1.19+12);
+        data[i+3]=Math.round(255*region*metal*light);
+      }
+      lc.putImageData(pixels,0,0);frames.set(tile,layer);return layer;
+    }
+    function qinArmour(p,im,sx,sw,sh,x,y,w,h){
+      const skin=qinWardSkin(p);if(!skin)return;
+      const remain=NET.role==='guest'?(p.netStatus>>QIN_FADE_SHIFT)&15:p.barrierT||0;
+      const ward=NET.role==='guest'?qinTrackedWard(p):qinOwnedWard(p);
+      const entry=ward?ease((ward.t+1)/7):1;
+      const alpha=ease(remain/13)*entry*(skin===QIN_JADE?.94:.73);
+      if(alpha<=0)return;
+      const layer=qinArmourLayer(im,sx,sw,sh);if(!layer)return;
+      ctx.save();ctx.globalAlpha*=alpha;ctx.drawImage(layer,x,y,w,h);ctx.restore();
+    }
     // Select only the cast's two authored phases. The shared renderer restores
     // the original battle sprite at recovery and handles the facing mirror.
     if(typeof HERO_ACT_POSE!=='undefined')HERO_ACT_POSE.qin=p=>{
       const act=qinCastActs[p.state==='ult'?'ultimate':p.cast];
       if(!act||p.t>=act[4]||!fxOk(act[0]))return false;
       const hit=p.t>=act[3],h=act[hit?6:5];
-      qinProp(act[0],act[hit?2:1],0,-h/2,h,h,1);
+      qinProp(act[0],act[hit?2:1],0,-h/2,h,h,1,0,1,p);
       return true;
     };
     const qinAudio={
@@ -254,22 +316,8 @@
         fxDraw('impact',x,o.y+3,24+31*t,12+12*t,0,'#f8c079',a*.55);
       }
     }
-    function qinWardArt(p,skin,a,u,fade){
-        const {x,y}=p, d=p.face||1, z=p.z||0;
-        a=in01(a);
-        const dy=(1-u)*16, py=y-z-67+dy;
-        if(skin===QIN_JADE){
-          qinProp('qin-jade',0,x+d*6,py,57+10*u,52+7*u,fade*(.76+.24*a),-.07*d,d);
-          if(a<.78)qinProp('qin-jade',1,x+d*15,py+5,24+17*(1-a),32,a===0?0:fade*(1-a)*.82,-.10);
-        }else{
-          qinProp('qin-court',0,x+d*15,py,44,47,fade*(.36+.42*a),-.12*d,d);
-        }
-    }
     function qinSentinel(o){
-      if(o.z===QIN_JADE||o.z===QIN_WARD){
-        const p=o.by;if(!p||p.hp<=0||p.barrier<=0)return;
-        const u=.25+.75*ease(o.t/7);qinWardArt(p,o.z,o.a,u,in01((o.life-o.t)/13)*u);return;
-      }
+      if(o.z===QIN_JADE||o.z===QIN_WARD)return; // Body pass dyes only registered armour pixels.
       if(o.z===QIN_JADE_CHIPS){
         const t=in01(o.t/o.life), a=1-t, d=qinFace(o);
         for(let i=0;i<3;i++){
@@ -396,9 +444,7 @@
         // Ownership travels with the authoritative barrier, not the transient effect list.
         qinShieldBits(p){const o=qinOwnedWard(p);return o?((o.z===QIN_JADE?1:2)<<QIN_SKIN_SHIFT)|(Math.min(13,p.barrierT|0)<<QIN_FADE_SHIFT):0;},
         ownsShieldPaint:p=>!!qinWardSkin(p),
-        paintWardFallback(p){const skin=qinWardSkin(p);if(!skin||qinTrackedWard(p))return;
-          const remain=NET.role==='guest'?(p.netStatus>>QIN_FADE_SHIFT)&15:p.barrierT||0;
-          qinWardArt(p,skin,in01(p.barrier/(skin===QIN_JADE?13:10)),1,in01(remain/13));}},
+        paintArmour:qinArmour},
       sk:[
         sk('qiEdict','Bronze Edict',320,0,'Strike the lane in front with a bronze seal.','DAMAGE','A short straight lane is struck.','Reach increased.','Strikes harder.'),
         sk('qiSentinel','Terracotta Sentinel',470,0,'Set a stone sentinel to claim nearby space.','SUMMON','Two strikes in a visible circle.','The circle grows.','Adds a third strike.'),

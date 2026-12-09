@@ -48,7 +48,10 @@ const DV_BATTLE=(()=>{
   }
   function rider(p){
     const t=p.t||0;
-    if(p.cast==='dvglider'){
+    // The engine retains the last cast ID after ordinary recovery. Only the
+    // live cast state may override the fighter's base movement/attack sprites.
+    const cast=p.state==='cast'?p.cast:null;
+    if(cast==='dvglider'){
       const open=s(unit(p.z,0,64)), beat=Math.sin(t*.31);
       if(!SPR.davinci?.naturalWidth)return false;
       // Feet/hitbox stay at their real anchor; only linen wings pivot around the shoulder spar.
@@ -60,14 +63,14 @@ const DV_BATTLE=(()=>{
       line(ctx,ink,4,[-20,-104],[9,-75],[35,-101]);line(ctx,gold,1.6,[-20,-105],[9,-76],[35,-102]);
       ctx.restore();return true;
     }
-    if(p.cast==='dvbow'){
-      old(ctx,p,t<8?1:2,0,0,120,1);
+    if(cast==='dvbow'){
+      if(!old(ctx,p,t<8?1:2,0,0,120,1))return false;
       const recoil=t>=8?4*Math.exp(-(t-8)*.23):0;
       fit(ctx,'bow',41-recoil,-51,116,81,1,t<8?-.04:.025);
       if(t<8)line(ctx,paper,.98,[15,-61],[26+t*.75,-54],[21,-41]);
       return true;
     }
-    if(p.cast==='dvvitruv'){
+    if(cast==='dvvitruv'){
       old(ctx,p,t<17?1:2,0,0,119,1);
       fit(ctx,'compass',32,-81,95,90,.95,-.64+t*.043);
       return true;

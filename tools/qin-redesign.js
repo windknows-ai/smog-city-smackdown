@@ -32,7 +32,13 @@ const pw = require('puppeteer-core');
           Object.assign(q,{x:x+face*offset,y:y+depth,z:0,vx:0,vy:0,vz:0,inv:0,guard:0,stun:0,state:'idle'});
         }
         function advance(n) { for(let i=0;i<n;i++){ resetDummy(); step(); } }
-        function cast(key) { p.buf[key]=5; advance(1); p.buf[key]=0; }
+        function cast(key) {
+          if(pvp&&(key==='beam'||key==='ult')){
+            devRelease(DEV.solo,key);devPress(DEV.solo,key);advance(1);devRelease(DEV.solo,key);
+          }else{p.buf[key]=5;advance(1);p.buf[key]=0;}
+          for(let guard=0;pvpCinematicView()&&guard<200;guard++)advance(1);
+          check(!pvpCinematicView(),'presentation did not end');
+        }
         return {p,q,cast,advance,resetDummy};
       }
       const effect = (kind, mode=0) => G.hk.find(o=>o.kind===kind&&o.z===mode);
@@ -92,7 +98,7 @@ const pw = require('puppeteer-core');
         check(!effect('qi-lane',2)&&p.cds.beam===0&&p.meter===49,'F must reject energy 49');
         p.meter=50; cast('beam'); advance(14);
         o=effect('qi-lane',2);
-        check(o&&q.hp===900&&p.barrier===(pvp?10:15)&&p.cds.beam>0&&p.meter===0,'F must deploy flags, shield, cost 50 and not deal damage');
+        check(o&&q.hp===900&&p.barrier===(pvp?10:15)&&p.cds.beam>0&&p.meter===0,'F must deploy flags, shield, cost 50 and not deal damage: '+JSON.stringify({pvp,fx:!!o,hp:q.hp,shield:p.barrier,cd:p.cds.beam,meter:p.meter}));
         packet(o);
         check(q.pinUntil>G.frame,'F must pin real enemies in its volume');
         const pin=q.pinUntil;
@@ -125,7 +131,7 @@ const pw = require('puppeteer-core');
       const stages = [
         ['Q approach','gale',3,'qin-seal'], ['Q stamp','gale',9,'qin-seal'],
         ['E summon','root',16,'qin-sentinel'], ['E strike','root',38,'qin-sentinel'],
-        ['R jade','vac',13,'qin-jade'], ['F ready','beam',7,'qin-banner'], ['F banner','beam',20,'qin-banner'],
+        ['R jade','vac',13,'body-material'], ['F ready','beam',7,'qin-banner'], ['F banner','beam',20,'qin-banner'],
         ['U shield','ult',72,'qin-court'], ['U halberd','ult',105,'qin-court'], ['U hammer','ult',142,'qin-court']
       ];
       globalThis.qinShot = k => {
@@ -140,8 +146,12 @@ const pw = require('puppeteer-core');
           Object.assign(q,{x:420,y,z:0,vx:0,vy:0,vz:0,inv:0,guard:0,stun:0,state:'idle'});
           step();
         }
-        const used = [],draw = ctx.drawImage;
-        ctx.drawImage = function(im,...args){ if(im.src?.includes(asset+'.webp'))used.push(args);return draw.call(this,im,...args); };
+        const used = [],draw = ctx.drawImage;let qinBody=false;
+        ctx.drawImage = function(im,...args){
+          if(im.src?.includes(asset+'.webp')||(asset==='body-material'&&qinBody&&im instanceof HTMLCanvasElement))used.push(args);
+          qinBody=!!im.src?.includes('/qin');
+          return draw.call(this,im,...args);
+        };
         try { render(); } finally { ctx.drawImage=draw; }
         if(!used.length)throw Error(name+' not drawn at '+frames+' steps: '+JSON.stringify(G.hk.map(o=>[o.kind,o.t,o.z])));
         return name;

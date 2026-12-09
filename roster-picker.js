@@ -1,10 +1,30 @@
 /* The roster presents existing game state; it does not own battle or lineup rules. */
 'use strict';
+// Each edge records one verified PvP interaction from tools/roster-matchup-fixtures.js.
+// Derive both directions from a single edge. These are tactical openings, not win rates.
+const ROSTER_MATCHUPS=Object.freeze([
+ ['newton','jensen','vac','beam','reflect'],
+ ['newton','leijun','vac','root','reflect'],
+ ['newton','davinci','vac','root','reflect'],
+ ['newton','edison','vac','root','reflect'],
+ ['davinci','jensen','vac','beam','front'],
+ ['davinci','edison','vac','root','front'],
+ ['davinci','bolt','vac','root','front'],
+ ['bolt','jensen','vac','beam','near'],
+ ['mendeleev','davinci','root','vac','rear'],
+ ['lincoln','tesla','vac','beam','timed-reflect'],
+ ['lincoln','buffett','vac','root','timed-reflect'],
+ ['lincoln','jobs','vac','beam','timed-reflect'],
+ ['brucelee','zeus','vac','root','parry'],
+ ['brucelee','gates','vac','root','parry'],
+ ['turing','musk','vac','root','stun'],
+ ['turing','confucius','vac','root','stun'],
+].map(Object.freeze));
 const ROSTER_PICKER=(()=>{
  const root=document.createElement('section');root.id='smog-roster';root.hidden=true;root.setAttribute('aria-label','Fighter selection');
- root.innerHTML='<div class="roster-backdrop"></div><header class="roster-top"><button type="button" class="roster-pill" data-back></button><h1 class="roster-heading"></h1><div class="roster-options" data-preview></div><span class="roster-counter"></span></header><section class="roster-spotlight"><span class="roster-idmark" aria-hidden="true"></span><img class="roster-portrait" alt="" draggable="false"></section><div class="roster-panel"><div class="roster-type"></div><h2 class="roster-hero-name"></h2><div class="roster-hero-title"></div><div class="roster-stats"></div><p class="roster-bio"></p><div class="roster-skillbar"></div><div class="roster-skill-text"></div></div><section class="roster-rail"><div class="roster-rail-head"></div><div class="roster-window" tabindex="0" aria-label="Scrollable roster"><div class="roster-grid"></div></div></section><footer class="roster-bottom"><div class="roster-options" data-options></div><div class="roster-players"></div><div class="roster-summary"></div><button type="button" class="roster-cta"></button></footer>';
+ root.innerHTML='<div class="roster-backdrop"></div><header class="roster-top"><button type="button" class="roster-pill" data-back></button><h1 class="roster-heading"></h1><div class="roster-options" data-preview></div><span class="roster-counter"></span></header><section class="roster-spotlight"><span class="roster-idmark" aria-hidden="true"></span><img class="roster-portrait" alt="" draggable="false"></section><div class="roster-panel"><button type="button" class="roster-pill roster-matchup-back" hidden></button><div class="roster-type"></div><h2 class="roster-hero-name"></h2><div class="roster-hero-title"></div><div class="roster-stats"></div><p class="roster-bio"></p><div class="roster-skillbar"></div><div class="roster-skill-text"></div><section class="roster-matchups" aria-labelledby="roster-matchups-title"><h3 id="roster-matchups-title"></h3><p class="roster-matchup-hint"></p><div class="roster-matchup-grid"></div></section></div><section class="roster-rail"><div class="roster-rail-head"></div><div class="roster-window" tabindex="0" aria-label="Scrollable roster"><div class="roster-grid"></div></div></section><footer class="roster-bottom"><div class="roster-options" data-options></div><div class="roster-players"></div><div class="roster-summary"></div><button type="button" class="roster-cta"></button></footer>';
  document.body.append(root);
- const find=s=>root.querySelector(s), back=find('[data-back]'), heading=find('h1'), previews=find('[data-preview]'), counter=find('.roster-counter'), portrait=find('.roster-portrait'), idmark=find('.roster-idmark'), type=find('.roster-type'), heroName=find('h2'), subtitle=find('.roster-hero-title'), stats=find('.roster-stats'), bio=find('.roster-bio'), skillbar=find('.roster-skillbar'), detail=find('.roster-panel'), copy=find('.roster-skill-text'), railHead=find('.roster-rail-head'), win=find('.roster-window'), grid=find('.roster-grid'), options=find('[data-options]'), players=find('.roster-players'), summary=find('.roster-summary'), cta=find('.roster-cta');
+ const find=s=>root.querySelector(s), back=find('[data-back]'), heading=find('h1'), previews=find('[data-preview]'), counter=find('.roster-counter'), portrait=find('.roster-portrait'), idmark=find('.roster-idmark'), type=find('.roster-type'), heroName=find('h2'), subtitle=find('.roster-hero-title'), stats=find('.roster-stats'), bio=find('.roster-bio'), skillbar=find('.roster-skillbar'), detail=find('.roster-panel'), copy=find('.roster-skill-text'), matchupTitle=find('#roster-matchups-title'), matchupHint=find('.roster-matchup-hint'), matchupGrid=find('.roster-matchup-grid'), inspectBack=find('.roster-matchup-back'), railHead=find('.roster-rail-head'), win=find('.roster-window'), grid=find('.roster-grid'), options=find('[data-options]'), players=find('.roster-players'), summary=find('.roster-summary'), cta=find('.roster-cta');
  const roles=['✚','✦','⌘','⬟'];
  const roleOrders=PICK_ROLES.map((_,role)=>PICK_ORDER.filter(i=>pickRole(CLASS_ORDER[i])===role));
  const byMode=new Map(),cards=new Map(),groups=[],skills=[];
@@ -33,7 +53,7 @@ const ROSTER_PICKER=(()=>{
  }
  function focusPlayer(idx){
   if(mode!=='local')return;
-  selectedPlayer=idx;reveal(selected());invalidate();
+  selectedPlayer=idx;current.inspect=null;reveal(selected());invalidate();
  }
  function activeOrder(){
   return current&&mode===getMode()&&current.filter!==-1?roleOrders[current.filter]:null;
@@ -57,11 +77,23 @@ const ROSTER_PICKER=(()=>{
    if(a.cls!==id){a.cls=id;applyClass(a);sfx('swing');}
   }else selectHero(CLASS_ORDER.indexOf(id));
   current.last=selected();
+  current.inspect=null;
   invalidate();
  }
+ function inspect(id){
+  if(!current||!CLASSES[id])return;
+  current.inspect=id===selected()?null:id;
+  current.inspectSkill=-1;
+  invalidate();
+  detail.scrollTop=0;
+  heroName.focus({preventScroll:true});
+ }
+ inspectBack.onclick=()=>inspect(selected());
+ heroName.tabIndex=-1;
  function showSkill(i){
   if(!current)return;
-  current.skill=current.skill===i?-1:i;invalidate();
+  const key=current.inspect?'inspectSkill':'skill';
+  current[key]=current[key]===i?-1:i;invalidate();
   const label=copy.firstElementChild;
   if(label){
    const panelBox=detail.getBoundingClientRect(), titleBox=label.getBoundingClientRect();
@@ -97,6 +129,7 @@ const ROSTER_PICKER=(()=>{
   if(exact)return;
   if(mode)persist();mode=next;openGame=G;lastSig='';lastHero=null;
   current=byMode.get(mode)||{filter:-1,tops:new Map(),last:null,skill:-1,pvp:null};byMode.set(mode,current);
+  current.inspect=null;current.inspectSkill=-1;
   if(mode==='local'){selectedPlayer=G.players.find(p=>p.idx===selectedPlayer)?.idx??0;}
   else {
    // Training's real current fighter takes priority over stored preview when it changes in-game.
@@ -108,21 +141,63 @@ const ROSTER_PICKER=(()=>{
   build();root.hidden=false;applyFilter();
   if(!current.tops.has(current.filter))reveal(selected(),false);
  }
+ function moveTitle(id,slot){
+  return L(CLASSES[id].sk[['gale','root','vac','beam'].indexOf(slot)][1]);
+ }
+ function matchupReason([strong,weak,defense,attack,style]){
+  const a=moveTitle(strong,defense),b=moveTitle(weak,attack);
+  if(style==='reflect')return tr(a+' reflects '+b+' while a charge remains.',a+'有剩余次数时，可反弹'+b+'。');
+  if(style==='front')return tr(a+' stops '+b+' from the front. Rear hits bypass it.',a+'可挡住正面'+b+'；背后命中仍有效。');
+  if(style==='rear')return tr(a+' can land behind '+b+' and bypass its front guard.',a+'落在'+b+'背后时，可绕过正面防护。');
+  if(style==='timed-reflect')return tr(a+' can return '+b+' during its short active window.',a+'在短暂生效期间可以挡住并反弹'+b+'。');
+  if(style==='parry')return tr(a+' can parry '+b+' on timing and counter from close range.',a+'及时出招可挡住'+b+'，近距离还能反击。');
+  if(style==='stun')return tr(a+' can stop '+b+' and stun its source at close range.',a+'可挡住'+b+'；施放者在近处时会被晕住。');
+  return tr(a+' evades '+b+' and counters within reach.',a+'可闪避'+b+'并反击近处对手。');
+ }
+ function paintMatchups(id){
+  matchupTitle.textContent=tr('PvP matchups','PvP 对战关系');
+  matchupHint.textContent=tr('Tested move interactions, not win predictions.','基于已实测的招式交互，不代表胜负。');
+  matchupGrid.replaceChildren();
+  for(const [i,title,zh,cls] of [[0,'Strong Against','克制的角色','strong'],[1,'Weak Against','被克制的角色','weak']]){
+   const block=document.createElement('section');block.className='matchup-group '+cls;
+   const h=document.createElement('h4');h.textContent=tr(title,zh);block.append(h);
+   const entries=ROSTER_MATCHUPS.filter(edge=>edge[i]===id);
+   if(!entries.length){
+    const none=document.createElement('p');none.className='matchup-empty';
+    none.textContent=tr('No confirmed matchup yet.','尚无经实测确认的关系。');block.append(none);
+   }
+   for(const edge of entries){
+    const other=edge[1-i],name=L(CLASSES[other].name);
+    const chip=button(block,'',()=>inspect(other));chip.className='matchup-chip';chip.dataset.matchup=other;
+    const img=document.createElement('img');img.src='art/'+other+'.webp';img.alt='';img.loading='lazy';img.decoding='async';
+    const [fx,fy]=FACE[other]||[.5,.16];img.style.objectPosition=(fx*100)+'% '+Math.max(1,Math.min(36,(fy-.10)*160))+'%';
+    const line=document.createElement('span'),label=document.createElement('strong'),why=document.createElement('span');
+    label.textContent=name;why.textContent=matchupReason(edge);line.append(label,why);chip.append(img,line);
+    chip.setAttribute('aria-label',tr('Inspect '+name+' — ','查看'+name+'：')+why.textContent);
+   }
+   matchupGrid.append(block);
+  }
+ }
  function paint(){
-  const id=selected();if(!id)return;
+  const pick=selected();if(!pick)return;
+  if(current.inspect&&current.last&&current.last!==pick)current.inspect=null;
+  const id=current.inspect||pick;
+  const skill=current.inspect?current.inspectSkill:current.skill;
   const versus=isPvP(), c=CLASSES[id], idx=pickRole(id), role=PICK_ROLES[idx];
   const ln=mode==='lobby'?myLine():[];
   const who=mode==='local'?localPlayer():null;
-  const gameSig=[mode,id,LANG,versus,current.skill,current.filter,NET.code,DIFF,LEVEL,RULES.run,lineN(),ln.join(','),G.players.map(p=>p.cls+Number(p.locked)).join(','),selectedPlayer].join('|');
+  const gameSig=[mode,id,pick,LANG,versus,skill,current.filter,NET.code,DIFF,LEVEL,RULES.run,lineN(),ln.join(','),G.players.map(p=>p.cls+Number(p.locked)).join(','),selectedPlayer].join('|');
   if(lastSig===gameSig)return;
-  lastSig=gameSig;root.dataset.mode=mode;root.dataset.hero=id;
+  lastSig=gameSig;root.dataset.mode=mode;root.dataset.hero=pick;root.dataset.details=id;
+  inspectBack.hidden=!current.inspect;
+  inspectBack.textContent=tr('← Back to '+L(CLASSES[pick].name),'← 返回 '+L(CLASSES[pick].name));
   root.style.setProperty('--hero',c.col);
   heading.textContent=mode==='training'?tr('TRAINING ROSTER','训练场选人'):mode==='solo'?tr('SOLO ROSTER','单人选人'):mode==='lobby'?tr('SQUAD ROSTER','联机阵容'):mode==='local'?tr('LOCAL ROSTER','本地选人'):tr('HERO ROSTER','英雄名单');
   back.textContent=mode==='lobby'?tr('‹ Room','‹ 房间'):tr('‹ Back','‹ 返回');
-  counter.textContent=(mode==='lobby'&&NET.code?NET.code+' · ':'')+String(PICK_ORDER.indexOf(CLASS_ORDER.indexOf(id))+1).padStart(2,'0')+' / '+CLASS_ORDER.length;
+  counter.textContent=(mode==='lobby'&&NET.code?NET.code+' · ':'')+String(PICK_ORDER.indexOf(CLASS_ORDER.indexOf(pick))+1).padStart(2,'0')+' / '+CLASS_ORDER.length;
   if(lastHero!==id){
-   if(mode==='local'&&lastHero&&byMode.get(mode)?.last!==id)reveal(id);
-   lastHero=id;current.last=id;detail.scrollTop=0;
+   if(mode==='local'&&!current.inspect&&lastHero&&byMode.get(mode)?.last!==pick)reveal(pick);
+   lastHero=id;current.last=pick;detail.scrollTop=0;
    const i=++epoch,img=new Image();img.src='art/'+id+'.webp';
    const ready=()=>{if(i!==epoch)return;portrait.src=img.src;portrait.classList.remove('arrive');void portrait.offsetWidth;portrait.classList.add('arrive');};
    if(img.complete&&img.naturalWidth)ready();else img.onload=ready;
@@ -135,7 +210,7 @@ const ROSTER_PICKER=(()=>{
   const keys=KEYLAB.solo;
   for(let i=0;i<5;i++){
    const name=L(i===4?c.ult:c.sk[i][1]), k=i===4?keys[6]:keys[i];
-   skills[i].textContent=i===4?'ULT':k;skills[i].title=name;skills[i].setAttribute('aria-label',k+' '+name);skills[i].setAttribute('aria-pressed',String(current.skill===i));
+   skills[i].textContent=i===4?'ULT':k;skills[i].title=name;skills[i].setAttribute('aria-label',k+' '+name);skills[i].setAttribute('aria-pressed',String(skill===i));
   }
   skills[4].setAttribute('aria-label',keys[6]+' '+L(c.ult));skills[4].textContent=keys[6]+' · ULT';
   const passiveName=L(SIG[id]?.name||c.passive?.[0]||'');
@@ -143,21 +218,22 @@ const ROSTER_PICKER=(()=>{
   skills[5].textContent=tr('Passive','被动');
   skills[5].title=passiveName;
   skills[5].setAttribute('aria-label',tr('Passive','被动')+' '+passiveName);
-  skills[5].setAttribute('aria-pressed',String(current.skill===5));
+  skills[5].setAttribute('aria-pressed',String(skill===5));
   copy.replaceChildren();
-  if(current.skill<0)copy.textContent=tr('Select a skill for details.','点技能键查看说明。');
-  else if(current.skill===5){
+  if(skill<0)copy.textContent=tr('Select a skill for details.','点技能键查看说明。');
+  else if(skill===5){
    copy.append(Object.assign(document.createElement('b'),{textContent:passiveName}),document.createTextNode(L(passiveModeText(id,versus))));
   }else{
-   const k=current.skill,d=Object.assign(document.createElement('b'),{textContent:L(k===4?c.ult:c.sk[k][1])});
+   const k=skill,d=Object.assign(document.createElement('b'),{textContent:L(k===4?c.ult:c.sk[k][1])});
    const scale=mode==='lobby'&&versus?RULES.dmg/100:1;
    const body=k===4?matchUltimateBody(matchUltimateTiers(id,versus,null,scale)):matchSkillText(id,k,versus,scale).body;
    copy.append(d,document.createTextNode(L(body)));
   }
+  paintMatchups(id);
   // Use the owning fighter's full translation key: surnames can be shared (e.g. HUANG).
   for(const [key,v] of cards){
    v.name.textContent=L(CLASSES[key].name);v.el.title=L(CLASSES[key].name)+' · '+L(PICK_ROLES[pickRole(key)].label);
-   v.el.setAttribute('aria-pressed',String(id===key));
+   v.el.setAttribute('aria-pressed',String(pick===key));
    const owner=mode==='local'?G.players.filter(p=>p.cls===key):[];
    const on=ln.indexOf(key);
    v.flag.hidden=!(on>=0||owner.length);
@@ -175,7 +251,7 @@ const ROSTER_PICKER=(()=>{
    ln.forEach((key,i)=>button(players,(i+1)+' '+L(CLASSES[key].name)+' ×',()=>{MYLINE=myLine().filter((_,j)=>j!==i);sendLine();invalidate();}));
    summary.textContent=ln.length+' / '+lineN();
   } else if(mode==='local'){
-   G.players.forEach(p=>{const b=button(players,'P'+(p.idx+1)+(p.locked?' ✓':''),()=>{selectedPlayer=p.idx;reveal(selected());invalidate();});b.setAttribute('aria-pressed',String(who===p));});
+   G.players.forEach(p=>{const b=button(players,'P'+(p.idx+1)+(p.locked?' ✓':''),()=>{selectedPlayer=p.idx;current.inspect=null;reveal(selected());invalidate();});b.setAttribute('aria-pressed',String(who===p));});
    if(!PVP){button(options,'‹',()=>activate('mup'));summary.textContent=RULES.run?tr('Co-op run','合作闯关'):L(LEVELS[LEVEL]?.name||'');button(options,'›',()=>activate('mdown'));}
    if(who){button(options,who.locked?tr('Unlock','解锁'):tr('Lock P'+(who.idx+1),'锁定 P'+(who.idx+1)),()=>{who.locked=!who.locked;sfx(who.locked?'pickup':'warn');invalidate();});}
   }

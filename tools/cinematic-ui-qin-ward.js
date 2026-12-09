@@ -15,17 +15,18 @@ const out=await p.evaluate(()=>{
  if(skin!==2)throw Error('F shield style not transmitted');
  // Reproduce a guest with an expired/missing transient VFX but an outstanding
  // authoritative Qin shield. It may fade but must never become the default circle.
- const real=G.hk,old=paintFx,realProp=drawWidePaint;
+ const real=G.hk,old=paintFx;
  let generic=0, props=0;
  paintFx=function(id,n,...r){if(id==='status-protection'&&n===0)generic++;return old(id,n,...r);};
- // Qin's qinProp uses ctx.drawImage, record actual authored tile not a mock.
+ // Read the actual body-registered material draw, rather than a front prop.
  const img=ctx.drawImage;
- ctx.drawImage=function(im,...a){if(im===FXI['qin-court'])props++;return img.call(this,im,...a);};
+ let drewBody=false;
+ ctx.drawImage=function(im,...a){if(im instanceof HTMLCanvasElement&&drewBody)props++;drewBody=!!im.src?.includes('/qin');return img.call(this,im,...a);};
  q.netStatus=(authorityMask & ~(15<<QIN_FADE_SHIFT))|(2<<QIN_FADE_SHIFT);
  G.hk=real.filter(o=>!((o.kind==='qi-sentinel')&&o.by===q&&o.z===5));
- NET.role='guest';drawStatusFx(q);
+ NET.role='guest';drawStatusFx(q);drawPlayer(q);
  if(generic!==0||props!==1)throw Error('one snapshot visual gap falls back to old ring '+generic+'/'+props);
- const after=props;q.barrier=0;drawStatusFx(q);
+ const after=props;q.barrier=0;drawStatusFx(q);drawPlayer(q);
  if(generic||props!==after)throw Error('a stale guest mask showed a shield after expiry');
  q.barrier=50;q.netStatus=STATUS_FX.shield;drawStatusFx(q);
  if(generic!==1)throw Error('unrelated outside shields must retain normal rendering');

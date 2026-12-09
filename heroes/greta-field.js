@@ -94,8 +94,9 @@ const GRETA_VIS=(()=>{
     const p=o.by;if(!p||p.hp<=0)return;
     const a=artFade(o,8,14);
     if(G.pvp){
-      // Folded: no promise of defense against any fighter attack.
-      if(top&&p.state==='cast'&&p.cast==='grhold')image(g,'screen',p.x-p.face*26,p.y-p.z-24,43,39,a*.42,p.face,Math.PI*.18);
+      // Show the painted screen ahead of Greta, leaving the head and body unobscured.
+      if(top)image(g,'screen',o.x+p.face*62,o.y-p.z-39,92,65,
+        o.b===1?Math.max(.24,a)*.92:a*.31,p.face,o.b===1?0:Math.PI*.12*p.face);
       return;
     }
     if(top){image(g,'screen',o.x+p.face*31,o.y-p.z-34,124,71,a*.89,p.face);return;}

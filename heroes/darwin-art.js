@@ -97,46 +97,35 @@ function seed(g,o){
  ellipse(g,x,y,4.2,3,'#b8d876');
  feather(g,x-(p.x-o.x)*.043,y+2,.49,.5-u,a,'#a8ca70');
 }
+const fossilPaint=new Image();
+fossilPaint.src='fx/field-materials.webp';
+const fossilCell=[60,528,707,477];
 function ammonite(g,x,y,k,a=1,r=0,frag=0){
- trans(g,x,y,k,a,r);const n=48,pts=[];
- for(let i=0;i<n;i++){const t=i/n*T,rad=55+4*Math.sin(t*3)+1.4*Math.cos(t*11);pts.push(Math.cos(t)*rad,Math.sin(t)*rad*.89);}
- const basalt=grad(g,-40,-55,61,57,[[0,'#f6e3bc'],[.28,'#cb9e72'],[.62,'#9c7154'],[1,'#634336']]);
- trace(g,pts,basalt,'#f6d9ab',2);
- const spiral=[];
- for(let i=0;i<92;i++){const u=i/91,t=u*TAU2,rr=48*Math.pow(u,1.35);spiral.push(Math.cos(t)*rr,Math.sin(t)*rr*.85);}
- line(g,'#3d281f',5,...spiral);line(g,'#fff0b3b8',2,...spiral);
- for(let i=0;i<(frag?12:24);i++){
-  const θ=i/24*T,q=45+2*Math.sin(θ*3),x=Math.cos(θ)*q,y=Math.sin(θ)*q*.89;
-  line(g,i%4?'#7b523994':'#ffe2ac',1.4,x*.82,y*.84,x,y);
- }
- g.restore();
-}
-const TAU2=T*3.2;
-function material(g,i,x,y,k,a=1,side=1,rotation=0){
- i=sat(i|0,0,6);trans(g,x,y,k,a,rotation,side);
- const col=wardCol[i],metal=grad(g,-23,-41,25,30,[[0,col],[.42,col+'b0'],[1,'#2c382761']]);
- if(i===0){trace(g,[-34,-27,-14,-47,8,-39,24,-25,28,-1,12,22,-7,23,-22,6],metal,'#ead7a7',1.25);
-  line(g,'#866853',1.5,-26,-28,-12,-36,12,-25,18,-6,5,15,-8,14);}
- else if(i===1){
-  for(let j=0;j<4;j++)trace(g,[-18+j*9,-36+j*3,1+j*7,-30+j*2,-6+j*8,-10+j*7,9+j*6,-12+j*8,-18+j*8,18+j*3],metal,col,1.2);}
- else if(i===2){for(let j=0;j<4;j++)curve(g,c=>{const u=j*10;c.moveTo(-29+u,-37+u);c.bezierCurveTo(2+u,-22+u,1-u,23-u,29,16-u);},null,j%2?col:'#e3f8ee',7-j*.88);}
- else if(i===3){for(let j=0;j<5;j++)feather(g,-8+j*6,-31+j*12,1.42,-1.5+j*.21,1,col);}
- else if(i===4){
-  for(let j=0;j<5;j++)trace(g,[-26+j*3,-30+j*7,4+j*3,-39+j*9,20+j*2,-28+j*10,12+j*2,-13+j*11,-17+j*2,-9+j*7],metal,i%2?col:'#e2e4dd',1.3);}
- else if(i===5){for(let j=0;j<6;j++){const x=-15+j*6,y=-32+j*9;
-  curve(g,c=>{c.moveTo(x-11,y-5);c.quadraticCurveTo(x-18,y+4,x-4,y+8);c.quadraticCurveTo(x+11,y+11,x+14,y-7);},null,col,3.8);}}
- else{for(let j=0;j<6;j++)feather(g,-28+j*9,-28+j*5,1.28,-1.15+j*.20,.98,wardCol[j]);}
+ if(!fossilPaint.naturalWidth||k<=0||a<=0)return;
+ const [sx,sy,sw,sh]=fossilCell,w=148,h=w*sh/sw;
+ trans(g,x,y,k,a,r);g.imageSmoothingQuality='high';
+ g.drawImage(fossilPaint,sx,sy,sw,sh,-w*.5,-h*.5,w,h);
  g.restore();
 }
 function ward(g,mode,x,y,h,w,p){
- const i=sat(mode-1,0,6),k=sat(h/116,.7,1.26);
- for(const d of [-1,1])material(g,i,x+d*w*.75,y-h*.67,k,.94,d,.03*Math.sin(p));
- coverTag(g,i,x+w*1.35,y-h*.89,1);
+ const i=sat(mode-1,0,6),k=sat(h/116,.7,1.26),f=Math.sin(p*.14);
+ // Two orbiting fossil specimens signal adaptation without masking the face
+ // or chest. Colour belongs to the passive's existing elemental state.
+ if(!fossilPaint.naturalWidth)return;
+ const tone=['none','sepia(30%) saturate(145%)','hue-rotate(150deg) saturate(80%)','hue-rotate(52deg)','grayscale(80%)','hue-rotate(256deg)','sepia(8%) brightness(120%)'][i];
+ g.save();if(tone!=='none')g.filter=tone;
+ ammonite(g,x-w*2.02,y-h*.47+f*3,.31*k,.90,-.35+f*.03);
+ ammonite(g,x+w*2.05,y-h*.32-f*3,.28*k,.83,.30-f*.04);
+ g.restore();
+ coverTag(g,i,x+w*2.1,y-h*.63,.87);
 }
 function coverTag(g,i,x,y,a){
- g.save();g.globalAlpha*=a;
- trace(g,[x-6,y-7,x+8,y-7,x+10,y+4,x+4,y+8,x-7,y+6],'#282620',wardCol[i],.8);
- feather(g,x,y,.32,-.4,.98,wardCol[i]);g.restore();
+ // Shape is a physical fossil; the small coloured glow is only state coding.
+ g.save();
+ const halo=glow(g,x,y,11,[[0,wardCol[i]+'9d'],[1,wardCol[i]+'00']]);
+ ellipse(g,x,y,11,11,halo);
+ ammonite(g,x,y,.14,a,-.26);
+ g.restore();
 }
 function shift(g,o){
  const p=o.by;if(!p)return;const u=phase(o),a=fade(o,2,12),i=sat(o.a-1,0,6);
@@ -162,18 +151,14 @@ function selectionHit(g,o){
  for(let i=0;i<6;i++){const d=i%2?1:-1;feather(g,x+d*(4+i*6)*u,y+u*(7-i*3),.55,d*u*2,a,o.a?'#f4cba2':'#b7b383');}
 }
 function fossilWard(g,o){
- const p=o.by; if(!p?.barrier)return;
+ const p=o.by;if(!p?.barrier)return;
  const x=p.x,y=p.y-p.z,ratio=sat(p.barrier/18),a=fade(o,5,9);
  for(const d of [-1,1]){
-  const off=d*(1-beat(o.t,0,15))*31;
-  for(let i=0;i<3;i++)if(ratio>(i*.28)){
-   const θ=(i*.09-.06)*d, k=(.25+i*.041)*(1.04-.13*beat(o.t,0,14));
-   ammonite(g,x+d*(19+i*1.8)+off,y-51-i*19,k,a*(.77+.20*ratio),θ,1);
+  const off=d*(1-beat(o.t,0,15))*23;
+  for(let i=0;i<2;i++)if(ratio>i*.43){
+   const k=(.21+i*.065)*(1.04-.13*beat(o.t,0,14));
+   ammonite(g,x+d*(42+i*4)+off,y-36-i*28,k,a*(.65+.29*ratio),d*(.19+i*.21),1);
   }
- }
- if(ratio<.97){
-  g.save();g.globalAlpha*=a;line(g,'#432d2c',1.8,x-21,y-85,x-17,y-74,x-25,y-67,x-20,y-60);
-  if(ratio<.5)line(g,'#412e25',1.75,x+21,y-79,x+18,y-74,x+24,y-67,x+16,y-59);g.restore();
  }
 }
 function shellFlake(g,o){
