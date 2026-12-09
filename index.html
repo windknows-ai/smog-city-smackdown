@@ -3758,7 +3758,7 @@ function updatePlayer(p){
         if(p.buf.heavy>0 && a.air && a.id!=='AS'){ take('heavy'); startAtk('AS'); break; }
         if((a.id==='H'||a.id==='SL') && p.hitConfirm && p.buf.jump>0){ take('jump'); p.state='jump'; p.t=0; p.vz=12.8; p.airAtks=0; p.jumps=1; p.vx=p.face*1.4; p.sy=1.3; sfx('jump'); popText(p.x,p.y-120,'LAUNCH!','#b6ffcf',18,30); break; }
         if((!a.air || !p.airDashed) && take('dash') && startDash(mx)) break;
-        if(!a.air && p.buf.grab>0){ take('grab'); tryGrab(); break; }
+        if(!a.air && take('grab')){ tryGrab(); break; }
       }
       if(p.t>=a.dur){
         if(G.pvp && !p.hitConfirm && p.z<=0){ p.state='land'; p.t=-12; }   // whiff recovery

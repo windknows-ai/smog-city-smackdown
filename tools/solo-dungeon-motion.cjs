@@ -11,7 +11,7 @@ const assert=require('node:assert/strict'), pp=require(process.env.SOLO_PUPPETEE
  });
  assert.deepEqual(models.map(o=>o.scale),[.616,.88,.90,.90]);
  for(const {scale,axis,drift} of models){assert.ok(Math.abs(axis-scale)<1e-6);assert.ok(drift<1e-6);}
- const start=(await read()).chest[0];await p.evaluate(({x,y})=>Object.assign(G.players[0],{x,y:y+68,vx:0,vy:0}),start);await p.waitForFunction(()=>DungeonWorld.snapshot().prompt.includes('宝箱'));
+ const start=(await read()).chest[0];await p.evaluate(({x,y})=>{const p=G.players[0];Object.assign(p,{x,y:y+68,vx:0,vy:0});DungeonWorld.bound(p,[x,y+68]);},start);await p.waitForFunction(()=>DungeonWorld.snapshot().prompt.includes('宝箱'));
  await p.evaluate(()=>{window._motion=[];const f=()=>{const s=DungeonWorld.snapshot();window._motion.push(s);if(_motion.length<220)requestAnimationFrame(f);};requestAnimationFrame(f);});
  const ticks=(await read()).clock;await p.keyboard.press('x');
  await p.waitForFunction(()=>DungeonWorld.snapshot().chest[0].openF!=null);

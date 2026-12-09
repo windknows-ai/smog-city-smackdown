@@ -111,7 +111,7 @@ async function recordStop(page,filename){
   finally{await page.keyboard.up(k);}
   await sleep(90);
  };
- const stage=async(x,y,face=1)=>{await page.evaluate(({x,y,face})=>Object.assign(G.players[0],{x,y,z:0,vx:0,vy:0,vz:0,t:0,face,state:'idle'}),{x,y,face});await sleep(700);};
+ const stage=async(x,y,face=1)=>{await page.evaluate(({x,y,face})=>{const p=G.players[0];Object.assign(p,{x,y,z:0,vx:0,vy:0,vz:0,t:0,face,state:'idle'});DungeonWorld.bound(p,[x,y]);},{x,y,face});await sleep(700);};
  const shot=async(id,label,fixture,action)=>{
   if(wanted&&!wanted.has(id))return false;
   const file=path.join(out,id+'.webm'), mp4=path.join(out,id+'.mp4');
