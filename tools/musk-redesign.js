@@ -14,7 +14,7 @@ const url=process.argv[2]||'http://127.0.0.1:51941/';
   const p=await page(false);
   assert.deepEqual(await p.evaluate(()=>CINE_PROFILE.musk),{beam:.80,ult:1.82},'Musk installs real separate F/U clocks');
   const art=['boost','return','ship','tile','relay','exhaust','stage','pose-jet','pose-launch','pose-tile','pose-link','pose-ult'];
-  await p.waitForFunction(keys=>keys.every(k=>fxOk('musk-auth-'+k)),{timeout:14000},art);
+  await p.waitForFunction(keys=>keys.every(k=>fxOk('musk-auth-'+k)),{timeout:14000,polling:50},art);
   const uses=await p.evaluate(()=>{
    const names=['boost','return','ship','tile','relay','exhaust','stage'],caught=new Set();
    const clear=names.slice(0,-1).every(k=>{const i=FXI['musk-auth-'+k],c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;
