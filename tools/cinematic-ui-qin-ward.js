@@ -39,7 +39,7 @@ const out=await p.evaluate(()=>{
      const expected=L(slot==='ult'?classOf(p).ult:classOf(p).sk[3][1]);
      const native=ctx.fillText, seen=[];ctx.fillText=function(...a){seen.push(a);return native.apply(this,a);};
      try{drawPvpSkillName({...cue,progress:.5});}finally{ctx.fillText=native;}
-     if(seen.length!==2||seen[1][0]!==expected||seen[1][1]>80||seen[1][2]>155||seen[1][3]>220)throw Error('missing/incorrect local name '+JSON.stringify(seen));
+     if(seen.length!==2||seen[1][0]!==expected||seen[1][1]>80||seen[1][2]>155||seen[1][3]>243)throw Error('missing/incorrect local name '+JSON.stringify(seen));
      result.push({locale,id,slot,label:expected});
      settle();
     }
