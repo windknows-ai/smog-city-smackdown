@@ -147,6 +147,31 @@ async function recordStop(page,filename){
   await page.click('[data-dungeon-hero=wukong]:enabled');await wait(()=>!!DungeonWorld.snapshot());
   if(smoke){
    await shot('probe','实机画面 / 录制验证',false,async()=>{await page.keyboard.down('ArrowLeft');await sleep(850);await page.keyboard.up('ArrowLeft');await press('q');});
+  }else if(opt['pve-check']){
+   const chest=rr('chest').props.find(o=>o.kind==='chest');
+   await stage(chest.x-135,chest.y+10);
+   await shot('01-chest','01 / 靠近显示宝箱说明 · 实机',true,async()=>{
+    await point('x',chest.x-65);await wait(()=>!!DungeonWorld.snapshot().prompt);
+    await sleep(1800);await press('x');await wait(()=>DungeonWorld.snapshot().chest.some(c=>c.openF!=null));
+    await sleep(900);
+   });
+   const counter=rr('shop').props.find(o=>o.kind==='counter');
+   await stage(counter.x-99,counter.y+145);
+   await page.evaluate(()=>{RUN.cr=110;const p=G.players[0];p.hp=p.maxHp*.42;});
+   await shot('02-shop','02 / 商品说明与购买 · 辅助置位及金币',true,async()=>{
+    await point('y',counter.y+91);await wait(()=>!!DungeonWorld.snapshot().prompt);
+    await sleep(2200);await press('x');await wait(()=>RUN.cr===80);await sleep(900);
+   });
+   const entry=layout.corridors.flatMap(c=>c.doors).find(d=>d.room==='fight-a'&&d.side==='south');
+   if(entry){
+    await stage(entry.x+entry.w/2,entry.y+entry.h+50,-1);
+    await shot('03-move','03 / 门锁、位移与冷却 · 实机',true,async()=>{
+     await page.keyboard.down('ArrowUp');try{await wait(()=>DungeonWorld.snapshot().fighting==='fight-a');}finally{await page.keyboard.up('ArrowUp');}
+     await wait(()=>DungeonWorld.snapshot().doors>0&&DungeonWorld.snapshot().enemy>0);
+     await page.keyboard.down('ArrowDown');try{await press('q');await wait(()=>G.players[0].cds.gale>300);await sleep(1900);await press('l');await sleep(450);}finally{await page.keyboard.up('ArrowDown');}
+     assert.equal((await S()).current,'fight-a');await sleep(700);
+    });
+   }
   }else if(opt['scroll-check']){
    const counter=rr('shop').props.find(v=>v.kind==='counter');
    await stage(counter.x-187,counter.y+148,1);
