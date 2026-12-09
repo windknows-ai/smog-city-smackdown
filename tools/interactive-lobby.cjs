@@ -22,6 +22,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await p.waitForSelector('#interactive-hero-lobby:not([hidden])',{timeout:6000});
   const snap=()=>p.evaluate(()=>window.InteractiveHeroLobby.snapshot());
   let a=await snap();assert.equal(a.hero,'ranger');assert.equal(a.near,'heroes');
+  await p.keyboard.press('Enter');await wait(80);assert.equal(await state(),'title','base does not queue native Enter');
   await p.keyboard.press('KeyX');await p.waitForSelector('#smog-roster[data-mode=heroes]');await p.keyboard.press('Escape');await p.waitForSelector('#interactive-hero-lobby:not([hidden])');
   await p.click('#lobby-nearby');await p.waitForSelector('#smog-roster[data-mode=heroes]');await p.keyboard.press('Escape');await p.waitForSelector('#interactive-hero-lobby:not([hidden])');
   await p.keyboard.down('KeyD');await p.waitForFunction(x=>InteractiveHeroLobby.snapshot().x>x+10,{timeout:4000},a.x);await p.keyboard.up('KeyD');

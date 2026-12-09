@@ -26,3 +26,6 @@
 
 @keyframes lobby-in{from{opacity:.2;translate:0 6px}to{opacity:1;translate:0 0}}
 @media(prefers-reduced-motion:reduce){#lobby-nearby{animation:none}}
+
+#lobby-notice{position:absolute;left:50%;top:20%;transform:translateX(-50%);max-width:75%;background:#102122f2;color:#ffe6ac;border:1px solid #ac8f5d;border-radius:6px;padding:9px 14px;pointer-events:none}
+#lobby-notice:empty{display:none}

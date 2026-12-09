@@ -22,7 +22,7 @@ const obstacles=stations.concat(staticProps,furnishings,{x:801,y:648,r:21});
 const dividers=[{x:229,y:500,w:215,h:32},{x:224,y:272,w:166,h:28},{x:1038,y:507,w:195,h:32},{x:1228,y:273,w:168,h:29}];
 const labels={menu:['Shortcuts','快捷菜单'],legacy:['Classic menu','旧版菜单'],return:['Back','返回'],use:['Use this fighter','使用当前英雄'],interact:['Interact','交互'],move:['Move','移动'],dash:['Dash','冲刺'],title:['Smog City · Purification HQ','雾霾城 · 净化总部'],keys:['WASD / arrows · move   L · dash   X · interact   H · guide','WASD / 方向键移动　L 冲刺　X 交互　H 教学'],host:['Host','建房'],join:['Join by code','输入房间码'],solo:['Solo preparation','单人准备'],team:['Co-op rooms','联机合作'],guide:['Guide','教学'],linked:['Connected dungeon preview','连通地下城试玩'],locked:['Not connected yet','尚未接入']};
 const baseSpawn={x:747,y:474}, held=new Set(), assets=new Map(), sprites=new Map();
-const pos={...baseSpawn};let approach=false,adapter,root,c,ctx,popup,name,menu,head,control,toggle,apply,modal,touch,hero='',lastDir=[1,0],dash=0,dashCool=0,progress=0,vx=0,vy=0,walking=false,shown=false,nearest=null,returning=false,rosterPick=false,joystick=null,joy=null,cam=null,stepTime=0,fade=0,lang='',redirected=false;
+const pos={...baseSpawn};let approach=false,adapter,root,c,ctx,popup,notice,name,menu,head,control,toggle,apply,modal,touch,hero='',lastDir=[1,0],dash=0,dashCool=0,progress=0,vx=0,vy=0,walking=false,shown=false,nearest=null,returning=false,rosterPick=false,joystick=null,joy=null,cam=null,stepTime=0,fade=0,lang='',redirected=false;
 const tr=k=>labels[k][adapter.language()==='zh'?1:0], loc=(o,sub=false)=>adapter.language()==='zh'?(sub?o.zhSub:o.zh):(sub?o.enSub:o.en);
 const can=(x,y)=>window.DungeonMap.canStand(floor,x,y,radius,dividers,obstacles);
 function get(key){try{return localStorage.getItem(key);}catch{return null;}}
@@ -66,7 +66,8 @@ function activate(id){
 function launch(id){
  held.clear();dash=0;save();menu.hidden=true;modal.hidden=true;
  if(id==='heroes')rosterPick=true;
- adapter.route(id,hero);
+ const error=adapter.route(id,hero);
+ notice.textContent=typeof error==='string'?error:'';
  sync();
 }
 function openDungeon(){
@@ -241,8 +242,8 @@ function mount(api){
  adapter=api;
  const css=document.createElement('link');css.rel='stylesheet';css.href='lobby/hub.css';document.head.append(css);
  root=document.createElement('section');root.id='interactive-hero-lobby';root.hidden=true;root.setAttribute('aria-label','Hero headquarters');
- root.innerHTML='<canvas id="lobby-world" aria-label="Walkable hero base"></canvas><header><h1></h1><p></p></header><button id="lobby-shortcut-toggle" type="button"></button><nav id="lobby-shortcuts" hidden></nav><section id="lobby-actions" hidden></section><button id="lobby-nearby" type="button" hidden></button><div id="lobby-touch"><button id="lobby-joystick" type="button"><i></i></button><div><button type="button" data-lobby-dash></button><button type="button" data-lobby-use></button></div></div>';
- c=root.querySelector('canvas');ctx=c.getContext('2d',{alpha:false});head=root.querySelector('h1');name=root.querySelector('header p');toggle=root.querySelector('#lobby-shortcut-toggle');menu=root.querySelector('nav');modal=root.querySelector('#lobby-actions');popup=root.querySelector('#lobby-nearby');touch=root.querySelector('#lobby-touch');control=root.querySelector('#lobby-joystick');
+ root.innerHTML='<canvas id="lobby-world" aria-label="Walkable hero base"></canvas><header><h1></h1><p></p></header><button id="lobby-shortcut-toggle" type="button"></button><nav id="lobby-shortcuts" hidden></nav><section id="lobby-actions" hidden></section><button id="lobby-nearby" type="button" hidden></button><p id="lobby-notice" role="status"></p><div id="lobby-touch"><button id="lobby-joystick" type="button"><i></i></button><div><button type="button" data-lobby-dash></button><button type="button" data-lobby-use></button></div></div>';
+ c=root.querySelector('canvas');ctx=c.getContext('2d',{alpha:false});head=root.querySelector('h1');name=root.querySelector('header p');toggle=root.querySelector('#lobby-shortcut-toggle');menu=root.querySelector('nav');modal=root.querySelector('#lobby-actions');popup=root.querySelector('#lobby-nearby');notice=root.querySelector('#lobby-notice');touch=root.querySelector('#lobby-touch');control=root.querySelector('#lobby-joystick');
  document.body.append(root);
  toggle.onclick=()=>{if(progress)return;modal.hidden=true;menu.hidden=!menu.hidden;syncPrompt();};
  popup.onclick=()=>{if(nearest&&!nearest.blocked)activate(nearest.id);};
