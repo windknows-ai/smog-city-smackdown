@@ -12,8 +12,8 @@ function watch(p,errors){p.on('pageerror',e=>errors.push(e.message));p.on('conso
   const open=async u=>{
    const p=await b.newPage();watch(p,errs);await p.setViewport({width:1200,height:675});
    await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>0;Math.random=()=>.606;});
-   await p.goto(u,{waitUntil:'domcontentloaded'});
-   await p.waitForFunction(()=>SPR.edison,{polling:50});
+   await p.goto(u,{waitUntil:'load'});
+   await p.waitForFunction(()=>SPR.edison&&ED_ART.artLoaded(),{polling:50});
    await p.evaluate(()=>{window.edFix=(slot,pvp=false,lv=1)=>{
     toTitle();startTraining('edison',pvp);Object.assign(G.training,{level:lv,sparring:false,collapsed:true,noCooldown:false,invincible:false,unlimitedEnergy:false,freeEnergy:false});
     G.truck=null;G.truckT=999999;if(G.pvp)G.pvp.chaos=false;
@@ -163,7 +163,7 @@ function watch(p,errors){p.on('pageerror',e=>errors.push(e.message));p.on('conso
   });
   for(const d of views){
    assert.equal(d.len,d.slot==='beam'?50:103);assert.deepEqual(d.pre,d.freeze);assert.equal(d.end[0],d.pre[0]+1);
-   assert.equal(d.end[4],1);assert.ok(d.full>(d.slot==='beam'?73:30000));assert.ok(d.slot==='beam'?d.far===0:d.far>10000);
+   assert.equal(d.end[4],1);assert.ok(d.full>(d.slot==='beam'?73:30000));assert.ok(d.slot==='beam'?d.far===0:d.far>10000,JSON.stringify(d));
   }
   const texture=await p.evaluate(()=>{
    const out=[];
