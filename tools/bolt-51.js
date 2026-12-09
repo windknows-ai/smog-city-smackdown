@@ -100,7 +100,7 @@ function tap(p,a){p.on('pageerror',e=>a.push(e.message));p.on('console',m=>{if(m
     const p=G.players[0],e=G.training.target,y=(GT+GB)/2;
     Object.assign(p,{x:slot==='stride'?55:slot==='beam'&&!id.startsWith('pvp')?450:332,y,z:0,face:1,meter:slot==='ult'?ultCost(1,p):190});
     Object.assign(e,{x:slot==='beam'?850:489,y,z:0,inv:0});
-    const spots=[[41,124],[866,192],[435,420],[473,439],[430,400]];
+    const spots=[[41,178],[866,192],[435,420],[473,439],[430,400]];
     const pix=()=>spots.map(([x,y])=>[...ctx.getImageData(Math.round(x*RS),Math.round(y*RS),1,1).data]);
     G.shake=0;render();const old=pix();
     if(slot==='stride'){devRelease(DEV.solo,'right');devPress(DEV.solo,'right');devRelease(DEV.solo,'right');devPress(DEV.solo,'right');}
