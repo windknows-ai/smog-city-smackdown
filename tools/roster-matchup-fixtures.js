@@ -130,7 +130,7 @@ const url=process.argv[2]||'http://127.0.0.1:53054/';
   const ids=await page.evaluate(()=>CLASS_ORDER);assert.equal(ids.length,51);
   assert.deepEqual([...new Set(edges.flatMap(e=>e.slice(0,2)))].sort(),ids.slice().sort(),'every roster fighter is represented in the independent combat regression');
   const cycle={flow:'energy',energy:'nature',nature:'smog',smog:'steel',steel:'flow'};
-  const affinities=await page.evaluate(()=>Object.fromEntries(CLASS_ORDER.map(id=>[id,HERO_EL[id]])));
+  const affinities=await page.evaluate(()=>Object.fromEntries(CLASS_ORDER.map(id=>[id,heroMatchElement(id)])));
   const order=await page.evaluate(()=>PICK_ORDER.map(i=>CLASS_ORDER[i]));
   for(const id of ids){
     await select(id);

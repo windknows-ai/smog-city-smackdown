@@ -55,7 +55,7 @@ const ROSTER_PICKER=(()=>{
  const roleOrders=PICK_ROLES.map((_,role)=>PICK_ORDER.filter(i=>pickRole(CLASS_ORDER[i])===role));
  const elementRosters=new Map();
  for(const i of PICK_ORDER){
-  const id=CLASS_ORDER[i],el=HERO_EL[id];
+  const id=CLASS_ORDER[i],el=heroMatchElement(id);
   if(!elementRosters.has(el))elementRosters.set(el,[]);
   elementRosters.get(el).push(id);
  }
@@ -272,7 +272,7 @@ const ROSTER_PICKER=(()=>{
   matchupTitle.textContent=tr('Element matchups','属性克制');
   matchupHint.textContent=tr('Elemental damage modifiers, not a prediction of who wins.','只看属性伤害倍率，不代表对局胜负。');
   matchupGrid.replaceChildren();
-  const own=HERO_EL[id],advantage=BEATS[own],weakness=elWeak(own);
+  const own=heroMatchElement(id),advantage=BEATS[own],weakness=elWeak(own);
   for(const [element,title,zh,cls] of [[advantage,'Strong Against','克制的角色','strong'],[weakness,'Weak Against','被克制的角色','weak']]){
    const block=document.createElement('section');block.className='matchup-group '+cls;
    const h=document.createElement('h4');h.textContent=tr(title,zh);block.append(h);
@@ -335,7 +335,7 @@ const ROSTER_PICKER=(()=>{
   idmark.textContent=String(CLASS_ORDER.indexOf(id)+1).padStart(2,'0');
   type.textContent=roles[idx]+'  '+L(role.label);heroName.textContent=L(c.name);subtitle.textContent=L(c.title);bio.textContent=L(c.bio);
   const hp=versus?Math.round(PVP_HP[id]*(mode==='lobby'?RULES.hp/100:1)):c.hp;
-  stats.textContent=(versus?'PvP ':'')+'HP '+hp+'  ·  '+L(ELN[HERO_EL[id]]||'');
+  stats.textContent=(versus?'PvP ':'')+'HP '+hp+'  ·  '+tr('PvP element','PvP 属性')+' '+L(ELN[heroMatchElement(id)]||'');
   railHead.setAttribute('role','group');railHead.setAttribute('aria-label',tr('Filter by role','按定位筛选'));groups.forEach((el,i)=>{const label=i?L(PICK_ROLES[i-1].label):tr('All','全部');el.textContent=label;el.title=label;el.setAttribute('aria-pressed',String(i-1===current.filter));});
   const keys=KEYLAB.solo;
   for(let i=0;i<5;i++){

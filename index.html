@@ -911,7 +911,7 @@ function drawSelect(mode){
   ctx.font = `900 10px ${UIF}`; const rw = ctx.measureText(L(role.label)).width + 16;
   ctx.fillStyle = hexA(role.color, 0.18); ctx.beginPath(); ctx.roundRect(ix, 58, rw, 18, 3); ctx.fill();
   txt(role.label, ix + rw/2, 71, 10, 900, role.color, 'center');
-  { const el = HERO_EL[id]; if(el){ ctx.font = `900 10px ${UIF}`; const ew = ctx.measureText(ELN[el]).width + 30; ctx.fillStyle = hexA(ELC[el], 0.18); ctx.beginPath(); ctx.roundRect(ix + rw + 44, 58, ew, 18, 3); ctx.fill(); txt(ELI[el] + ' ' + ELN[el], ix + rw + 44 + ew/2, 71, 10, 900, ELC[el], 'center'); } }
+  { const el = heroMatchElement(id); if(el){ ctx.font = `900 10px ${UIF}`; const ew = ctx.measureText(ELN[el]).width + 30; ctx.fillStyle = hexA(ELC[el], 0.18); ctx.beginPath(); ctx.roundRect(ix + rw + 44, 58, ew, 18, 3); ctx.fill(); txt(ELI[el] + ' ' + ELN[el], ix + rw + 44 + ew/2, 71, 10, 900, ELC[el], 'center'); } }
   for(let j=0;j<3;j++){ ctx.fillStyle = j < C.stars ? C.col : 'rgba(255,255,255,0.15)'; ctx.fillRect(ix + rw + 10 + j*10, 64, 7, 7); }
   hot(ix + rw + 6, 58, 34, 18, null, {title:'Difficulty', col:C.col, body:['Easy to play.', 'Some timing to learn.', 'Hard to master.'][C.stars-1]});
   const maxHp = versus ? Math.round(PVP_HP[id]*(mode==='lobby' ? RULES.hp/100 : 1)) : C.hp;
@@ -1438,7 +1438,7 @@ function hitPvP(q, a, dir){
   if(parryOn(q) && !a.ult && !a.toss && !a.keepHeld){ parryHit(q); return; }
   const air = q.z > 2 || q.state==='down';
   const decay = Math.max(0.35, 1 - (q.juggle||0)*0.15);      // long juggles do less and less
-  let dmg = a.reflected ? a.dmg : a.dmg * PVP_DMG * pvpOutput(by) * pvpDamageScale() * ((by && (archOf(by)==='warrior' ? 1 : by.dmgK)) || 1) * (air ? decay : 1) * (by ? elMul(elOf(by), elOf(q)) : 1);   // PvP HP already evens out the classes: no armor multiplier
+  let dmg = a.reflected ? a.dmg : a.dmg * PVP_DMG * pvpOutput(by) * pvpDamageScale() * ((by && (archOf(by)==='warrior' ? 1 : by.dmgK)) || 1) * (air ? decay : 1) * (by ? elMul(pvpElementOf(by), pvpElementOf(q)) : 1);   // PvP HP already evens out the classes: no armor multiplier
   const blocked = q.guard>0 && dir === -q.face && !a.ult && !a.toss;   // Bin Shield blocks hits from the front
   if(blocked) dmg *= 0.3;
   if(by) dmg *= a.reflected ? hkTaken(q) : sigDmg(by,q,a,blocked)*hkTaken(q)*(by.tariffT>G.frame?.85:1);
@@ -4592,6 +4592,11 @@ const HERO_EL = {tesla:'energy', musk:'energy', curie:'energy', einstein:'energy
   trump:'steel', biden:'steel', davinci:'steel', jackma:'steel',
   mendeleev:'energy', edison:'energy', jensen:'energy', turing:'energy', gates:'nature', vangogh:'nature', yuan:'nature', bolt:'flow', earhart:'flow', jobs:'steel', lincoln:'steel', churchill:'steel', washington:'steel', buffett:'steel', naiwa:'flow'};
 const MON_EL = {gob:'steel', blob:'smog', blobling:'smog', drone:'smog', shaman:'smog', bot:'energy', bomber:'energy', brute:'flow', golem:'smog'};
+// Roster/PvP affinity is independent of authored attacks and PvE reactions.
+// Only reassign the ten fighters needed to complete the missing Smog group.
+const SMOG_MATCH_ROSTER=new Set(['carney','shakespeare','naruto','earhart','curie','musk','oppenheimer','hawking','churchill','trump']);
+const heroMatchElement=id=>SMOG_MATCH_ROSTER.has(id)?'smog':HERO_EL[id];
+const pvpElementOf=o=>o?.isP?(o.el||heroMatchElement(o.cls)||null):elOf(o);
 const elOf = o => !o ? null : o.isP ? (o.el || HERO_EL[o.cls] || null) : (o.el || MON_EL[o.type] || null);
 const elMul = (a, d) => !a || !d ? 1 : BEATS[a]===d ? 1.3 : BEATS[d]===a ? 0.7 : 1;
 const elWeak = el => ELS.find(k => BEATS[k]===el);   // what beats this element
@@ -4678,7 +4683,7 @@ function pill(s, x, y, col, fill){
   txt(s, x + w/2, y + 13, 10, 900, col, 'center'); return w;
 }
 function drawDex(){
-  const id = CLASS_ORDER[DEX.i] || 'ranger', C = CLASSES[id], el = HERO_EL[id];
+  const id = CLASS_ORDER[DEX.i] || 'ranger', C = CLASSES[id], el = heroMatchElement(id);
   if(DEX.last !== DEX.i){ DEX.last = DEX.i; DEX.t = G.frame; }
   const k = clamp((G.frame - DEX.t)/14, 0, 1), e = 1 - (1-k)**3;
   DEX.y = lerp(DEX.y, DEX.i, 0.22);
@@ -4718,12 +4723,12 @@ function drawDex(){
     let d = j - DEX.y; const n = CLASS_ORDER.length; if(d > n/2) d -= n; if(d < -n/2) d += n;
     const y = cyM + d*(cs + gap); if(y < -cs || y > H) return;
     const sel = j===DEX.i, s = sel ? cs + 10 : cs, x = cx + (sel ? 0 : 10), D = CLASSES[cid];
-    const o = hot(x, y, s, s, () => { DEX.i = j; sfx('swing'); }, {title:D.name, col:D.col, sub:D.title + ' · ' + ELN[HERO_EL[cid]], body:D.role});
+    const o = hot(x, y, s, s, () => { DEX.i = j; sfx('swing'); }, {title:D.name, col:D.col, sub:D.title + ' · ' + ELN[heroMatchElement(cid)], body:D.role});
     ctx.globalAlpha = sel ? 1 : o ? 0.95 : 0.55;
     drawHead(cid, x, y, s);
     ctx.strokeStyle = sel ? D.col : 'rgba(255,255,255,0.15)'; ctx.lineWidth = sel ? 3 : 1; ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
     ctx.globalAlpha = 1;
-    elBadge(HERO_EL[cid], x + s - 10, y + 11, 11);
+    elBadge(heroMatchElement(cid), x + s - 10, y + 11, 11);
   });
   ctx.restore();
   txt('▲', cx + 45, 18, 12, 900, UI.mute, 'center'); txt('▼', cx + 45, H-8, 12, 900, UI.mute, 'center');
@@ -11766,7 +11771,7 @@ function drawTrainingHud(){
   const p = G.players[0], t = G.training;
   compactCard(14,14,() => {
   panel(14, 14, 283, 116);
-  elBadge(elOf(p), 32, 31, 10);
+  elBadge(G.pvp?pvpElementOf(p):elOf(p), 32, 31, 10);
   fitTxt(classOf(p).name, 50, 36, 180, 14, 900, '#fff');
   bar(23, 46, 264, 14, p.hp/p.maxHp, '#ff4a3a', '#ffb03a', 'HP ' + hpText(p.hp));
   drawHealthShield(p, 23, 40, 264);
@@ -11831,7 +11836,7 @@ function drawHUD(){
   if(!multi){
     const p = G.players[0];
     compactCard(14,8,() => {
-    elBadge(elOf(p), 30, 21, 11); ctx.font='900 14px '+UIF+''; ctx.textAlign='left'; ctx.fillStyle='#fff'; ctx.fillText(classOf(p).name, 46, 26);
+    elBadge(G.pvp?pvpElementOf(p):elOf(p), 30, 21, 11); ctx.font='900 14px '+UIF+''; ctx.textAlign='left'; ctx.fillStyle='#fff'; ctx.fillText(classOf(p).name, 46, 26);
     bar(20, 33, 230, 16, p.hp/p.maxHp, '#ff4a3a', '#ffb03a', `HP ${hpText(p.hp)}`);
     drawHealthShield(p, 20, 28, 230);
     const tier = Math.min(5, Math.floor(p.meter/ultCost(1, p))), ul = (KEYLAB[p.keys]||KEYLAB.solo)[6], m = Math.floor(p.meter);
@@ -11874,7 +11879,7 @@ function drawHUD(){
     ctx.textAlign='center'; ctx.font='900 13px '+UIF+''; ctx.fillStyle='#ffcf9a'; ctx.fillText(b.mini ? (MINI_NAME[b.type]||'MINI-BOSS').toUpperCase() + ' · MINI-BOSS' : bossName(b), W/2, by);
     bar(W/2-200, by+6, 400, 12, bossFrac(b), '#8b2c1d', '#ff7a3a', '');
     { const D = BOSSDEF[b.type]; if(D && D.hud && !b.dead) D.hud(b, by); }
-    elBadge(elOf(b), W/2-214, by+12, 11);
+    elBadge(G.pvp?pvpElementOf(b):elOf(b), W/2-214, by+12, 11);
     if(poiseMax(b) && b.stagger<=0 && !b.dead) bar(W/2-200, by+23, 400, 4, clamp(b.poise/poiseMax(b), 0, 1), '#888', '#ddd', '');
   }
   drawBanner();
