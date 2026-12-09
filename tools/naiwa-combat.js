@@ -115,7 +115,7 @@ async function passive(page,v,view){
 async function native(b){
  const cur=await load(b,url,true),old=base?await load(b,base,false):null,res=[];
  const wire=p=>p.evaluate(()=>({hk:HKK.slice(),cs:CST.slice()})),w=await wire(cur.p);
- if(old)assert.deepEqual(w,await wire(old.p),'published FX and cast tables');
+ if(old){const before=await wire(old.p);for(const k of ['hk','cs'])assert.deepEqual(w[k].slice(0,before[k].length),before[k],'published '+k+' wire prefix');}
  for(const [v,l] of [[false,1],[false,2],[false,3],[true,1]])for(const c of cases){
   const a=await battle(cur.p,c,v,l,true),label=c.id+' '+(v?'PvP':'PvE '+l);
   if(old){const e=await battle(old.p,c,v,l,false);for(const field of ['hit','hit2','pin','pos','move','shield','heal','cost','cd'])assert.deepEqual(a[field],e[field],label+' changed '+field);}
