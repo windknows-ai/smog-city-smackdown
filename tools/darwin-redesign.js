@@ -67,7 +67,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
   const frames=await page.evaluate(()=>{
    const a=[];
    for(const slot of ['beam','ult'])for(const progress of [.13,.34,.59,.85]){
-    ctx.clearRect(0,0,960,540);CINE_ART.darwin(G.players[0],{slot,progress},ctx);
+    ctx.clearRect(0,0,960,540);(slot==='beam'&&typeof CINE_F_LOCAL!=='undefined'?CINE_F_LOCAL.darwin:CINE_ART.darwin)(G.players[0],{slot,progress},ctx);
     const d=ctx.getImageData(0,0,960,540).data;let sum=0,count=0;
     for(let i=0;i<d.length;i+=48){sum=(sum*31+d[i]+d[i+1]*3+d[i+2]*7)>>>0;if(d[i+3])count++;}
     a.push({slot,progress,sum,count,png:ctx.canvas.toDataURL('image/png')});
@@ -81,7 +81,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
    for(const p of pages)await p.evaluate(()=>{
     const before=CINE_ART.darwin;window.drProof={rows:[],audio:[]};
     CINE_ART.darwin=(p,c,g)=>{drProof.rows.push([c.id,c.slot,c.progress,G.frame,G.players.map(p=>p.hp)]);return before(p,c,g);};
-    CINE_ART.darwin.sound=(c,p)=>{drProof.audio.push(c.id);return before.sound(c,p);};
+    if(typeof CINE_F_LOCAL!=='undefined'){const local=CINE_F_LOCAL.darwin;CINE_F_LOCAL.darwin=(p,c,g)=>{drProof.rows.push([c.id,c.slot,c.progress,G.frame,G.players.map(p=>p.hp)]);return local(p,c,g);};} CINE_ART.darwin.sound=(c,p)=>{drProof.audio.push(c.id);return before.sound(c,p);};
    });
    await host.evaluate(()=>netHost());await host.waitForFunction(()=>NET.room&&NET.code,{timeout:16000});
    await guest.evaluate(c=>netJoin(c),await host.evaluate(()=>NET.code));await guest.waitForFunction(()=>!!NET.hostPeer,{timeout:16000});

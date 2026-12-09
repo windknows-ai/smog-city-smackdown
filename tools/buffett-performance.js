@@ -115,10 +115,10 @@ async function online(b){
  for(const p of [host,guest]){
   p.on('pageerror',e=>errs.push(e.message));await p.setViewport({width:1280,height:720});await p.goto(url);
   await p.evaluate(()=>{
-   window.buffettFilms={};const base=CINE_ART.buffett;
+   window.buffettFilms={};const base=CINE_ART.buffett,local=typeof CINE_F_LOCAL==='undefined'?null:CINE_F_LOCAL.buffett;
    const mark=c=>window.buffettFilms[c.id]||={n:0,s:0,p:0};
-   const fn=(p,c,g)=>{const a=mark(c);a.n++;a.p=c.progress;base(p,c,g);};fn.sound=(c,p)=>{mark(c).s++;base.sound(c,p);};
-   CINE_ART.buffett=fn;
+   const fn=(p,c,g)=>{const a=mark(c);a.n++;a.p=c.progress;(c.slot==='beam'&&local?local:base)(p,c,g);};fn.sound=(c,p)=>{mark(c).s++;base.sound(c,p);};
+   CINE_ART.buffett=fn;if(local)CINE_F_LOCAL.buffett=fn;
   });
  }
  await host.evaluate(()=>netHost());await host.waitForFunction(()=>NET.room&&NET.code,{timeout:15000});

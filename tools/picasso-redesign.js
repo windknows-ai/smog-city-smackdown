@@ -92,16 +92,16 @@ async function online(browser){
   await p.waitForFunction(()=>CINE_ART.picasso&&PICASSO_BATTLE.ready()&&SPR.picasso.naturalWidth,{timeout:10000});
   await p.evaluate(wantShots=>{
    globalThis.__pcFilm=[];globalThis.__pcBattle=[];globalThis.__pcShot={};
-   const f=CINE_ART.picasso;
+   const f=CINE_ART.picasso,local=typeof CINE_F_LOCAL==='undefined'?null:CINE_F_LOCAL.picasso;
    function wrap(p,c,g){
     const raw=g.drawImage,src=[];
     g.drawImage=function(im,...a){const s=im?.getAttribute?.('src');if(s?.includes('picasso'))src.push(s);return raw.call(this,im,...a);};
     try{
-     f(p,c,g);
+     (c.slot==='beam'&&local?local:f)(p,c,g);
      if(wantShots&&!__pcShot[c.slot]&&c.progress>.53&&c.progress<.66)__pcShot[c.slot]=g.canvas.toDataURL();
     }finally{g.drawImage=raw;__pcFilm.push({id:c.id,slot:c.slot,t:c.progress,f:G.frame,hp:G.players[0].hp,src});}
    }
-   wrap.sound=f.sound;CINE_ART.picasso=wrap;
+   wrap.sound=f.sound;CINE_ART.picasso=wrap;if(local)CINE_F_LOCAL.picasso=wrap;
    const raw=ctx.drawImage;
    ctx.drawImage=function(im,...a){
     const s=im?.getAttribute?.('src');if(s?.startsWith('fx/picasso-')&&!pvpCinematicView())__pcBattle.push([s,Math.max(...a.slice(-2).map(Math.abs))]);
