@@ -78,11 +78,17 @@ const url=process.argv[2]||'http://127.0.0.1:53054/';
   const cue=await host.evaluate(()=>pvpCinematicView().id);
   assert.equal(await guest.evaluate(()=>pvpCinematicView().id),cue);
   await dev.send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:-1,uploadThroughput:-1});
-  await guest.evaluate(()=>{
-   for(const dc of roomProbe.channels)if(dc.readyState==='open')dc.close();
-   const s=roomProbe.sockets.at(-1);if(s?.readyState===1)s.close();
+  const paths=await guest.evaluate(()=>{
+   const data=roomProbe.channels.filter(dc=>dc.readyState==='open');
+   const relay=roomProbe.sockets.filter(s=>s.readyState===WebSocket.OPEN);
+   for(const dc of data)dc.close();
+   for(const s of relay)s.close();
+   return {data:data.length,relay:relay.length};
   });
-  await host.waitForFunction(()=>!G.cine&&G.players[1].netGone&&pst(G.players[1]).casts[3]===1&&G.players[0].hp<650,{timeout:12500}).catch(async e=>{
+  assert.ok(paths.data>0&&paths.relay>0,'fixture must close both live guest transports');
+  // A brief interruption need not cross the presence lease. The previous
+  // scenario separately requires netGone; the in-flight cast must survive either recovery path.
+  await host.waitForFunction(()=>!G.cine&&pst(G.players[1]).casts[3]===1&&G.players[0].hp<650,{timeout:12500}).catch(async e=>{
    const state=await host.evaluate(()=>({cine:G.cine,frame:G.frame,devices:NET.room.direct(),players:G.players.map(q=>({id:q.cls,hp:q.hp,meter:q.meter,state:q.state,cast:q.cast,t:q.t,buf:q.buf,cd:q.cds,netGone:q.netGone,castCounts:pst(q).casts})),effects:G.hk.map(o=>o.kind)}));
    throw Error(e.message+' '+JSON.stringify(state));
   });

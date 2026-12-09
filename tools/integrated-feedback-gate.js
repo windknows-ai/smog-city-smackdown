@@ -7,6 +7,7 @@ const net=process.argv.includes('--online');
 const tests=[
  ['player-feedback-combat',['--fixed']],
  ['f-value',[]],
+ ['pvp-ult-nameplate',[]],
  ['ultimate-visibility-audit',[path.join(out,'ultimate-readability.json'),'--visible']],
  ['davinci-pose-lifecycle',[]],
  ['qin-armor-material',[]],

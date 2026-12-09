@@ -12917,7 +12917,8 @@ function render(){
   ctx.restore();
   if(G.flash>0 && !localBeam){ ctx.fillStyle=`rgba(255,255,240,${G.flash})`; ctx.fillRect(0,0,W,H); }
   if(G.hurtFlash>0 && !localBeam){ ctx.strokeStyle=`rgba(255,40,40,${G.hurtFlash/12*0.7})`; ctx.lineWidth=24; ctx.strokeRect(0,0,W,H); }
-  if(inGame && !localBeam) drawCutins();
+  // PvP already names the cast in its synchronized, hero-themed cue.
+  if(inGame && !G.pvp && !localBeam) drawCutins();
   if(inGame && !localBeam && !skStage && !blStage && !fgStage) drawPvpCinematic(false,battleCue);
   if(inGame && G.state==='play') drawHUD();
   if(inGame && battleCue) drawPvpSkillName(battleCue);
