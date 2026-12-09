@@ -127,8 +127,17 @@ async function online(b){
   p.on('pageerror',e=>errs.push(e.message));await p.setViewport({width:1280,height:720});await p.goto(url);
   await p.evaluate(()=>{
    window.leiFilms={};const base=CINE_ART.leijun;
-   const mark=c=>window.leiFilms[c.id]||={n:0,s:0,p:0};
-   const fn=(p,c,g)=>{const a=mark(c);a.n++;a.p=c.progress;base(p,c,g);};fn.sound=(c,p)=>{mark(c).s++;base.sound(c,p);};
+   const mark=c=>window.leiFilms[c.id]||={n:0,s:0,p:0,phone:0};
+   const fn=(p,c,g)=>{
+    const a=mark(c);a.n++;a.p=c.progress;
+    if(c.slot!=='ult')return base(p,c,g);
+    const draw=g.drawImage;
+    g.drawImage=function(im,...args){
+     if(im.src?.endsWith('/fx/lei-keynote-phone.png'))a.phone++;
+     return draw.call(this,im,...args);
+    };
+    try{return base(p,c,g);}finally{g.drawImage=draw;}
+   };fn.sound=(c,p)=>{mark(c).s++;base.sound(c,p);};
    CINE_ART.leijun=fn;
    const local=CINE_F_LOCAL.leijun;CINE_F_LOCAL.leijun=(p,c,g)=>{const a=mark(c);a.n++;a.p=c.progress;return local(p,c,g);};
   });
@@ -169,6 +178,7 @@ async function online(b){
   },{timeout:8500},slot);
   if(cinema)for(const p of [host,guest]){
    const a=await p.evaluate(id=>window.leiFilms[id],cue);assert.ok(a?.n>5&&a?.s===1&&a?.p>.66);
+   if(slot==='ult')assert.ok(a.phone>=3,'keynote phone was not drawn in live Ultimate on both peers');
   }
   assert.equal(await host.evaluate(k=>pst(G.players[1]).casts[['gale','root','vac','beam','ult'].indexOf(k)],slot),1);
   console.log('PASS true guest '+slot+' actor linkage, original cast'+(cinema?', authored hold and cue once on both':''));

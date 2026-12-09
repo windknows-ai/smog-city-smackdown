@@ -88,13 +88,21 @@ function tap(p,e){p.on('pageerror',x=>e.push(x.message));p.on('console',m=>{if(m
     if(id==='rain'){let i=0;while(i++<130 && !G.hk.some(o=>o.by===p&&o.r===-33))step();if(!G.hk.some(o=>o.by===p&&o.r===-33))throw Error('cash impact not reached');for(let n=0;n<4;n++)step();}
     else for(let i=0;i<f;i++)step();
     G.shake=G.flash=0;render();
-    return block().map((p,i)=>p.reduce((n,c,j)=>n+Math.abs(c-before[i][j]),0));
+     const diff=after=>after.map((p,i)=>p.reduce((n,c,j)=>n+Math.abs(c-before[i][j]),0));
+     const shown=diff(block());
+     if(id!=='pvpf-map')return {shown};
+     // The upper-left sample intersects the intentionally visible, separate move-title overlay.
+     const paintTitle=drawPvpSkillName;
+     let world;
+     try{drawPvpSkillName=()=>{};render();world=diff(block());}finally{drawPvpSkillName=paintTitle;}
+     return {shown,world};
   },id,slot,f);
   if(id==='pvpf-map'){
-   assert.deepEqual(deltas.slice(0,2),[0,0],'F changed remote screen pixels');
-   assert.ok(deltas.slice(2).some(n=>n>16),'F local field prop failed to render');
+    assert.ok(deltas.shown[0]>90,'F should retain its separate upper-left move title');
+    assert.deepEqual(deltas.world.slice(0,2),[0,0],'F changed remote arena pixels without the move title');
+    assert.ok(deltas.world.slice(2).some(n=>n>16),'F local field prop failed to render');
   }
-  if(id==='pvpu')assert.ok(deltas[0]>90,'U studio picture absent');
+   if(id==='pvpu')assert.ok(deltas.shown[0]>90,'U studio picture absent');
   if(dir)await p.screenshot({path:path.join(dir,id+'.png')});
  }
  console.log('PASS 15 baseline combats, three actual box outcomes in both modes, exact F footprint/time, local-only PvP F, full PvP U, 6 sprites/9 frames');
