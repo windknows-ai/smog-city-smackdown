@@ -18,7 +18,7 @@ const tests=[
  ['tesla-redesign',[],net?{TS_NET:'1'}:{}],
  ['greta-51',net?['--online']:[]],
  ['mendeleev-redesign',[],net?{MD_NET:'1'}:{}],
- ['buffett-performance',net?['--online']:[]],
+ ['buffett-performance',net?['--online','--counterplay']:[]],
  ['darwin-redesign',[]],
  ['lubu-render-layers',[]],
  ['lubu-redesign',[]],

@@ -136,7 +136,7 @@ async function online(b){
    if(p!==G.players[1]||o?.kind!=='cash'||!a?.ult)return actual.call(this,p,x,y,r,a,...rest);
    const before=e.hp,eligible=pvpHittable(e);
    const n=actual.call(this,p,x,y,r,a,...rest);
-   window.buffettDividends.push({t:o.t,eligible,loss:Math.round((before-e.hp)*1e4)/1e4,state:e.state});
+   window.buffettDividends.push({t:o.t,eligible,loss:Math.round((before-e.hp)*1e4)/1e4,state:e.state,dx:e.x-o.x,dy:e.y-o.y,z:e.z});
    return n;
   };
  });
@@ -180,6 +180,49 @@ async function online(b){
   }
   assert.equal(await host.evaluate(k=>pst(G.players[1]).casts[['gale','root','vac','beam','ult'].indexOf(k)],slot),1);
   console.log('PASS true guest '+slot+' actor linkage, original cast'+(cinema?', authored hold and cue once on both':''));
+ }
+ if(process.argv.includes('--counterplay')){
+  for(const fixture of ['leave-and-reenter','separate-throw']){
+   await host.waitForFunction(()=>G.frame>=(G.cineNext||0)&&!G.hk.some(o=>o.kind==='cash'),{timeout:8000});
+   await host.evaluate(fixture=>{
+    const [e,p]=G.players,y=fixture==='leave-and-reenter'?GB-19:(GT+GB)/2;
+    window.buffettDividends=[];
+    Object.assign(e,{x:fixture==='separate-throw'?520:433,y,z:0,vx:0,vy:0,vz:0,face:1,inv:0,state:'idle',t:0,hp:800,maxHp:800,stun:0,hardStun:0,pinUntil:0});
+    Object.assign(p,{x:565,y,z:0,vx:0,vy:0,vz:0,face:-1,inv:0,hp:100,maxHp:120,meter:ultCost(1,p),ultCool:0,ultRecovery:0,state:'idle',t:0,stun:0,hardStun:0,pinUntil:0});
+   },fixture);
+   await guest.waitForFunction(x=>G.players[0]?.x===x&&G.players[0]?.hp===800,{timeout:5000},fixture==='separate-throw'?520:433);
+   await guest.evaluate(()=>devRelease(DEV.solo,'ult'));
+   await guest.keyboard.press('i');
+   const pulses=async count=>host.waitForFunction(n=>window.buffettDividends.length>=n,{timeout:10500},count);
+   await pulses(1);
+   if(fixture==='leave-and-reenter'){
+    await host.bringToFront();
+    await host.keyboard.down('w');
+    await host.waitForFunction(()=>G.players[0].y<403,{timeout:3500});
+    await host.keyboard.up('w');
+    await pulses(2);
+    await host.keyboard.down('s');
+    await host.waitForFunction(()=>G.players[0].y>458,{timeout:3500});
+    await host.keyboard.up('s');
+   }else{
+    await host.waitForFunction(()=>G.players[1].state==='idle'&&G.hk.some(o=>o.kind==='cash'&&o.t>=57),{timeout:5000});
+    await guest.keyboard.press('u');
+    await host.waitForFunction(()=>G.players[0].state==='held',{timeout:3500});
+    await guest.keyboard.press('u');
+    await host.waitForFunction(()=>G.players[0].state!=='held'&&G.players[0].hp<791,{timeout:3500});
+   }
+   await pulses(5);
+   const {pulses:got,hp}=await host.evaluate(()=>({pulses:window.buffettDividends,hp:G.players[0].hp}));
+   assert.deepEqual(got.map(p=>p.t),[30,90,150,210,270]);
+   assert.ok(got[0].loss>0&&got[4].loss>0,JSON.stringify(got));
+   if(fixture==='leave-and-reenter'){
+    assert.ok(got[1].loss===0&&got[1].eligible&&Math.abs(got[1].dy)>79&&got[2].loss>0,JSON.stringify(got));
+   }else{
+    assert.ok(got.slice(1,4).some(r=>r.loss===0&&(!r.eligible||r.z>=49)),JSON.stringify(got));
+   }
+   await guest.waitForFunction(h=>Math.abs(G.players[0]?.hp-h)<=.5,{timeout:4500},hp);
+   console.log('PASS Buffett genuine online '+fixture+' '+JSON.stringify(got));
+  }
  }
  assert.deepEqual(errs,[]);
 }
