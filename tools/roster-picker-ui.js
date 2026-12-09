@@ -35,6 +35,20 @@ const url=process.argv[2]||'http://127.0.0.1:53054/',out=process.argv[3];const q
   assert.ok(info.h>=railBox.h-.5&&info.w>=320,'details need an independent tall, readable column');
   await p.$eval('.roster-card[data-hero="hawking"]',el=>el.scrollIntoView({block:'center'}));
   await p.click('.roster-card[data-hero="hawking"]');
+  assert.equal(await p.$$eval('.roster-skillbar button',els=>els.length),6);
+  await p.$eval('.roster-card[data-hero="wright"]',el=>el.scrollIntoView({block:'center'}));
+  await p.click('.roster-card[data-hero="wright"]');
+  await p.click('.roster-skillbar button:last-child');
+  for(const [i,mode] of [false,true].entries()){
+   await p.click('[data-preview] button:nth-child('+(i+1)+')');
+   const expected=await p.evaluate(mode=>[L(CLASSES.wright.passive[0]),L(passiveModeText('wright',mode))],mode);
+   assert.ok(expected[0]&&expected[1]);
+   assert.equal(await p.$eval('.roster-skill-text b',el=>el.textContent),expected[0]);
+   assert.ok((await p.$eval('.roster-skill-text',el=>el.textContent)).includes(expected[1]));
+  }
+  await p.click('[data-preview] button:first-child');
+  await p.$eval('.roster-card[data-hero="hawking"]',el=>el.scrollIntoView({block:'center'}));
+  await p.click('.roster-card[data-hero="hawking"]');
   await p.click('.roster-skillbar button:nth-child(2)');
   const hawking=await p.$eval('.roster-skill-text',el=>({title:el.querySelector('b').textContent,lines:el.innerText.split('\n'),clipped:el.clientHeight<el.scrollHeight,top:el.scrollTop}));
   assert.ok(hawking.title&&hawking.lines.length>=4&&!hawking.clipped&&hawking.top===0,'Hawking E must show its title and tiers without a cramped nested scroller');

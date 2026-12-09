@@ -27,6 +27,7 @@
 .roster-stats{font-size:clamp(10px,1.07cqw,16px);display:flex;gap:.65em;color:#dccf9f;margin:.37em 0 .65em}
 .roster-skillbar{display:flex;gap:4px;margin-top:7px}
 .roster-skillbar button{flex:1;min-width:0;padding:5px 0;border:1px solid #c2e9d335;background:#26362e;font-size:clamp(10px,1.03cqw,15px);font-weight:850}
+.roster-skillbar button.roster-passive{flex:1.35;padding-inline:2px;font-size:clamp(9px,1.03cqw,15px)!important}
 .roster-skillbar button[aria-pressed=true]{background:var(--hero);color:#14201a}
 .roster-skill-text{white-space:pre-line;font-size:clamp(12px,1.12cqw,16px);line-height:1.5;color:#dce9d9;margin:.85em 0 0;overflow-wrap:anywhere}
 .roster-skill-text b{display:block;color:var(--hero);margin-bottom:.20em}

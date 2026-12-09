@@ -90,7 +90,7 @@ const ROSTER_PICKER=(()=>{
    const tab=button(railHead,'',()=>setFilter(i));
    tab.dataset.filter=i===-1?'all':String(i);groups.push(tab);
   }
-  for(let i=0;i<5;i++)skills.push(button(skillbar,'',()=>showSkill(i)));
+  for(let i=0;i<6;i++)skills.push(button(skillbar,'',()=>showSkill(i)));
  }
  function mount(next){
   const same=next===mode, exact=same&&openGame===G;
@@ -138,9 +138,17 @@ const ROSTER_PICKER=(()=>{
    skills[i].textContent=i===4?'ULT':k;skills[i].title=name;skills[i].setAttribute('aria-label',k+' '+name);skills[i].setAttribute('aria-pressed',String(current.skill===i));
   }
   skills[4].setAttribute('aria-label',keys[6]+' '+L(c.ult));skills[4].textContent=keys[6]+' · ULT';
+  const passiveName=L(SIG[id]?.name||c.passive?.[0]||'');
+  skills[5].classList.add('roster-passive');
+  skills[5].textContent=tr('Passive','被动');
+  skills[5].title=passiveName;
+  skills[5].setAttribute('aria-label',tr('Passive','被动')+' '+passiveName);
+  skills[5].setAttribute('aria-pressed',String(current.skill===5));
   copy.replaceChildren();
   if(current.skill<0)copy.textContent=tr('Select a skill for details.','点技能键查看说明。');
-  else{
+  else if(current.skill===5){
+   copy.append(Object.assign(document.createElement('b'),{textContent:passiveName}),document.createTextNode(L(passiveModeText(id,versus))));
+  }else{
    const k=current.skill,d=Object.assign(document.createElement('b'),{textContent:L(k===4?c.ult:c.sk[k][1])});
    const scale=mode==='lobby'&&versus?RULES.dmg/100:1;
    const body=k===4?matchUltimateBody(matchUltimateTiers(id,versus,null,scale)):matchSkillText(id,k,versus,scale).body;
