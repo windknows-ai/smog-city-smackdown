@@ -31,7 +31,7 @@ const tests=[
  ['bolt-multihit',['--expect-fixed']],
  ['jensen-ult-budget',[path.join(out,'jensen.json'),'--expect-35']]
 ];
-if(net)tests.push(['room-reconnect-live',[]],['roster-matchup-online',[]],['lubu-online',['--local']],['qin-redesign',[],{QIN_NET:'yes'}],['guanyu-gate-online',['--local']],['bolt-51',['--online']],['jensen-redesign',['--expect-35'],{JH_NET:'1'}]);
+if(net)tests.push(['room-reconnect-live',[]],['room-teams-live',[]],['roster-matchup-online',[]],['lubu-online',['--local']],['qin-redesign',[],{QIN_NET:'yes'}],['guanyu-gate-online',['--local']],['bolt-51',['--online']],['jensen-redesign',['--expect-35'],{JH_NET:'1'}]);
 let failures=[];
 for(const [name,args,vars] of tests){
  const r=spawnSync(process.execPath,[path.join(__dirname,name+'.js'),target,...args],{stdio:'inherit',env:{...process.env,...vars}});
