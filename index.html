@@ -42,6 +42,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/mrbeast-visual.js"></script>
 <script src="heroes/usain-visual.js"></script>
 <script src="heroes/mozart-performance.js"></script>
+<script src="heroes/greta-field.js"></script>
 <script src="heroes/biden-rail.js"></script>
 <script src="heroes/yuan-redesign.js"></script>
 <script src="heroes/shakespeare-stage.js"></script>
@@ -5076,6 +5077,7 @@ function hkTick(){
   G.hk = G.hk.filter(o => o.t < o.life && !o.dead);
 }
 function hkDraw(top){
+  if(!top)for(const p of G.players)if(p.cls==='greta'&&p.hp>0)GRETA_VIS.preCast(ctx,p);
   if(!top&&typeof BF_ART!=='undefined')for(const p of G.players)if(p.cls==='buffett'&&p.hp>0)BF_ART.world(p);
   if(!top&&typeof EAR_ART!=='undefined')for(const p of G.players)if(p.cls==='earhart'&&p.state==='ult'&&p.t<42)EAR_ART.groundRange(p.x,p.y,AUTO_TARGET_RANGE,.34*Math.min(1,p.t/25),'#a7d5d3');
   if(!top&&typeof MB_CINE!=='undefined')MB_CINE.world();
@@ -6793,48 +6795,74 @@ HULT.mrbeast = {tick:(p, T, fire) => {
 },draw:(p,T,k)=>MB_BATTLE_ART.ultWorld(ctx,p,k)};
 
 /* ===================== GRETA · protest, standing firm, the crowd ===================== */
-hkHero('greta', {ult:'FRIDAYS FOR FUTURE', ud:'Every smokestack stops; all the smog turns into damage on every foe',
+const GR_ULT_COPY='Draw in actual airborne gas and improve air quality. Every cloud present adds power to one hit on nearby foes.';
+const GR_E_COPY='Warn forward, then make nearby monsters flee. Fighters are shoved and staggered instead.';
+const GR_R_COPY='Reflects physical monster shots in the marked footprint. Fighter-owned shots are not reflected.';
+const GR_R_LEVEL='3 s against physical monster shots; no guard or reflect against fighters.';
+const GR_E_LEVEL='6 base damage. Monsters flee for 2 s; fighters are pushed and staggered.';
+const GR_F_COPY='A cleanup line enters from the edge and sweeps across the full street depth. It can hit each foe once.';
+for(const [en,zh] of [
+ [GR_ULT_COPY,'吸收场上实际存在的气体，提升空气质量。每团气体都会增强对附近敌人的一次打击。'],
+ [GR_E_COPY,'预警前方范围后驱赶怪物。对玩家角色则是推开并打出硬直。'],
+ [GR_R_COPY,'反弹标记区域内的怪物实体弹。不会反弹玩家角色的投射物。'],
+ [GR_R_LEVEL,'对怪物实体弹反弹 3 秒；不格挡或反弹玩家角色的攻击。'],
+ [GR_E_LEVEL,'基础伤害 6。怪物逃跑 2 秒；玩家角色被推开并进入硬直。'],
+ [GR_F_COPY,'清扫队从街道边缘进入，扫过整条街的纵深；对每个敌人最多命中一次。']
+]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
+hkHero('greta', {ult:'FRIDAYS FOR FUTURE', ud:GR_ULT_COPY,
   sig:{name:'Unwavering', desc:'Inspired by her school strike. Ordinary hits do not push her back. Standing still builds one Resolve per second. At five stacks, her next hit deals double damage and spends them.', pips:5, steady:true,
     tick:p => { const still = Math.abs(p.vx) < 0.6 && Math.abs(p.vy) < 0.6 && p.hp > 0; if(still && ++p.sigT >= 60){ p.sigT = 0; if(p.sigS < 5){ p.sigS++; popText(p.x, p.y-p.z-112, p.sigS === 5 ? 'RESOLVE FULL!' : 'RESOLVE ' + p.sigS, '#ffd84a', 13, 26); } } else if(!still) p.sigT = 0; },
-    dmg:(p, e, a) => (p.sigS >= 5 && !a.sig ? 2 : 1), hit:(p, e, a) => { if(p.sigS >= 5 && !a.sig){ p.sigS = 0; popText(e.x, e.y-e.z-110, 'HOW DARE YOU!', '#ffd84a', 18, 34); } }},
+    dmg:(p, e, a) => (p.sigS >= 5 && !a.sig ? 2 : 1), hit:(p, e, a) => { if(p.sigS >= 5 && !a.sig){ p.sigS = 0; GRETA_VIS.fx(p,7,e.x,e.y,18,{z:e.z}); popText(e.x, e.y-e.z-110, 'HOW DARE YOU!', '#ffd84a', 18, 34); } }},
   sk:[
     ['grmarch','The March',300,0,'Advance with your sign, unstoppable, shoving foes ahead','MOVE',
       ['1.5 s march: can\'t be stopped, pushes foes, 3 damage every 1/3 s','5 damage','pushed foes are knocked down at the end']],
-    ['grhowdare','How Dare You!',420,0,'A shout that makes foes in front turn and run','CONTROL',
-      ['foes in front flee for 2 s, 6 damage','3 s','fleeing foes take +25% damage']],
-    ['grhold','Hold the Line',540,0,'For 3 s, every enemy shot near her bounces straight back','SHIELD',
-      ['reflects shots for 3 s','4 s','reflected shots deal double']],
-    ['grstrike','Global Climate Strike',480,50,'A crowd of protesters sweeps across the street, carrying foes away','CONTROL',
+    ['grhowdare','How Dare You!',420,0,GR_E_COPY,'CONTROL',
+      [GR_E_LEVEL,'3 s','fleeing foes take +25% damage']],
+    ['grhold','Hold the Line',540,0,GR_R_COPY,'SHIELD',
+      [GR_R_LEVEL,'4 s','reflected shots deal double']],
+    ['grstrike','Global Climate Strike',480,50,GR_F_COPY,'CONTROL',
       ['the crowd pushes every foe across the screen, 15 damage','20 damage','they stay dazed for 1 s']]],
   tips:['Stand still to fill Resolve, then hit for double.','Hold the Line against shooters: their shots come back.','The Strike clears the whole street for a breather.']});
 HK.grmarch = {at:1, dur:96, move:true, fn:() => {}, tick:(p, t, lv) => {
   p.vx = p.face*2.6; p.inv = Math.max(p.inv, 2);
-  for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < fw(e)*0.5 + 44 && Math.abs(e.y - p.y) < 40){ e.x = p.x + p.face*(fw(e)*0.5 + 40); if(t % 20 === 0) hkHit(p, e, {dmg:lv >= 2 ? 5 : 3, kb:2, stun:20, el:'nature', hs:0, shake:1}, p.face); if(t >= 90 && lv >= 3) hkHit(p, e, {dmg:2, kb:8, knockdown:true, el:'nature'}, p.face); }
+  for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < fw(e)*0.5 + 44 && Math.abs(e.y - p.y) < GRETA_VIS.Q_Y){ e.x = p.x + p.face*(fw(e)*0.5 + 40); if(t % 20 === 0) hkHit(p, e, {dmg:lv >= 2 ? 5 : 3, kb:2, stun:20, el:'nature', hs:0, shake:1}, p.face); if(t >= 90 && lv >= 3) hkHit(p, e, {dmg:2, kb:8, knockdown:true, el:'nature'}, p.face); }
+  if(t===1||t%20===0){GRETA_VIS.fx(p,1,p.x+p.face*25,p.y,14);sfx('gr-step');}
   if(t === 1) hkPop(p, 'THE MARCH!', '#ffd84a');
 }};
 HK.grhowdare = {at:8, dur:24, fn:(p, lv) => { const T = lv >= 2 ? 180 : 120;
-  for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < 280 && Math.abs(e.y - p.y) < 90){ hkHit(p, e, {dmg:6, kb:6, stun:10, el:'nature'}, p.face); if(lv >= 3){ e.fearK = 1.25; mark(e, 'fearT', T); }
+  for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < GRETA_VIS.E_X && Math.abs(e.y - p.y) < GRETA_VIS.E_Y){ hkHit(p, e, {dmg:6, kb:6, stun:10, el:'nature'}, p.face); if(lv >= 3){ e.fearK = 1.25; mark(e, 'fearT', T); }
     if(e.isP){ e.face = p.face; e.x = clamp(e.x + p.face*40, 20, W-20); stunP(e, 50); } else hkFx({kind:'fear', by:p, x:e.x, y:e.y, a:p.face, life:T, tg:e, tick:o => { const t = o.tg; if(!live(t)){ o.dead = true; return; } t.x = clamp(t.x + o.a*2.2, 20, W-20); t.face = o.a; t.stun = Math.max(t.stun|0, 4); t.state = 'hurt'; o.x = t.x; o.y = t.y; }}); }
-  ring(p.x + p.face*40, p.y-p.z-60, 20, 10, 18, '#ffd84a', false); sfx('taunt'); hkPop(p, 'HOW DARE YOU!', '#ffd84a'); }};
-hkKind('fear', o => skillProp(o,'space-warp',43,36,97,artFade(o),0,-o.a), true);
+  GRETA_VIS.fx(p,2,p.x,p.y,24); sfx('gr-call'); hkPop(p, 'HOW DARE YOU!', '#ffd84a'); }};
+hkKind('fear',o=>o.by?.cls==='greta'?GRETA_VIS.fear(ctx,o):skillProp(o,'space-warp',43,36,97,artFade(o),0,-o.a),true);
 HK.grhold = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 240 : 180;
-  hkFx({kind:'hold', by:p, x:p.x, y:p.y, life:T, a:lv, block:[110, 60], tick:o => { o.x = o.by.x; o.y = o.by.y; },
-    onBlock:(o, pr) => hkFx({kind:'reflect', by:o.by, x:pr.x, y:pr.y, z:pr.z||40, a:-Math.sign(pr.vx||1)*12, b:(pr.dmg||8)*(o.a >= 3 ? 2 : 1.2), life:80, tick:q => { q.x += q.a; for(const e of foes(q.by)) if(live(e) && Math.abs(e.x - q.x) < fw(e)*0.5 + 12 && Math.abs(e.y - q.y) < 36){ hkHit(q.by, e, {dmg:q.b, kb:6, stun:20, el:'nature'}, Math.sign(q.a)); q.dead = true; break; } }})});
-  sfx('clang'); hkPop(p, 'HOLD THE LINE!', '#ffd84a'); }};
+  hkFx({kind:'hold', by:p, x:p.x, y:p.y, life:T, a:lv, block:[GRETA_VIS.R_X,GRETA_VIS.R_Y], tick:o => { o.x = o.by.x; o.y = o.by.y; },
+    onBlock:(o, pr) => { GRETA_VIS.fx(o.by,3,pr.x,pr.y,19,{z:pr.z||40,a:-Math.sign(pr.vx||1)});sfx('gr-deflect');return hkFx({kind:'reflect', by:o.by, x:pr.x, y:pr.y, z:pr.z||40, a:-Math.sign(pr.vx||1)*12, b:(pr.dmg||8)*(o.a >= 3 ? 2 : 1.2), life:80, tick:q => { q.x += q.a; for(const e of foes(q.by)) if(live(e) && Math.abs(e.x - q.x) < fw(e)*0.5 + 12 && Math.abs(e.y - q.y) < 36){ hkHit(q.by, e, {dmg:q.b, kb:6, stun:20, el:'nature'}, Math.sign(q.a)); q.dead = true; break; } }});}});
+  sfx('gr-screen'); hkPop(p, 'HOLD THE LINE!', '#ffd84a'); }};
 hkKind('hold', o => {
   const p=o.by;if(!p||p.hp<=0)return;
+  if(p.cls==='greta'){GRETA_VIS.hold(ctx,o,false);return;}
   if(p.cls==='lincoln'&&typeof LINCOLN_BATTLE!=='undefined')LINCOLN_BATTLE.held(o);
   else drawWidePaint(p.cls==='lincoln'?'lincoln-counter':'greta-barricade',p.x,p.y-p.z-65,p.cls==='lincoln'?133:200,152,artFade(o),0,p.face);
 });
-hkKind('reflect', o => skillProp(o,'shield-hit',61,48,0));
+HKD.hold.foreground=o=>{if(o.by?.cls==='greta')GRETA_VIS.hold(ctx,o,true);};
+hkKind('reflect', o=>o.by?.cls==='greta'?GRETA_VIS.reflected(ctx,o):skillProp(o,'shield-hit',61,48,0));
 HK.grstrike = {at:10, dur:24, fn:(p, lv) => { const d = p.face;
   hkFx({kind:'crowd', by:p, x:d > 0 ? -100 : W + 100, y:p.y, a:d, b:lv, life:Math.round((W + 200)/12), tick:o => { o.x += o.a*12; o.hit = o.hit || new Set();
-    for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < 70){ if(!bossy(e)) e.x = clamp(o.x + o.a*60, 20, W-20); if(!o.hit.has(e)){ o.hit.add(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 20 : 15, kb:6, stun:o.b >= 3 ? 60 : 20, el:'nature', hs:2, shake:2}, o.a); } } }});
-  sfx('taunt'); hkPop(p, 'GLOBAL CLIMATE STRIKE!', '#ffd84a'); }};
-hkKind('crowd', o => { for(let i=0;i<3;i++){ const y=GT+34+i*49, x=o.x-(o.a||1)*i*16; skillArt('banner-crowd',x,y-32+Math.sin(o.t*.37+i)*3,180,91,artFade(o),0,o.a||1); } }, true);
-HULT.greta = {tick:(p, T, fire) => { if(!fire) return;
-  const n = G.mols.length; for(const m of G.mols) m.suck = p; G.aq = Math.min(100, G.aq + 4);
-  ultHitAll(p, {dmg:12 + 6*(T-1) + Math.min(40, n*2), kb:6, stagger:80, el:'nature'}); popText(W/2, 220, `SMOKESTACKS STOPPED · ${n} CLOUDS CLEANED`, '#ffd84a', 20, 80); }};
+    for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < GRETA_VIS.F_X){ if(!bossy(e)) e.x = clamp(o.x + o.a*60, 20, W-20); if(!o.hit.has(e)){ o.hit.add(e); const v=GRETA_VIS.vital(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 20 : 15, kb:6, stun:o.b >= 3 ? 60 : 20, el:'nature', hs:2, shake:2}, o.a); if(GRETA_VIS.vital(e)<v){GRETA_VIS.fx(o.by,4,e.x,e.y,19,{a:o.a,z:e.z});sfx('gr-push');} } } }});
+  sfx('gr-crowd'); hkPop(p, 'GLOBAL CLIMATE STRIKE!', '#ffd84a'); }};
+hkKind('crowd',o=>GRETA_VIS.crowd(ctx,o,false));
+HKD.crowd.foreground=o=>GRETA_VIS.crowd(ctx,o,true);
+HULT.greta = {tick:(p, T, fire) => {
+  if(!fire)return;
+  const targets=autoFoes(p).map(e=>[e,GRETA_VIS.vital(e)]),n=G.mols.length;
+  const pts=G.mols.slice(0,12).map(m=>[m.x,m.y]);
+  for(const m of G.mols)m.suck=p;
+  G.aq=Math.min(100,G.aq+4);
+  GRETA_VIS.fx(p,5,p.x,p.y,39,{pts,b:n});
+  ultHitAll(p,{dmg:12+6*(T-1)+Math.min(40,n*2),kb:6,stagger:80,el:'nature'});
+  for(const [e,v] of targets) if(GRETA_VIS.vital(e)<v)GRETA_VIS.fx(p,6,e.x,e.y,27,{z:e.z,a:e.x>=p.x?1:-1});
+  sfx('gr-filter');popText(W/2,220,'AIR FILTERED · '+n+' CLOUDS','#ffd84a',20,80);
+}};
 
 /* ===================== CARNEY · interest rates and the economic cycle ===================== */
 HERO_ACT_POSE.carney=p=>CARNEY_VIS.body(ctx,p);
@@ -10757,7 +10785,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(cfPose[1]<1){ctx.save();ctx.globalAlpha*=1-cfPose[1];bodyBase();ctx.restore();}
     drawConfBody(cfPose);
   };
-  if(xf&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
+  if(xf&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
   if(fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1]){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
@@ -10792,7 +10820,7 @@ function drawAura(p){
   }
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
   else if(p.odT > 0){ fxDraw('flare', p.x, y0 - 46, 110, 110, G.frame*0.04, C.col, 0.35 + 0.15*Math.sin(G.frame*0.4)); }
-  if(p.state==='ult' && p.cls!=='bolt' && p.cls!=='biden' && p.cls!=='turing' && p.cls!=='mozart' && p.cls!=='edison' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
+  if(p.state==='ult' && p.cls!=='bolt' && p.cls!=='biden' && p.cls!=='turing' && p.cls!=='mozart' && p.cls!=='edison' && p.cls!=='greta' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
 }
 function drawChargeArt(p){
   const combo = p.state==='qte', q = p.qte, tick = combo ? G.frame : p.t;
@@ -10808,6 +10836,7 @@ function drawPlayerFx(p, ghost){
   if(p.cls==='lincoln'&&typeof LINCOLN_BATTLE!=='undefined')LINCOLN_BATTLE.hint(p);
   if(p.cls==='davinci'&&typeof DV_BATTLE!=='undefined')DV_BATTLE.readyHint(p);
   const S = sigOf(p), y0 = p.y - p.z;
+  if(p.cls==='greta')GRETA_VIS.resolve(ctx,p);
   if(p.state==='cast' && p.cast==='parry') skillArt('shield-hit',p.x+p.face*29,y0-56,62,108,parryOn(p) ? .92 : .29,0,p.face);
   if(p.awT > 0 && G.frame%3===0) G.parts.push({type:'spark', x:p.x+rand(-20,20), y:y0-rand(10,90), vx:0, vy:-2.4, life:16, max:16, color:classOf(p).col, w:2.5});
   if(p.odT > 0 && G.frame%4===0) G.parts.push({type:'spark', x:p.x+rand(-18,18), y:y0-rand(20,80), vx:-p.face*2, vy:-0.6, life:12, max:12, color:'#fff3a0', w:2});
@@ -10896,6 +10925,8 @@ function drawStatusFx(e){
     else if(e.cls==='buffett'&&typeof BF_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&e.cast==='bfdip'))BF_ART.immune(e,pulse);
     else if(e.cls==='earhart'&&typeof EAR_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&['msnut','msdribble'].includes(e.cast)))EAR_ART.immune(e,pulse);
     else if(e.cls==='brucelee'&&BRUCE_ART.ownsImmune(e)){}
+    else if(e.cls==='greta'&&e.state==='cast'&&e.cast==='grmarch')drawIco('spark',x-e.face*29,y-10,14+4*pulse,0,e.face,.82);
+    else if(e.cls==='greta'&&e.state==='ult')GRETA_VIS.immunity(ctx,e,pulse);
     else if(e.cls==='biden'&&BIDEN_ART.immune(ctx,e,pulse)){}
     else if(e.cls==='edison'&&(e.state==='ult'||e.state==='cast'&&e.cast==='recall'))ED_ART.immune(e,pulse);
     else if(e.cls==='turing'&&(e.state==='ult'||e.state==='cast'&&e.cast==='tudecoy'))TU_ART.immune(e,pulse);
@@ -10918,7 +10949,7 @@ function drawCutins(){
   for(const p of G.players){
     if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')continue;
     if(p.cls==='wright'&&typeof WR_ART!=='undefined')continue;
-    if(p.cls==='bolt'||p.cls==='biden'||p.cls==='mozart')continue;
+    if(p.cls==='bolt'||p.cls==='biden'||p.cls==='mozart'||p.cls==='greta')continue;
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())continue;
     if(p.cls==='jobs'||p.cls==='turing'||p.cls==='edison'||(p.cls==='curie'&&globalThis.CURIE_ART?.ready()))continue;
@@ -12404,7 +12435,7 @@ function drawUltFx(p, lead=true){
   if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')return;
   if(p.cls==='mbappe'&&typeof MB_CINE!=='undefined')return;
   if(p.cls==='leijun'&&typeof LEI_ART!=='undefined')return;
-  if(p.cls==='biden'||p.cls==='mozart')return;
+  if(p.cls==='biden'||p.cls==='mozart'||p.cls==='greta')return;
   if(p.cls==='bolt'){HULT.bolt.draw(p,p.ultTier||1,p.t);return;}
   if(p.cls==='carney'){HULT.carney.draw(p,p.ultTier||1,p.t);return;}
   if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())return;
@@ -13877,5 +13908,18 @@ document.addEventListener('DOMContentLoaded',()=>{
 <script>document.addEventListener('DOMContentLoaded',()=>{ for(const [id] of CLASSES.curie.sk) if(!CST.includes(id)) CST.push(id); },{once:true});</script>
 <script src="heroes/edison-performance.js"></script>
 <script>GATES_ART.install();</script>
+<script>
+HERO_ACT_POSE.greta=p=>GRETA_VIS.pose(ctx,p);
+Object.assign(HERO_SFX,GRETA_VIS.sounds);
+CINE_PROFILE.greta=GRETA_VIS.profile;
+CINE_ART.greta=GRETA_VIS.cinema;
+CINE_F_LOCAL.greta=GRETA_VIS.fLocal;
+// Keep all existing registry indices unchanged, including DOM installers.
+document.addEventListener('DOMContentLoaded',()=>{
+  for(const [id] of CLASSES.greta.sk)if(!CST.includes(id))CST.push(id);
+  hkKind('gr-gesture',o=>GRETA_VIS.field(ctx,o,false));
+  HKD['gr-gesture'].foreground=o=>GRETA_VIS.field(ctx,o,true);
+},{once:true});
+</script>
 </body>
 </html>
