@@ -170,3 +170,5 @@
 - 秦始皇 F：剩余盾量继续使用原专属盾素材淡出，联机快照缺少特效条目时不切回旧圈。
 - 关羽：大招的盾牌与挥斩进前景，判定指示仍贴地；F 原首斩不变，后续仅跨线者被定住一次并显示专属横栏。
 - 孙悟空 F：手绘金色猴毛、分束和云团接到局部起手及场上分身；原碰撞、消耗和时间不变。
+
+- 2026-12-09: Solo 2-2 wave 1/3 could stop when a shaman healed: its popup referenced an undefined variable, aborting the game loop. Candidate displays the actual restored HP and keeps the ward. Live red, local green; not deployed.

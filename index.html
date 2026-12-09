@@ -2575,8 +2575,8 @@ function monFire(e, p){
   } else if(m==='heal'){
     G.bhz.push({k:'heal', x:e.x, y:e.y, t:0, life:40, r:210}); sfx('pickup');
     for(const o of G.enemies) if(!o.dead && Math.abs(o.x-e.x) < 220 && Math.abs(o.y-e.y) < 120){
-      restoreHp(o, Math.round(o.maxHp*0.3)); o.ward = 240;
-      popText(o.x, o.y-o.z-o.T.h-24, '+' + h, '#6aff7a', 16, 40);
+      const healed = restoreHp(o, Math.round(o.maxHp*0.3)); o.ward = 240;
+      if(healed > 0) popText(o.x, o.y-o.z-o.T.h-24, '+' + previewNumber(healed), '#6aff7a', 16, 40);
     }
     popText(e.x, e.y-e.z-e.T.h-44, 'SLUDGE WARD!', '#6aff7a', 18, 50);
   } else if(m==='fuse'){
