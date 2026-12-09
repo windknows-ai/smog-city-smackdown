@@ -86,10 +86,6 @@
 .matchup-group{min-width:0}
 .matchup-group h4{color:#96e7b9;font-size:clamp(10px,1cqw,15px);margin:.35em 0 .35em}
 .matchup-group.weak h4{color:#f3b3a6}
-.matchup-chip{display:flex;align-items:flex-start;gap:6px;width:100%;margin-bottom:5px;padding:5px;background:#263831;border:1px solid #aac5b42e;text-align:left;white-space:normal;font-size:clamp(10px,.95cqw,14px)!important}
-.matchup-chip:hover{background:#395145}
-.matchup-chip img{width:clamp(25px,2.42cqw,38px);height:clamp(29px,2.85cqw,44px);flex-shrink:0;object-fit:cover;background:#151e1a}
-.matchup-chip span{display:block;min-width:0}
-.matchup-chip strong{display:block;line-height:1.2;font-weight:850;color:#eef7ed}
-.matchup-chip strong+span{color:#becdc5;font-size:.92em;line-height:1.28;margin-top:2px}
+.matchup-element{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:7px;background:#263831;border:1px solid #aac5b42e;border-inline-start:2px solid var(--matchup-element);color:#eef7ed;font-size:clamp(10px,.95cqw,14px)}
+.matchup-factor{color:#becdc5;font-size:.9em}
 @media(orientation:portrait) and (max-width:700px){.roster-matchup-grid{grid-template-columns:minmax(0,1fr)}}

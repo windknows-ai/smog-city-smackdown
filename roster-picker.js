@@ -167,42 +167,26 @@ const ROSTER_PICKER=(()=>{
   build();root.hidden=false;applyFilter();
   if(!current.tops.has(current.filter))reveal(selected(),false);
  }
- function moveTitle(id,slot){
-  return L(CLASSES[id].sk[['gale','root','vac','beam'].indexOf(slot)][1]);
- }
- function matchupReason([strong,weak,defense,attack,style]){
-  const a=moveTitle(strong,defense),b=moveTitle(weak,attack);
-  if(style==='reflect')return tr(a+' reflects '+b+' while a charge remains.',a+'有剩余次数时，可反弹'+b+'。');
-  if(style==='half-front'||style==='first-front')return tr(a+' halves one frontal hit from '+b+' while its charge is active. Rear hits bypass it.',a+'的防守仍有效时，可将'+b+'的一次正面伤害减半；背后攻击不被减免。');
-  if(style==='mitigate')return tr(a+' reduces damage from '+b+' during its active window; the hit still connects.',a+'生效期间可减轻'+b+'的伤害，但不会阻止命中。');
-  if(style==='shield')return tr(a+' can absorb '+b+' with an unused shield. Its absorb pool is finite.',a+'可用尚未消耗的护盾吸收'+b+'；护盾吸收量有限。');
-  if(style==='front')return tr(a+' stops '+b+' from the front. Rear hits bypass it.',a+'可挡住正面'+b+'；背后命中仍有效。');
-  if(style==='rear')return tr(a+' can land behind '+b+' and bypass its front guard.',a+'落在'+b+'背后时，可绕过正面防护。');
-  if(style==='timed-reflect')return tr(a+' can return '+b+' during its short active window.',a+'在短暂生效期间可以挡住并反弹'+b+'。');
-  if(style==='parry')return tr(a+' can parry '+b+' on timing and counter from close range.',a+'及时出招可挡住'+b+'，近距离还能反击。');
-  if(style==='stun')return tr(a+' can stop '+b+' and stun its source at close range.',a+'可挡住'+b+'；施放者在近处时会被晕住。');
-  return tr(a+' evades '+b+' and counters within reach.',a+'可闪避'+b+'并反击近处对手。');
- }
  function paintMatchups(id){
-  matchupTitle.textContent=tr('PvP matchups','PvP 对战关系');
-  matchupHint.textContent=tr('Tested move interactions, not win predictions.','基于已实测的招式交互，不代表胜负。');
+  matchupTitle.textContent=tr('Element matchups','属性克制');
+  matchupHint.textContent=tr('Elemental damage modifiers, not a prediction of who wins.','只看属性伤害倍率，不代表对局胜负。');
   matchupGrid.replaceChildren();
-  for(const [i,title,zh,cls] of [[0,'Strong Against','克制的角色','strong'],[1,'Weak Against','被克制的角色','weak']]){
+  const own=HERO_EL[id],advantage=BEATS[own],weakness=elWeak(own);
+  for(const [element,title,zh,cls] of [[advantage,'Strong Against','克制属性','strong'],[weakness,'Weak Against','被克制属性','weak']]){
    const block=document.createElement('section');block.className='matchup-group '+cls;
    const h=document.createElement('h4');h.textContent=tr(title,zh);block.append(h);
-   const entries=ROSTER_MATCHUPS.filter(edge=>edge[i]===id);
-   if(!entries.length){
+   if(!element){
     const none=document.createElement('p');none.className='matchup-empty';
-    none.textContent=tr('No confirmed matchup yet.','尚无经实测确认的关系。');block.append(none);
-   }
-   for(const edge of entries){
-    const other=edge[1-i],name=L(CLASSES[other].name);
-    const chip=button(block,'',()=>inspect(other));chip.className='matchup-chip';chip.dataset.matchup=other;
-    const img=document.createElement('img');img.src='art/'+other+'.webp';img.alt='';img.loading='lazy';img.decoding='async';
-    const [fx,fy]=FACE[other]||[.5,.16];img.style.objectPosition=(fx*100)+'% '+Math.max(1,Math.min(36,(fy-.10)*160))+'%';
-    const line=document.createElement('span'),label=document.createElement('strong'),why=document.createElement('span');
-    label.textContent=name;why.textContent=matchupReason(edge);line.append(label,why);chip.append(img,line);
-    chip.setAttribute('aria-label',tr('Inspect '+name+' — ','查看'+name+'：')+why.textContent);
+    none.textContent=tr('No elemental modifier.','无属性倍率变化。');block.append(none);
+   }else{
+    const row=document.createElement('div');row.className='matchup-element';row.dataset.element=element;
+    row.style.setProperty('--matchup-element',ELC[element]);
+    const icon=document.createElement('span');icon.textContent=ELI[element];icon.setAttribute('aria-hidden','true');
+    const label=document.createElement('strong');label.textContent=L(ELN[element]);
+    const factor=document.createElement('span');factor.className='matchup-factor';
+    const multiplier='×'+elMul(own,element);
+    factor.textContent=tr('Damage dealt '+multiplier,'打对方 '+multiplier);
+    row.append(icon,label,factor);block.append(row);
    }
    matchupGrid.append(block);
   }

@@ -119,44 +119,38 @@ const url=process.argv[2]||'http://127.0.0.1:53054/';
   await page.evaluate(()=>{setLang('en');openSelect('heroes');});
   await page.waitForSelector('#smog-roster:not([hidden]) .roster-matchups');
   const select=id=>page.evaluate(id=>ROSTER_PICKER.choose(id),id);
-  const details=()=>page.evaluate(()=>({selected:document.querySelector('#smog-roster').dataset.hero,
-    inspect:document.querySelector('#smog-roster').dataset.details,
-    strong:[...document.querySelectorAll('.matchup-group.strong [data-matchup]')].map(el=>el.dataset.matchup),
-    weak:[...document.querySelectorAll('.matchup-group.weak [data-matchup]')].map(el=>el.dataset.matchup),
-    empty:[...document.querySelectorAll('.matchup-empty')].map(el=>el.textContent),
+  const details=()=>page.evaluate(()=>({
+    selected:document.querySelector('#smog-roster').dataset.hero,
+    strong:document.querySelector('.matchup-group.strong [data-element]')?.dataset.element,
+    weak:document.querySelector('.matchup-group.weak [data-element]')?.dataset.element,
+    factors:[...document.querySelectorAll('.matchup-factor')].map(el=>el.textContent),
+    heroLinks:document.querySelectorAll('.roster-matchups [data-matchup]').length,
   }));
   const ids=await page.evaluate(()=>CLASS_ORDER);assert.equal(ids.length,51);
-  assert.deepEqual([...new Set(edges.flatMap(e=>e.slice(0,2)))].sort(),ids.slice().sort(),'every roster fighter needs an evidenced matchup entry');
+  assert.deepEqual([...new Set(edges.flatMap(e=>e.slice(0,2)))].sort(),ids.slice().sort(),'every roster fighter is represented in the independent combat regression');
+  const cycle={flow:'energy',energy:'nature',nature:'smog',smog:'steel',steel:'flow'};
+  const affinities=await page.evaluate(()=>Object.fromEntries(CLASS_ORDER.map(id=>[id,HERO_EL[id]])));
   for(const id of ids){
     await select(id);
-    const d=await details();
-    assert.equal(d.selected,id);assert.equal(d.inspect,id);
-    assert.deepEqual(d.strong,edges.filter(e=>e[0]===id).map(e=>e[1]));
-    assert.deepEqual(d.weak,edges.filter(e=>e[1]===id).map(e=>e[0]));
-    assert.equal(d.empty.length,Number(!d.strong.length)+Number(!d.weak.length));
+    const d=await details(), own=affinities[id];
+    assert.equal(d.selected,id);
+    assert.equal(d.strong,cycle[own],id+' advantage');
+    assert.equal(d.weak,Object.keys(cycle).find(k=>cycle[k]===own),id+' weakness');
+    assert.deepEqual(d.factors,own?['Damage dealt ×1.3','Damage dealt ×0.7']:[],id+' modifiers');
+    assert.equal(d.heroLinks,0);
   }
   await select('newton');
   await page.waitForFunction(()=>document.querySelector('.roster-portrait').src.endsWith('/newton.webp'));
-  if(process.argv[3])await page.screenshot({path:process.argv[3]});
-  const edge='.matchup-group.strong [data-matchup="jensen"]';
-  await page.click(edge);
-  let d=await details();
-  assert.equal(d.selected,'newton');assert.equal(d.inspect,'jensen');assert.ok(d.weak.includes('newton'));
-  assert.equal(await page.$eval('.roster-card[aria-pressed="true"]',b=>b.dataset.hero),'newton');
-  assert.equal(await page.evaluate(()=>CLASS_ORDER[SEL.i]),'newton');
-  await page.click('.roster-matchup-back');
-  assert.equal((await details()).inspect,'newton');
+  const newton=await details();
+  assert.equal(newton.strong,'smog');
+  assert.equal(newton.weak,'energy');
   await page.evaluate(()=>setLang('zh'));
-  await page.waitForFunction(()=>document.querySelector('.matchup-group.strong h4').textContent==='克制的角色');
-  assert.equal(await page.$eval('.matchup-group.weak h4',e=>e.textContent),'被克制的角色');
-  assert.ok(await page.$eval(edge,e=>e.innerText.includes('反弹')));
-  await select('greta');
-  const gretaNote='.matchup-group.strong [data-matchup="trump"]';
-  assert.match(await page.$eval(gretaNote,e=>e.innerText),/一次正面伤害减半/);
-  await page.evaluate(()=>setLang('en'));
-  await page.waitForFunction(()=>document.querySelector('.matchup-group.strong h4').textContent==='Strong Against');
-  assert.match(await page.$eval(gretaNote,e=>e.innerText),/halves one frontal hit/);
-  assert.ok(await page.$eval('.roster-matchup-hint',e=>e.innerText.includes('not win predictions')));
+  await page.waitForFunction(()=>document.querySelector('#roster-matchups-title').textContent==='属性克制');
+  assert.equal(await page.$eval('.matchup-group.strong h4',e=>e.textContent),'克制属性');
+  assert.equal(await page.$eval('.matchup-group.weak h4',e=>e.textContent),'被克制属性');
+  assert.match(await page.$eval('.matchup-group.strong .matchup-element',e=>e.textContent),/雾霾.*×1\.3/);
+  assert.match(await page.$eval('.matchup-group.weak .matchup-element',e=>e.textContent),/能量.*×0\.7/);
+  if(process.argv[3])await page.screenshot({path:process.argv[3]});
   await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
   await page.waitForFunction(()=>typeof openSelect==='function');
   await page.evaluate(()=>{setLang('zh');openSelect('heroes');});
@@ -164,6 +158,6 @@ const url=process.argv[2]||'http://127.0.0.1:53054/';
   assert.ok(await page.evaluate(()=>{const e=document.querySelector('.roster-panel');return e.scrollWidth===e.clientWidth;}),'mobile panel cannot horizontally overflow');
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify(sample.map(p=>[p.win,p.lose,p.bare.hpLost,p.ready.hpLost,p.ready.returned,p.reverse.hpLost])));
-  console.log('PASS '+edges.length+' real PvP tactical A/B interactions, reciprocal display over all 51 roster entries, inspect without selection changes, English/Chinese and mobile layout');
+  console.log('PASS '+edges.length+' real PvP tactical A/B interactions, independent elemental display over all 51 roster entries, English/Chinese and mobile layout');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
