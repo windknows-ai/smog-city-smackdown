@@ -10142,6 +10142,7 @@ function toTitle(){
   RUNON = false; INFO = false; netLeave(); MODE = 'solo'; PVP = null; newGame('title');
 }
 function step(){
+  if(window.InteractiveHeroLobby?.sync()){G.frame++;window.InteractiveHeroLobby.tick();return;}
   if(window.DungeonWorld?.active() && window.SoloCharacterPanel?.isOpen() && MODE==='solo' && !G.pvp && !NET.role) return;
   pollPads(); mouseStep();
   const M = Object.assign({}, DEV.menu.pressed);
@@ -12339,18 +12340,33 @@ function guideStep(M){
   if(M.mright || M.start){ G.gdI = ((G.gdI|0) + 1) % n; sfx('swing'); }
   for(let i = 1; i <= n; i++) if(M['pick' + i]){ G.gdI = i - 1; sfx('swing'); }
 }
+function lobbyGuidePages(){
+ const zh=LANG==='zh',t=(a,b)=>zh?b:a;
+ return [
+  {tab:t('HQ','英雄基地'),blocks:[
+   [t('MOVEMENT','移动'),[t('WASD / arrows to walk. L to dash in the current direction.','WASD／方向键移动，L 沿当前方向冲刺。'),t('X to use a nearby facility; Esc opens shortcuts.','X 与附近设施交互；Esc 打开快捷菜单。')]],
+   [t('SERVICES','基地设施'),[t('Choose a fighter at Hero Archive; train in the full Training Camp.','在英雄殿堂选人；在完整训练营练习。'),t('Communication devices open the existing host and join screens.','通讯台打开原有建房和加入界面。')]]
+  ]},
+  {tab:t('DUNGEON','连通地下城'),blocks:[
+   [t('ACTION','战斗'),[t('Move and dash without jump or grab in the connected dungeon.','连通地下城可移动和万向冲刺，没有普通跳跃或 U 抓取。'),t('J/K attack, Q/E/R/F skills, I ultimate when unlocked.','J/K 普攻和重击，Q/E/R/F 技能，I 大招解锁后使用。')]],
+   [t('EXPLORE','探索'),[t('G opens chests or purchases nearby goods. C shows your current fighter.','G 开宝箱或购买附近商品，C 查看当前角色。'),t('The 15-stage expansion and relic growth are not yet live here.','15 关扩展及遗物成长尚未接入此试玩入口。')]]
+  ]},
+  GUIDE[2]
+ ];
+}
 function drawGuide(){
   drawInkScene(G.frame + 200); dim(0.6);
   const pg = G.gdI|0; backBtn();
   txt('HOW TO PLAY', W/2, 44, 28, 900, UI.green, 'center');
-  GUIDE.forEach((g, i) => {
+  const pages=window.InteractiveHeroLobby ? lobbyGuidePages() : GUIDE;
+  pages.forEach((g, i) => {
     const x = W/2 - 235 + i*160, y = 58, o = hot(x, y, 150, 28, () => { G.gdI = i; sfx('swing'); });
     ctx.fillStyle = i === pg ? UI.gold : o ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)'; ctx.beginPath(); ctx.roundRect(x, y, 150, 28, 14); ctx.fill();
     txt(g.tab, x + 75, y + 19, 13, 900, i === pg ? '#1a1206' : '#fff', 'center');
   });
   const top = 100, bot = 484; panel(40, top, W - 80, bot - top);
   const CX = [66, 496], CW = 396, LIM = bot - 16; let col = 0, y = top + 30; G.gdFit = true;
-  for(const [h, paras] of GUIDE[pg].blocks){
+  for(const [h, paras] of pages[pg].blocks){
     ctx.font = '600 13px ' + UIF;
     const need = 18 + paras.reduce((a, p) => a + wrapLines(p, CW - 14).filter(l => l).length*17 + 4, 0) + 10;
     if(y + need - 10 > LIM && col === 0){ col = 1; y = top + 30; }
@@ -13106,7 +13122,9 @@ function drawUltFx(p, lead=true){
   if(hero?.draw){ ctx.save(); hero.draw(p,tier,k); ctx.restore(); }
 }
 function render(){
+  const hub=window.InteractiveHeroLobby?.sync();
   if(typeof ROSTER_PICKER!=='undefined'&&ROSTER_PICKER.sync()){UIR=[];UIR_PREV=[];return;}
+  if(hub){UIR=[];UIR_PREV=[];window.InteractiveHeroLobby.paint();return;}
   TARGET_MARKS.length=0;
   ctx.setTransform(RS,0,0,RS,0,0);
   ctx.save();
@@ -14390,6 +14408,7 @@ requestAnimationFrame(loop);
    Draw every ult tier of every class, every zone, hazard and projectile once while the title screen shows;
    the normal frame then paints over it, and the match itself never pays that cost. */
 function warmGpu(){
+  if(window.InteractiveHeroLobby)return;
   if((G.state !== 'title' && G.state !== 'splash') || NET.role) return;
   const keepG = G, keepMode = MODE;
   try {
@@ -14613,5 +14632,46 @@ document.addEventListener('DOMContentLoaded',()=>{
 <script src="dungeon-world/scene.js"></script>
 <script src="dungeon-world/character-overview.js"></script>
 <script src="dungeon-world/runtime.js"></script>
+<script src="lobby/hub.js"></script>
+<script>
+/* Opt-in base routes into existing menu destinations; no gameplay state or networking. */
+window.InteractiveHeroLobby?.mount({
+ title:()=>G.state==='title'&&!NET.role,
+ language:()=>LANG,
+ defaultHero:()=>SOLO_CLS,
+ validHero:id=>typeof id==='string'&&CLASS_ORDER.includes(id),
+ selectedHero:()=>CLASS_ORDER[SEL.i],
+ heroView:()=>G.state==='select'&&G.selMode==='heroes',
+ exitRoster:()=>{G.state='title';sfx('pickup');},
+ route:(id,hero)=>{
+  if(id==='pvpHost'){
+   if(ROOM){if(!RULES.mode)RULES.mode=1;netHost();}
+   else menuStep({pick2:true});
+   return;
+  }
+  if(id==='heroes'||id==='training'||id==='solo'){
+   const key={heroes:4,training:7,solo:1}[id];
+   if(id==='solo'&&CLASSES[hero])SOLO_CLS=hero;
+   menuStep({['pick'+key]:true});
+   if(CLASSES[hero])SEL.i=CLASS_ORDER.indexOf(hero);
+   return;
+  }
+  const key={host:'pick2',join:'pick3',settings:'pick5',vault:'pick6',guide:'guide'}[id];
+  if(key)menuStep({[key]:true});
+ }
+});
+if(SOLO_DUNGEON&&new URLSearchParams(location.search).get('fromInteractiveLobby')==='1'){
+ document.addEventListener('DOMContentLoaded',()=>{
+  const css=document.createElement('link');css.rel='stylesheet';css.href='lobby/hub.css';document.head.append(css);
+  const back=document.createElement('button');back.type='button';back.id='lobby-return-from-preview';back.textContent=LANG==='zh'?'返回英雄基地':'Return to HQ';
+  back.onclick=()=>{
+   const u=new URL(location.href);
+   u.searchParams.delete('soloDungeon');u.searchParams.delete('fromInteractiveLobby');
+   u.searchParams.set('interactiveLobby','1');location.assign(u);
+  };
+  document.body.append(back);
+ },{once:true});
+}
+</script>
 </body>
 </html>
