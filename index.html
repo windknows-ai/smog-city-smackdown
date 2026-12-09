@@ -46,6 +46,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/yuan-redesign.js"></script>
 <script src="heroes/shakespeare-stage.js"></script>
 <script src="heroes/vangogh-redesign.js"></script>
+<script src="heroes/bruce-combat.js"></script>
 <script>
 try{ for(const key of ['ssm_run','ssm_run_best','ssm_solo','ssm_meta']){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
@@ -2966,7 +2967,7 @@ function startUlt(tier){
   if(G.pvp) pst(p).casts[SLOTS.length]++;
   p.state='ult'; p.t=0; p.ultTok = mkSrc(p, 'ult'); p.ultTier = tier; p.meter = Math.max(0, p.meter - cost);
   p.ultCool = G.training?.noCooldown ? 0 : 360;
-  sfx(p.cls==='shakespeare'?'sk-curtain-rise':'ult_' + archOf(p)); p.ultBeams = null; p.running = false; p.qte = null;
+  sfx(p.cls==='shakespeare'?'sk-curtain-rise':p.cls==='brucelee'?'bl-duel':'ult_' + archOf(p)); p.ultBeams = null; p.running = false; p.qte = null;
   if(G.pvp){ popText(W/2, 160, `P${p.idx+1} ULTIMATE: DASH TO DODGE!`, p.col.tag, 24, 50); sfx('warn'); }
   if(p.held){ p.held.state='hurt'; p.held.t=0; p.held.stun=10; p.held=null; }
   dropCarry(p);
@@ -5634,7 +5635,8 @@ HULT.leijun = {tick:(p, T, fire) => {
 
 /* ===================== BRUCE LEE · all close combat ===================== */
 hkHero('brucelee', {jumps:3, ult:'WAY OF THE DRAGON', ud:'One-on-one with the toughest foe; the rest freeze in awe',
-  sig:{name:'Be Water', desc:'Inspired by his Be Water philosophy. He can triple-jump. A perfect dodge gives his next three non-ultimate hits 50% more damage.',
+  sig:{name:'Be Water', authoredCast:(p,ult)=>ult||['blstep','blinch','blparry','blfury'].includes(p.cast),
+    desc:'Inspired by his Be Water philosophy. He can triple-jump. A perfect dodge gives his next three non-ultimate hits 50% more damage.',
     dodgeBuff:3, get chg(){ return hkSlotLv(ME, 'gale') >= 2 ? {gale:2} : {}; },
     dmg:(p, e, a) => p.sigBuff > 0 && !a.ult ? 1.5 : 1, hit:(p, e, a) => { if(p.sigBuff > 0 && !a.ult){ p.sigBuff--; popText(e.x, e.y-e.z-110, 'WATAAH!', '#ffd84a', 16, 30); } },
     preHurt:(p, d, dir, el, by) => { if(!(p.parryT > 0)) return null; blCounter(p, by); return 'miss'; },
@@ -5646,58 +5648,99 @@ hkHero('brucelee', {jumps:3, ult:'WAY OF THE DRAGON', ud:'One-on-one with the to
       ['16 damage through every foe in front (260)','20 damage, reaches 340','breaks shields and staggers bosses']],
     ['blparry','Jeet Kune Do',360,0,'For 0.6 s, block the next hit. Counter the attacker only within 260.','SHIELD',
       ['block one hit and counter within 260 for 14 base damage','0.8 s window','the counter hits every foe around you']],
-    ['blfury','Dragon\'s Fury',420,50,'A chain of flying kicks; the last one launches','DAMAGE',
+    ['blfury',"Dragon's Fury",420,50,'A chain of flying kicks; the last one launches','DAMAGE',
       ['5 flying kicks, 6 damage each; last kick launches monsters','6 kicks','7 kicks, the last one deals double']]]});
+const BL=BRUCE_ART.F;
 function blCounter(p, by){
   const lv = p.parryLv || 1; p.parryT = 0; p.inv = Math.max(p.inv, 30); G.hitstop = Math.max(G.hitstop, 10); G.slow = Math.max(G.slow, 30);
   const L = lv >= 3 ? foes(p).filter(e => live(e) && Math.abs(e.x - p.x) < 170 && Math.abs(e.y - p.y) < 70) : [by && hkCounterTarget(p, 260, by)].filter(Boolean);
-  for(const e of L){ hkHit(p, e, {dmg:14, kb:12, knockdown:true, stun:40, unblock:true, el:'flow', hs:6, shake:6}); sparks(e.x, e.y-e.z-50, p.face, 12, true); }
+  const face=L[0]?(Math.sign(L[0].x-p.x)||p.face):by?(Math.sign(by.x-p.x)||p.face):p.face;
+  BRUCE_ART.stage(p,BL.redirect,p.x,p.y,{a:face,r:L.length?1:0,life:20});
+  for(const e of L){
+    const d=Math.sign(e.x-p.x)||p.face,before=BRUCE_ART.vitality(e);
+    hkHit(p, e, {dmg:14, kb:12, knockdown:true, stun:40, unblock:true, el:'flow', hs:6, shake:6});
+    if(BRUCE_ART.vitality(e)<before)BRUCE_ART.strikeLife(p,e,d,BL.retaliate,18,.57);
+    sparks(e.x, e.y-e.z-50, p.face, 12, true);
+  }
   if(L[0]) p.face = L[0].x >= p.x ? 1 : -1;
-  popText(p.x, p.y-p.z-120, 'COUNTER!', '#ffd84a', 26, 44); sfx('counter');
+  if(L.length)sfx('bl-counter');else sfx('bl-redirect');
 }
 HK.blstep = {at:3, dur:16, fn:(p, lv) => {
-  const t = hkNear(p, p.x, p.y, 320);
+  const x=p.x,y=p.y,t = hkNear(p, p.x, p.y, 320);
   if(t){ const back = t.face || (t.x > p.x ? -1 : 1); hkDash(p, t.x - back*(fw(t)*0.5 + 26), t.y); p.face = t.x >= p.x ? 1 : -1;
-    hkHit(p, t, {dmg:9, knockdown:!G.pvp, kb:8, stun:!G.pvp && lv >= 3 ? 60 : 24, unblock:true, el:'flow', hs:6, shake:5}, p.face); sparks(t.x, t.y-t.z-50, p.face, 10, true);
+    const before=BRUCE_ART.vitality(t);
+    hkHit(p, t, {dmg:9, knockdown:!G.pvp, kb:8, stun:!G.pvp && lv >= 3 ? 60 : 24, unblock:true, el:'flow', hs:6, shake:5}, p.face);
+    if(BRUCE_ART.vitality(t)<before)BRUCE_ART.strikeLife(p,t,p.face,BL.stepHit,14);
+    sparks(t.x, t.y-t.z-50, p.face, 10, true);
     if(lv >= 3) p.sigBuff = Math.max(p.sigBuff|0, 1);
   } else hkDash(p, p.x + p.face*150, p.y);
-  p.inv = Math.max(p.inv, 10); hkPop(p, 'INCH STEP!', '#ffd84a');
+  if(p.x!==x||p.y!==y)BRUCE_ART.stage(p,BL.step,p.x,p.y,{px:x,py:y,life:18});
+  p.inv = Math.max(p.inv, 10);sfx('bl-instep');
 }};
-HK.blinch = {at:14, dur:30, ground:true, tick:(p, t) => { if(t < 14 && t % 3 === 0) G.parts.push({type:'spark', x:p.x + p.face*26, y:p.y-p.z-56, vx:rand(-1, 1), vy:rand(-1, 1), life:10, max:10, color:'#ffd84a', w:3}); },
+HK.blinch = {at:14, dur:30, ground:true, tick:(p, t, lv) => {
+    if(t===1)BRUCE_ART.stage(p,BL.chamber,p.x,p.y,{r:lv>=2?340:260,life:15});
+    if(t < 14 && t % 3 === 0) G.parts.push({type:'spark', x:p.x + p.face*26, y:p.y-p.z-56, vx:rand(-1, 1), vy:rand(-1, 1), life:10, max:10, color:'#ffd84a', w:3});
+  },
   fn:(p, lv) => {
     const R = lv >= 2 ? 340 : 260;
-    for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < R && Math.abs(e.y - p.y) < 36)
+    for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < R && Math.abs(e.y - p.y) < 36){
+      const before=BRUCE_ART.vitality(e);
       hkHit(p, e, {dmg:lv >= 2 ? 20 : 16, kb:18, knockdown:!G.pvp, stun:30, unblock:true, breaker:lv >= 3, stagger:lv >= 3 ? 90 : 0, el:'flow', hs:8, shake:9}, p.face);
-    hkFx({kind:'inch', by:p, x:p.x + p.face*40, y:p.y, z:p.z, a:p.face, r:R, life:16});
-    G.shake = Math.max(G.shake, 10); sfx('heavy'); hkPop(p, 'ONE-INCH PUNCH!', '#ffd84a');
+      if(BRUCE_ART.vitality(e)<before)BRUCE_ART.strikeLife(p,e,p.face,BL.eHit,15,.58);
+    }
+    BRUCE_ART.stage(p,BL.punch,p.x,p.y,{r:R,life:16});
+    G.shake = Math.max(G.shake, 10); sfx('bl-inch');
   }};
-hkKind('inch', o => { const f=o.t/o.life, y=o.y-(o.z||0)-56, d=o.a||1;
-  skillArt('arc-cut',o.x+d*(35+(o.r||140)*f*.62),y,88+f*78,62+f*29,1-f,0,d); }, true);
-HK.blparry = {at:1, dur:22, fn:(p, lv) => { p.parryT = lv >= 2 ? 48 : 36; p.parryLv = lv; p.counterSrc = SRC; hkPop(p, 'JEET KUNE DO', '#ffd84a'); sfx('swing'); },
-  tick:(p, t) => { if(p.parryT > 0 && t % 4 === 0) ring(p.x, p.y-p.z-50, 30, 1, 8, '#ffd84a'); }};
+hkKind('inch', o => {
+  if(BRUCE_ART.ready()&&BRUCE_ART.effects(ctx,o))return;
+  if(o.b&&o.b!==BL.punch)return;
+  const f=o.t/o.life, y=o.y-(o.z||0)-56, d=o.a||1;
+  skillArt('arc-cut',o.x+d*(35+(o.r||140)*f*.62),y,88+f*78,62+f*29,1-f,0,d);
+}, true);
+HK.blparry = {at:1, dur:22, fn:(p, lv) => {
+  p.parryT = lv >= 2 ? 48 : 36; p.parryLv = lv; p.counterSrc = SRC;
+  BRUCE_ART.stage(p,BL.guard,p.x,p.y,{life:p.parryT,tick:o=>{if(!(p.parryT>0)||p.hp<=0)o.dead=true;}});
+}};
 HK.blfury = {at:1, dur:60, move:true, fn:() => {}, tick:(p, t, lv) => {
   const n = lv >= 3 ? 7 : lv >= 2 ? 6 : 5, step = Math.floor(50/n), k = Math.floor(t/step)-1;
-  if(t === 1) hkPop(p, 'DRAGON\'S FURY!', '#ffd84a');
   if(t % step || k<0 || k >= n){ p.vx *= 0.7; return; }
   const e = hkNear(p, p.x + p.face*60, p.y, 260); const last = k === n - 1;
   if(e){ p.face = e.x >= p.x ? 1 : -1; hkDash(p, e.x - p.face*(fw(e)*0.5 + 30), lerp(p.y, e.y, 0.6)); }
   else p.x = clamp(p.x + p.face*30, 30, W-30);
   p.z = 20; p.sy = 1.2;
-  if(e) hkHit(p, e, {dmg:6*(last && lv >= 3 ? 2 : 1), stun:24, kb:last ? 6 : 1, launch:last && !G.pvp ? 12 : 0, el:'flow', hs:3, shake:3}, p.face);
-  sparks(p.x + p.face*30, p.y-p.z-60, p.face, 6, last); sfx('swing');
+  let contact=false,px=0,py=0;
+  if(e){
+    const before=BRUCE_ART.vitality(e),h=e.isP?112:fh(e),ey=e.y-e.z;px=e.x-p.face*fw(e)*.26;
+    py=clamp(p.y-(last?0:p.z)-BRUCE_ART.kickHeight(k,last),ey-h*.85,ey-h*.32);
+    hkHit(p, e, {dmg:6*(last && lv >= 3 ? 2 : 1), stun:24, kb:last ? 6 : 1, launch:last && !G.pvp ? 12 : 0, el:'flow', hs:3, shake:3}, p.face);
+    contact=BRUCE_ART.vitality(e)<before;
+  }
+  BRUCE_ART.stage(p,BL.kick+k,p.x,p.y,{life:12,z:last?0:p.z,r:(last?2:0)+(contact?1:0),...(contact?{px,py,tg:e}:{})});
+  sparks(p.x + p.face*30, p.y-p.z-60, p.face, 6, last); sfx(last?'bl-heel':'bl-kick',(k%3)*.52+.25);
   if(last) p.z = 0;
 }};
-HULT.brucelee = {tick:(p, T, fire) => {
+HULT.brucelee = {authoredDraw:true, tick:(p, T, fire) => {
   if(fire){ const targets = autoFoes(p); const t = G.pvp ? targets[0] : targets.reduce((best,e) => !best || e.hp>best.hp ? e : best, null); p.ultTg = t;
     for(const e of autoFoes(p)) if(e !== t){ e.stun = Math.max(e.stun|0, 180); e.rooted = Math.max(e.rooted|0, 180); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } }
-    if(t) hkFx({kind:'duel', by:p, x:t.x, y:t.y, life:ultDur(p) - 42}); }
+    if(t) hkFx({kind:'duel', by:p, x:t.x, y:t.y, tg:t, life:ultDur(p) - 42}); }
   const t = p.ultTg; if(!t || !live(t) || p.t <= 42) return;
   const k = p.t - 42, end = ultDur(p) - 44;
   if(k % 5 === 0 && k < end){ p.face = Math.random() < 0.5 ? 1 : -1; p.x = clamp(t.x - p.face*(fw(t)*0.5 + 26), 30, W-30); p.y = t.y; p.ghosts.push({x:p.x, y:p.y, z:p.z, face:p.face, life:10, lean:0.3, cyc:p.cyc});
-    hkHit(p, t, {dmg:6 + 2*(T-1), stun:30, kb:0, ult:true, noMeter:true, el:'flow', hs:2, shake:3}, p.face); sparks(t.x, t.y-t.z-50, p.face, 8, true); sfx('swing'); }
-  if(k === end){ hkHit(p, t, {dmg:30 + 10*(T-1), kb:16, knockdown:true, stagger:120, ult:true, noMeter:true, el:'flow', hs:10, shake:16}, p.face); G.flash = 0.6; sfx('heavy'); popText(t.x, t.y-t.z-fh(t)-40, 'WATAAAH!', '#ffd84a', 34, 60); }
+    const before=BRUCE_ART.vitality(t),x=t.x-p.face*fw(t)*.28,y=t.y-t.z-(t.isP?112:fh(t))*.58;
+    hkHit(p, t, {dmg:6 + 2*(T-1), stun:30, kb:0, ult:true, noMeter:true, el:'flow', hs:2, shake:3}, p.face);
+    hkFx({kind:'duel',by:p,x,y,a:1,b:p.face,r:(BRUCE_ART.vitality(t)<before?1:0)+2*((k/5)%2),life:10});
+    sparks(t.x, t.y-t.z-50, p.face, 8, true); sfx('bl-snap',(k%15)/10);
+  }
+  if(k === end){
+    const before=BRUCE_ART.vitality(t),x=t.x-p.face*fw(t)*.31,y=t.y-t.z-(t.isP?112:fh(t))*.56;
+    hkHit(p, t, {dmg:30 + 10*(T-1), kb:16, knockdown:true, stagger:120, ult:true, noMeter:true, el:'flow', hs:10, shake:16}, p.face);
+    hkFx({kind:'duel',by:p,x,y,a:2,b:p.face,r:BRUCE_ART.vitality(t)<before?1:0,life:27});
+    G.flash = .24; sfx('bl-final');
+  }
 }};
-hkKind('duel', o => { const f = Math.min(1, o.t/10, (o.life - o.t)/10); ctx.fillStyle = `rgba(0,0,0,${0.45*f})`; ctx.fillRect(-20, -20, W + 40, 70); ctx.fillRect(-20, H - 50, W + 40, 70); });
+hkKind('duel', o => { BRUCE_ART.duelUnder(ctx,o); });
+HKD.duel.foreground=o=>BRUCE_ART.duelFront(ctx,o);
+BRUCE_ART.install();
 
 /* ===================== DARWIN · adaptation as wearable, readable materials ===================== */
 const DW_POSES=['lift','flock','adapt','fossil','evolve','evolved'];
@@ -10684,7 +10727,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   ctx.save();
   ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
   if(ghost) ctx.globalAlpha = ghost*0.35;
-  else if(p.inv>0 && p.state!=='dash' && p.state!=='ult' && !(p.cls==='buffett'&&p.state==='cast'&&p.cast==='bfdip') && !(p.cls==='biden'&&p.state==='cast'&&p.cast==='bdtrain') && !(p.cls==='earhart'&&p.state==='cast'&&['msnut','msdribble'].includes(p.cast)) && (p.inv>>2)%2) ctx.globalAlpha = 0.45;
+  else if(p.inv>0 && p.state!=='dash' && p.state!=='ult' &&!(p.cls==='brucelee'&&BRUCE_ART.counterActive(p)) && !(p.cls==='buffett'&&p.state==='cast'&&p.cast==='bfdip') && !(p.cls==='biden'&&p.state==='cast'&&p.cast==='bdtrain') && !(p.cls==='earhart'&&p.state==='cast'&&['msnut','msdribble'].includes(p.cast)) && (p.inv>>2)%2) ctx.globalAlpha = 0.45;
   const sy = ghost ? 1 : (p.sy || 1), sx = clamp(2 - sy, 0.78, 1.25);
   let rot = 0, dx = 0, sk = 0, bob = 0, br = 1;
   const moving = Math.hypot(p.vx||0, p.vy||0) > 0.4;
@@ -10757,7 +10800,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(!ghost&&p.cls==='musk'&&MUSK_ART.pose(ctx,p,bob))return;
     if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
     if(!ghost&&p.cls==='darwin'&&DARWIN_ART.pose(ctx,p,bob))return;
-    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||p.cls==='lincoln'||p.cls==='davinci'||p.cls==='bolt')&&HERO_ACT_POSE[p.cls]?.(p))return;
+    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||p.cls==='lincoln'||p.cls==='davinci'||p.cls==='bolt'||p.cls==='brucelee')&&HERO_ACT_POSE[p.cls]?.(p))return;
     if(fr){ bodyK(fr); return; }
     if(wf >= 0){ const j = wf|0, t = wf - j; bodyW(j, 1); if(t > 0.55) bodyW((j + 1) % 4, (t - 0.55)/0.45); return; }
     bodyS();
@@ -10824,6 +10867,7 @@ function drawPlayerFx(p, ghost){
   if(S.pips && p.sigS > 0) for(let i=0;i<S.pips;i++){ ctx.fillStyle = i < p.sigS ? classOf(p).col : 'rgba(0,0,0,0.45)'; ctx.fillRect(p.x - S.pips*4 + i*8, y0 - (sprOf(p) ? 150 : 128), 6, 4); }
   if(p.cls==='mozart'&&p.state!=='down')MOZART_ART.passive(ctx,p);
   else if(S.beat && p.state!=='down'){ const b = onBeat(); ctx.save(); ctx.globalAlpha = b ? 1 : 0.35; drawShot('note', p.x + 22, y0 - (sprOf(p) ? 140 : 122), 1, 0, b ? 1.2 : 0.9); ctx.restore(); }
+  if(p.sigBuff > 0&&p.cls==='brucelee'&&BRUCE_ART.passive(ctx,p,y0))return;
   if(p.sigBuff > 0){ ctx.save(); ctx.globalAlpha = 0.5 + 0.3*Math.sin(G.frame*0.4); fxDraw('sparkle', p.x, y0 - 60, 60, 60, G.frame*0.1, '#ffd84a', 0.9); ctx.restore(); }
 }
 const STATUS_FX = {root:1, ice:2, stun:4, shield:8, reduce:16, immune:32, apron:64, boost:128,
@@ -10904,6 +10948,7 @@ function drawStatusFx(e){
     else if(conducting)drawWidePaint('confucius-bell',x-51*e.face,y-h*.94,19,23,.66+pulse*.17,.16*pulse*e.face);
     else if(e.cls==='buffett'&&typeof BF_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&e.cast==='bfdip'))BF_ART.immune(e,pulse);
     else if(e.cls==='earhart'&&typeof EAR_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&['msnut','msdribble'].includes(e.cast)))EAR_ART.immune(e,pulse);
+    else if(e.cls==='brucelee'&&BRUCE_ART.ownsImmune(e)){}
     else if(e.cls==='biden'&&BIDEN_ART.immune(ctx,e,pulse)){}
     else if(e.cls==='edison'&&(e.state==='ult'||e.state==='cast'&&e.cast==='recall'))ED_ART.immune(e,pulse);
     else if(e.cls==='turing'&&(e.state==='ult'||e.state==='cast'&&e.cast==='tudecoy'))TU_ART.immune(e,pulse);
@@ -12403,6 +12448,7 @@ function drawQte(p){
 function hsh(i){ const s = Math.sin(i*127.1 + 311.7)*43758.5453; return s - Math.floor(s); }
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
 function drawUltFx(p, lead=true){
+  if(p.cls==='brucelee')return; // Rooftop lighting is below bodies; exact contact is above them.
   if(p.cls==='jensen'){JH_ART.nativeU(ctx,p);return;}
   if(p.cls==='yuan'&&YUAN_DATA.ready()||p.cls==='vangogh'&&VG_ART.ready())return;
   if(globalThis.CURIE_ART?.nativeUlt(p))return;
@@ -12485,7 +12531,9 @@ function render(){
   drawHazards(false);
   drawTruckWarn();
   const inGame = !['title','lobby','joincode','guestwait','classpick','heroes','settings','splash','dex','vault','guide'].includes(G.state);
-  if(inGame&&skStage)drawPvpCinematic(false,battleCue); // Shakespeare's theatre sits behind fighters and HP.
+  const blStage=battleCue?.slot==='ult'&&G.players.find(p=>p.idx===battleCue.player&&p.uid===battleCue.uid&&p.cls==='brucelee');
+  if(inGame&&(skStage||blStage))drawPvpCinematic(false,battleCue); // Backdrops remain behind bodies and health.
+  if(inGame&&!blStage)for(const p of G.players)if(p.cls==='brucelee'&&p.state==='ult')BRUCE_ART.liveUlt(p,p.ultTier||1,p.t);
   const ents = [];
   for(const o of G.hk||[])if(o.kind==='seedrow'&&!o.dead)YUAN_DATA.bankFront(o,ents);
   for(const e of G.enemies){ shadow(e.x,e.y,e.z,e.T.w*(e.mini?1.5:1)); ents.push({y:e.y, d:()=>{ drawEnemy(e); bossDraw(e); }}); }
@@ -12493,7 +12541,7 @@ function render(){
     shadow(p.x,p.y,p.z,34);
     const sprite = sprOf(p);
     if(sprite&&(p.cls!=='bolt'||(p.state==='dash'&&!p.running))) for(const g of p.ghosts) ents.push({y:g.y-0.1, d:()=>drawSpritePlayer({...p,...g}, g.life/14, sprite)});
-    ents.push({y:p.y, d:()=>drawPlayer(skStage&&p.cls==='shakespeare'?SHAKESPEARE_STAGE.cueActor(p,battleCue):pvpLocalBeamActor(p,battleCue), 0, targets.has(p))});
+    ents.push({y:p.y, d:()=>drawPlayer(p.cls==='brucelee'?BRUCE_ART.cueActor(p,battleCue):skStage&&p.cls==='shakespeare'?SHAKESPEARE_STAGE.cueActor(p,battleCue):pvpLocalBeamActor(p,battleCue), 0, targets.has(p))});
   }
   for(const o of G.hk||[]){
     if(o.kind==='decoy'&&o.by?.cls==='turing')ents.push({y:o.y-.15,d:()=>TU_ART.copy(o)});
@@ -12523,6 +12571,7 @@ function render(){
   if(inGame) for(const p of G.players) drawBeam(p);
   drawHazards(true);
   hkDraw(true);
+  if(inGame&&blStage)BRUCE_ART.cineFront(blStage,battleCue,ctx);
   drawParts();
   for(const m of G.mols) drawMol(m);
   if(inGame){
@@ -12547,7 +12596,7 @@ function render(){
   if(G.flash>0 && !localBeam){ ctx.fillStyle=`rgba(255,255,240,${G.flash})`; ctx.fillRect(0,0,W,H); }
   if(G.hurtFlash>0 && !localBeam){ ctx.strokeStyle=`rgba(255,40,40,${G.hurtFlash/12*0.7})`; ctx.lineWidth=24; ctx.strokeRect(0,0,W,H); }
   if(inGame && !localBeam) drawCutins();
-  if(inGame && !localBeam && !skStage) drawPvpCinematic(false,battleCue);
+  if(inGame && !localBeam && !skStage && !blStage) drawPvpCinematic(false,battleCue);
   if(inGame && G.state==='play') drawHUD();
   if(inGame && battleCue) drawPvpSkillName(battleCue);
   drawOverlay();
