@@ -5059,6 +5059,7 @@ function hkTick(){
 }
 function hkDraw(top){
   if(!top&&typeof BF_ART!=='undefined')for(const p of G.players)if(p.cls==='buffett'&&p.hp>0)BF_ART.world(p);
+  if(!top&&typeof EAR_ART!=='undefined')for(const p of G.players)if(p.cls==='earhart'&&p.state==='ult'&&p.t<42)EAR_ART.groundRange(p.x,p.y,AUTO_TARGET_RANGE,.34*Math.min(1,p.t/25),'#a7d5d3');
   if(!top&&typeof MB_CINE!=='undefined')MB_CINE.world();
   if(!top&&typeof LEI_ART!=='undefined')for(const p of G.players)if(p.cls==='leijun'&&p.hp>0)LEI_ART.world(p);
   if(top && G.tstop>0 && G.tstopBy?.cls!=='einstein'){
@@ -7756,18 +7757,21 @@ hkKind('union',o=>{
 hkHero('earhart', {ult:'AROUND THE WORLD', ud:'She circles the globe: a sweep of propeller wind hits every foe, and for 8 s every K.O. takes 1 s off all her cooldowns',
   sig:{name:'Lady Lindy', desc:'Inspired by her aviation career. Her dash is 15% faster. With at least three foes nearby, she has a 25% chance to roll past an attack.', dashK:1.15,
     descPvp:'Inspired by her aerobatics. Her dash is 15% faster. With an opponent nearby while running, or with three opponents nearby at any time, she has a 25% chance to roll past an attack, once every 6 s.',
+    authoredCastPulse:()=>true,
+    tick:p=>{if(p.ghostCrit||p.cupT>G.frame)hkBadge(p,'ear-passport',(o,q)=>{o.a=q.ghostCrit?1:0;o.b=q.cupT>G.frame?1:0;});},
     preHurt:p => {
       const n = foes(p).filter(e => live(e) && Math.hypot(e.x-p.x, (e.y-p.y)*1.6)<130).length;
       const eligible = n>=3 || (G.pvp && n>0 && p.running);
       if(!eligible || (G.pvp && p.barrelUntil>G.frame) || Math.random()>=0.25) return null;
       if(G.pvp) p.barrelUntil = G.frame+360;
       p.inv = Math.max(p.inv, 16);
+      EAR_ART.emit(EAR_ART.ACT.roll,p,18,{b:p.face});sfx('ear-roll');
       popText(p.x, p.y-p.z-110, 'BARREL ROLL!', '#ff9a4a', 15, 26);
       return 'miss';
     },
     dmg:(p, e, a) => (p.ghostT > G.frame && ATK[a.id] ? 1.4 : 1) * (p.ghostCrit && ATK[a.id] ? 2 : 1),
-    hit:(p, e, a) => { if(p.ghostCrit && ATK[a.id]){ p.ghostCrit = false; popText(e.x, e.y-e.z-fh(e)-30, 'OUT OF NOWHERE!', '#ff9a4a', 16, 30); } },
-    kill:p => { if(p.cupT > G.frame){ for(const k in p.cds) if(p.cds[k] > 0) p.cds[k] = Math.max(0, p.cds[k] - 60); } }},
+    hit:(p, e, a) => { if(p.ghostCrit && ATK[a.id]){ p.ghostCrit = false; EAR_ART.emit(EAR_ART.ACT.crit,p,16,{x:e.x,y:e.y,z:e.z,tg:e});sfx('ear-stamp');popText(e.x, e.y-e.z-fh(e)-30, 'OUT OF NOWHERE!', '#ff9a4a', 16, 30); } },
+    kill:p => { if(p.cupT > G.frame){ let spent=false;for(const k in p.cds) if(p.cds[k] > 0){p.cds[k] = Math.max(0, p.cds[k] - 60);spent=true;} if(spent){EAR_ART.emit(EAR_ART.ACT.clear,p,20);sfx('ear-stamp');} } }},
   sk:[
     ['msnut','Loop the Loop',300,0,'Loop over a foe and come down behind it; it spins round dizzy','MOVE',
       ['reach a foe within 220, come out behind it; it is dizzy for 1 s','reach 300, 6 damage','the dizzy foe takes +25% damage for 3 s']],
@@ -7779,36 +7783,42 @@ hkHero('earhart', {ult:'AROUND THE WORLD', ud:'She circles the globe: a sweep of
       ['flies through 5 foes (8 each), then a 20-damage dive','10 each and a 26 dive','7 foes']]],
   tips:['Loop the Loop behind a shielded foe and hit it from the back.','Signal Flare reaches the shooter hiding behind a brute.','Into the Clouds when surrounded: they lose you, you hit harder.']});
 HK.msnut = {at:4, dur:16, move:true, fn:(p, lv) => {
-  const e = hkNear(p, p.x + p.face*80, p.y, lv >= 2 ? 300 : 220); if(!e){ hkDash(p, p.x + p.face*120, p.y); return; }
-  const d = Math.sign(e.x - p.x) || p.face; hkDash(p, e.x + d*(fw(e)*0.5 + 30), e.y); p.face = -d; p.inv = Math.max(p.inv, 14);
+  const px=p.x,py=p.y,e = hkNear(p, p.x + p.face*80, p.y, lv >= 2 ? 300 : 220);
+  if(!e){ EAR_ART.dash(p,p.x+p.face*120,p.y); EAR_ART.emit(EAR_ART.ACT.loop,p,17,{px,py});sfx('ear-loop');return; }
+  const d = Math.sign(e.x - p.x) || p.face; EAR_ART.dash(p,e.x+d*(fw(e)*0.5+30),e.y); p.face = -d; p.inv = Math.max(p.inv, 14);
+  EAR_ART.emit(EAR_ART.ACT.loop,p,17,{px,py,tg:e});
   if(e.isP) stunP(e, 42); else { e.stun = Math.max(e.stun|0, 60); e.state = 'hurt'; e.t = 0; e.spin = 1; } if(lv >= 2) hkHit(p, e, {dmg:6, kb:0, stun:60, el:'flow'}); if(lv >= 3){ e.vulnK = 1.25; mark(e, 'vulnT', 180); }
-  popText(e.x, e.y-e.z-fh(e)-20, 'LOOP!', '#ff9a4a', 16, 30); sfx('swing'); }};
+  popText(e.x, e.y-e.z-fh(e)-20, 'LOOP!', '#ff9a4a', 16, 30); sfx('ear-loop'); }};
 HK.msthru = {at:8, dur:18, fn:(p, lv) => {
   const L = foes(p).filter(e => live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < 520).sort((a, b) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) - Math.abs(b.x - p.x) - Math.abs(b.y - p.y));
   const T = L.length >= 2 ? L.slice(1, lv >= 3 ? 3 : 2) : L.slice(0, 1);
-  if(!T.length){ hkShot(p, 'tball', {x:p.x + p.face*30, y:p.y, z:10, vx:p.face*14, a:p.face, life:40, onHit:(q, e) => hkHit(q.by, e, {dmg:lv >= 2 ? 20 : 16, kb:6, stun:24, el:'flow'})}); }
-  else hkFx({kind:'tball', by:p, x:p.x, y:p.y, z:10, life:20*T.length, path:[{x:p.x, y:p.y}].concat(T.map(e => ({x:e.x, y:e.y, e}))), tick:o => {
+  if(!T.length){ hkShot(p, 'tball', {x:p.x + p.face*30, y:p.y, z:10, vx:p.face*14, a:p.face, life:40, onHit:(q, e) => { hkHit(q.by, e, {dmg:lv >= 2 ? 20 : 16, kb:6, stun:24, el:'flow'}); EAR_ART.emit(EAR_ART.ACT.beacon,q.by,16,{x:q.x,y:q.y,z:q.z,tg:e});sfx('ear-marker'); }}); }
+  else hkFx({kind:'tball', by:p, x:p.x, y:p.y, z:10, a:p.face, b:L.length>=2?1:0, pts:[[p.x,p.y],...T.map(e=>[e.x,e.y])], life:20*T.length, path:[{x:p.x, y:p.y}].concat(T.map(e => ({x:e.x, y:e.y, e}))), tick:o => {
     const seg = Math.min(o.path.length - 2, Math.floor(o.t/20)), k = (o.t % 20)/20, A = o.path[seg], B = o.path[seg + 1]; const bend = seg === 0 && L.length >= 2 ? Math.sin(Math.PI*k)*60 : 0;
     o.x = lerp(A.x, B.x, k); o.y = lerp(A.y, B.y, k) + bend;
-    if(o.t % 20 === 19 && B.e && live(B.e)) hkHit(o.by, B.e, {dmg:lv >= 2 ? 20 : 16, kb:6, stun:24, el:'flow', hs:3, shake:3}); }});
-  sfx('swing'); hkPop(p, 'FLARE!', '#ff9a4a'); }};
-hkKind('tball', o => skillProp(o,'amateur-propeller',45,45,0,artFade(o),o.t*.45), true);
-HK.msghost = {at:2, dur:12, fn:(p, lv) => { const T = lv >= 2 ? 240 : 180; p.ghostT = G.frame + T; p.hideT = G.frame + T; p.decoy = null; if(lv >= 3) p.ghostCrit = true; smogPuff(p.x, p.y - 40, 4); sfx('vac'); hkPop(p, 'INTO THE CLOUDS', '#ff9a4a'); }};
-HK.msdribble = {at:4, dur:120, move:true, fn:(p, lv) => { p.drib = {n:0, max:lv >= 3 ? 7 : 5, done:new Set(), k:0}; hkPop(p, 'SOLO ATLANTIC!', '#ff9a4a'); }, tick:(p, t, lv) => {
+    if(o.t % 20 === 19 && B.e && live(B.e)){ hkHit(o.by, B.e, {dmg:lv >= 2 ? 20 : 16, kb:6, stun:24, el:'flow', hs:3, shake:3}); EAR_ART.emit(EAR_ART.ACT.beacon,o.by,16,{x:B.e.x,y:B.e.y,z:B.e.z,tg:B.e});sfx('ear-marker'); } }});
+  sfx('ear-flare'); hkPop(p, 'FLARE!', '#ff9a4a'); }};
+hkKind('tball', o => EAR_ART.flare(o), true);
+HK.msghost = {at:2, dur:12, fn:(p, lv) => { const T = lv >= 2 ? 240 : 180; p.ghostT = G.frame + T; p.hideT = G.frame + T; p.decoy = null; if(lv >= 3) p.ghostCrit = true; EAR_ART.emit(EAR_ART.ACT.cloud,p,T);sfx('ear-cloud'); hkPop(p, 'INTO THE CLOUDS', '#ff9a4a'); }};
+HK.msdribble = {at:4, dur:120, move:true, fn:(p, lv) => { p.drib = {n:0, max:lv >= 3 ? 7 : 5, done:new Set(), k:0}; EAR_ART.emit(EAR_ART.ACT.takeoff,p,20);hkPop(p, 'SOLO ATLANTIC!', '#ff9a4a'); }, tick:(p, t, lv) => {
   const D = p.drib; if(!D || t < 4) return; if(!G.pvp) p.inv = Math.max(p.inv, 4);
   if(++D.k < 9) return; D.k = 0;
   const e = D.n < D.max ? hkNear(p, p.x, p.y, 420, D.done) : null;
-  if(e){ D.done.add(e); D.n++; const s = Math.sign(e.x - p.x) || p.face; hkDash(p, e.x + s*(fw(e)*0.5 + 20), e.y); p.face = s; hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:3, stun:30, el:'flow', hs:2, shake:2}, s); return; }
+  if(e){ D.done.add(e); D.n++; const s = Math.sign(e.x - p.x) || p.face,px=p.x,py=p.y; EAR_ART.dash(p,e.x+s*(fw(e)*0.5+20),e.y); p.face = s; hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:3, stun:30, el:'flow', hs:2, shake:2}, s); EAR_ART.emit(EAR_ART.ACT.pass,p,13,{px,py,tg:e});sfx('ear-pass');return; }
   const last = [...D.done].filter(live).pop() || hkNear(p, p.x, p.y, 500);
-  if(last){ hkShot(p, 'tball', {x:p.x, y:p.y, z:20, vx:(Math.sign(last.x - p.x) || p.face)*18, a:p.face, life:40, onHit:(q, o) => hkHit(q.by, o, {dmg:lv >= 2 ? 26 : 20, kb:12, knockdown:true, el:'flow', hs:6, shake:6})}); }
+  if(last){ const dir=Math.sign(last.x-p.x)||p.face; hkShot(p,'tball',{x:p.x,y:p.y,z:20,vx:dir*18,a:dir,b:2,life:40,onHit:(q,o)=>{ hkHit(q.by,o,{dmg:lv >= 2 ? 26 : 20,kb:12,knockdown:true,el:'flow',hs:6,shake:6}); EAR_ART.emit(EAR_ART.ACT.land,q.by,18,{x:q.x,y:q.y,z:0,tg:o});sfx('ear-land'); }}); }
   popText(p.x, p.y-p.z-130, 'TOUCHDOWN!', '#ff9a4a', 18, 30); p.drib = null; p.state = 'idle'; p.t = 0; }};
-HULT.earhart = {tick:(p, T, fire) => { if(!fire) return; G.flash = Math.max(G.flash, 0.4);
-  ultHitAll(p, {dmg:24 + 8*(T-1), kb:6, stun:30, el:'flow'}); p.cupT = G.frame + 480; popText(W/2, 220, 'AROUND THE WORLD', '#ffd84a', 26, 70); }};
-HULT.earhart.draw = (p,T,k) => {
-  const x=p.x+Math.sin(k*.06)*90, y=p.y-p.z-188;
-  skillArt('amateur-propeller',x,y,124,94,Math.min(1,k/20),k*.33);
-  skillArt('wind-streak',x-p.face*101,y,190,62,.63,0,p.face);
-};
+HULT.earhart = {tick:(p, T, fire) => {
+  if(!fire)return;
+  G.flash=.23;
+  const before=autoFoes(p).map(e=>[e,e.hp,e.barrier||0,e.shield||0]);
+  ultHitAll(p, {dmg:24 + 8*(T-1), kb:6, stun:30, el:'flow'});
+  p.cupT = G.frame + 480;
+  for(const [e,hp,b,s] of before)if(e.hp<hp||(e.barrier||0)<b||(e.shield||0)<s)
+    EAR_ART.emit(EAR_ART.ACT.marker,p,19,{x:e.x,y:e.y,z:e.z,tg:e});
+  EAR_ART.emit(EAR_ART.ACT.route,p,48,{b:p.face});
+  sfx('ear-world');popText(W/2, 220, 'AROUND THE WORLD', '#ffd84a', 26, 70);
+}};
 
 /* ===================== VAN GOGH · swirling paint ===================== */
 hkHero('vangogh', {heal:true, ult:'THE STARRY NIGHT', ud:'Recover health as swirling stars strike nearby foes.',
@@ -10070,6 +10080,9 @@ function drawPortrait(cls, x, y, sc){
   ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); drawPlayer(fake); ctx.restore();
 }
 function drawPlayer(p, ghost, locked=false){
+  if(!ghost&&p.cls==='earhart'&&typeof EAR_ART!=='undefined'&&EAR_ART.loaded()){
+    const pre=pvpCinematicView();if(pre?.slot==='beam'&&pre.uid===p.uid&&pre.progress>.08&&pre.progress<.92)return;
+  }
   if(!ghost&&p.cls==='leijun'&&typeof LEI_ART!=='undefined'&&LEI_ART.mount(p))return;
   if(!ghost) drawAura(p);
   const SPI = sprOf(p);
@@ -10303,7 +10316,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   ctx.save();
   ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
   if(ghost) ctx.globalAlpha = ghost*0.35;
-  else if(p.inv>0 && p.state!=='dash' && p.state!=='ult' && !(p.cls==='buffett'&&p.state==='cast'&&p.cast==='bfdip') && (p.inv>>2)%2) ctx.globalAlpha = 0.45;
+  else if(p.inv>0 && p.state!=='dash' && p.state!=='ult' && !(p.cls==='buffett'&&p.state==='cast'&&p.cast==='bfdip') && !(p.cls==='earhart'&&p.state==='cast'&&['msnut','msdribble'].includes(p.cast)) && (p.inv>>2)%2) ctx.globalAlpha = 0.45;
   const sy = ghost ? 1 : (p.sy || 1), sx = clamp(2 - sy, 0.78, 1.25);
   let rot = 0, dx = 0, sk = 0, bob = 0, br = 1;
   const moving = Math.hypot(p.vx||0, p.vy||0) > 0.4;
@@ -10420,7 +10433,7 @@ function drawAura(p){
   }
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
   else if(p.odT > 0){ fxDraw('flare', p.x, y0 - 46, 110, 110, G.frame*0.04, C.col, 0.35 + 0.15*Math.sin(G.frame*0.4)); }
-  if(p.state==='ult' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
+  if(p.state==='ult' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
 }
 function drawChargeArt(p){
   const combo = p.state==='qte', q = p.qte, tick = combo ? G.frame : p.t;
@@ -10512,6 +10525,7 @@ function drawStatusFx(e){
     if(riding)drawIco('spark',x-43*e.face,y-18,16+4*pulse,phase,e.face,.67);
     else if(conducting)drawWidePaint('confucius-bell',x-51*e.face,y-h*.94,19,23,.66+pulse*.17,.16*pulse*e.face);
     else if(e.cls==='buffett'&&typeof BF_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&e.cast==='bfdip'))BF_ART.immune(e,pulse);
+    else if(e.cls==='earhart'&&typeof EAR_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&['msnut','msdribble'].includes(e.cast)))EAR_ART.immune(e,pulse);
     else paintFx('status-protection', 2, x, y-h*0.41, w*3.5, h*1.24, 0.65+pulse*0.15, Math.sin(phase*0.62)*0.08, 1, 'projection');
   }
   if(palette) drawPaletteForm(e,palette,x,y,h,w,phase);
@@ -10527,6 +10541,7 @@ function drawStatusFx(e){
 }
 function drawCutins(){
   for(const p of G.players){
+    if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')continue;
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.state!=='ult' || p.t > 38 || (p.cls==='davinci'&&typeof DV_BATTLE!=='undefined') || p.cls==='einstein' || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
@@ -12002,6 +12017,7 @@ function hsh(i){ const s = Math.sin(i*127.1 + 311.7)*43758.5453; return s - Math
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
 function drawUltFx(p, lead=true){
   if(p.cls==='buffett'&&typeof BF_ART!=='undefined')return;
+  if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')return;
   if(p.cls==='mbappe'&&typeof MB_CINE!=='undefined')return;
   if(p.cls==='leijun'&&typeof LEI_ART!=='undefined')return;
   if(p.cls==='carney'){HULT.carney.draw(p,p.ultTier||1,p.t);return;}
@@ -12754,6 +12770,8 @@ for(const [en,cn] of [
 ]){I18N.s[en]=cn;I18N_LC.set(en.toLowerCase(),cn);}
 }
 for(const [id] of CLASSES.davinci.sk) if(!CST.includes(id)) CST.push(id);
+// Earhart animation metadata is appended, never inserted into published cast ids.
+for(const [id] of CLASSES.earhart.sk) if(!CST.includes(id)) CST.push(id);
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
@@ -13359,5 +13377,6 @@ window.__NET = NET;
 <script src="heroes/buffett-performance.js"></script>
 <script src="heroes/davinci-combat.js"></script>
 <script src="heroes/davinci-cinematic.js"></script>
+<script src="heroes/earhart-performance.js"></script>
 </body>
 </html>
