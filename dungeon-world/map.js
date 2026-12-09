@@ -97,4 +97,3 @@
   }
   return Object.freeze({make,roomAt,corridorAt,isFloor,canStand});
 });
-

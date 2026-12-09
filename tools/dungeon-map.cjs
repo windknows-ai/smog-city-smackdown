@@ -59,4 +59,3 @@ for(let seed=0;seed<256;seed++){
 }
 assert.ok(fingerprint.size>100,'seeds meaningfully vary geometry');
 console.log('PASS: 256 deterministic dungeon layouts, '+fingerprint.size+' distinct, 64 physical flood/exit-gate pairs');
-

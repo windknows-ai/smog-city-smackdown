@@ -12,5 +12,6 @@ const pp=require(process.env.SOLO_PUPPETEER),assert=require('node:assert/strict'
  const crate=room.props.find(x=>x.kind==='crate');await put(crate.x-41,crate.y);assert.equal(await p.evaluate(c=>DungeonWorld.blockShot(c.x-42,c.y,c.x+41,c.y),crate),true);
  await p.evaluate(()=>{G.players[0].face=1;});await p.keyboard.press('k');await frame(180);
  assert.equal(await p.evaluate(c=>DungeonWorld.blockShot(c.x-42,c.y,c.x+41,c.y),crate),false,'crate is removed from projectile blockers');
+ for(let i=0;i<10&&!(await state()).cleared.includes('elite');i++){await p.evaluate(()=>{const by=G.players[0];for(const e of G.enemies.slice())if(!e.dead){kill(e,1,{kb:8,by});poof(e);}});await frame(440);} assert.ok((await state()).cleared.includes('elite'));assert.equal((await state()).doors,1);
  assert.deepEqual(errs,[]);console.log('PASS native elite room spawn, physical dash/shot blocked by closed gate, crate breaking opens projectile line, and merchant render screenshot.');
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
