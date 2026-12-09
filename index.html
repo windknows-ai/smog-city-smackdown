@@ -29,6 +29,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/sport.js"></script>
 <script src="heroes/newton-cinema.js"></script>
 <script src="heroes/ronaldo-cinematic.js"></script>
+<script src="heroes/jensen-art.js"></script>
 <script src="heroes/musk-art.js"></script>
 <script src="heroes/einstein-art.js"></script>
 <script src="heroes/jobs-art.js"></script>
@@ -8336,79 +8337,142 @@ HULT.gates = {tick:(p,T,fire)=>{
 }};
 HULT.gates.draw=(p,T,k)=>{if(k<=40)skillArt('window-gate',p.x,p.y-p.z-109,121,130,Math.min(.86,k/14));};
 
-/* ===================== JENSEN HUANG · GPUs and parallel computing ===================== */
-hkHero('jensen', {ult:'SUPERCOMPUTER', ud:'Deploy server racks that fire five bolts. Each seeks the nearest foe within 640 of the racks.',
-  sig:{name:'Parallel Computing', desc:'Inspired by GPU parallel computing. Within each basic skill cast, every other unique foe already hit adds 10% damage to subsequent hits, up to 80%.',
-    descPvp:'Inspired by GPU acceleration. Within one Q, E, R or F cast, each unblocked damaging hit on the same opponent gives the next hit on them 10% more base damage, up to 30%. PvP damage caps still apply.',
-    dmg:(p, e, a) => {
-      const source = SRC?.p===p && SRC.slot!=='ult' ? SRC : null;
-      const targets = source?.jensenTargets;
-      const extra = G.pvp ? Math.min(3, source?.jensenHits?.get(e) || 0) :
-        targets ? Math.min(8, targets.size - Number(targets.has(e))) : 0;
-      return (1 + extra*0.1) * (p.critNext > 0 && ATK[a.id] ? 2 : 1);
-    },
-    hit:(p, e, a, d, blocked) => {
-      if(SRC?.p===p && SRC.slot!=='ult' && d>0 && !blocked){
-        if(G.pvp){
-          const hits = SRC.jensenHits ||= new Map();
-          hits.set(e, (hits.get(e) || 0)+1);
-        } else (SRC.jensenTargets ||= new Set()).add(e);
-      }
-      if(p.critNext > 0 && ATK[a.id]){ p.critNext--; popText(e.x, e.y-e.z-fh(e)-30, 'CRIT!', '#76ff3a', 16, 30); }
-    },
-    hurt:(p, d) => p.coolT > G.frame ? d*0.7 : d},
-  sk:[
-    ['jhroll','Jacket Roll',300,0,'Roll away in the leather jacket; the next hit is a sure crit','MOVE',
-      ['roll 180; the next basic hit crits ×2. Invulnerable in PvE','a 220 roll','the next two basic hits crit']],
-    ['jhgpu','GPU Array',330,0,'Fire a row of pixel blocks that hit many foes at once','DAMAGE',
-      ['5 blocks in a fan, 9 damage each','7 blocks','the blocks pierce']],
-    ['jhcool','Liquid Cooling',600,0,'Cool down: cleanse, recharge twice as fast and take less damage','SHIELD',
-      ['3 s: cooldowns run 2× faster, −30% damage taken','4 s','+20 energy']],
-    ['jhray','Ray Tracing',420,50,'A ray of light bouncing between foes and walls','DAMAGE',
-      ['bounces 6 times, 10 damage each','8 bounces, 11 damage','10 bounces, 13 damage']]],
-  tips:['Line up crowds: Parallel Computing pays for every extra foe.','Roll, then hit: the crit is guaranteed.','Ray Tracing loves the edge of the screen: it bounces off the walls.']});
-HK.jhroll = {at:1,dur:16,move:true,fn:(p,lv)=>{
-  if(!G.pvp) p.inv=Math.max(p.inv,18);
-  p.critNext=lv>=3?2:1; p.jhv=p.face*(lv>=2?220:180)/12;
-  if(G.pvp) p.jhRollHits=new Set();
-  sfx('swing'); hkPop(p,'JACKET ROLL!','#76ff3a');
+/* ===================== JENSEN HUANG · hardware batches, cooling, scheduled dispatch ===================== */
+for(const k of ['card','coolant','crystal','rack','packet','mist','stage','pose-roll','pose-array','pose-cool','pose-trace','pose-rack','pose-rise']){
+ const im=new Image();im.decoding='async';im.src='fx/jensen-auth-'+k+'.webp';FXI['jensen-auth-'+k]=im;
+}
+const jhHealth=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)-(e.tsD||0);
+function jhImpact(p,e,a,b=0){
+ return hkFx({kind:'jh-chip-hit',by:p,tg:e,x:e.x,y:e.y,z:(e.z||0)+fh(e)*.51,a,b,life:18});
+}
+hkHero('jensen',{ult:'SUPERCOMPUTER',ud:'Deploy a fixed rack that dispatches five jobs. It searches nearby at each dispatch.',
+ sig:{name:'Parallel Computing',desc:'Inspired by GPU parallel computing. Within each basic skill cast, every other unique foe already hit adds 10% damage to subsequent hits, up to 80%.',
+  descPvp:'Inspired by GPU acceleration. Within one Q, E, R or F cast, each unblocked damaging hit on the same opponent gives the next hit on them 10% more base damage, up to 30%. PvP damage caps still apply.',
+  dmg:(p,e,a)=>{
+   const source=SRC?.p===p&&SRC.slot!=='ult'?SRC:null,targets=source?.jensenTargets;
+   const extra=G.pvp?Math.min(3,source?.jensenHits?.get(e)||0):targets?Math.min(8,targets.size-Number(targets.has(e))):0;
+   return (1+extra*.1)*(p.critNext>0&&ATK[a.id]?2:1);
+  },
+  hit:(p,e,a,d,blocked)=>{
+   if(SRC?.p===p&&SRC.slot!=='ult'&&d>0&&!blocked){
+    if(G.pvp){
+     const hits=SRC.jensenHits||=new Map();hits.set(e,(hits.get(e)||0)+1);
+    }else (SRC.jensenTargets||=new Set()).add(e);
+   }
+   if(p.critNext>0&&ATK[a.id]){
+    p.critNext--;
+    if(d>0)jhImpact(p,e,2,p.critNext);
+    popText(e.x,e.y-e.z-fh(e)-30,'CRIT!','#76ff3a',16,30);
+   }
+  },
+  hurt:(p,d)=>{
+   if(!(p.coolT>G.frame))return d;
+   if(d>0&&G.frame>(p.jhMistAt??-1)){
+    p.jhMistAt=G.frame+7;
+    hkFx({kind:'jh-coolhit',by:p,x:p.x,y:p.y,z:p.z,a:p.face,life:18});
+    sfx('jh-coolhit');
+   }
+   return d*.7;
+  }},
+ sk:[
+  ['jhroll','Jacket Roll',300,0,'Roll away in the leather jacket; the next hit is a sure crit','MOVE',
+   ['roll 180; the next basic hit crits ×2. Invulnerable in PvE','a 220 roll','the next two basic hits crit']],
+  ['jhgpu','GPU Array',330,0,'Throw a fan of graphic cards. Hold Down when firing to compact the lanes.','DAMAGE',
+   ['5 blocks in a fan, 9 damage each','7 blocks','the blocks pierce']],
+  ['jhcool','Liquid Cooling',600,0,'Cool the system: cooldowns tick twice as fast and damage taken falls.','SHIELD',
+   ['3 s: cooldowns run 2× faster, −30% damage taken','4 s','+20 energy']],
+  ['jhray','Ray Tracing',420,50,'A ray of light bouncing between foes and walls','DAMAGE',
+   ['bounces 6 times, 10 damage each','8 bounces, 11 damage','10 bounces, 13 damage']]],
+ tips:['Line up crowds: Parallel Computing pays for every extra foe.','Roll, then hit: the crit is guaranteed.','Ray Tracing loves the edge of the screen: it bounces off the walls.']});
+HK.jhroll={at:1,dur:16,move:true,fn:(p,lv)=>{
+ if(!G.pvp)p.inv=Math.max(p.inv,18);
+ p.critNext=lv>=3?2:1;p.jhv=p.face*(lv>=2?220:180)/12;
+ if(G.pvp)p.jhRollHits=new Set();
+ p.jhTrack=hkFx({kind:'jh-roll',by:p,x:p.x,y:p.y,a:p.face,b:G.pvp?1:0,r:36,px:p.x,py:p.y,life:20});
+ sfx('jh-leather');hkPop(p,'JACKET ROLL!','#76ff3a');
 },tick:(p,t)=>{
-  if(t>=1 && t<=12 && p.jhv){
-    const x=p.x; hkDash(p,p.x+p.jhv,p.y);
-    if(G.pvp && p.x!==x) for(const e of foes(p)){
-      if(p.jhRollHits.has(e) || Math.abs(e.y-p.y)>=36 || e.z>20 ||
-        e.x<Math.min(x,p.x)-PT.w/2 || e.x>Math.max(x,p.x)+PT.w/2) continue;
-      p.jhRollHits.add(e);
-      hkHit(p,e,{dmg:5.4945,kb:1,stun:14,el:'energy',hs:1,shake:1},Math.sign(p.jhv));
-      sparks(e.x,e.y-44,Math.sign(p.jhv),5,false);
-    }
+ if(t>=1&&t<=12&&p.jhv){
+  const x=p.x,ghosts=p.ghosts.length;hkDash(p,p.x+p.jhv,p.y);
+  if(p.ghosts.length>ghosts)p.ghosts.pop();
+  if(p.jhTrack){p.jhTrack.px=p.x;p.jhTrack.py=p.y;}
+  if(G.pvp&&p.x!==x)for(const e of foes(p)){
+   if(p.jhRollHits.has(e)||Math.abs(e.y-p.y)>=36||e.z>20||
+      e.x<Math.min(x,p.x)-PT.w/2||e.x>Math.max(x,p.x)+PT.w/2)continue;
+   p.jhRollHits.add(e);
+   const d=jhHealth(e);hkHit(p,e,{dmg:5.4945,kb:1,stun:14,el:'energy',hs:1,shake:1},Math.sign(p.jhv));
+   if(jhHealth(e)<d)jhImpact(p,e,0,Math.sign(p.jhv));
   }
-  p.sy=0.7;
+ }
+ p.sy=.7;
 }};
-HK.jhgpu = {at:6, dur:16, fn:(p, lv) => { const n = lv >= 2 ? 7 : 5;
-  for(let i = 0; i < n; i++){ const k = i - (n - 1)/2; hkShot(p, 'pixel', {x:p.x + p.face*30, y:clamp(p.y + k*14, GT, GB), z:60, vx:p.face*12, vy:k*0.9, a:i, life:50, pierce:lv >= 3, onHit:(q, e) => hkHit(q.by, e, {dmg:9, kb:3, stun:16, el:'energy', hs:1, shake:1}, Math.sign(q.vx))}); }
-  sfx('beam'); hkPop(p, 'GPU ARRAY!', '#76ff3a'); }};
-hkKind('pixel', o => skillProp(o,'chip-array',38,31,0,artFade(o,2,4),o.t*.2));
-HK.jhcool = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 240 : 180; p.coolT = G.frame + T; p.steadyT = Math.max(p.steadyT||0, G.frame + 30); if(lv >= 3) gainMeter(p, 20, true);
-  hkFx({kind:'cool', by:p, life:T, tick:o => { const q = o.by; for(const k in q.cds) if(q.cds[k] > 0) q.cds[k]--; }});
-  sfx('vac'); hkPop(p, 'LIQUID COOLING', '#7fd4ff'); }};
-hkKind('cool', o => { const p = o.by; if(p) skillArt('chip-coolant',p.x,p.y-p.z-75.5,119,151,artFade(o)); });
-HK.jhray = {at:8, dur:22, fn:(p, lv) => { const n = lv >= 3 ? 10 : lv >= 2 ? 8 : 6, d = G.pvp ? 15 : lv >= 3 ? 13 : lv >= 2 ? 11 : 10;
-  const pts = [[p.x + p.face*30, p.y]]; let x = p.x, y = p.y, dir = p.face; const used = new Set();
-  for(let i = 0; i < n; i++){ const e = autoFoes(p, x, y).filter(o => inAutoRange(o, p.x, p.y) && !used.has(o) && Math.sign(o.x - x) === dir).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
-    if(e){ used.add(e); if(used.size >= 3) used.clear(), used.add(e); x = e.x; y = e.y; pts.push([x, y]); hkHit(p, e, {dmg:d, kb:3, stun:16, el:'energy', hs:1, shake:2}, dir); dir = -dir; }
-    else { x = dir > 0 ? W - 20 : 20; pts.push([x, y]); dir = -dir; } }
-  hkFx({kind:'rays', by:p, life:24, pts}); sfx('beam'); hkPop(p, 'RAY TRACING', '#76ff3a'); }};
-hkKind('rays', o => { const p=o.pts||[], fade=artFade(o,2,8);
-  for(let i=1;i<p.length;i++){
-    skillLine('lightning',p[i-1][0],p[i-1][1]-60,p[i][0],p[i][1]-60,28,fade);
-    skillArt('compute-ring',p[i][0],p[i][1]-60,31,35,fade*.81,o.t*.09);
+HK.jhgpu={at:6,dur:16,fn:(p,lv)=>{
+ const n=lv>=2?7:5,keys=p.inp?.held,compact=Boolean(keys?.down&&!keys?.up);
+ const distance=compact?7:14, spread=compact?.4:.9;
+ hkFx({kind:'jh-bus',by:p,x:p.x,y:p.y,z:p.z,a:p.face,b:compact?1:0,r:n,life:26});
+ for(let i=0;i<n;i++){
+  const k=i-(n-1)/2;
+  hkShot(p,'pixel',{x:p.x+p.face*30,y:clamp(p.y+k*distance,GT,GB),z:60,vx:p.face*12,vy:k*spread,px:p.face,py:p.y,a:i,b:compact?1:0,r:lv>=3?1:0,life:50,pierce:lv>=3,
+   onHit:(q,e)=>{
+    const d=jhHealth(e);hkHit(q.by,e,{dmg:9,kb:3,stun:16,el:'energy',hs:1,shake:1},Math.sign(q.vx));
+    if(jhHealth(e)<d){
+     const s=SRC?.p===q.by?SRC:null,parallel=G.pvp?s?.jensenHits?.get(e)||0:s?.jensenTargets?.size||0;
+     jhImpact(q.by,e,1,Math.min(8,parallel));
+    }
+   }});
+ }
+ sfx(compact?'jh-batch-compact':'jh-batch');hkPop(p,'GPU ARRAY!','#76ff3a');
+}};
+hkKind('pixel',o=>JH_ART.pixel(ctx,o),true);
+HK.jhcool={at:4,dur:14,fn:(p,lv)=>{
+ const T=lv>=2?240:180;p.coolT=G.frame+T;p.steadyT=Math.max(p.steadyT||0,G.frame+30);
+ if(lv>=3)gainMeter(p,20,true);
+ hkFx({kind:'cool',by:p,x:p.x,y:p.y,z:p.z,a:lv,life:T,tick:o=>{
+  const q=o.by;
+  for(const k in q.cds)if(q.cds[k]>0)q.cds[k]--;
+  o.x=q.x;o.y=q.y;o.z=q.z;o.b=Math.max(0,(q.steadyT||0)-G.frame);
+ },end:o=>{
+  const q=o.by;
+  hkFx({kind:'jh-coolend',by:q,x:q.x,y:q.y,z:q.z,a:q.face,life:20});sfx('jh-pump-off');
+ }});
+ sfx('jh-pump');hkPop(p,'LIQUID COOLING!','#7fd4ff');
+}};
+hkKind('cool',o=>JH_ART.cool(ctx,o),true);
+HK.jhray={at:8,dur:22,fn:(p,lv)=>{
+ const n=lv>=3?10:lv>=2?8:6,d=G.pvp?15:lv>=3?13:lv>=2?11:10;
+ const pts=[[p.x+p.face*30,p.y]],targets=[];
+ let x=p.x,y=p.y,dir=p.face,bits=0;const used=new Set();
+ for(let i=0;i<n;i++){
+  const e=autoFoes(p,x,y).filter(o=>inAutoRange(o,p.x,p.y)&&!used.has(o)&&Math.sign(o.x-x)===dir).sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];
+  if(e){
+   used.add(e);if(used.size>=3){used.clear();used.add(e);}
+   x=e.x;y=e.y;pts.push([x,y]);const before=jhHealth(e);hkHit(p,e,{dmg:d,kb:3,stun:16,el:'energy',hs:1,shake:2},dir);
+   bits|=1<<i;
+   if(jhHealth(e)<before){targets.push(e);jhImpact(p,e,3,i);}
+   dir=-dir;
+  }else{x=dir>0?W-20:20;pts.push([x,y]);dir=-dir;}
+ }
+ hkFx({kind:'rays',by:p,x:p.x,y:p.y,z:p.z,a:p.face,b:bits,r:n,life:24,pts,tgs:targets});
+ sfx('jh-trace');hkPop(p,'RAY TRACING!','#76ff3a');
+}};
+hkKind('rays',o=>JH_ART.rays(ctx,o),true);
+HULT.jensen={tick:(p,T,fire)=>{
+ if(!fire)return;
+ hkFx({kind:'racks',by:p,x:p.x-p.face*60,y:p.y,a:T,b:p.face,r:0,life:180,tick:o=>{
+  if(o.t<20||(o.t-20)%30||o.t>140)return;
+  o.r++;
+  const e=hkNear(o.by,o.x,o.y);
+  if(!e){
+   hkFx({kind:'jh-dispatch',by:o.by,x:o.x,y:o.y,a:o.r,b:0,life:16});sfx('jh-empty');return;
   }
-}, true);
-HULT.jensen = {tick:(p, T, fire) => { if(!fire) return;
-  hkFx({kind:'racks', by:p, x:p.x - p.face*60, y:p.y, a:T, b:p.face, life:180, tick:o => { if(o.t < 20 || (o.t - 20) % 30 || o.t > 140) return; const e = hkNear(o.by, o.x, o.y); if(!e) return; zap(o.x, o.y - 120, e.x, e.y - fh(e)*0.5, '#76ff3a'); hkHit(o.by, e, {dmg:5 + 2*(o.a - 1), kb:2, stun:12, el:'energy', ult:true, noMeter:true, hs:0, shake:1}); }});
-  popText(W/2, 220, 'THE MORE YOU BUY, THE MORE YOU SAVE', '#76ff3a', 22, 70); }};
-hkKind('racks', o => { const d=o.b||1; for(let i=0;i<4;i++) skillArt('server-rack',o.x-d*i*34,o.y-82,40,164,artFade(o,18,20),0,d); });
+  const old=jhHealth(e);hkHit(o.by,e,{dmg:5+2*(o.a-1),kb:2,stun:12,el:'energy',ult:true,noMeter:true,hs:0,shake:1});
+  hkFx({kind:'jh-dispatch',by:o.by,tg:e,x:o.x,y:o.y,a:o.r,b:1,r:jhHealth(e)<old?1:0,px:e.x,py:e.y-e.z-fh(e)*.5,life:21});
+  sfx('jh-dispatch');
+ }});
+ sfx('jh-deploy');popText(W/2,220,'THE MORE YOU BUY, THE MORE YOU SAVE','#76ff3a',22,70);
+}};
+// The planted rack is a foreground prop and never supplies an imaginary collision body.
+hkKind('racks',o=>JH_ART.rackGround(ctx,o));
+HKD.racks.foreground=o=>JH_ART.rack(ctx,o);
 
 /* ===================== CHURCHILL · never surrender ===================== */
 hkHero('churchill', {ult:'THEIR FINEST HOUR', ud:'Stun nearby foes with a speech and gain 30% damage for 8 s.',
@@ -10767,7 +10831,7 @@ function drawStatusFx(e){
   if(mask & S.ice) paintFx('status-control', 1, x, y-h*0.43, w*2.85, h*1.02, 0.64+pulse*0.12);
   if(mask & S.stun) paintFx('status-control', 2, x+Math.sin(phase)*6, y-h-5, w*2.08, 24, 0.96, Math.cos(phase)*0.15);
   const palette = (mask >> PAL_SHIFT)&7, adaptation=(mask >> ADAPT_SHIFT)&7, reflections=(mask >> REFLECT_SHIFT)&7;
-  if(mask & S.reduce && !(mask & S.apron) && !palette){
+  if(mask & S.reduce && !(mask & S.apron) && !palette && !(e.cls==='jensen'&&G.hk.some(o=>o.kind==='cool'&&o.by===e&&!o.dead))){
     // Benevolence has a real garment overlay. Leave only a subtle status cue, not a competing bubble.
     const ren=e.cls==='confucius'&&confWard(e);
     const dav=e.cls==='davinci'&&typeof DV_BATTLE!=='undefined'&&DV_BATTLE.tankActive(e);
@@ -10809,7 +10873,7 @@ function drawCutins(){
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())continue;
     if(p.cls==='jobs'||p.cls==='turing')continue;
-    if(p.state!=='ult' || p.t > 38 || p.cls==='musk' || (p.cls==='davinci'&&typeof DV_BATTLE!=='undefined') || p.cls==='einstein' || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
+    if(p.state!=='ult' || p.t > 38 || p.cls==='jensen' || p.cls==='musk' || (p.cls==='davinci'&&typeof DV_BATTLE!=='undefined') || p.cls==='einstein' || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
     ctx.save(); ctx.globalAlpha = al;
@@ -12282,6 +12346,7 @@ function drawQte(p){
 function hsh(i){ const s = Math.sin(i*127.1 + 311.7)*43758.5453; return s - Math.floor(s); }
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
 function drawUltFx(p, lead=true){
+  if(p.cls==='jensen'){JH_ART.nativeU(ctx,p);return;}
   if(p.cls==='yuan'&&YUAN_DATA.ready()||p.cls==='vangogh'&&VG_ART.ready())return;
   if(p.cls==='wright'&&typeof WR_ART!=='undefined')return;
   if(p.cls==='buffett'&&typeof BF_ART!=='undefined')return;
@@ -13731,5 +13796,24 @@ document.addEventListener('DOMContentLoaded',()=>{
 },{once:true});
 </script>
 <script>VG_ART.install();</script>
+<script>
+HERO_ACT_POSE.jensen=p=>JH_ART.pose(ctx,p);
+Object.assign(HERO_SFX,JH_ART.sounds);
+CINE_PROFILE.jensen=JH_ART.profile;
+CINE_ART.jensen=JH_ART.cinema;
+if(typeof CINE_F_LOCAL!=='undefined')CINE_F_LOCAL.jensen=JH_ART.localF;
+document.addEventListener('DOMContentLoaded',()=>{
+ for(const [id] of CLASSES.jensen.sk) if(!CST.includes(id)) CST.push(id);
+ for(const [name,draw,top] of [
+  ['jh-roll',JH_ART.roll,false],['jh-bus',JH_ART.bus,true],['jh-chip-hit',JH_ART.chipHit,true],
+  ['jh-coolhit',JH_ART.coolHit,true],['jh-coolend',JH_ART.coolEnd,true],['jh-dispatch',JH_ART.dispatch,true]
+ ])hkKind(name,o=>draw(ctx,o),top);
+ for(const [en,cn] of [
+  ['Throw a fan of graphic cards. Hold Down when firing to compact the lanes.','扇形甩出显卡。出手时按住下，可把轨道收窄。'],
+  ['Cool the system: cooldowns tick twice as fast and damage taken falls.','启动液冷：冷却时间加速流逝，受到的伤害降低。'],
+  ['Deploy a fixed rack that dispatches five jobs. It searches nearby at each dispatch.','部署固定服务器机架，依次尝试五次调度。每次派发时重新寻找附近目标。']
+ ]){I18N.s[en]=cn;I18N_LC.set(en.toLowerCase(),cn);}
+},{once:true});
+</script>
 </body>
 </html>
