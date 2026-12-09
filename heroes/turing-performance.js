@@ -5,6 +5,11 @@
 const TU_ART=(()=>{
   const poses=new Image();poses.decoding='async';poses.src='fx/turing-poses.webp';
   const props=new Image();props.decoding='async';props.src='fx/turing-props.webp';
+  const mechanics=new Image();mechanics.decoding='async';mechanics.src='fx/turing-mechanical.webp';
+  // All cells come from a single transparent painting with consistent metal, paper and key light.
+  const TAPE=[13,220,491,117],GAUGE=[579,73,384,391],ROLLER=[1031,104,471,335],
+    BOARD=[15,635,491,281],NEEDLE=[733,554,74,384],FEED=[1091,565,334,423],
+    DIGIT=[[55,728,61,96],[142,728,61,96]];
   const POS=[[3,31,249,210,.51,102],[266,4,236,264,.41,133],[515,36,249,199,.28,112],
     [3,301,249,213,.43,101],[259,283,249,250,.38,125],[515,287,249,241,.5,77]];
   const PROP=[[15,4,225,248,.50],[267,4,234,248,.50],[3,279,249,210,.50],[259,316,249,135,.5]];
@@ -38,48 +43,64 @@ const TU_ART=(()=>{
     ctx.font='900 '+sz+'px system-ui,sans-serif';ctx.textAlign=align;ctx.textBaseline='middle';
     ctx.fillStyle=color;ctx.fillText(t,x,y);
   }
+  function texture(cell,x,y,w,alpha=1,tilt=0,face=1){
+    if(!mechanics.naturalWidth||alpha<=0||w<=0)return false;
+    const [sx,sy,sw,sh]=cell,h=w*sh/sw;
+    ctx.save();ctx.translate(x,y);if(tilt)ctx.rotate(tilt);if(face<0)ctx.scale(-1,1);
+    ctx.globalAlpha*=alpha;ctx.imageSmoothingQuality='high';
+    ctx.drawImage(mechanics,sx,sy,sw,sh,-w/2,-h/2,w,h);ctx.restore();return true;
+  }
   function paper(x,y,length,height,angle=0,a=1,seed=0){
-    if(length<2||a<=0)return;
-    ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha*=a;
-    const grad=ctx.createLinearGradient(0,-height/2,0,height/2);
-    grad.addColorStop(0,cream);grad.addColorStop(.45,'#d9bf88');grad.addColorStop(1,'#876743');
-    polygon([[0,-height*.49],[length-3,-height*.46],[length,-height*.12],[length-2,height*.46],
-      [2,height*.50],[0,height*.32]],grad,'#75593f',1);
-    const holes=Math.max(1,Math.floor(length/8));
-    for(let i=0;i<holes;i++)for(let j=0;j<3;j++){
-      if(j===1||(i*11+j+seed)%5>1)oval(4+i*8,(j-1)*height*.25,j===1?1:1.34,Math.max(.56,height*.098),'#4a4232');
-    }
+    if(length<2||a<=0||!mechanics.naturalWidth)return;
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+    // A clip is the physical slot in the reader, not a substitute graphic. Advance the
+    // painted holes at a constant pitch; no width-stretch or calculated hole shapes.
+    ctx.beginPath();ctx.rect(0,-height*.66,length,height*1.32);ctx.clip();
+    const w=height*TAPE[2]/TAPE[3],pitch=Math.max(w*.93,w-2.2),offset=(seed*2.7)%pitch;
+    for(let u=w/2-offset;u<length+w;u+=pitch)texture(TAPE,u,0,w,a);
     ctx.restore();
   }
-  function dial(x,y,r,a,spin,value=cream){
-    if(a<=0)return;
-    ctx.save();ctx.translate(x,y);ctx.globalAlpha*=a;ctx.rotate(spin);
-    oval(0,0,r,r,'#58442e',brass);oval(0,0,r*.74,r*.74,'#283836','#bfa473');
-    for(let j=0;j<12;j++){
-      const t=j*Math.PI/6,x1=Math.cos(t),y1=Math.sin(t);
-      polygon([[x1*r*.71,y1*r*.71],[x1*r*.89,y1*r*.89]],null,'#e3c58c',.65,false);
-    }
-    polygon([[-r*.2,1],[r*.76,0]],null,value,1.6,false);
-    oval(0,0,r*.18,r*.18,'#ad8555');
+  function dial(x,y,r,a,spin){
+    if(a<=0||!mechanics.naturalWidth)return;
+    texture(GAUGE,x,y,r*2.12,a);
+    // Use the painted needle's pivot, around 64% down from its top.
+    ctx.save();ctx.translate(x,y);ctx.rotate(spin);
+    texture(NEEDLE,0,-r*.26,r*.32,a);
     ctx.restore();
+  }
+  function readout(x,y,w,a,at=0,p=1,sequence=null){
+    if(a<=0||!mechanics.naturalWidth)return;
+    texture(BOARD,x,y,w,a);
+    const step=87.4*w/BOARD[2],g=h=>h*w/BOARD[2],start=x-g(175);
+    for(let j=0;j<5;j++){
+      const clock=Math.max(0,at-(sequence?0:j*.58)),i=Math.floor(clock),q=clock-i,read=k=>sequence?sequence(k):bit(k+(p<0?1:0)),value=read(i+j)?1:0;
+      const xx=start+step*j,yy=y+g(4),dw=g(60),dh=g(96);
+      ctx.save();ctx.beginPath();ctx.rect(xx-dw/2,yy-dh*.5,dw,dh);ctx.clip();
+      // Two real, painted digit faces scroll through each window. The surrounding
+      // brass bezels and baked specular highlights stay fixed to the chassis.
+      texture(DIGIT[value],xx,yy-q*dh,dw,a);
+      texture(DIGIT[read(i+j+1)?1:0],xx,yy+(1-q)*dh,dw,a);
+      ctx.restore();
+    }
   }
   function stamp(value,x,y,w,h,a,ok=true){
-    if(a<=0)return;
-    ctx.save();ctx.globalAlpha*=a;
-    ctx.fillStyle=ok?'#eecc92':'#cee2c4';ctx.strokeStyle='#6d4934';ctx.lineWidth=1;
-    ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,2);ctx.fill();ctx.stroke();
-    label(value,x,y+.1,h*.63,ok?'#532a26':'#254d46');ctx.restore();
+    if(a<=0||!mechanics.naturalWidth)return;
+    if(value==='0'||value==='1'){
+      texture(DIGIT[Number(value)],x,y,w*.72,a);return;
+    }
+    // A live status/count is functional feedback, pinned to its painted bracket.
+    // It is not an animated physical prop or a free-floating binary card.
+    if(w>25)texture(BOARD,x,y,w*1.16,a*.9);
+    ctx.save();ctx.globalAlpha*=a;label(value,x,y+.1,h*.69,ok?cream:cool);ctx.restore();
   }
   function particles(x,y,t,count,spread,color,d=1){
     const a=1-sat(t/21);
     if(a<=0)return;
-    ctx.save();ctx.globalAlpha*=a;
     for(let j=0;j<count;j++){
-      const q=j/(count-1)-.5,dx=t*(.63+(j%4)*.31)*Math.sign(q||1)*spread,dy=-t*(1+(j*7)%6*.36)+t*t*.10;
-      const h=j%3+2;
-      polygon([[x+dx+d*2,y+dy],[x+dx+d*4,y+dy+h],[x+dx-2,y+dy+h+1]],color,'#986341',.55);
+      const q=j/Math.max(1,count-1)-.5,dx=t*(.63+(j%4)*.31)*Math.sign(q||1)*spread,dy=-t*(1+(j*7)%6*.36)+t*t*.10;
+      // Sample tiny fibers from the actual punched tape painting.
+      texture([26+(j*37)%375,277+(j%3)*3,17,12],x+dx+d*2,y+dy,3+j%3,a*.84,(j+t)*.21,d);
     }
-    ctx.restore();
   }
   function cast(p){
     const state=p.state,t=p.t||0;
@@ -245,23 +266,18 @@ const TU_ART=(()=>{
     figure(5,xm,y+4,71,a*ramp,d,.035*d*Math.sin(o.t*.37));
     paper(xm-26,y-23,52,9,0,a*ramp,Math.floor(o.t/2));
     dial(xm-15*d,y-34,9,a*ramp,o.t*.33,bit(c)?red:cool);
-    const shape=bit(c)?red:cool;
-    ctx.save();ctx.globalAlpha*=a*ramp;oval(xm+15*d,y-40,2.9,2.9,shape,'#583525');ctx.restore();
+
+    texture(FEED,xm+23*d,y-41,19,a*ramp,-.12*d,d);
   }
   function tapeCodes(o){
-    const {i,d,raw}=tapeSequence(o),a=life(o,8,12),active=raw>=0&&raw<ncols(),s=Math.max(0,(o.t-20)%4)/4;
+    const {i,d,raw}=tapeSequence(o),a=life(o,8,12);
     if(raw>ncols()+4)return;
-    const c=column(Math.max(0,i),d),x=c*48+24;
-    if(active)stamp(bit(c)?'1':'0',x,GT+10+2*Math.sin(s),19,15,a,bit(c));
-    for(let k=Math.max(0,i+1);k<=Math.min(ncols()-1,Math.max(2,i+3));k++){
-      const next=column(k,d),nx=next*48+24;stamp(bit(next)?'1':'0',nx,GT+10,16,13,a*.76,bit(next));
-    }
-    if(raw<0){
-      const start=clampX(x+36*d,35);
-      const yArrow=GT+26;
-      polygon([[start-12*d,yArrow],[start+12*d,yArrow],[start+6*d,yArrow-5],
-        [start+14*d,yArrow],[start+6*d,yArrow+5]],null,cream,2,false);
-    }
+    const c=column(Math.max(0,i),d),x=clampX(c*48+24,43),y=GT-2;
+    const roll=raw<0?0:(o.t-20)*.25;
+    const fade=raw<ncols()?a:a*Math.max(0,1-(raw-ncols())*.19);
+    // The reader's register is fastened to the traveling chassis. The known
+    // 0/1 attack pattern is still indicated by the separate, exact ground guide.
+    readout(x+9*d,y-23,37,fade,roll,d,k=>bit(column(Math.min(ncols()-1,k),d)));
   }
   function ultWorld(p,T,t){
     const y=p.y-(p.z||0), f=p.face||1;
@@ -269,7 +285,8 @@ const TU_ART=(()=>{
       const a=phase(t,1,10), pull=phase(t,7,42);
       item(3,p.x+25*f,y-5,21+6*pull,a,f,.12*f);
       paper(p.x-18,y-5,30+53*pull,8,-.12*f,.84*a,Math.floor(t/3));
-      dial(p.x+25*f,y-80,8,a,t*.15,cream);
+      dial(p.x+25*f,y-75,8,a,t*.15);
+      texture(ROLLER,p.x+32*f,y-26,27,a,0,f);
     }
   }
   function immune(p,pulse){
@@ -289,31 +306,35 @@ const TU_ART=(()=>{
     if(!cue.reducedMotion&&t>.76)particles(p.x-29*f,y-44,(t-.76)*71,5,.7,cream,f);
   }
   function cinema(p,cue){
-    const t=cue.progress, k=phase(t,0,.28),lever=phase(t,.37,.64),read=phase(t,.54,.91);
+    const t=cue.progress, k=phase(t,0,.28),lever=phase(t,.24,.58),read=phase(t,.36,.82),end=phase(t,.78,1);
+    const motion=cue.reducedMotion?.25:1;
     const bg=ctx.createLinearGradient(0,0,0,H);
     bg.addColorStop(0,'#121d1e');bg.addColorStop(.48,'#283733');bg.addColorStop(1,'#241e1b');
     ctx.globalAlpha*=.97;ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
-    const warm=ctx.createRadialGradient(492,253,11,492,253,448);
-    warm.addColorStop(0,'#d9b46c34');warm.addColorStop(.61,'#99713a21');warm.addColorStop(1,'#191f2000');
+    const warm=ctx.createRadialGradient(532,264,11,490,296,440);
+    warm.addColorStop(0,'#d9b46c30');warm.addColorStop(.65,'#99713a1b');warm.addColorStop(1,'#191f2000');
     ctx.fillStyle=warm;ctx.fillRect(0,0,W,H);
-    // This is a workshop, not an animated UI panel. Two offset real machines
-    // carry a stretched strip; the sequence below becomes gameplay at thaw.
     polygon([[0,404],[960,404],[960,540],[0,540]],'#282722','#564438',2);
     for(const x of [77,198,344,585,718,866])polygon([[x,405],[480+(x-480)*1.83,540]],null,'#715943',1.4,false);
-    item(1,190,419,279,.92,1,-.018);
-    item(1,798,426,264,.85,-1,.018);
-    figure(4,431,466,269+9*lever,.99,1,-.05+.20*lever);
-    figure(5,607,439,220,.96,1,-.035+.06*lever);
-    paper(135,292+(1-k)*34,151+417*read,28,-.034, .95,Math.floor(read*40));
-    paper(683,297,62+131*read,23,.041,.84,Math.floor(read*32));
-    dial(182,269,28,.91,t*9,lever>.5?cool:cream);
-    dial(656,301,25,.91,t*15,lever>.5?red:cream);
-    if(t>.52&&!cue.reducedMotion)particles(608,285,23*(t-.52),11,2.4,cream,-1);
-    const show=phase(t,.61,.82);
-    for(let i=0;i<5;i++){
-      const x=391+i*43,y=367+5*Math.abs(i-2);
-      stamp(bit(i)?'1':'0',x,y,34,25,show,bit(i));
-    }
+    // Establish one station: rear cabinet -> lower transport -> roller head ->
+    // front-side register. Tape edges disappear into the receiving slots instead
+    // of cutting across the operator's chest.
+    item(1,171,419,253,.88,1,-.018);
+    item(1,814,426,243,.81,-1,.018);
+    const feedTick=(k*12+read*89+end*9)*motion;
+    paper(168,355,391,23,-.085,.84,feedTick);
+    paper(637,329,180,19,.13,.83,feedTick+4);
+    texture(FEED,220,349,66,.88,-.19);
+    figure(4,411,466,266+7*lever,.99,1,-.05+.16*lever);
+    figure(5,605,439,220,.97,1,-.024+.035*lever);
+    texture(ROLLER,597,326,124,.99,-.024);
+    // Painted needle moves within a bolted dial; the window clocks behind
+    // fixed glass. Motor winds up, runs, then settles for the actual cast.
+    const needle=(-1.12+read*2.53-end*.6)+motion*read*(1-end)*Math.sin(t*46)*.13;
+    dial(671,329,22,.98,needle);
+    const digits=read*8.7+end*.29;
+    readout(604,387,120,.98,digits,1);
+    texture(FEED,681,385,39,.99,.29+motion*read*(1-end)*.08);
   }
   cinema.sound=cue=>{
     // Autoplay restrictions must not suppress the picture with a sound error.
@@ -331,7 +352,7 @@ const TU_ART=(()=>{
     }
   };
   return {KIND,emit,cast,copy,thrownGround,thrown,ward,loopGround,loopFront,tag,mechanism,bit,column,direction,ncols,
-    tapeGround,tapeTop,tapeCodes,ultWorld,immune,fLocal,cinema,loaded:()=>!!(poses.naturalWidth&&props.naturalWidth)};
+    tapeGround,tapeTop,tapeCodes,ultWorld,immune,fLocal,cinema,loaded:()=>!!(poses.naturalWidth&&props.naturalWidth&&mechanics.naturalWidth)};
 })();
 
 Object.assign(HERO_SFX,{

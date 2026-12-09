@@ -17,6 +17,26 @@ const URL=process.argv[2]||'http://127.0.0.1:51933/';
   assert.deepEqual(await page.evaluate(()=>CINE_PROFILE.mendeleev),{beam:.90,ult:1.80},'index must register authored F/U cinematics on the real clock');
   assert.deepEqual(await page.evaluate(()=>['mdgas','mdvial','mdcat','mdreact'].filter(k=>CST.includes(k))),['mdgas','mdvial','mdcat','mdreact'],'Guest must retain the actual Mendeleev cast IDs');
   await page.waitForFunction(()=>['gas','vial','valve','react','table'].every(k=>fxOk('mendeleev-pose-'+k)));
+  const lab=await page.evaluate(()=>{
+   const stages=[], track=f=>{
+    const draw=ctx.drawImage,p=[];
+    ctx.drawImage=function(im,...s){if(im?.src?.endsWith('/mendeleev-lab-materials.webp'))p.push(s);return draw.call(this,im,...s);};
+    try{f();}finally{ctx.drawImage=draw;}return p;
+   };
+   for(const pvp of [true,false]){
+    toTitle();startTraining('mendeleev',pvp);G.training.collapsed=true;
+    const [p]=G.players;p.meter=ultCost(1,p);p.buf.ult=5;step();
+    if(pvp){for(let i=0;i<67;i++)step();stages.push(['film',track(()=>render())]);while(G.cine)step();}
+    for(let i=0;i<101;i++)step();stages.push([pvp?'pvp-table':'pve-table',track(()=>render())]);
+   }
+   return stages;
+  });
+  assert.equal(lab.length,3);
+  for(const [phase,draws] of lab){
+   assert.ok(draws.some(x=>x[2]>=900&&x[3]>=380),phase+' missing authored copper and enamel board');
+   assert.ok(draws.length>=50,phase+' missing individual inset glass elements');
+   for(const x of draws)if(x.length===8)assert.ok(Math.abs(x[2]/x[3]-x[6]/x[7])<.002,phase+' distorted artwork');
+  }
   const local=await page.evaluate(()=>{
    const pick=k=>G.hk.find(o=>o.kind===k),tick=n=>{for(let i=0;i<n;i++)step();};
    function reset(pvp,element=0,lv=1){
@@ -105,7 +125,7 @@ const URL=process.argv[2]||'http://127.0.0.1:51933/';
    await host.evaluate(()=>{MYLINE=['mendeleev'];sendLine();RULES.mode=1;RULES.fmt=1;RULES.haz=0;syncPVP();});
    await new Promise(r=>setTimeout(r,800));await host.evaluate(()=>startRoom());
    for(const p of [host,guest])await p.waitForFunction(()=>G.pvp?.st==='fight'&&G.players[0]?.cls==='mendeleev'&&G.players[1]?.cls==='mendeleev',{timeout:20000});
-   for(const [slot,i,kind] of [['gale',1,'gas'],['root',1,'reagent-lob'],['vac',1,'md-catalyst'],['beam',1,'md-reaction-hit'],['ult',0,'ptable-cell']]){
+   for(const [slot,i,kind] of [['gale',1,'gas'],['root',1,'reagent-lob'],['vac',1,'md-catalyst'],['beam',1,'md-reaction-hit'],['ult',0,'ptable-cell']].filter(([slot])=>!process.env.MD_NET_SLOTS||process.env.MD_NET_SLOTS.split(',').includes(slot))){
     await host.waitForFunction(()=>G.frame>=(G.cineNext||0));
     await host.evaluate((slot,id)=>{
      const y=(GT+GB)/2;G.hk=[];G.hitstop=0;G.truck=null;G.pvp.chaos=false;
@@ -114,7 +134,7 @@ const URL=process.argv[2]||'http://127.0.0.1:51933/';
       p.cds[slot]=0;p.buf[slot]=0;
      }
     },slot,i);
-    await [host,guest][i].evaluate(s=>devPress(DEV.solo,s),slot);
+    await [host,guest][i].evaluate(s=>{devRelease(DEV.solo,s);devPress(DEV.solo,s);},slot);
     if(slot==='beam'||slot==='ult'){
      const id=await host.waitForFunction((s,i)=>G.cine?.slot===s&&G.cine.player===i&&G.cine.id,{timeout:10000},slot,i).then(x=>x.jsonValue());
      for(const p of [host,guest]){

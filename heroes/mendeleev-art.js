@@ -2,6 +2,17 @@
    come from the effect packet; no rendering function can hit or select a target. */
 const MEND_ART=(()=>{
   'use strict';
+  const materials=new Image();materials.decoding='async';materials.src='fx/mendeleev-lab-materials.webp';
+  const PLATE=[28,29,923,392],DORMANT=[1126,97,293,290],
+    ACTIVE=[190,577,388,389],LEVER=[888,472,525,514];
+  function labTexture(g,cell,x,y,w,a=1){
+    if(!materials.naturalWidth||a<=0)return false;
+    const [sx,sy,sw,sh]=cell;
+    g.save();g.imageSmoothingQuality='high';g.globalAlpha*=a;
+    g.drawImage(materials,sx,sy,sw,sh,x,y,w,w*sh/sw);g.restore();return true;
+  }
+  const rawCell=(c,r)=>[-214+c*24,49+r*14.25];
+  const glassHue=['none','hue-rotate(145deg)','hue-rotate(52deg)','saturate(.48) hue-rotate(167deg)','hue-rotate(274deg)'];
   const PI=Math.PI,TAU=2*PI, cap=(a,l=0,h=1)=>Math.max(l,Math.min(h,a)), mix=(a,b,k)=>a+(b-a)*k;
   const ease=t=>t*t*(3-2*t),show=(t,a,b)=>ease(cap((t-a)/(b-a)));
   const fade=(o,a=3,b=10)=>cap((o.t+1)/a)*cap((o.life-o.t)/b), phase=o=>cap(o.t/o.life);
@@ -81,10 +92,10 @@ const MEND_ART=(()=>{
     g.restore();
   }
   function tile(g,i,x,y,k,a=1){
-    scale(g,x,y,k,a);const b=grad(g,0,-16,0,19,[[0,'#73577e'],[.37,D[i]],[1,'#19111c']]);
-    poly(g,[-15,-17,10,-17,16,-11,16,13,12,17,-15,17,-18,13,-18,-14],b,C[i],1.1);
-    g.font='700 8px Georgia,serif';g.fillStyle=hot[i];g.textAlign='left';g.fillText(N[i],-14,-7);icon(g,i,1,5,.65);
-    g.restore();
+    scale(g,x,y,k,a);
+    g.save();if(i>0)g.filter=glassHue[i];labTexture(g,ACTIVE,-17,-17,34);g.restore();
+    g.font='700 12px Georgia,serif';g.fillStyle=hot[i];g.textAlign='center';g.textBaseline='middle';
+    g.fillText(N[i],0,0);g.restore();
   }
   function body(g,k,x,y,h,opt={}){
     const im=FXI['mendeleev-pose-'+k];
@@ -304,20 +315,19 @@ const MEND_ART=(()=>{
   };
   function board(g,x,y,scaleBy,focus,a=1,detail=true){
     scale(g,x,y,scaleBy,a);
-    const col=grad(g,0,0,0,154,[[0,'#3b273e'],[.48,'#211a31'],[1,'#29203c']]);
-    poly(g,[-244,0,232,0,242,9,242,138,230,150,-237,150,-244,141],col,'#cc9770',2);
-    for(const x of [-233,229])for(const y of [10,139])disc(g,x,y,2.8,'#ebc387');
-    rectangle(g,-230,19,458,2,'#aa6e56');g.fillStyle='#f1d7a9';g.textAlign='left';
-    g.font='700 10px Georgia,serif';g.fillText('D. I. MENDELEEV    /    1869',-224,14);
+    labTexture(g,PLATE,-252,-45,504);
     for(const [sym,j,r] of grid){
-      const x=-222+j*23.4,y=29+r*18,i=N.indexOf(sym);
+      const [x,y]=rawCell(j,r),i=N.indexOf(sym);
       const active=i>=0&&(focus&(1<<i));
-      rectangle(g,x,y,21,15,active?D[i]:'#3b3150');
-      if(active){line(g,C[i],1.5,x,y,x+21,y,x+21,y+15,x,y+15,x,y);}
-      if(detail||i>=0){g.fillStyle=active?hot[i]:'#ae9ebc';g.font='bold 8px ui-monospace,monospace';g.fillText(sym,x+3,y+10);}
-    }
-    for(let i=0;i<5;i++){
-      const x=-127+i*64;icon(g,i,x,140,.38,(focus&(1<<i))?1:.37);
+      g.save();
+      if(active&&i>0)g.filter=glassHue[i];
+      labTexture(g,active?ACTIVE:DORMANT,x,y,14.2,active?1:.83);
+      g.restore();
+      // These are the periodic table's engraved element labels, not floating tiles.
+      if(detail||i>=0){
+        g.fillStyle=active?hot[i]:'#e1cbe5';g.font=active?'bold 8px Georgia,serif':'bold 7px Georgia,serif';
+        g.textAlign='center';g.textBaseline='middle';g.fillText(sym,x+7.1,y+7.6);
+      }
     }
     g.restore();
   }
@@ -330,7 +340,7 @@ const MEND_ART=(()=>{
     const i=clampI(o.a),q=cap(o.t/18),a=fade(o,2,12),rx=o.r+(o.tg?fw(o.tg)*.4:G.pvp?16:0),ry=36;
     if(o.t<18){
       const layout=boardLayout();
-      const j=grid.find(t=>t[0]===N[i]),sx=layout.x+(-222+(j?.[1]??8)*23.4)*(layout.width/486),sy=layout.y+(36+(j?.[2]??3)*18)*(layout.width/486);
+      const j=grid.find(t=>t[0]===N[i]),[ax,ay]=rawCell(j?.[1]??8,j?.[2]??3),sx=layout.x+(ax+7.1)*(layout.width/486),sy=layout.y+(ay+7.1)*(layout.width/486);
       const xx=mix(sx,o.x,q),yy=mix(sy,o.y-18,q*q);
       const c=grad(g,sx,sy,o.x,o.y,[[0,C[i]+'0e'],[.6,C[i]+'72'],[1,C[i]+'d9']]);
       g.save();g.globalAlpha*=a;line(g,c,1.4,sx,sy,xx,yy);
@@ -404,10 +414,8 @@ const MEND_ART=(()=>{
       rectangle(g,x-5,48,10,y-48,grad(g,x-5,30,x+7,30,[[0,'#23243c'],[.53,'#716082'],[1,'#473955']]));
     }
     if(deploy<.79)body(g,'table',heroX,456,374,{face:d,alpha:1-show(deploy,.46,.9),rotation:-d*.08*crank});
-    rectangle(g,leverX-19,360,38,72,'#362337');
-    const a=mix(-.79,.94,crank),lx=leverX+Math.cos(a)*d*53,ly=382-Math.sin(a)*35-52;
-    line(g,'#936c61',8,leverX,384,lx,ly);
-    disc(g,lx,ly,9,'#e5a87c');
+    g.save();g.translate(leverX,388);g.scale(d,1);g.rotate(-.16+crank*.27);
+    labTexture(g,LEVER,-29,-68,77,1);g.restore();
     const x=mix(604,481,deploy),y=mix(-280,112,deploy)-drop*(reduced?14:81),size=mix(.90,1.59,deploy)+.21*rail;
     for(let j=0;j<2;j++){
       const xx=x+(j===0?-214:213)*size;
@@ -418,7 +426,7 @@ const MEND_ART=(()=>{
     if(rail>0){
       for(let i=0;i<5;i++){
         const pulse=show(rail,i*.135,i*.135+.23),j=grid.find(t=>t[0]===N[i]);
-        const px=x+size*(-211+j[1]*23.4),py=y+size*(36+j[2]*18);
+        const [tx0,ty0]=rawCell(j[1],j[2]),px=x+size*(tx0+7.1),py=y+size*(ty0+7.1);
         if(pulse<=0)continue;
         const tx=190+i*147,ty=411+38*(reduced?0:drop);
         const xx=mix(px,tx,pulse*.88+drop*.12),yy=mix(py,ty,pulse*pulse*.84+drop*.16);
