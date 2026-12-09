@@ -15,6 +15,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <div id="wrap"><canvas id="c" width="960" height="540"></canvas></div>
 <script src="move-title-art.js"></script>
 <script src="pvp-cinematic.js"></script>
+<script src="heroes/nw-dumbledore.js"></script>
 <script src="heroes/f-local-art.js"></script>
 <script src="heroes/imperial.js"></script>
 <script src="heroes/lubu-redesign.js"></script>
@@ -586,7 +587,7 @@ function sigHit(by, e, a, d, blocked){
   if(S.every && S.proc && by.sigN % S.every === 0) S.proc(by, e);
 }
 function sigKill(by, e){ const S = sigOf(by); if(S.kill) S.kill(by, e); }
-function sigHurt(p, d, by, attack){ const S = sigOf(p); if(S.hurt) d = S.hurt(p, d, by, attack); if(inPaddy(p)) d *= 0.85; if(p.awT > 0) d *= 0.7; return d; }
+function sigHurt(p, d, by, attack){ const S = sigOf(p); if(S.hurt) d = S.hurt(p, d, by, attack); if(inPaddy(p)) d *= 0.85; if(p.awT > 0) d *= 0.7; return NW_DUMBLE.defense(p,d); }
 function sigTick(p){
   const S = sigOf(p);
   if(S.tick && p.hp > 0) S.tick(p);
@@ -1351,9 +1352,9 @@ const PVP_TIPS = ['Lineups: a K.O.\'d fighter is replaced by the next one, who i
 const pside = p => G.pvp && G.pvp.teams ? p.idx%2 : p.idx;   // 2v2: P1+P3 vs P2+P4
 const sameSide = (a, b) => a===b || (!!G.pvp && G.pvp.teams && !!a && !!b && a.idx%2===b.idx%2);
 function sideName(sd){ return G.pvp && G.pvp.teams ? (sd ? 'TEAM BLUE' : 'TEAM GREEN') : `P${sd+1}`; }
-function pvpHittable(q){
+function pvpHittable(q,skipDash=false){
   if(q.hp<=0 || q.inv>0 || q.brk || ['ult','qte','held'].includes(q.state)) return false;
-  if(q.state==='dash' && q.t<=13) return false;                 // dashing = i-frames
+  if(!skipDash&&q.state==='dash' && q.t<=13) return false;                 // dashing = i-frames
   if(q.state==='down' && q.z<=2) return false;                  // no hitting fighters lying on the ground
   if(q.state==='cast' && q.cast==='charge' && q.t>=4 && q.t<=24) return false;
   return true;
@@ -1428,7 +1429,7 @@ function pvpPreHurt(q, dmg, dir, el, by){
 function hitPvP(q, a, dir){
   const by = a.by !== undefined ? a.by : ME;
   if(by===q || (by && sameSide(by, q)) || q.hp<=0) return;
-  if(!a.keepHeld && !a.toss && !pvpHittable(q)) return;
+  if(!a.keepHeld && !a.toss && !pvpHittable(q,NW_DUMBLE.bypass(by,a))) return;
   const src = SRC && SRC.p === by ? SRC : null;
   const used = src ? src.used.get(q) || 0 : 0;
   const utility = by && PVP_DPS_UTILITY[by.cls];
@@ -2992,6 +2993,7 @@ function startUlt(tier){
   if(G.pvp){ popText(W/2, 160, `P${p.idx+1} ULTIMATE: DASH TO DODGE!`, p.col.tag, 24, 50); sfx('warn'); }
   if(p.held){ p.held.state='hurt'; p.held.t=0; p.held.stun=10; p.held=null; }
   dropCarry(p);
+  NW_DUMBLE.start(p);
   ultTierFx(p, tier);
   heroFxPulse(p, true);
 }
@@ -3014,7 +3016,7 @@ function ultTick0(){
   const fire = p.t===42, volley = p.t>42 && (p.t-42)%14===0 && (p.t-42)/14 < T;
   if(fire){
     const recordOnly=p.cls==='einstein'&&!G.pvp;
-    if(!recordOnly){G.proj = G.proj.filter(pr => pr.owner!=='enemy');G.hitstop=14;}
+    if(!recordOnly&&!NW_DUMBLE.own(p)){G.proj = G.proj.filter(pr => pr.owner!=='enemy');G.hitstop=14;}
     G.flash = ultImpactFlash(recordOnly?.14:HULT[p.cls]?.impactFlash?.()); G.shake = 18 + T*3; sfx('ultfire', T*0.3);
   }
   if(HULT[p.cls]) HULT[p.cls].tick(p, T, fire, volley);
@@ -3229,6 +3231,8 @@ function trySkills(){
     const chM = sigChg(p, k);
     if(!noCooldown && (chM ? p.chg[k]<=0 : p.cds[k]>0)){ popText(p.x, p.y-p.z-110, 'RECHARGING…', '#ffe08a', 15, 30); sfx('warn'); continue; }
     if(cost && p.meter < cost){ popText(p.x, p.y-p.z-110, `NEED ${cost} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); continue; }
+    if(NW_DUMBLE.noPoint(p,k)){NW_DUMBLE.warn(p);continue;}
+    NW_DUMBLE.capture(p,k);
     if(G.pvp) pst(p).casts[slot]++;
     p.meter -= cost;
     const lv = hkSlotLv(p, k);
@@ -9661,6 +9665,7 @@ for(const c of DEBUT_ROSTER){
 }
 // Append only: the effect index is part of the host/guest snapshot protocol.
 hkKind('confucius-act',drawConfuciusAct,true);
+NW_DUMBLE.register();
 for(const [id, K] of HKQ) hkHeroNow(id, K);
 for(const [id, t] of Object.entries({"tesla":["Every 3rd hit chains lightning: keep the combo going.","Plant the Coil, then walk so the arc sweeps through the crowd.","Charge the Death Ray when foes line up in your lane."],"curie":["Every hit adds radiation; Radium Burst cashes it all in.","Drop a Polonium Flask where foes are walking.","Irradiated foes infect their neighbours when they die."],"musk":["After any skill, press it again within 3 s to recover it.","Recover the Falcon Rocket: the booster lands on the same spot.","Heat Tiles soak a hit, then explode: raise them, then dive in."],"leijun":["The SU7 crosses the whole lane: line foes up first.","Fast Charge resets your slowest skill.","The ecosystem fights for you: drop it, then keep moving."],"brucelee":["Perfect-dodge for three +50% hits.","Jeet Kune Do: block right as the hit comes, then counter.","One-Inch Punch goes through a whole line."],"darwin":["The same element can't hurt you the same way forever.","Finch Flock heals you for part of its damage.","Survival of the Fittest weeds out every weak foe at once."]})) if(CLASSES[id]) CLASSES[id].tips = t;
 function gatherInputs(acceptEdges=true){
