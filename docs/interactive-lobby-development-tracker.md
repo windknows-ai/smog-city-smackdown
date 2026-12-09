@@ -22,3 +22,7 @@
 | 全局交互、声音与性能 | 最近可达设施优先；鼠标、触屏、淡入退场及快捷菜单 | 原创离散地板、墙、遮挡层、灯和动效；不预载 420 怪 | 开发中 | 待测 | 未部署／未验 |
 
 交付门槛：同一提交的正常速录像展示大厅、换角、英雄详情、训练、房间建／加、PvE 入场和回大厅；分开标注单机、真实双端或四端、触屏模拟和真机。测试入口、回退和已知缺口明确，样板未通过前不改默认正式入口，也不给装饰门、假图鉴或测试素材标“可用”。
+
+### D30: Walkable Hero HQ native slice
+- Code `104e2c6`, original 18-art module `53defbf`, input/room guard `1ef0ffa`; exact clean `1ef0ffa` passed native Chromium with optional online route. Actual tested: X proximity / mouse, normalized diagonal L and wall boundaries, H, real 51-roster change and reload persistence, Settings/Vault/Training, Solo selector, real PvP host and second profile entering the room code, connected-dungeon entry and exact hub-position return, desktop and 390×844 simulated touch.
+- Evidence: `tools/interactive-lobby.cjs`, lobby desktop/touch captures, and a 25-second 1x partial recording (hero selection, dummy combat, portal chooser; not proof of every route). Archive and relic intake are not complete; actual PvP match, multiple avatars roaming in the hub, true co-op, full 15-floor integration, final animation/audio and actual phone remain open. No deployment.
