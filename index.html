@@ -7519,7 +7519,7 @@ hkKind('tag', o => {
 function blind(p, e, T){ if(!live(e) || e.isP) return; e.blindT = Math.max(e.blindT||0, G.frame + T); hkTag(p, e, 0, T); }
 const isSkill = a => !ATK[a.id] && !a.toss;
 function hkLine(p, x, y, dir, len, band, a, hit){
-  if(p?.isP && len>=45 && band>0){
+  if(p?.isP && len>=45 && band>0 && !a.noGenericGuide){
     const from=x-dir*(G.pvp?PT.w*.5:0), to=x+dir*len;
     noteSkillGuide(1,Math.min(from,to),y,Math.max(from,to),band,0);
   }
@@ -7647,77 +7647,129 @@ HULT.mendeleev = {tick:(p, T, fire) => { if(!fire) return;
 hkKind('ptable',o=>MEND_ART.table(ctx,o),true);
 function drawPeriodicCell(o){MEND_ART.cell(ctx,o);}
 
-/* ===================== EDISON · invention by trial and error ===================== */
-hkHero('edison', {ult:'LIGHT UP THE CITY', ud:'Every light in the city comes on: foes are blinded and burned, and for 8 s his attacks fire beams of light',
+/* ===================== EDISON — repeatable workshop trials and lighting ===================== */
+const ED_PROTO_DESC='Numbered trial sites warn where prototypes will land. Hold Heavy as the first one launches to test 120 instead of 200 ahead. Other trials still scatter.';
+const ED_PROTO_I='Six trials. The first warns, then detonates for 9 damage at 200 ahead (120 while holding Heavy).';
+const ED_ULT_DESC='Light up the city and hit foes in reach. For 8 s, basic attacks project a forward strip of light. Monsters are also blinded.';
+hkHero('edison', {ult:'LIGHT UP THE CITY', ud:ED_ULT_DESC,
   sig:{name:'99% Perspiration', desc:'Inspired by his methodical experiments. Basic hits add 3 Sweat and skill hits add 1. At 99, his next skill is empowered to deal double damage. Tesla and Edison deal 10% more damage to each other in PvP.',
     descPve:'Inspired by his methodical experiments. Basic hits add 3 Sweat and skill hits add 1. At 99, his next skill deals double base damage.',
     descPvp:'Basic hits add 3 Sweat and skill hits add 1. At 99, his next skill deals double base damage, within the PvP cap. Tesla and Edison deal 10% more base damage to each other.',
-    hit:(p, e, a) => { if(p.sweatArm) return; p.sweat = Math.min(99, (p.sweat|0) + (ATK[a.id] ? 3 : 1)); if(p.sweat >= 99){ p.sweat = 0; p.sweatArm = true; popText(p.x, p.y-p.z-130, '99% PERSPIRATION!', '#ffd84a', 18, 50); sfx('perk'); } },
-    tick:p => {
-      if(newCast(p, 'swSeen') && p.sweatArm && p.srcTok && ['edphono','edbulb','edgrid','edproto'].includes(p.cast)){ p.sweatArm = false; p.srcTok.perspiration = true; popText(p.x, p.y-p.z-130, 'GENIUS!', '#ffd84a', 18, 40); }
-      if(p.lightT > G.frame && p.lastAtkF && p.lastAtkF !== p.lbSeen){ p.lbSeen = p.lastAtkF; hkLine(p, p.x, p.y, p.face, 520, 26, {dmg:6, kb:2, stun:12, el:'energy', hs:1, shake:1, sig:true}); hkFx({kind:'ray', by:p, x:p.x + p.face*30, y:p.y, z:p.z, a:p.face, b:14, life:10}); }
-      hkBadge(p, 'sweat', (o, q) => { o.a = q.sweatArm ? 99 : (q.sweat|0); });
+    authoredCastPulse:()=>true,
+    hit:(p,e,a)=>{if(p.sweatArm)return;p.sweat=Math.min(99,(p.sweat|0)+(ATK[a.id]?3:1));if(p.sweat>=99){p.sweat=0;p.sweatArm=true;popText(p.x,p.y-p.z-130,'99% PERSPIRATION!','#ffd84a',18,50);sfx('ed-relay');}},
+    tick:p=>{
+      if(newCast(p,'swSeen')&&p.sweatArm&&p.srcTok&&['edphono','edbulb','edgrid','edproto'].includes(p.cast)){
+        p.sweatArm=false;p.srcTok.perspiration=true;popText(p.x,p.y-p.z-130,'GENIUS!','#ffd84a',18,40);
+      }
+      if(p.lightT>G.frame&&p.lastAtkF&&p.lastAtkF!==p.lbSeen){
+        p.lbSeen=p.lastAtkF;
+        hkLine(p,p.x,p.y,p.face,520,26,{dmg:6,kb:2,stun:12,el:'energy',hs:1,shake:1,sig:true,noGenericGuide:true});
+        hkFx({kind:'ed-light',by:p,x:p.x,y:p.y,z:p.z,a:p.face,life:10,pvpRound:G.pvp?.round});
+        sfx('ed-light');
+      }
+      hkBadge(p,'sweat',(o,q)=>{o.a=q.sweatArm?99:(q.sweat|0);o.b=q.lightT>G.frame?1:0;});
     },
-    hurt:(p, d) => p.gridT > G.frame ? d*(p.gridLv >= 2 ? 0.55 : 0.65) : d,
-    dmg:(p, e, a) => (SRC?.p===p && SRC.perspiration && isSkill(a) ? 2 : 1) * (e.isP && e.cls === 'tesla' ? 1.1 : 1)},
+    hurt:(p,d)=>p.gridT>G.frame?d*(p.gridLv>=2?.55:.65):d,
+    dmg:(p,e,a)=>(SRC?.p===p&&SRC.perspiration&&isSkill(a)?2:1)*(e.isP&&e.cls==='tesla'?1.1:1)},
   sk:[
     ['edphono','Phonograph',300,0,'Record where you stand; press again within 3 s to play it back and return there','MOVE',
-      ['record your spot · press again: return to it','returning blinds foes near you for 1 s','where you left goes off for 14 damage']],
+      ['record your spot — press again: return to it','returning blinds foes near you for 1 s','where you left goes off for 14 damage']],
     ['edbulb','Light Bulb',330,0,'Throw a bulb that bursts in a blinding flash: blinded foes swing at nothing','CONTROL',
       ['blinds foes in the flash for 2 s, 6 damage','blinds for 3 s','the glass deals 14']],
     ['edgrid','DC Grid',540,0,'Lay a ring of wire: inside it you take less damage and your skills charge faster','SHIELD',
       ['5 s ring: −35% damage taken, skills recharge 1.5× and +3 energy a second inside','6 s, −45% damage','the wire shocks foes that touch it']],
-    ['edproto','A Thousand Failures',420,50,'Mark where the first prototype will explode, then scatter the rest','DAMAGE',
-      ['the first of 6 prototypes always explodes 200 ahead for 9 damage after a warning','8 prototypes for 10 damage each','10 prototypes; the last one works: a 30-damage blast']]],
+    ['edproto','A Thousand Failures',420,50,ED_PROTO_DESC,'DAMAGE',
+      [ED_PROTO_I,'8 prototypes for 10 damage each','10 prototypes; the last one works: a 30-damage blast']]],
   tips:['Mash basic attacks to fill Sweat, then fire your biggest skill.','Record with Phonograph before diving in, play it back to escape.','Fight inside the DC Grid: less damage, faster skills.']});
-hkKind('sweat', o => skillProp(o,'shield-hit',39,31,0), true);
-HK.edphono = {at:4, dur:12, rk:1, fn:(p, lv) => { G.hk = (G.hk||[]).filter(o => !(o.kind === 'phono' && o.by === p)); hkFx({kind:'phono', by:p, x:p.x, y:p.y, life:180}); sfx('perk'); hkPop(p, 'RECORDING…', '#ffd84a'); },
-  recall:(p, lv) => { const o = (G.hk||[]).find(o => o.kind === 'phono' && o.by === p); if(!o) return; const ox = p.x, oy = p.y;
-    hkDash(p, o.x, o.y); o.dead = true; p.inv = Math.max(p.inv, 12);
-    if(lv >= 2) for(const e of foes(p)) if(live(e) && Math.hypot(e.x - p.x, (e.y - p.y)*1.6) < 130) blind(p, e, 60);
-    if(lv >= 3) hkBlast(p, ox, oy, 90, {dmg:14, el:'energy'}, '#ffd84a');
-    hkPop(p, 'PLAYBACK!', '#ffd84a'); }};
-hkKind('phono', o => skillProp(o,'prototype-bulb',65,91,45.5));
-HK.edbulb = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40, W-40);
-  hkLob(p, 'lob', tx, p.y, 22, o => { G.flash = Math.max(G.flash, 0.2); ring(o.a, o.y - 30, 20, 12, 20, '#fff6a0', true);
-    for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.a, (e.y - o.y)*1.6) < 140){ hkHit(o.by, e, {dmg:lv >= 3 ? 14 : 6, kb:2, stun:20, el:'energy'}); blind(o.by, e, lv >= 2 ? 180 : 120); }
-    sfx('break'); }, 'spark');
-  sfx('throw'); hkPop(p, 'LIGHT BULB!', '#ffd84a'); }};
-HK.edgrid = {at:6, dur:16, fn:(p, lv) => { p.gridLv = lv;
-  hkFx({kind:'grid', by:p, x:p.x, y:p.y, r:110, a:lv, life:lv >= 2 ? 360 : 300, tick:o => { const q = o.by;
-    if(Math.hypot(q.x - o.x, (q.y - o.y)*1.8) < o.r){ q.gridT = G.frame + 2; if(o.t % 30 === 0){ gainMeter(q, 1.5, true); for(const k in q.cds) if(q.cds[k] > 0) q.cds[k] = Math.max(0, q.cds[k] - 15); } }
-    if(o.a >= 3 && o.t % 30 === 15) for(const e of foes(q)) if(live(e) && Math.abs(Math.hypot(e.x - o.x, (e.y - o.y)*1.8) - o.r) < 34){ hkHit(q, e, {dmg:4, kb:2, stun:10, el:'energy', hs:0, shake:0}); zap(o.x, o.y - 20, e.x, e.y - 40, '#ffd84a'); } }});
-  sfx('clang'); hkPop(p, 'DC GRID!', '#ffd84a'); }};
-hkKind('grid', o => skillZone(o,'carbon-zone',o.r||124,.56));
-HK.edproto = {at:6, dur:36, fn:() => {}, tick:(p, t, lv) => {
-  const n = lv >= 3 ? 10 : lv >= 2 ? 8 : 6; if(t < 6 || (t - 6) % 3 || (t - 6)/3 >= n) return;
-  const i = (t - 6)/3, first = i===0, good = lv >= 3 && i === n - 1;
-  const tx = clamp(p.x + p.face*(first ? 200 : rand(80, 340)), 30, W-30);
-  const ty = clamp(p.y + (first ? 0 : rand(-60, 60)), GT+10, GB);
-  const flight = first ? 30 : 18 + Math.floor(rand(0, 10)), radius = first ? 75 : 60;
-  if(first){
-    hkFx({kind:'protoaim', by:p, x:tx, y:ty, r:radius, life:flight, pvpRound:G.pvp?.round});
-    hkPop(p, 'A THOUSAND FAILURES!', '#ffd84a');
-  }
-  hkLob(p, 'lob', tx, ty, flight, o => {
-    if(good){ hkBlast(o.by, o.a, o.y, 110, {dmg:30, el:'energy'}, '#fff6a0'); popText(o.a, o.y - 110, 'IT WORKS!', '#ffd84a', 18, 40); }
-    else if(first || Math.random() < 0.85) hkBlast(o.by, o.a, o.y, radius, {dmg:lv >= 2 ? 10 : 9, el:'energy'}, '#ffb347');
-    else { popText(o.a, o.y - 80, 'DUD', '#aaaaaa', 13, 24); dust(o.a, o.y, 4); } }, first ? 'gear' : pick(['gear', 'spark', 'can'])).pvpRound = G.pvp?.round;
+hkKind('sweat',o=>ED_ART.badge(o),true);
+HK.edphono={at:4,dur:12,rk:1,fn:(p,lv)=>{
+  G.hk=(G.hk||[]).filter(o=>!(o.kind==='phono'&&o.by===p));
+  hkFx({kind:'phono',by:p,x:p.x,y:p.y,b:p.face,life:180});
+  sfx('ed-record');hkPop(p,'RECORDING…','#ffd84a');
+},recall:(p,lv)=>{
+  const o=(G.hk||[]).find(o=>o.kind==='phono'&&o.by===p);
+  if(!o)return;
+  const ox=p.x,oy=p.y,allowed=!pinned(p);
+  hkDash(p,o.x,o.y);o.dead=true;p.inv=Math.max(p.inv,12);
+  ED_ART.emit(ED_ART.K.rewind,p,p.x,p.y,{px:ox,py:oy,r:allowed?1:0,z:p.z,life:22});
+  if(lv>=2)for(const e of foes(p))if(live(e)&&Math.hypot(e.x-p.x,(e.y-p.y)*1.6)<130)blind(p,e,60);
+  if(lv>=3)hkBlast(p,ox,oy,90,{dmg:14,el:'energy'},'#ffd84a');
+  sfx('ed-rewind');hkPop(p,'PLAYBACK!','#ffd84a');
 }};
-function drawPrototypeAim(o){
-  skillZone(o,'reticle',o.r+16,.45,.88);
-  skillArt('prototype-bulb',o.x,o.y-17,27,34,1,o.t*.09);
-}
-HULT.edison = {tick:(p, T, fire) => { if(!fire) return;
-  G.flash = Math.max(G.flash, 0.6); for(const e of autoFoes(p)) blind(p, e, 240);
-  ultHitAll(p, {dmg:20 + 8*(T-1), kb:4, stun:30, el:'energy'}); p.lightT = G.frame + 480; popText(W/2, 220, 'LET THERE BE LIGHT', '#fff6a0', 28, 70); }};
-HULT.edison.draw = (p,T,k) => {
-  for(let i=0;i<12;i++){
-    const x=42+i*(W-84)/11, on=k>10+i*2;
-    if(on) skillArt('light-pillar',x,178,51,280,.21*(1-k/100));
-    skillArt('prototype-bulb',x,42,30,44,on ? .94 : .28);
-  }
-};
+hkKind('phono',o=>{}); // The original id stays; the wooden deck is depth-sorted.
+HK.edbulb={at:8,dur:18,fn:(p,lv)=>{
+  const tx=clamp(p.x+p.face*200,40,W-40);
+  const bulb=hkLob(p,'ed-lob',tx,p.y,22,o=>{
+    ED_ART.emit(ED_ART.K.shatter,o.by,o.a,o.y,{life:24});
+    for(const e of foes(o.by))if(live(e)&&Math.hypot(e.x-o.a,(e.y-o.y)*1.6)<140){
+      hkHit(o.by,e,{dmg:lv>=3?14:6,kb:2,stun:20,el:'energy'});blind(o.by,e,lv>=2?180:120);
+    }
+    sfx('ed-glass');
+  });
+  bulb.pts=[[p.x,p.y],[tx,p.y]];
+  sfx('ed-throw');hkPop(p,'LIGHT BULB!','#ffd84a');
+}};
+HK.edgrid={at:6,dur:16,fn:(p,lv)=>{
+  p.gridLv=lv;
+  hkFx({kind:'grid',by:p,x:p.x,y:p.y,r:110,a:lv,life:lv>=2?360:300,tick:o=>{
+    const q=o.by;
+    o.b=Math.hypot(q.x-o.x,(q.y-o.y)*1.8)<o.r?1:0;
+    if(o.b===1){
+      q.gridT=G.frame+2;
+      if(o.t%30===0){
+        gainMeter(q,1.5,true);
+        for(const k in q.cds)if(q.cds[k]>0)q.cds[k]=Math.max(0,q.cds[k]-15);
+        sfx('ed-relay');
+      }
+    }
+    if(o.a>=3&&o.t%30===15)for(const e of foes(q))if(live(e)&&Math.abs(Math.hypot(e.x-o.x,(e.y-o.y)*1.8)-o.r)<34){
+      hkHit(q,e,{dmg:4,kb:2,stun:10,el:'energy',hs:0,shake:0});
+      // The old spark consumed one random seed. Keep that same stream for
+      // the next real prototype even when only the workshop wire is drawn.
+      ED_ART.emit(ED_ART.K.click,q,o.x,o.y-10,{r:Math.random()*99,px:e.x,py:e.y-8,life:14});
+    }
+  }});
+  sfx('ed-grid');hkPop(p,'DC GRID!','#ffd84a');
+}};
+hkKind('grid',o=>ED_ART.grid(o));
+HK.edproto={at:6,dur:36,fn:()=>{},tick:(p,t,lv)=>{
+  const heavy=!!p.inp?.held?.heavy;
+  if(heavy&&t<=6)p.buf.heavy=0; // consume a calibration edge, not an unwanted basic
+  const n=lv>=3?10:lv>=2?8:6;
+  if(t<6||(t-6)%3||(t-6)/3>=n)return;
+  const i=(t-6)/3,index=i+1,first=i===0,good=lv>=3&&i===n-1,near=first&&heavy;
+  const tx=clamp(p.x+p.face*(first?(near?120:200):rand(80,340)),30,W-30);
+  const ty=clamp(p.y+(first?0:rand(-60,60)),GT+10,GB);
+  const flight=first?30:18+Math.floor(rand(0,10)),radius=first?75:60;
+  hkFx({kind:'protoaim',by:p,x:tx,y:ty,r:good?110:radius,a:index,b:near?1:good?2:0,life:flight,pvpRound:G.pvp?.round});
+  if(first){sfx(near?'ed-near':'ed-far');hkPop(p,'A THOUSAND FAILURES!','#ffd84a');}
+  // Retain the original icon roll as part of the seeded neutral trial stream.
+  const visual=first?'gear':pick(['gear','spark','can']);
+  const trial=hkLob(p,'ed-lob',tx,ty,flight,o=>{
+    if(good){
+      hkBlast(o.by,o.a,o.y,110,{dmg:30,el:'energy'},'#fff6a0');
+      ED_ART.emit(ED_ART.K.success,o.by,o.a,o.y,{b:index,life:24});sfx('ed-worked');
+      popText(o.a,o.y-110,'IT WORKS!','#ffd84a',18,40);
+    }else if(first||Math.random()<.85){
+      hkBlast(o.by,o.a,o.y,radius,{dmg:lv>=2?10:9,el:'energy'},'#ffb347');
+      ED_ART.emit(ED_ART.K.fired,o.by,o.a,o.y,{b:index,life:23});sfx('ed-fire');
+    }else{
+      ED_ART.emit(ED_ART.K.dud,o.by,o.a,o.y,{b:index,life:23});sfx('ed-dud');
+      popText(o.a,o.y-80,'DUD','#aaaaaa',13,24);dust(o.a,o.y,4);
+    }
+  },visual);
+  trial.r=index;trial.pts=[[p.x,p.y],[tx,ty]];trial.pvpRound=G.pvp?.round;
+}};
+function drawPrototypeAim(o){ED_ART.floorAim(o);}
+HULT.edison={authoredDraw:true,draw:(p,T,t)=>ED_ART.ultWind(p,T,t),tick:(p,T,fire)=>{
+  if(!fire)return;
+  G.flash=Math.max(G.flash,.6);
+  for(const e of autoFoes(p))blind(p,e,240);
+  ultHitAll(p,{dmg:20+8*(T-1),kb:4,stun:30,el:'energy'});
+  p.lightT=G.frame+480;
+  hkFx({kind:'ed-street',by:p,x:p.x,y:p.y,life:78,pvpRound:G.pvp?.round});
+  sfx('ed-city');popText(W/2,220,'LET THERE BE LIGHT','#fff6a0',28,70);
+}};
 
 /* ===================== BOLT · speed, every way it can be used ===================== */
 const BT_LANE=18,BT_MOMENTUM=120,BT_STRIDE=1.5,BT_BRAKE=3,BT_CROSS=12,BT_LINK=24;
@@ -10750,7 +10802,7 @@ function drawAura(p){
   }
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
   else if(p.odT > 0){ fxDraw('flare', p.x, y0 - 46, 110, 110, G.frame*0.04, C.col, 0.35 + 0.15*Math.sin(G.frame*0.4)); }
-  if(p.state==='ult' && p.cls!=='bolt' && p.cls!=='biden' && p.cls!=='turing' && p.cls!=='mozart' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
+  if(p.state==='ult' && p.cls!=='bolt' && p.cls!=='biden' && p.cls!=='turing' && p.cls!=='mozart' && p.cls!=='edison' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
 }
 function drawChargeArt(p){
   const combo = p.state==='qte', q = p.qte, tick = combo ? G.frame : p.t;
@@ -10837,7 +10889,8 @@ function drawStatusFx(e){
     // Benevolence has a real garment overlay. Leave only a subtle status cue, not a competing bubble.
     const ren=e.cls==='confucius'&&confWard(e);
     const dav=e.cls==='davinci'&&typeof DV_BATTLE!=='undefined'&&DV_BATTLE.tankActive(e);
-    if(e.cls==='buffett'&&typeof BF_ART!=='undefined'&&BF_ART.moatActive(e))BF_ART.protect(x,y,e);
+    if(e.cls==='edison'&&ED_ART.liveGrid(e))ED_ART.guarded(e,pulse);
+    else if(e.cls==='buffett'&&typeof BF_ART!=='undefined'&&BF_ART.moatActive(e))BF_ART.protect(x,y,e);
     else if(!dav&&!(e.cls==='biden'&&BIDEN_ART.braceActive(e)))paintFx('status-protection',1,x,y-h*(ren?.32:.42),w*(ren?1.36:3.08),h*(ren?.55:1.18),ren?.13:.72+pulse*.13,0,1,'projection');
   }
   if(mask & S.shield && (!e.isP||e.barrier>0||e.tileHp>0)){
@@ -10852,6 +10905,7 @@ function drawStatusFx(e){
     else if(e.cls==='buffett'&&typeof BF_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&e.cast==='bfdip'))BF_ART.immune(e,pulse);
     else if(e.cls==='earhart'&&typeof EAR_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&['msnut','msdribble'].includes(e.cast)))EAR_ART.immune(e,pulse);
     else if(e.cls==='biden'&&BIDEN_ART.immune(ctx,e,pulse)){}
+    else if(e.cls==='edison'&&(e.state==='ult'||e.state==='cast'&&e.cast==='recall'))ED_ART.immune(e,pulse);
     else if(e.cls==='turing'&&(e.state==='ult'||e.state==='cast'&&e.cast==='tudecoy'))TU_ART.immune(e,pulse);
     else if(globalThis.CURIE_ART?.immune(e)){}
     else if(e.cls==='guanyu'&&e.state==='ult'&&GUAN_ART.hasWard(e))drawIco('spark',x-31*e.face,y-15,12+3*pulse,0,e.face,.60);
@@ -10875,7 +10929,7 @@ function drawCutins(){
     if(p.cls==='bolt'||p.cls==='biden'||p.cls==='mozart')continue;
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())continue;
-    if(p.cls==='jobs'||p.cls==='turing'||(p.cls==='curie'&&globalThis.CURIE_ART?.ready()))continue;
+    if(p.cls==='jobs'||p.cls==='turing'||p.cls==='edison'||(p.cls==='curie'&&globalThis.CURIE_ART?.ready()))continue;
     if(p.state!=='ult' || p.t > 38 || p.cls==='jensen' || p.cls==='musk' || (p.cls==='davinci'&&typeof DV_BATTLE!=='undefined') || p.cls==='einstein' || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
@@ -12424,6 +12478,7 @@ function render(){
     vfxRangeRect(p.face>0?p.x:0,p.face>0?W:p.x,p.y-band,p.y+band,'#cbed78',.42);
   }
   drawZones();
+  for(const p of G.players)if(p.cls==='edison')ED_ART.ultRange(p);
   drawSkillGuides();
   hkDraw(false);
   drawWarnings();
@@ -12443,6 +12498,10 @@ function render(){
   for(const o of G.hk||[]){
     if(o.kind==='decoy'&&o.by?.cls==='turing')ents.push({y:o.y-.15,d:()=>TU_ART.copy(o)});
     if(o.kind==='tu-lob')ents.push({y:o.y+.10,d:()=>TU_ART.thrown(o)});
+    if(o.kind==='phono')ents.push({y:o.y-.15,d:()=>ED_ART.track(o)});
+    if(o.kind==='ed-lob')ents.push({y:o.y+.15,d:()=>ED_ART.lob(o)});
+    if(o.kind==='grid')for(const side of [-1,1])ents.push({y:o.y+side*o.r/1.8*.735,d:()=>ED_ART.gridPost(o,side)});
+    if(o.kind==='ed-street')ED_ART.cityLamps(o);
   }
   for(const pr of G.props) ents.push({y:pr.y, d:()=>drawProp(pr)});
   for(const k of G.pickups) ents.push({y:k.y, d:()=>drawPickup(k)});
@@ -13820,5 +13879,6 @@ document.addEventListener('DOMContentLoaded',()=>{
 },{once:true});
 </script>
 <script>document.addEventListener('DOMContentLoaded',()=>{ for(const [id] of CLASSES.curie.sk) if(!CST.includes(id)) CST.push(id); },{once:true});</script>
+<script src="heroes/edison-performance.js"></script>
 </body>
 </html>
