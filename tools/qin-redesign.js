@@ -226,10 +226,53 @@ const pw = require('puppeteer-core');
         Object.assign(e,{x:420,y,z:0,face:-1,inv:0,state:'idle',hp:650,maxHp:650});
         Object.assign(q,{x:275,y,z:0,face:1,meter:300,inv:0,state:'idle'});
       });
+      for(const page of [host,guest])await page.evaluate(()=>{
+        window.qinFadeProof={painted:0,hadShield:false,expiredFrames:0,oldRings:0,lateArmor:0};
+        const status=drawStatusFx,paint=paintFx,player=drawPlayer,art=ctx.drawImage;
+        let onQin=false,body=false;
+        drawStatusFx=function(p){
+          onQin=p?.cls==='qin';
+          try{return status.call(this,p);}finally{onQin=false;}
+        };
+        paintFx=function(id,n,...args){
+          if(onQin&&id==='status-protection'&&n===0)qinFadeProof.oldRings++;
+          return paint.call(this,id,n,...args);
+        };
+        drawPlayer=function(p){
+          const on=p?.cls==='qin';
+          try{
+            body=false;
+            if(on){
+              if(p.barrier>0)qinFadeProof.hadShield=true;
+              if(p.barrier<=0&&qinFadeProof.hadShield)qinFadeProof.expiredFrames++;
+            }
+            return player.call(this,p);
+          }finally{body=false;}
+        };
+        ctx.drawImage=function(im,...args){
+          if(im instanceof HTMLCanvasElement&&body){
+            if(G.players[1]?.barrier>0)qinFadeProof.painted++;
+            else if(qinFadeProof.hadShield)qinFadeProof.lateArmor++;
+          }
+          body=!!im?.src?.includes('/qin');
+          return art.call(this,im,...args);
+        };
+      });
       await guest.evaluate(()=>{devPress(DEV.solo,'beam');});
       for(const p of [host,guest])await p.waitForFunction(()=>G.hk.some(o=>o.kind==='qi-lane'&&o.z===2&&o.by?.cls==='qin')&&G.players[1].barrier===10,{timeout:8000});
       await guest.waitForFunction(()=>(G.players[0].netStatus&STATUS_FX.root)!==0,{timeout:8000});
       for(const p of [host,guest])await p.waitForFunction(()=>G.players[1].state==='idle',{timeout:8000});
+      for(const p of [host,guest]){
+        await p.waitForFunction(()=>qinFadeProof.expiredFrames>10,{timeout:12000});
+        const fade=await p.evaluate(()=>{
+          // Read before the next shield is cast; the previous shield must age out naturally.
+          const proof={...qinFadeProof};
+          return proof;
+        });
+        assert.ok(fade.hadShield&&fade.painted>0,JSON.stringify(fade));
+        assert.equal(fade.oldRings+fade.lateArmor,0,JSON.stringify(fade));
+        console.log('PASS real Qin F barrier naturally expires, no legacy shield ring or repaint leak '+JSON.stringify(fade));
+      }
       await guest.evaluate(()=>{devPress(DEV.solo,'vac');});
       for(const p of [host,guest])await p.waitForFunction(()=>G.hk.some(o=>o.kind==='qi-sentinel'&&o.z===2&&o.by?.cls==='qin')&&G.players[1].barrier===13,{timeout:8000});
       async function placeGuestAndOpponent() {
