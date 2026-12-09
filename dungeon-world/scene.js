@@ -246,6 +246,37 @@ function labelFit(ctx,s,x,y,max,style='#ebf5eb',size=14,align='left'){
  if(ctx.measureText(v).width>max){while(v.length>1&&ctx.measureText(v+'…').width>max)v=v.slice(0,-1);v+='…';}
  ctx.fillText(v,x,y);ctx.restore();
 }
+const feedLane=new WeakMap();
+const feedStyle={
+ coin:['#e8c77d','coin','金币'],energy:['#86dae4','cell','能量'],
+ heal:['#9bd39a','aid','生命'],scroll:['#a4bcff','parcel','等级'],
+ gear:['#f5ce86','gear','生命上限'],bless:['#c5a7ec','star','祝福']
+};
+const tierAccent=['#9cbbc6','#f5ce86','#95c7f3','#c7a3f3','#f0a57a','#ffe28b'];
+function pickupFeed(ctx,S){
+ const list=(S.pickups??[]).slice(0,4),now=S.clock;
+ for(const [i,r] of list.entries()){
+  const info=feedStyle[r.kind];if(!info)continue;
+  const fresh=now-r.start,old=now-r.last,enter=out(fresh/13),leave=unit((245-old)/48);
+  if(!leave)continue;
+  const width=177,h=27,x=943-width+(1-enter)*33+(1-leave)*10;
+  const goal=156+i*30,last=feedLane.get(r)??goal+5,y=last+(goal-last)*.24;
+  feedLane.set(r,y);
+  const color=r.kind==='gear'?(tierAccent[r.tier]??info[0]):info[0],opacity=enter*leave;
+  const pulse=1-unit(old/20),n=String(Math.round(r.amount*10)/10),amount=r.kind==='scroll'?'+'+n+' 级':r.kind==='gear'?r.stat==='hp'?'+'+n+' HP':'已装备':r.kind==='bless'?'已获得':'+'+n+(r.kind==='coin'?' CR':r.kind==='heal'?' HP':' EN');
+  ctx.save();ctx.beginPath();ctx.rect(762,151,182,127);ctx.clip();
+  ctx.globalAlpha=opacity;ctx.fillStyle='#101d26ee';ctx.beginPath();ctx.roundRect(x,y,width,h,6);ctx.fill();
+  rect(ctx,x+1,y+5,2,h-10,color+'ce');
+  ctx.strokeStyle=color+(pulse>.4?'83':'42');ctx.stroke();
+  if(tex[info[1]])sprite(ctx,info[1],x+17,y+23,18,opacity);
+  else drawItem(ctx,info[1],x+17,y+13,16,opacity);
+  ctx.font='750 12px system-ui,"Microsoft YaHei",sans-serif';
+  const textWidth=width-48-Math.min(65,Math.ceil(ctx.measureText(amount).width));
+  labelFit(ctx,r.name+(r.count>1&&r.kind!=='coin'?' ×'+r.count:''),x+31,y+17,textWidth,'#e8f3ec',11);
+  labelFit(ctx,amount,x+width-8,y+17,60,color,12,'right');
+  ctx.restore();
+ }
+}
 function interactionCard(ctx,S){
  const it=S.prompt,frame=S.clock??G.frame;
  let card=interactionCards.get(S);
@@ -263,6 +294,7 @@ function interactionCard(ctx,S){
   const leanLeft=screenX<px, left=px-66-w,right=px+66;
   x=leanLeft&&left>=12||right+w>948?Math.max(12,left):Math.min(948-w,right);
  }
+ if(S.pickups?.length&&x+w>763&&y<156+Math.min(4,S.pickups.length)*30&&x>=px+64&&px-66-w>=12)x=px-66-w;
  const theme=m.price!=null?'#71cdb4':m.icon==='gear'?'#e1ba72':'#a6bcd3';
  const disabled=!!m.blocked||m.missing>0;
  const hotkey=m.action==='break'?(touch?'轻击 / 重击':'J / K'):m.action==='approach'?'自动拾取':touch?'交互':'按 X';
@@ -297,6 +329,7 @@ function hud(ctx,S,labels,p){
  mini(ctx,S);textAt(ctx,'地下净化站 · 1-'+S.floor,938,147,'#e3f6eb',13,'right');
  if(G.boss&&!G.boss.dead){textAt(ctx,'污染核心',480,39,'#ffd1ac',15);bar(360,47,240,12,G.boss.hp/G.boss.maxHp,'#823b4c','#ff9275','');}
  if(S.until>G.frame){rect(ctx,306,432,348,27,'#0d1922dc');textAt(ctx,S.msg,480,450,'#e9efc5',13);}
+ pickupFeed(ctx,S);
  interactionCard(ctx,S);
  if(!matchMedia('(pointer:coarse)').matches&&!S.prompt)textAt(ctx,'WASD 移动 · J/K 普攻重击 · L 冲刺 · X 交互',480,478,'#b6cfc9',11);
  const tr=S.transition;

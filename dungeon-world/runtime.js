@@ -183,6 +183,34 @@ function cue(kind){if(!AC)return; if(kind==='lock'){tone('triangle',125,56,.16,.
 function scatter(x,y,v,n=1,kind='coin'){
  for(let i=0;i<n;i++){if(S.drops.length>=72 && kind==='coin'){const existing=S.drops.find(d=>d.kind==='coin'&&Math.hypot(d.x-x,d.y-y)<180);if(existing){existing.v+=v;continue;}}const a=-Math.PI/2+(i-(n-1)/2)*.69+.18*(S.clock%3-1),mag=1.6+.5*(i%3);S.drops.push({x,y,z:18+(i%2)*9,v,kind,vx:Math.cos(a)*mag,vy:Math.sin(a)*mag+2.0,vz:5.9+i%3*.55,rot:0,spin:i*.4,size:kind==='coin'?20:31,mode:'air',bounces:0,f:S.clock});}
 }
+const pickupLife=245, pickupRepeat=60, pickupLimit=5;
+function receive(kind,name,amount,tier=0,stat=null){
+ if(!(amount>0))return;
+ const list=S.pickups??(S.pickups=[]),now=S.clock;
+ const i=list.findIndex(r=>r.kind===kind&&r.name===name&&r.tier===tier&&now-r.last<=pickupRepeat);
+ if(i>=0){
+  const [r]=list.splice(i,1);
+  r.amount+=amount;r.count++;r.last=now;list.unshift(r);
+ } else list.unshift({kind,name,amount,tier,count:1,start:now,last:now,stat});
+ if(list.length>pickupLimit)list.length=pickupLimit;
+}
+function settleDrop(d,p){
+ if(d.kind==='energy'){
+  const before=p.meter;p.meter=Math.min(MAXM,p.meter+d.v);
+  receive('energy','能量芯',p.meter-before);
+ } else if(d.kind==='gear'){
+  const own=gearOf(p),was=gearV(p,'vest');
+  if((own.vest||0)<d.v){
+   own.vest=d.v;const hp=Math.round(gearV(p,'vest')-was);p.maxHp+=hp;p.hp+=hp;
+   receive('gear','太阳能护甲 '+GR[d.v],hp,d.v,'hp');
+  }
+  say('装备拾取 · '+GEAR.vest.n+' '+GR[d.v]);sfx('perk');emit('upgrade',p.x,p.y,{good:'gear'});
+ } else {
+  const before=RUN.cr;RUN.cr+=d.v;
+  receive('coin','金币',RUN.cr-before);
+ }
+ d.mode='done';cue('coin');emit('pickup',p.x,p.y,{good:d.kind});
+}
 function dropStep(p){for(const d of S.drops){
  if(d.mode==='air'){
   const nx=d.x+d.vx,ny=d.y+d.vy;if(A.isFloor(S.map,nx,ny)){d.x=nx;d.y=ny;}else{d.vx*=-.55;d.vy*=-.55;}
@@ -192,7 +220,7 @@ function dropStep(p){for(const d of S.drops){
   d.spin+=.074;if(S.clock-d.f>8&&distance(d,p)<86){d.mode='magnet';d.f=S.clock;d.ox=d.x;d.oy=d.y;}
  }else if(d.mode==='magnet'){
   const q=Math.min(1,(S.clock-d.f)/14),h=q*q;d.x=d.ox+(p.x-d.ox)*h;d.y=d.oy+(p.y-d.oy)*h;d.z=28*Math.sin(q*Math.PI);d.spin+=.41;
-  if(q>=1){if(d.kind==='energy'){p.meter=Math.min(MAXM,p.meter+d.v);}else if(d.kind==='gear'){const own=gearOf(p),was=gearV(p,'vest');if((own.vest||0)<d.v){own.vest=d.v;const hp=Math.round(gearV(p,'vest')-was);p.maxHp+=hp;p.hp+=hp;}say('装备拾取 · '+GEAR.vest.n+' '+GR[d.v]);sfx('perk');emit('upgrade',p.x,p.y,{good:'gear'});}else RUN.cr+=d.v;d.mode='done';cue('coin');emit('pickup',p.x,p.y,{good:d.kind});}
+  if(q>=1)settleDrop(d,p);
  }}S.drops=S.drops.filter(d=>d.mode!=='done');}
 function loot(e,v){const r=room(e._dungeonRoom||S.fighting)||at(e);if(!r)return false;const x=clamp(e.x,r.x+18,r.x+r.w-18),y=clamp(e.y,r.y+18,r.y+r.h-18);scatter(x,y,v);return true;}
 function onDeath(e){e._worldDeathF=S.clock;emit('death',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss){S.bossEndF=S.clock;sfx('boom',.8);}}
@@ -200,7 +228,7 @@ function seedSelected(){const q=new URLSearchParams(location.search).get('seed')
 function resetFloor(seed,carry){
  const p=G.players[0];S.map=A.make(seed);S.rooms=Object.fromEntries(S.map.rooms.map(r=>[r.id,{visited:r.id==='start',clear:false}]));
  S.props=S.map.rooms.flatMap(r=>r.props.map(o=>({...o,id:r.id+':'+o.kind+':'+o.x,room:r.id,hp:o.kind==='crate'?2:Infinity})));
- S.legal=new WeakMap();S.projectiles=new WeakSet();S.drops=[];S.events=[];S.gates=null;S.waves=[];S.spawnAt=0;S.clearAt=0;S.fighting=null;S.done=false;S.interact=false;S.shopItems=null;S.bossEndF=null;S.portalReadyF=null;S.transition=carry?{start:S.clock,kind:'enter'}:null;
+ S.legal=new WeakMap();S.projectiles=new WeakSet();S.drops=[];S.pickups=[];S.events=[];S.gates=null;S.waves=[];S.spawnAt=0;S.clearAt=0;S.fighting=null;S.done=false;S.interact=false;S.shopItems=null;S.bossEndF=null;S.portalReadyF=null;S.transition=carry?{start:S.clock,kind:'enter'}:null;
  G.enemies=[];G.boss=null;G.queue=[];G.proj=[];G.roots=[];G.hk=[];G.zones=[];G.bhz=[];G.parts=[];G.texts=[];G.props=[];G.mols=[];G.pickups=[];G.winT=0;G.between=0;G.tstop=0;G.banner=0;G.aq=G.aqFloor=100;G.truckT=9999999;
  const [x,y]=center(room('start'));Object.assign(p,{x,y,z:0,vx:0,vy:0,vz:0,state:'idle',t:0,face:1});if(carry){RUN.ult=true;G.state='play';}
  S.legal.set(p,[x,y]);S.cam={x:x-480,y:y-270,at:performance.now()};refreshDoors();say(carry?'进入下一层试跑':'沿走廊探索；小地图只记走过的房间');
@@ -248,7 +276,21 @@ function input(){const p=G.players[0];if(!p)return;p.buf.jump=0;delete p.inp.hel
 function takeShop(i,p){
  const item=S.shopItems[i];if(item.sold||RUN.cr<item.price){say('余额不足或商品已售出');return;}
  if(item.k==='heal'&&p.hp>=p.maxHp||item.k==='energy'&&p.meter>=MAXM){say('当前已满');return;}
- shopBuy(i,p);const counter=S.props.find(o=>o.kind==='counter');const dx=[-95,95,-187][i]||0;
+ const before={hp:p.hp,en:p.meter,level:item.slot?runSk(p)[item.slot]|0:0,gear:item.g?gearOf(p)[item.g]|0:0,perks:new Set(RUN.perks)};
+ shopBuy(i,p);
+ if(item.sold){
+  if(item.k==='heal')receive('heal','急救包',p.hp-before.hp);
+  else if(item.k==='energy')receive('energy','能量芯',p.meter-before.en);
+  else if(item.k==='scroll'){
+   const j=SLOTS.indexOf(item.slot),lv=runSk(p)[item.slot]|0;
+   receive('scroll',KEYLAB.solo[j]+' · '+L(classOf(p).sk[j][1])+' '+ROMAN[lv],Math.max(0,lv-before.level),lv);
+  } else if(item.k==='gear'){
+   const lvl=gearOf(p)[item.g]|0;
+   if(lvl>before.gear)receive('gear',GEAR[item.g].n+' '+GR[lvl],item.g==='vest'?p.hp-before.hp:GEAR[item.g].v*GTM[lvl],lvl,item.g==='vest'?'hp':null);
+  }
+  for(const perk of RUN.perks)if(!before.perks.has(perk))receive('bless',PERKS.find(x=>x.id===perk)?.name??'祝福',1);
+ }
+ const counter=S.props.find(o=>o.kind==='counter');const dx=[-95,95,-187][i]||0;
  if(item.sold){emit(item.k==='scroll'?'upgrade':'shop',counter.x+dx,counter.y+72,{toX:p.x,toY:p.y,good:item.k,price:item.price});if(item.k==='scroll'){emit('upgrade',p.x,p.y,{toX:p.x,toY:p.y,good:item.k});say('技能强化 '+KEYLAB.solo[SLOTS.indexOf(item.slot)]);}else say(item.k==='heal'?'已使用急救包':'已使用能量电芯');}
 }
 function shopStand(r,p){
@@ -319,7 +361,7 @@ function nearestPopup(r,p){
 function finish(){if(S.done)return;S.done=true;G.state='pause';showEnd();}
 function tick(){
  const p=G.players[0];if(!p||p.hp<=0||G.state!=='play')return;
- S.clock++;S.events=S.events.filter(e=>S.clock-e.f<145);
+ S.clock++;S.pickups=S.pickups.filter(r=>S.clock-r.last<pickupLife);S.events=S.events.filter(e=>S.clock-e.f<145);
  if(S.transition){const age=S.clock-S.transition.start;if(S.transition.kind==='exit'){const o=S.props.find(v=>v.kind==='portal');if(o&&age>=5&&age<=31){move(p,p.x+(o.x-p.x)*.075,p.y+(o.y+23-p.y)*.075);}if(age>=40){finish();return;}}if(S.transition.kind==='enter'&&age>=36)S.transition=null;}
  for(const o of S.props)if(o.kind==='chest'&&o.openF!=null&&!o.dropped&&S.clock-o.openF>=23){o.dropped=true;S.rooms[o.room].clear=true;scatter(o.x,o.y+23,5,4);scatter(o.x+16,o.y+17,28,1,'energy');sfx('perk');say('宝箱开启 · 拾取奖励');}
  const r=at(p);S.current=r?.id??'corridor';
@@ -337,7 +379,7 @@ function tick(){
  S.prompt=nearestPopup(r,p);
  if(S.interact){S.interact=false;const o=S.prompt;o?.do?.();if(o?.do)S.prompt=nearestPopup(r,p);}
 }
-function snapshot(){const p=G.players[0];return active()?{x:p.x,y:p.y,z:p.z,hero:p.cls,floor:S.floor,current:S.current,seed:S.map.seed,w:S.map.w,h:S.map.h,visited:Object.keys(S.rooms).filter(k=>S.rooms[k].visited),cleared:Object.keys(S.rooms).filter(k=>S.rooms[k].clear),fighting:S.fighting,doors:S.closed.length,cam:{x:S.cam.x,y:S.cam.y},credits:RUN.cr,ult:RUN.ult,done:S.done,enemy:enemies().length,cd:{...p.cds},prompt:S.prompt?.name??'',popup:S.prompt?.popup?{...S.prompt.popup}:null,state:G.state,clock:S.clock,drop:S.drops.map(({x,y,z,mode,kind})=>({x,y,z,mode,kind})),closed:S.closed.map(d=>({...d})),chest:S.props.filter(o=>o.kind==='chest').map(o=>({x:o.x,y:o.y,openF:o.openF,dropped:!!o.dropped})),transition:S.transition?{...S.transition}:null,scale:scale(p)}:null;}
+function snapshot(){const p=G.players[0];return active()?{x:p.x,y:p.y,z:p.z,hero:p.cls,floor:S.floor,current:S.current,seed:S.map.seed,w:S.map.w,h:S.map.h,visited:Object.keys(S.rooms).filter(k=>S.rooms[k].visited),cleared:Object.keys(S.rooms).filter(k=>S.rooms[k].clear),fighting:S.fighting,doors:S.closed.length,cam:{x:S.cam.x,y:S.cam.y},credits:RUN.cr,pickupFeed:S.pickups.map(x=>({...x})),ult:RUN.ult,done:S.done,enemy:enemies().length,cd:{...p.cds},prompt:S.prompt?.name??'',popup:S.prompt?.popup?{...S.prompt.popup}:null,state:G.state,clock:S.clock,drop:S.drops.map(({x,y,z,mode,kind})=>({x,y,z,mode,kind})),closed:S.closed.map(d=>({...d})),chest:S.props.filter(o=>o.kind==='chest').map(o=>({x:o.x,y:o.y,openF:o.openF,dropped:!!o.dropped})),transition:S.transition?{...S.transition}:null,scale:scale(p)}:null;}
 function scale(o){return o.isP ? .616 : o.T?.boss||o.mini ? .90 : .88;}
 function actor(o,draw,ghost=false){
  const x=o.x,y=o.y-(o.z||0),sz=scale(o),f=S.clock-(o._worldSpawnF??-1000),dead=S.clock-(o._worldDeathF??-1000);
