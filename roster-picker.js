@@ -2,9 +2,9 @@
 'use strict';
 const ROSTER_PICKER=(()=>{
  const root=document.createElement('section');root.id='smog-roster';root.hidden=true;root.setAttribute('aria-label','Fighter selection');
- root.innerHTML='<div class="roster-backdrop"></div><header class="roster-top"><button type="button" class="roster-pill" data-back></button><h1 class="roster-heading"></h1><div class="roster-options" data-preview></div><span class="roster-counter"></span></header><section class="roster-spotlight"><span class="roster-idmark" aria-hidden="true"></span><img class="roster-portrait" alt="" draggable="false"><div class="roster-panel"><div class="roster-type"></div><h2 class="roster-hero-name"></h2><div class="roster-hero-title"></div><div class="roster-stats"></div><p class="roster-bio"></p><div class="roster-skillbar"></div><div class="roster-skill-text"></div></div></section><section class="roster-rail"><div class="roster-rail-head"></div><div class="roster-window" tabindex="0" aria-label="Scrollable roster"><div class="roster-grid"></div></div></section><footer class="roster-bottom"><div class="roster-options" data-options></div><div class="roster-players"></div><div class="roster-summary"></div><button type="button" class="roster-cta"></button></footer>';
+ root.innerHTML='<div class="roster-backdrop"></div><header class="roster-top"><button type="button" class="roster-pill" data-back></button><h1 class="roster-heading"></h1><div class="roster-options" data-preview></div><span class="roster-counter"></span></header><section class="roster-spotlight"><span class="roster-idmark" aria-hidden="true"></span><img class="roster-portrait" alt="" draggable="false"></section><section class="roster-rail"><div class="roster-rail-head"></div><div class="roster-window" tabindex="0" aria-label="Scrollable roster"><div class="roster-grid"></div></div></section><div class="roster-panel"><div class="roster-type"></div><h2 class="roster-hero-name"></h2><div class="roster-hero-title"></div><div class="roster-stats"></div><p class="roster-bio"></p><div class="roster-skillbar"></div><div class="roster-skill-text"></div></div><footer class="roster-bottom"><div class="roster-options" data-options></div><div class="roster-players"></div><div class="roster-summary"></div><button type="button" class="roster-cta"></button></footer>';
  document.body.append(root);
- const find=s=>root.querySelector(s), back=find('[data-back]'), heading=find('h1'), previews=find('[data-preview]'), counter=find('.roster-counter'), portrait=find('.roster-portrait'), idmark=find('.roster-idmark'), type=find('.roster-type'), heroName=find('h2'), subtitle=find('.roster-hero-title'), stats=find('.roster-stats'), bio=find('.roster-bio'), skillbar=find('.roster-skillbar'), copy=find('.roster-skill-text'), railHead=find('.roster-rail-head'), win=find('.roster-window'), grid=find('.roster-grid'), options=find('[data-options]'), players=find('.roster-players'), summary=find('.roster-summary'), cta=find('.roster-cta');
+ const find=s=>root.querySelector(s), back=find('[data-back]'), heading=find('h1'), previews=find('[data-preview]'), counter=find('.roster-counter'), portrait=find('.roster-portrait'), idmark=find('.roster-idmark'), type=find('.roster-type'), heroName=find('h2'), subtitle=find('.roster-hero-title'), stats=find('.roster-stats'), bio=find('.roster-bio'), skillbar=find('.roster-skillbar'), detail=find('.roster-panel'), copy=find('.roster-skill-text'), railHead=find('.roster-rail-head'), win=find('.roster-window'), grid=find('.roster-grid'), options=find('[data-options]'), players=find('.roster-players'), summary=find('.roster-summary'), cta=find('.roster-cta');
  const roles=['✚','✦','⌘','⬟'];
  const roleOrders=PICK_ROLES.map((_,role)=>PICK_ORDER.filter(i=>pickRole(CLASS_ORDER[i])===role));
  const byMode=new Map(),cards=new Map(),groups=[],skills=[];
@@ -62,6 +62,11 @@ const ROSTER_PICKER=(()=>{
  function showSkill(i){
   if(!current)return;
   current.skill=current.skill===i?-1:i;invalidate();
+  const label=copy.firstElementChild;
+  if(label){
+   const panelBox=detail.getBoundingClientRect(), titleBox=label.getBoundingClientRect();
+   if(titleBox.top<panelBox.top+6||titleBox.bottom>panelBox.bottom-32)detail.scrollTop+=titleBox.top-panelBox.top-8;
+  }
  }
  function invalidate(){lastSig='';if(mode)paint();}
  function build(){
@@ -117,7 +122,7 @@ const ROSTER_PICKER=(()=>{
   counter.textContent=(mode==='lobby'&&NET.code?NET.code+' · ':'')+String(PICK_ORDER.indexOf(CLASS_ORDER.indexOf(id))+1).padStart(2,'0')+' / '+CLASS_ORDER.length;
   if(lastHero!==id){
    if(mode==='local'&&lastHero&&byMode.get(mode)?.last!==id)reveal(id);
-   lastHero=id;current.last=id;
+   lastHero=id;current.last=id;detail.scrollTop=0;
    const i=++epoch,img=new Image();img.src='art/'+id+'.webp';
    const ready=()=>{if(i!==epoch)return;portrait.src=img.src;portrait.classList.remove('arrive');void portrait.offsetWidth;portrait.classList.add('arrive');};
    if(img.complete&&img.naturalWidth)ready();else img.onload=ready;
@@ -141,9 +146,9 @@ const ROSTER_PICKER=(()=>{
    const body=k===4?matchUltimateBody(matchUltimateTiers(id,versus,null,scale)):matchSkillText(id,k,versus,scale).body;
    copy.append(d,document.createTextNode(L(body)));
   }
-  const titles=LANG==='zh';
+  // Use the owning fighter's full translation key: surnames can be shared (e.g. HUANG).
   for(const [key,v] of cards){
-   const nick=L(shortName(key));v.name.textContent=titles?(HAN.test(nick)?nick:L(CLASSES[key].name)):shortName(key);v.el.title=L(CLASSES[key].name)+' · '+L(PICK_ROLES[pickRole(key)].label);
+   v.name.textContent=L(CLASSES[key].name);v.el.title=L(CLASSES[key].name)+' · '+L(PICK_ROLES[pickRole(key)].label);
    v.el.setAttribute('aria-pressed',String(id===key));
    const owner=mode==='local'?G.players.filter(p=>p.cls===key):[];
    const on=ln.indexOf(key);
@@ -159,7 +164,7 @@ const ROSTER_PICKER=(()=>{
    const sv=runLoad();if(sv)button(options,tr('Continue','继续'),()=>activate('cont'));
   } else if(mode==='training')summary.textContent=versus?tr('Fighter dummy','对战假人'):tr('Monster dummy','怪物假人');
   else if(mode==='lobby'){
-   ln.forEach((key,i)=>button(players,(i+1)+' '+L(shortName(key))+' ×',()=>{MYLINE=myLine().filter((_,j)=>j!==i);sendLine();invalidate();}));
+   ln.forEach((key,i)=>button(players,(i+1)+' '+L(CLASSES[key].name)+' ×',()=>{MYLINE=myLine().filter((_,j)=>j!==i);sendLine();invalidate();}));
    summary.textContent=ln.length+' / '+lineN();
   } else if(mode==='local'){
    G.players.forEach(p=>{const b=button(players,'P'+(p.idx+1)+(p.locked?' ✓':''),()=>{selectedPlayer=p.idx;reveal(selected());invalidate();});b.setAttribute('aria-pressed',String(who===p));});

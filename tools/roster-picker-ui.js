@@ -15,7 +15,38 @@ const url=process.argv[2]||'http://127.0.0.1:53054/',out=process.argv[3];const q
   async function shot(p,name){if(out){fs.mkdirSync(out,{recursive:true});await p.screenshot({path:path.join(out,name+'.jpg')});}}
   function geometry(){const w=document.querySelector('.roster-window'),rect=w.getBoundingClientRect(),cards=[...w.querySelectorAll('.roster-card:not([hidden])')];return {rect:rect.toJSON(),cols:new Set(cards.slice(0,3).map(c=>Math.round(c.getBoundingClientRect().x))).size,count:cards.length,width:w.clientWidth,inner:w.scrollWidth,full:cards.filter(c=>{const r=c.getBoundingClientRect();return r.top>=rect.top&&r.bottom<=rect.bottom}).length,selectionStroke:document.querySelector('.roster-card[aria-pressed=true] .roster-edge')?.getBoundingClientRect().width,hero:document.querySelector('.roster-hero-name').textContent,preview:document.querySelector('.roster-spotlight').getBoundingClientRect().toJSON(),footer:document.querySelector('.roster-bottom').getBoundingClientRect().toJSON()};}
   const p=await browser();await open(p,'training');
+  const cardNames=await p.$$eval('.roster-card',els=>els.map(el=>({id:el.dataset.hero,label:el.querySelector('strong').textContent,art:new URL(el.querySelector('img').src).pathname})));
+  const canon=await p.evaluate(()=>Object.fromEntries(CLASS_ORDER.map(id=>[id,L(CLASSES[id].name)])));
+  assert.equal(cardNames.find(x=>x.id==='qin').label,'秦始皇');
+  assert.equal(cardNames.find(x=>x.id==='jensen').label,'黄仁勋');
+  assert.equal(new Set(cardNames.map(x=>x.label)).size,51);
+  for(const {id,label,art} of cardNames){assert.equal(label,canon[id],id+' label');assert.ok(art.endsWith('/'+id+'.webp'),id+' portrait');}
+  await p.evaluate(()=>setLang('en'));
+  await p.waitForFunction(()=>document.querySelector('.roster-heading').textContent==='TRAINING ROSTER');
+  const english=await p.$$eval('.roster-card strong',els=>els.map(el=>el.textContent));
+  assert.equal(new Set(english).size,51);
+  await p.evaluate(()=>setLang('zh'));
+  await p.waitForFunction(()=>document.querySelector('.roster-rail-head [data-filter="all"]').textContent==='全部');
   const before=await p.evaluate(geometry);assert.equal(before.count,51);assert.equal(before.cols,3);assert.equal(before.width,before.inner);assert.ok(before.full>=15&&before.full<=18);assert.ok(before.selectionStroke>40);
+  const layouts=tab=>tab.evaluate(()=>Object.fromEntries(['.roster-spotlight','.roster-portrait','.roster-rail','.roster-panel','.roster-skill-text'].map(k=>{const e=document.querySelector(k),r=e.getBoundingClientRect();return [k,{x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom,clip:e.clientHeight<e.scrollHeight}]})));
+  const desktopLayout=await layouts(p);
+  const left=desktopLayout['.roster-spotlight'],railBox=desktopLayout['.roster-rail'],info=desktopLayout['.roster-panel'];
+  assert.ok(left.right<=railBox.x+.5&&railBox.right<=info.x+.5,'details must be on the far right, not over the portrait');
+  assert.ok(info.h>=railBox.h-.5&&info.w>=320,'details need an independent tall, readable column');
+  await p.$eval('.roster-card[data-hero="hawking"]',el=>el.scrollIntoView({block:'center'}));
+  await p.click('.roster-card[data-hero="hawking"]');
+  await p.click('.roster-skillbar button:nth-child(2)');
+  const hawking=await p.$eval('.roster-skill-text',el=>({title:el.querySelector('b').textContent,lines:el.innerText.split('\n'),clipped:el.clientHeight<el.scrollHeight,top:el.scrollTop}));
+  assert.ok(hawking.title&&hawking.lines.length>=4&&!hawking.clipped&&hawking.top===0,'Hawking E must show its title and tiers without a cramped nested scroller');
+  if(out){
+   await p.waitForFunction(()=>document.querySelector('.roster-portrait').src.endsWith('/hawking.webp')&&[...document.querySelectorAll('.roster-card img')].filter(img=>{const r=img.getBoundingClientRect(),v=img.closest('.roster-window').getBoundingClientRect();return r.top>=v.top&&r.bottom<=v.bottom;}).every(im=>im.complete&&im.naturalWidth));
+   await sleep(250);
+  }
+  await shot(p,'hawking-vertical-detail');
+  await p.click('.roster-skillbar button:nth-child(2)');
+  await p.$eval('.roster-card[data-hero="ranger"]',el=>el.scrollIntoView({block:'start'}));
+  await p.click('.roster-card[data-hero="ranger"]');
+  await p.$eval('.roster-window',el=>el.scrollTop=0);
   await p.mouse.move(before.rect.x+before.rect.width*.5,before.rect.y+60);await p.mouse.wheel({deltaY:570});await sleep(450);
   const wheel=await state(p);assert.ok(wheel.top>300);assert.equal(wheel.hero,'ranger');
   const after=await p.evaluate(geometry);assert.deepEqual(before.preview,after.preview);assert.deepEqual(before.footer,after.footer);
@@ -91,6 +122,10 @@ const url=process.argv[2]||'http://127.0.0.1:53054/',out=process.argv[3];const q
    for(let i=1;i<=10;i++){await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-i*15}]});await sleep(19);}
    await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await sleep(400);
    assert.ok((await state(m)).top>60);assert.equal((await state(m)).hero,initialMobile.hero);
+   const boxes=await layouts(m), infoBox=boxes['.roster-panel'], artBox=boxes['.roster-spotlight'], railBox=boxes['.roster-rail'];
+   assert.ok(artBox.right<=infoBox.x+.5,'mobile detail must not overlap art');
+   if(label==='portrait')assert.ok(infoBox.bottom<=railBox.y+.5,'portrait phone stacks roster below hero and detail');
+   else assert.ok(railBox.right<=infoBox.x+.5,'landscape phone uses right column');
    const heroRole=await m.evaluate(()=>pickRole('wukong'));
    await m.tap('.roster-rail-head [data-filter="'+heroRole+'"]');
    assert.deepEqual(await visibleCards(m),grouped[heroRole]);
