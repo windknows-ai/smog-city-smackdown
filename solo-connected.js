@@ -19,11 +19,62 @@ let S=null,shop=null,front=null,controls=null;
 const geo=Object.values(R).concat(Object.values(L));
 function floor(x,y){return geo.some(r=>inside(r,x,y));}
 function closed(){return S.phase==='yard'?[{x:292,y:281,w:14,h:72},{x:562,y:281,w:13,h:72},{x:401,y:214,w:75,h:15}]:S.phase==='boss'?[{x:640,y:281,w:14,h:72}]:!S.cleared?[{x:562,y:281,w:13,h:72},{x:401,y:214,w:75,h:15}]:[];}
-function valid(x,y){for(const [dx,dy] of [[0,0],[-9,0],[9,0],[0,-9],[0,9]])if(!floor(x+dx,y+dy)||closed().some(r=>inside(r,x+dx,y+dy)))return false;return true;}
-function bound(p,prior){if(!p||!prior)return;let [x,y]=prior;const tx=p.x,ty=p.y,n=Math.max(1,Math.ceil(Math.hypot(tx-x,ty-y)/7)),dx=(tx-x)/n,dy=(ty-y)/n;
- if(!valid(x,y)){if(valid(tx,ty))return;p.x=S.sx;p.y=S.sy;return;}
- for(let i=0;i<n;i++){if(valid(x+dx,y+dy)){x+=dx;y+=dy;continue;}if(valid(x+dx,y))x+=dx;if(valid(x,y+dy))y+=dy;}
- if(Math.abs(x-tx)>.02)p.vx=0;if(Math.abs(y-ty)>.02)p.vy=0;p.x=x;p.y=y;S.sx=x;S.sy=y;
+function valid(x,y,r=9,box=null){
+ if(!Number.isFinite(x)||!Number.isFinite(y))return false;
+ const gates=closed(),d=r*Math.SQRT1_2;
+ for(const [dx,dy] of [[0,0],[-r,0],[r,0],[0,-r],[0,r],[-d,-d],[-d,d],[d,-d],[d,d]]){
+  const sx=x+dx,sy=y+dy;
+  if(!floor(sx,sy)||box&&!inside(box,sx,sy)||gates.some(q=>inside(q,sx,sy)))return false;
+ }
+ return true;
+}
+function sweep(p,prior,r,box){
+ const tx=p.x,ty=p.y,legal=(x,y)=>valid(x,y,r,box);
+ let [x,y]=prior||[tx,ty];
+ if(!legal(x,y)){
+  const last=S.legal.get(p), anchor=box?[box.x+box.w*.5,box.y+box.h*.5]:[116,318];
+  if(last&&legal(...last))[x,y]=last;else [x,y]=anchor;
+ }
+ const dst=Math.hypot(tx-x,ty-y);
+ if(Number.isFinite(dst)&&dst>0){
+  const k=Math.min(1,1500/dst),n=Math.ceil(dst*k/6),dx=(tx-x)*k/n,dy=(ty-y)*k/n;
+  for(let i=0;i<n;i++){
+   if(legal(x+dx,y+dy)){x+=dx;y+=dy;}
+   else{
+    let moved=false;
+    if(dx&&legal(x+dx,y)){x+=dx;moved=true;}
+    if(dy&&legal(x,y+dy)){y+=dy;moved=true;}
+    if(!moved)break;
+   }
+   if(p.isP&&enter(x,y))break;
+  }
+ }
+ if('vx' in p&&(!Number.isFinite(p.vx)||!Number.isFinite(tx)||Math.abs(x-tx)>.02))p.vx=0;
+ if('vy' in p&&(!Number.isFinite(p.vy)||!Number.isFinite(ty)||Math.abs(y-ty)>.02))p.vy=0;
+ if(!Number.isFinite(p.z)){p.z=0;if('vz' in p)p.vz=0;}
+ p.x=x;p.y=y;S.legal.set(p,[x,y]);
+}
+function bound(p,prior){sweep(p,prior,9,R[S.phase]);}
+function enemyBound(e,prior){if(R[S.phase])sweep(e,prior,Math.min(13,(e.T.w||24)*.33),R[S.phase]);}
+function move(p,x,y){
+ const prior=[p.x,p.y];p.x=x;p.y=y;
+ if(p.isP)bound(p,prior);else enemyBound(p,prior);
+}
+function settle(){
+ for(const o of [...G.players,...G.enemies]){
+  const q=S.legal.get(o);if(!q||q[0]!==o.x||q[1]!==o.y||!Number.isFinite(o.z)){
+   // The new spawn point is legitimate only inside its encounter box.
+   const prior=q||[o.x,o.y];if(o.isP)bound(o,prior);else enemyBound(o,prior);
+  }
+ }
+}
+function enter(x,y){
+ const key=roomAt(x,y);
+ if(key!=='hall')S.vis.add(key);
+ if(S.phase!=='idle')return false;
+ if(!S.cleared&&key==='yard'&&x>329&&y>R.yard.y+25&&y<R.yard.y+R.yard.h-25){fight('yard');return true;}
+ if(S.cleared&&!S.done&&key==='boss'&&x>674&&y>R.boss.y+25&&y<R.boss.y+R.boss.h-25){fight('boss');return true;}
+ return false;
 }
 function nativeSpawn(type,x,y){const e=spawn(type);Object.assign(e,{x,y,cd:Math.max(38,e.cd)});return e;}
 function fight(k){
@@ -39,12 +90,9 @@ function fight(k){
 function tick(){
  const p=G.players[0];
  if(!p||p.hp<=0||G.state!=='play')return;
- const k=roomAt(p.x,p.y);if(k!=='hall')S.vis.add(k);
- if(S.phase==='idle'&&!S.cleared&&k==='yard'&&p.x>329)fight('yard');
- if(S.phase==='idle'&&S.cleared&&k==='boss'&&p.x>674)fight('boss');
+ const k=roomAt(p.x,p.y);enter(p.x,p.y);
  if(S.phase!=='idle'){
-  const box=R[S.phase];
-  for(const e of G.enemies){e.x=clamp(e.x,box.x+15,box.x+box.w-15);e.y=clamp(e.y,box.y+15,box.y+box.h-15);}
+  settle();
   if(G.frame>S.phaseStart+3&&!G.enemies.some(e=>!e.dead&&!e.remove&&e.hp>0)){
    const phase=S.phase;S.phase='idle';
    S.cleared=true;
@@ -66,7 +114,7 @@ function start(hero){
  newGame('play');
  G.queue=[];G.wave=0;G.waveMax=0;G.props=[];G.banner=0;G.waves=[{name:'DUNGEON',spawns:[],max:1,d:0}];G.aq=100;G.aqFloor=100;G.truckT=99999;
  const p=G.players[0];p.x=116;p.y=318;p.vx=0;p.vy=0;
- S={game:G,phase:'idle',sx:p.x,sy:p.y,phaseStart:0,cleared:false,done:false,credits:0,vis:new Set(['start']),shopLatch:false};
+ S={game:G,phase:'idle',legal:new WeakMap([[p,[p.x,p.y]]]),phaseStart:0,cleared:false,done:false,credits:0,vis:new Set(['start']),shopLatch:false};
  if(front){front.remove();front=null;}
  mountControls();
 }
@@ -125,7 +173,7 @@ function boot(){
  document.head.append(st);front=document.createElement('section');front.className='con-overlay';front.innerHTML='<div><small>SMOG CITY SMACKDOWN / SOLO PROTOTYPE</small><h2>地下净化站</h2><p>旧版原招式 · 无跳跃 · 一整张连通地图</p><div class="con-heroes"><button data-native-hero="wukong"><img src="art/wukong.webp" alt="">孙悟空</button><button data-native-hero="tesla"><img src="art/tesla.webp" alt="">特斯拉</button></div></div>';document.body.append(front);
  for(const b of front.querySelectorAll('[data-native-hero]'))b.onclick=()=>start(b.dataset.nativeHero);
 }
-window.ConnectedSolo={active,exit,input,bound,tick,paint,hud,snapshot(){const p=G?.players?.[0];return S?{room:roomAt(p.x,p.y),x:p.x,y:p.y,z:p.z,hero:p.cls,phase:S.phase,done:S.done,cleared:S.cleared,credits:S.credits,shop:!!shop,ult:RUN.ult,vis:[...S.vis],state:p.state,cd:{...p.cds}}:null;}};
+window.ConnectedSolo={active,exit,input,bound,enemyBound,move,settle,tick,paint,hud,snapshot(){const p=G?.players?.[0];return S?{room:roomAt(p.x,p.y),x:p.x,y:p.y,z:p.z,hero:p.cls,phase:S.phase,done:S.done,cleared:S.cleared,credits:S.credits,shop:!!shop,ult:RUN.ult,vis:[...S.vis],state:p.state,cd:{...p.cds}}:null;}};
 document.addEventListener('DOMContentLoaded',boot,{once:true});
 })();
 

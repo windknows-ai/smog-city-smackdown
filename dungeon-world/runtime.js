@@ -42,7 +42,7 @@ function recover(allow,anchors){
  }
  return null;
 }
-function slide(o,prev,r,bounds,anchor){
+function slide(o,prev,r,bounds,anchor,watchEntry=false){
  const tx=o.x,ty=o.y,allow=solver(r,bounds);
  let origin=prev&&allow(...prev)?prev:null;
  if(!origin)origin=recover(allow,[S.legal.get(o),anchor,bounds&&center(bounds),!bounds&&center(room('start'))]);
@@ -54,11 +54,16 @@ function slide(o,prev,r,bounds,anchor){
   // than the thinnest blocker and the minimum body diameter.
   const k=Math.min(1,(S.map.w+S.map.h)/d),n=Math.ceil(d*k/6),dx=(tx-x)*k/n,dy=(ty-y)*k/n;
   for(let j=0;j<n;j++){
-   if(allow(x+dx,y+dy)){x+=dx;y+=dy;continue;}
    let moved=false;
-   if(dx&&allow(x+dx,y)){x+=dx;moved=true;}
-   if(dy&&allow(x,y+dy)){y+=dy;moved=true;}
+   if(allow(x+dx,y+dy)){x+=dx;y+=dy;moved=true;}
+   else{
+    if(dx&&allow(x+dx,y)){x+=dx;moved=true;}
+    if(dy&&allow(x,y+dy)){y+=dy;moved=true;}
+   }
    if(!moved)break;
+   // Arm an encounter at the first legal interior sample, not just the final
+   // endpoint. The rest of this displacement cannot use the old open-door state.
+   if(watchEntry&&enterAt(x,y))break;
   }
  }
  if(!Number.isFinite(o.z)){o.z=0;if('vz' in o)o.vz=0;}
@@ -67,7 +72,7 @@ function slide(o,prev,r,bounds,anchor){
  o.x=x;o.y=y;S.legal.set(o,[x,y]);return true;
 }
 function bound(p,prev){
- const ok=slide(p,prev,11,null);
+ const ok=slide(p,prev,11,room(S.fighting),null,true);
  if(ok&&p.state==='dash'&&p.t>0&&!(p.t%2)&&prev){
   const dx=p.x-prev[0],dy=p.y-prev[1],n=Math.hypot(dx,dy);
   if(n>1){
@@ -265,7 +270,16 @@ function spawnWave(){
  S.spawnAt=0;
 }
 function trigger(r){S.fighting=r.id;S.waves=encounters[r.id].map(a=>a.slice());RUN.ult=RUN.ult||r.type==='boss';refreshDoors();say(r.type==='boss'?'污染核心启动 · I 已解锁':'入口封闭 · 清理房内敌人');sfx('warn');S.spawnAt=G.frame+22;}
-function safeEntry(r,p){return p.x-r.x>46&&r.x+r.w-p.x>46&&p.y-r.y>46&&r.y+r.h-p.y>46;}
+function enterAt(x,y){
+ const r=A.roomAt(S.map,x,y);
+ if(!r)return false;
+ S.rooms[r.id].visited=true;
+ const inset=46;
+ if(!S.fighting&&!S.rooms[r.id].clear&&encounters[r.id]&&x-r.x>inset&&r.x+r.w-x>inset&&y-r.y>inset&&r.y+r.h-y>inset){
+  S.current=r.id;trigger(r);return true;
+ }
+ return false;
+}
 function input(){const p=G.players[0];if(!p)return;p.buf.jump=0;delete p.inp.held.jump;
  if(S.transition?.kind==='exit'){p.inp.held={};for(const k in p.buf)p.buf[k]=0;}
  else dashInput(p);
@@ -366,7 +380,7 @@ function tick(){
  if(S.transition){const age=S.clock-S.transition.start;if(S.transition.kind==='exit'){const o=S.props.find(v=>v.kind==='portal');if(o&&age>=5&&age<=31){move(p,p.x+(o.x-p.x)*.075,p.y+(o.y+23-p.y)*.075);}if(age>=40){finish();return;}}if(S.transition.kind==='enter'&&age>=36)S.transition=null;}
  for(const o of S.props)if(o.kind==='chest'&&o.openF!=null&&!o.dropped&&S.clock-o.openF>=23){o.dropped=true;S.rooms[o.room].clear=true;scatter(o.x,o.y+23,5,4);scatter(o.x+16,o.y+17,28,1,'energy');sfx('perk');say('宝箱开启 · 拾取奖励');}
  const r=at(p);S.current=r?.id??'corridor';
- if(r){S.rooms[r.id].visited=true;if(!S.fighting&&!S.rooms[r.id].clear&&encounters[r.id]&&safeEntry(r,p))trigger(r);}
+ if(r)enterAt(p.x,p.y);
  if(S.fighting){
   const target=room(S.fighting);
   if(S.spawnAt&&G.frame>=S.spawnAt)spawnWave();

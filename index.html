@@ -5336,11 +5336,11 @@ const bossy = e => !!(e && e.T && e.T.boss), hugeE = e => !!(e && e.T && (e.T.bo
 function hkFx(o){ const fx = Object.assign({t:0, life:60, r:0, a:0, b:0, z:0}, o); if(window.DungeonWorld?.active()) DungeonWorld.effect(fx); if(SRC && !fx._src) fx._src = SRC; fx._x0 = fx.x; fx._y0 = fx.y; (G.hk = G.hk || []).push(fx); return fx; }   // return the live object: callers keep wiring it up
 function hkTick(){
   if(!G.hk) return;
-  const keepS = SRC, world=window.DungeonWorld?.active()?DungeonWorld:null;
+  const keepS = SRC, world=dungeonCollisionWorld();
   for(const o of G.hk){
     if(o.pvpRound !== undefined && (G.pvp?.round !== o.pvpRound || G.pvp.st !== 'fight')){ o.dead = true; continue; }
     o.t++; SRC = o._src || null;
-    if(o.tick && !o.dead){ const keep = ME; ME = o.by || ME; THEME_P = o.by; TICKOBJ = o; o.tick(o);if(world){world.effect(o);world.settle();} TICKOBJ = null; ME = keep; }
+    if(o.tick && !o.dead){ const keep = ME; ME = o.by || ME; THEME_P = o.by; TICKOBJ = o; o.tick(o);if(world){world.effect?.(o);world.settle();} TICKOBJ = null; ME = keep; }
     if(o.t >= o.life && o.end && !o.ended){ o.ended = true; const keep = ME; ME = o.by || ME; o.end(o);if(world)world.settle(); ME = keep; }
   }
   SRC = keepS;
@@ -5564,8 +5564,14 @@ function hkHeroNow(id, K){
 }
 const hkPop = (p, s, col) => popText(p.x, p.y-p.z-112, s, col, 20, 36);
 // Native modes keep their original clamps; the isolated Solo dungeon adds world collision.
+function dungeonCollisionWorld(){
+  if(window.DungeonWorld?.active())return DungeonWorld;
+  if(window.ConnectedSolo?.active())return ConnectedSolo;
+  return null;
+}
 function placeCombatBody(p,x,y){
-  if(window.DungeonWorld?.active()) DungeonWorld.move(p,x,y);
+  const world=dungeonCollisionWorld();
+  if(world)world.move(p,x,y);
   else {p.x=x;p.y=y;}
 }
 function hkDash(p, x, y){ if(pinned(p) || !Number.isFinite(x) || !Number.isFinite(y)) return; p.ghosts.push({x:p.x, y:p.y, z:p.z, face:p.face, life:14, lean:0.35, cyc:p.cyc}); placeCombatBody(p,clamp(x,30,W-30),clamp(y,GT,GB)); }
@@ -5926,7 +5932,7 @@ HK.ljsu7 = {at:1, dur:200, move:true, fn:(p, lv) => {
   p.inv = Math.max(p.inv, 30);
   const finish = G.pvp ? clamp(p.x+p.face*(W*2/3),30,W-30) : null;
   hkFx({kind:'car', by:p, x:p.x, y:p.y, a:p.face, b:lv, life:400, tick:o => {
-    const q = o.by; o.x = finish===null ? o.x+o.a*17 : o.a>0 ? Math.min(finish,o.x+17) : Math.max(finish,o.x-17); o.hit = o.hit || new Set(); if(pinned(q)){ o.dead = true; q.state = 'idle'; q.t = 0; return; } const want=o.x, world=window.DungeonWorld?.active(); placeCombatBody(q,clamp(want,30,W-30),o.y); const stopped=world&&Math.abs(q.x-want)>.1; if(world){o.x=q.x;o.y=q.y;} q.face=o.a; q.inv = Math.max(q.inv, 6); q.t = Math.min(q.t, 100);
+    const q = o.by; o.x = finish===null ? o.x+o.a*17 : o.a>0 ? Math.min(finish,o.x+17) : Math.max(finish,o.x-17); o.hit = o.hit || new Set(); if(pinned(q)){ o.dead = true; q.state = 'idle'; q.t = 0; return; } const want=o.x, world=dungeonCollisionWorld(); placeCombatBody(q,clamp(want,30,W-30),o.y); const stopped=world&&Math.abs(q.x-want)>.1; if(world){o.x=q.x;o.y=q.y;} q.face=o.a; q.inv = Math.max(q.inv, 6); q.t = Math.min(q.t, 100);
     for(const e of foes(q)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < 60 && Math.abs(e.y - o.y) < (o.b >= 2 ? 55 : 40)){ o.hit.add(e); const hp=e.hp,barrier=e.barrier||0; hkHit(q, e, {dmg:o.b >= 2 ? 18 : 14, launch:G.pvp ? 0 : 9, kb:10, stun:30, el:'energy', hs:4, shake:5}, o.a); if(e.hp<hp||(e.barrier||0)<barrier){ LEI_ART.emit(LEI_ART.ACT.bump,q,14,{x:e.x,y:e.y,z:e.z});sfx('lj-contact'); } }
     if(stopped&&o.b>=3&&!o.back){o.back=true;o.a=-o.a;o.hit.clear();}
     else if(stopped||finish!==null && o.x===finish){ o.dead=true; q.state='idle'; q.t=0; }
@@ -6060,7 +6066,7 @@ HK.blfury = {at:1, dur:60, move:true, fn:() => {}, tick:(p, t, lv) => {
   if(t % step || k<0 || k >= n){ p.vx *= 0.7; return; }
   const e = hkNear(p, p.x + p.face*60, p.y, 260); const last = k === n - 1;
   if(e){ p.face = e.x >= p.x ? 1 : -1; hkDash(p, e.x - p.face*(fw(e)*0.5 + 30), lerp(p.y, e.y, 0.6)); }
-  else p.x = clamp(p.x + p.face*30, 30, W-30);
+  else placeCombatBody(p,clamp(p.x+p.face*30,30,W-30),p.y);
   p.z = 20; p.sy = 1.2;
   let contact=false,px=0,py=0;
   if(e){
@@ -7541,7 +7547,7 @@ hkHero('biden', {heal:true, ult:'HIGH-SPEED RAIL', ud:BD_ULT_TEXT,
 const bdVital=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0);
 const bdPaint=(p,r,x,y,life,meta={})=>hkFx({kind:'bd-art',by:p,r,x,y,life,a:p.face,pvpRound:G.pvp?.round,...meta});
 HK.bdtrain = {at:1, dur:200, move:true, fn:(p, lv) => { p.inv = Math.max(p.inv, 30);
-  hkFx({kind:'train', by:p, x:p.x, y:p.y, a:p.face, b:lv, life:400, load:new Set(), tick:o => { const q = o.by; o.x += o.a*14; const want=o.x, world=window.DungeonWorld?.active(); placeCombatBody(q,clamp(want,30,W-30),o.y); const stopped=world&&Math.abs(q.x-want)>.1; if(world){o.x=q.x;o.y=q.y;} q.face=o.a; q.inv = Math.max(q.inv, 6); q.t = Math.min(q.t, 100);
+  hkFx({kind:'train', by:p, x:p.x, y:p.y, a:p.face, b:lv, life:400, load:new Set(), tick:o => { const q = o.by; o.x += o.a*14; const want=o.x, world=dungeonCollisionWorld(); placeCombatBody(q,clamp(want,30,W-30),o.y); const stopped=world&&Math.abs(q.x-want)>.1; if(world){o.x=q.x;o.y=q.y;} q.face=o.a; q.inv = Math.max(q.inv, 6); q.t = Math.min(q.t, 100);
     for(const e of foes(q)) if(live(e) && Math.abs(e.x - o.x) < BIDEN_ART.Q_X && Math.abs(e.y - o.y) < BIDEN_ART.Q_Y){ if(!o.load.has(e)){ o.load.add(e); const v=bdVital(e); hkHit(q, e, {dmg:o.b >= 2 ? 10 : 8, kb:0, stun:30, el:'steel'}, o.a); if(bdVital(e)<v){bdPaint(q,1,e.x,e.y,18,{a:o.a,z:e.z});sfx('bd-clack');} } if(!bossy(e)){ e.x = clamp(o.x + o.a*60, 20, W-20); if(!e.isP) e.stun = Math.max(e.stun|0, 6); } }
     if(stopped||o.x < 30 || o.x > W - 30){ o.dead = true; q.state = 'idle'; q.t = 0; if(o.b >= 3) for(const e of o.load) if(live(e)) hkHit(q, e, {dmg:2, kb:8, knockdown:true, el:'steel'}, o.a); } }});
   sfx('bd-doors'); hkPop(p, 'ALL ABOARD AMTRAK!', '#ffcf3a'); }};
