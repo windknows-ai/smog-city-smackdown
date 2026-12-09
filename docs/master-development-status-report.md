@@ -555,3 +555,7 @@ $1102/102 首轮；修复已阶段上线 |
 ### D28: Solo growth native prototype verified; purification map started
 - Isolated `9bb9ff3` includes real pickup settlement, C-panel transactions, native Q rank/cooldown, shop-scroll sync, no heal on max-HP increases, timed buff pause/expiry, three-choice deferral/resume, retained run state across a native portal (fixture-assisted prior boss clear), and new-run reset. Chromium native and UI adapter suites passed; legacy map/C, pickup and healing previously regressed without new behavior. Controlled fixtures are loopback/opt-in and are not drop values or production assets.
 - No final augment combat effects, native I rank, online PvE loot rule, or release candidate. Purification independent random floor and Boss deck development now underway in its own map files; full theme encounters and complete run recording still gated by playable integration. No production change.
+
+### D29: Purification layout and chapter-deck data slice
+- Independent seeded generator validated 1,000 seeds × 15 floors, 60 hero-radius walkability and closed Boss door samples, per-door seam sampling, x-3 shop/reward constraint, no-repeat small Boss deck and two possible chapter bosses. Compared 259 legacy inputs against their previous JSON/floor rectangle outputs; old map regression also passed.
+- This is topology and selection data only. No runtime routing, rates or economy, monster implementation, playable fight or production deployment.
