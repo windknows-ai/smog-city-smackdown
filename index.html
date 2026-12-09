@@ -1642,9 +1642,10 @@ function mkPlayer(idx, devs, keys, peer, cls){
 function classOf(p){ return CLASSES[p.cls] || CLASSES.ranger; }
 function applyClass(p){ const C = classOf(p); sigReset(p); SIG[p.cls]?.reset?.(p); p.counterSrc = null; p.maxHp = C.hp + (C.perks.includes('hedge') ? 25 : 0); p.hp = p.maxHp; p.dmgK = C.dmg; p.armorK = C.armor; }
 function nextFreeClass(p, dir){
-  let i = CLASS_ORDER.indexOf(p.cls);
-  const NC = CLASS_ORDER.length;
-  for(let n=0;n<NC;n++){ i = (i+dir+NC)%NC; const c = CLASS_ORDER[i]; if(PVP || !G.players.some(q => q!==p && q.cls===c)) return c; }
+  const order=(typeof ROSTER_PICKER!=='undefined'&&ROSTER_PICKER.activeOrder())?.map(i=>CLASS_ORDER[i])||CLASS_ORDER;
+  const n=order.length;if(!n)return p.cls;
+  let i=order.indexOf(p.cls);if(i<0&&dir<0)i=0;
+  for(let k=0;k<n;k++){i=(i+dir+n)%n;const c=order[i];if(PVP||!G.players.some(q=>q!==p&&q.cls===c))return c;}
   return p.cls;
 }
 // Class select (local co-op screen and the online lobby): ←/→ choose, light/jump lock in, heavy/dash change.
@@ -9823,13 +9824,18 @@ function selectHero(i){
   SEL.i = i; sfx('swing');
 }
 function pickNav(M){
-  const n = PICK_ORDER.length;
-  let i = Math.max(0, PICK_ORDER.indexOf(SEL.i));
-  if(M.mleft) i = (i + n - 1) % n;
-  if(M.mright) i = (i + 1) % n;
-  if(M.mup && i >= SELCOLS) i -= SELCOLS;
-  if(M.mdown) i = Math.min(n-1, i + SELCOLS);
-  if(PICK_ORDER[i]!==SEL.i){selectHero(PICK_ORDER[i]);if(typeof ROSTER_PICKER!=='undefined')ROSTER_PICKER.reveal(CLASS_ORDER[SEL.i]);}
+  if(!(M.mleft||M.mright||M.mup||M.mdown))return;
+  const order=(typeof ROSTER_PICKER!=='undefined'&&ROSTER_PICKER.activeOrder())||PICK_ORDER;
+  const n=order.length;if(!n)return;
+  let i=order.indexOf(SEL.i);
+  if(i<0)i=0;
+  else{
+    if(M.mleft)i=(i+n-1)%n;
+    if(M.mright)i=(i+1)%n;
+    if(M.mup&&i>=SELCOLS)i-=SELCOLS;
+    if(M.mdown)i=Math.min(n-1,i+SELCOLS);
+  }
+  if(order[i]!==SEL.i){selectHero(order[i]);if(typeof ROSTER_PICKER!=='undefined')ROSTER_PICKER.reveal(CLASS_ORDER[SEL.i]);}
 }
 let INFO = false;   // the in-match skill / upgrade panel (online: does not pause anyone)
 function toTitle(){

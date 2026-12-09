@@ -6,6 +6,7 @@ const ROSTER_PICKER=(()=>{
  document.body.append(root);
  const find=s=>root.querySelector(s), back=find('[data-back]'), heading=find('h1'), previews=find('[data-preview]'), counter=find('.roster-counter'), portrait=find('.roster-portrait'), idmark=find('.roster-idmark'), type=find('.roster-type'), heroName=find('h2'), subtitle=find('.roster-hero-title'), stats=find('.roster-stats'), bio=find('.roster-bio'), skillbar=find('.roster-skillbar'), copy=find('.roster-skill-text'), railHead=find('.roster-rail-head'), win=find('.roster-window'), grid=find('.roster-grid'), options=find('[data-options]'), players=find('.roster-players'), summary=find('.roster-summary'), cta=find('.roster-cta');
  const roles=['✚','✦','⌘','⬟'];
+ const roleOrders=PICK_ROLES.map((_,role)=>PICK_ORDER.filter(i=>pickRole(CLASS_ORDER[i])===role));
  const byMode=new Map(),cards=new Map(),groups=[],skills=[];
  let mode=null, current=null, lastHero=null, lastSig='', epoch=0, selectedPlayer=0, drag=null, inertia=0, suppress=0, openGame=null;
  const tr=(en,zh)=>LANG==='zh'?zh:en, activate=k=>{initAudio();menuPress(k);};
@@ -20,12 +21,28 @@ const ROSTER_PICKER=(()=>{
  function isPvP(){return mode==='local'?!!PVP:selectPreviewPvP(mode);}
  function localPlayer(){return G.players.find(p=>p.idx===selectedPlayer)||G.players[0];}
  function selected(){return mode==='local'?localPlayer()?.cls:CLASS_ORDER[SEL.i];}
- function persist(){if(!current)return;current.top=win.scrollTop;current.last=selected();}
+ function persist(){if(!current)return;saveScroll();current.last=selected();}
+ function saveScroll(){if(current)current.tops.set(current.filter,win.scrollTop);}
+ function applyFilter(){
+  for(const {el,role} of cards.values())el.hidden=current.filter!==-1&&role!==current.filter;
+  win.scrollTop=current.tops.get(current.filter)??0;
+ }
+ function setFilter(filter){
+  if(!current||filter===current.filter)return;
+  cancelAnimationFrame(inertia);saveScroll();current.filter=filter;applyFilter();invalidate();
+ }
+ function focusPlayer(idx){
+  if(mode!=='local')return;
+  selectedPlayer=idx;reveal(selected());invalidate();
+ }
+ function activeOrder(){
+  return current&&mode===getMode()&&current.filter!==-1?roleOrders[current.filter]:null;
+ }
  function close(){
   if(!mode)return;persist();mode=null;current=null;openGame=null;root.hidden=true;lastSig='';drag=null;win.classList.remove('dragging');cancelAnimationFrame(inertia);
  }
  function reveal(id,smooth=true){
-  const card=cards.get(id)?.el;if(!card||!mode)return;
+  const card=cards.get(id)?.el;if(!card||card.hidden||!mode)return;
   const a=card.getBoundingClientRect(),v=win.getBoundingClientRect();
   if(a.top<v.top+3)win.scrollTo({top:win.scrollTop+a.top-v.top-8,behavior:smooth&&!reduced()?'smooth':'instant'});
   else if(a.bottom>v.bottom-4)win.scrollTo({top:win.scrollTop+a.bottom-v.bottom+9,behavior:smooth&&!reduced()?'smooth':'instant'});
@@ -62,20 +79,19 @@ const ROSTER_PICKER=(()=>{
    const outline=document.createElementNS(edge.namespaceURI,'path');outline.setAttribute('d','M11 2 L98 2 L89 98 L2 98 Z');outline.setAttribute('vector-effect','non-scaling-stroke');edge.append(outline);
    el.append(im,caption,flag,edge);el.addEventListener('click',ev=>{if(performance.now()<suppress){ev.preventDefault();return;}choose(id);});
    el.addEventListener('dblclick',ev=>{if(mode==='lobby'&&selected()===id&&performance.now()>=suppress){ev.preventDefault();confirm();}});
-   cards.set(id,{el,name,flag});grid.append(el);
+   cards.set(id,{el,name,flag,role});grid.append(el);
   }
-  PICK_ROLES.forEach((r,i)=>groups.push(button(railHead,'',()=>{
-   const id=CLASS_ORDER[PICK_ROLE_STARTS[i]];if(!id)return;
-   const r=cards.get(id).el.getBoundingClientRect(),v=win.getBoundingClientRect();
-   win.scrollTo({top:win.scrollTop+r.top-v.top-7,behavior:reduced()?'instant':'smooth'});
-  })));
+  for(let i=-1;i<PICK_ROLES.length;i++){
+   const tab=button(railHead,'',()=>setFilter(i));
+   tab.dataset.filter=i===-1?'all':String(i);groups.push(tab);
+  }
   for(let i=0;i<5;i++)skills.push(button(skillbar,'',()=>showSkill(i)));
  }
  function mount(next){
   const same=next===mode, exact=same&&openGame===G;
   if(exact)return;
   if(mode)persist();mode=next;openGame=G;lastSig='';lastHero=null;
-  current=byMode.get(mode)||{top:0,last:null,skill:-1,pvp:null};byMode.set(mode,current);
+  current=byMode.get(mode)||{filter:-1,tops:new Map(),last:null,skill:-1,pvp:null};byMode.set(mode,current);
   if(mode==='local'){selectedPlayer=G.players.find(p=>p.idx===selectedPlayer)?.idx??0;}
   else {
    // Training's real current fighter takes priority over stored preview when it changes in-game.
@@ -84,15 +100,15 @@ const ROSTER_PICKER=(()=>{
    if(current.pvp!==null&&(mode==='training'||mode==='solo'))SEL.previewPvp=current.pvp;
    current.last=selected();
   }
-  build();root.hidden=false;win.scrollTop=current.top;
-  if(!current.top)reveal(selected(),false);
+  build();root.hidden=false;applyFilter();
+  if(!current.tops.has(current.filter))reveal(selected(),false);
  }
  function paint(){
   const id=selected();if(!id)return;
   const versus=isPvP(), c=CLASSES[id], idx=pickRole(id), role=PICK_ROLES[idx];
   const ln=mode==='lobby'?myLine():[];
   const who=mode==='local'?localPlayer():null;
-  const gameSig=[mode,id,LANG,versus,current.skill,NET.code,DIFF,LEVEL,RULES.run,lineN(),ln.join(','),G.players.map(p=>p.cls+Number(p.locked)).join(','),selectedPlayer].join('|');
+  const gameSig=[mode,id,LANG,versus,current.skill,current.filter,NET.code,DIFF,LEVEL,RULES.run,lineN(),ln.join(','),G.players.map(p=>p.cls+Number(p.locked)).join(','),selectedPlayer].join('|');
   if(lastSig===gameSig)return;
   lastSig=gameSig;root.dataset.mode=mode;root.dataset.hero=id;
   root.style.setProperty('--hero',c.col);
@@ -110,7 +126,7 @@ const ROSTER_PICKER=(()=>{
   type.textContent=roles[idx]+'  '+L(role.label);heroName.textContent=L(c.name);subtitle.textContent=L(c.title);bio.textContent=L(c.bio);
   const hp=versus?Math.round(PVP_HP[id]*(mode==='lobby'?RULES.hp/100:1)):c.hp;
   stats.textContent=(versus?'PvP ':'')+'HP '+hp+'  ·  '+L(ELN[HERO_EL[id]]||'');
-  groups.forEach((el,i)=>{el.textContent=L(PICK_ROLES[i].label);el.setAttribute('aria-pressed',String(i===idx));});
+  railHead.setAttribute('role','group');railHead.setAttribute('aria-label',tr('Filter by role','按定位筛选'));groups.forEach((el,i)=>{const label=i?L(PICK_ROLES[i-1].label):tr('All','全部');el.textContent=label;el.title=label;el.setAttribute('aria-pressed',String(i-1===current.filter));});
   const keys=KEYLAB.solo;
   for(let i=0;i<5;i++){
    const name=L(i===4?c.ult:c.sk[i][1]), k=i===4?keys[6]:keys[i];
@@ -160,7 +176,7 @@ const ROSTER_PICKER=(()=>{
    ev.preventDefault();win.scrollTo({top:ev.key==='Home'?0:win.scrollHeight,behavior:reduced()?'instant':'smooth'});
   }
  });
- win.addEventListener('scroll',()=>{if(current)current.top=win.scrollTop;},{passive:true});
+ win.addEventListener('scroll',saveScroll,{passive:true});
  win.addEventListener('wheel',()=>cancelAnimationFrame(inertia),{passive:true});
  win.addEventListener('pointerdown',ev=>{
   if(ev.pointerType!=='mouse'||ev.button!==0)return;
@@ -195,5 +211,5 @@ const ROSTER_PICKER=(()=>{
   if(!next){close();return false;}
   mount(next);paint();return true;
  }
- return {sync,reveal,choose};
+ return {sync,reveal,choose,activeOrder,focusPlayer};
 })();
