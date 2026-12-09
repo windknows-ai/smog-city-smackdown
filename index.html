@@ -6890,6 +6890,11 @@ hkKind('hsr', o => {
 }, true);
 
 /* ===================== DA VINCI · inventions from the notebooks ===================== */
+const dvMass=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0)+(e.ward||0);
+function dvCue(kind,p,x,y,opts){
+  if(typeof DV_BATTLE==='undefined')return;
+  return hkFx({kind,by:p,x,y,life:17,fxOnly:true,pvpRound:G.pvp?.round,...opts});
+}
 hkHero('davinci', {heal:true, ult:'THE LAST SUPPER', ud:'A giant painting; thirteen figures step out one by one to strike',
   sk:[
     ['dvglider','Ornithopter',360,0,'Glide over the crowd on his flying machine, dropping stones','MOVE',
@@ -6902,32 +6907,85 @@ hkHero('davinci', {heal:true, ult:'THE LAST SUPPER', ud:'A giant painting; thirt
       ['two rings of slashes, 14 damage each','17 damage','three rings']]],
   tips:['Notebooks: watch which study he is on: cooldowns, damage or healing.','Crossbow toward a wall pins foes.','The tank blocks only the front: keep foes on one side.']});
 HK.dvglider = {at:1, dur:96, move:true, fn:() => {}, tick:(p, t, lv) => { const L = lv >= 2 ? 90 : 60, n = lv >= 3 ? 5 : 3;
-  if(t <= L){ p.z = Math.min(80, p.z + 6); p.vx = p.face*6; p.inv = Math.max(p.inv, 2); if(t % Math.floor(L/n) === 0){ hkFx({kind:'stone', by:p, x:p.x, y:p.y, z:p.z, life:14, a:lv, end:o => hkArea(o.by, o.x, o.y, lv >= 3 ? 70 : 50, {dmg:6, kb:3, stun:20, el:'steel'})}); } }
-  else { p.z = Math.max(0, p.z - 10); if(p.z <= 0){ p.state = 'idle'; p.t = 0; } }
-  if(t === 1) hkPop(p, 'ORNITHOPTER!', '#e0a040'); }};
-hkKind('stone', o => skillArt('debris-trail',o.x,o.y-o.z*(1-o.t/o.life),52,30,artFade(o)), true);
-HULT.davinci = {tick:(p, T, fire) => { if(fire) hkFx({kind:'supper', by:p, x:W/2, y:200, life:13*8 + 30, a:T, tick:o => { if(o.t < 20 || (o.t - 20) % 8) return; const e = autoPick(autoFoes(o.by)); if(e){ hkHit(o.by, e, {dmg:10 + 3*(o.a - 1), kb:6, stun:30, ult:true, noMeter:true, el:'steel'}); sparks(e.x, e.y - e.z - 50, 1, 8, true); } }}); }};
-hkKind('supper', o => upperBattlePaint('banquet-fx-wide',636,137,artFade(o,14,14)*.86), true);
+  if(t<=L){
+    p.z=Math.min(80,p.z+6);p.vx=p.face*6;p.inv=Math.max(p.inv,2);
+    if(t%Math.floor(L/n)===0)hkFx({kind:'stone',by:p,x:p.x,y:p.y,z:p.z,life:14,a:lv,end:o=>{
+      hkArea(o.by,o.x,o.y,lv>=3?70:50,{dmg:6,kb:3,stun:20,el:'steel'});
+      dvCue('stone',o.by,o.x,o.y,{b:1,a:lv,life:14});sfx('dv-stone');
+    }});
+  }else{p.z=Math.max(0,p.z-10);if(p.z<=0){p.state='idle';p.t=0;}}
+  if(t===1){sfx('dv-wing');hkPop(p,'ORNITHOPTER!','#e0a040');}
+  else if(t<=L&&t%21===0)sfx('dv-wing');
+}};
+hkKind('stone',o=>typeof DV_BATTLE==='undefined'?skillArt('debris-trail',o.x,o.y-o.z*(1-o.t/o.life),52,30,artFade(o)):DV_BATTLE.falling(o),true);
+HULT.davinci={tick:(p,T,fire)=>{
+  if(!fire)return;
+  hkFx({kind:'supper',by:p,x:W/2,y:200,life:13*8+30,a:T,tick:o=>{
+    if(o.t<20||(o.t-20)%8)return;
+    const e=autoPick(autoFoes(o.by));
+    if(!e)return;
+    const mass=dvMass(e);
+    hkHit(o.by,e,{dmg:10+3*(o.a-1),kb:6,stun:30,ult:true,noMeter:true,el:'steel'});
+    sparks(e.x,e.y-e.z-50,1,8,true);
+    if(typeof DV_BATTLE!=='undefined'){
+      const i=((o.t-20)/8)%13,[px,py]=DV_BATTLE.seat(o.by,i),landed=dvMass(e)<mass;
+      dvCue('supper',o.by,e.x,e.y,{z:e.z,b:1,r:i,a:landed?1:0,px,py,life:22});
+      if(landed)sfx('dv-join');
+    }
+  }});
+}};
+hkKind('supper',o=>typeof DV_BATTLE==='undefined'?upperBattlePaint('banquet-fx-wide',636,137,artFade(o,14,14)*.86):DV_BATTLE.theatre(o),true);
 HK.dvbow = {at:8, dur:20, fn:(p, lv) => { for(const dy of lv >= 3 ? [-34, 0, 34] : [0]) hkFx({kind:'bolt', by:p, x:p.x + p.face*30, y:clamp(p.y + dy, GT+10, GB), z:50, a:p.face*16, b:lv, life:90, tick:o => { o.x += o.a; o.hit = o.hit || new Set();
-    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 12 && Math.abs(e.y - o.y) < 34){ o.hit.add(e); const wall = e.x < 90 || e.x > W - 90; hkHit(o.by, e, {dmg:o.b >= 2 ? 18 : 14, kb:wall ? 0 : 6, stun:wall ? 90 : 20, el:'steel'}, Math.sign(o.a)); if(wall) popText(e.x, e.y - e.z - fh(e) - 20, 'PINNED!', '#e0a040', 15, 30); }
-    if(o.x < -30 || o.x > W + 30) o.dead = true; }}); sfx('throw'); hkPop(p, 'GIANT CROSSBOW!', '#e0a040'); }};
-hkKind('bolt', o => drawIco('arrow',o.x,o.y-(o.z||0)-0,57,0,Math.sign(o.a)||1,artFade(o,2,5)), true);
+    for(const e of foes(o.by))if(live(e)&&!o.hit.has(e)&&Math.abs(e.x-o.x)<fw(e)*0.5+12&&Math.abs(e.y-o.y)<34){
+      o.hit.add(e);const wall=e.x<90||e.x>W-90, mass=dvMass(e), before=e.stun||0, facing=Math.sign(o.a);
+      hkHit(o.by,e,{dmg:o.b>=2?18:14,kb:wall?0:6,stun:wall?90:20,el:'steel'},facing);
+      const pinned=wall&&(e.stun||0)>before;
+      if(pinned||dvMass(e)<mass)dvCue('bolt',o.by,e.x,e.y,{r:pinned?2:1,z:e.z+49,a:facing,life:pinned?26:15});
+      if(pinned){popText(e.x,e.y-e.z-fh(e)-20,'PINNED!','#e0a040',15,30);sfx('dv-wall');}
+    }
+    if(o.x<-30||o.x>W+30)o.dead=true;
+  }});
+  sfx('throw');sfx('dv-crossbow');hkPop(p,'GIANT CROSSBOW!','#e0a040');
+}};
+hkKind('bolt',o=>typeof DV_BATTLE==='undefined'?drawIco('arrow',o.x,o.y-(o.z||0),57,0,Math.sign(o.a)||1,artFade(o,2,5)):DV_BATTLE.crossbolt(o),true);
 HK.dvtank = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 240 : 180; p.tankT = G.frame + T; sfx('clang'); hkPop(p, 'ARMOURED CAR!', '#e0a040');
-  hkFx({kind:'tank', by:p, x:p.x, y:p.y, a:lv, life:T, tick:o => { const q = o.by; o.x = q.x; o.y = q.y; if(o.t % 15 === 0) for(const e of foes(q)) if(live(e) && Math.sign(e.x - q.x) === q.face && Math.abs(e.x - q.x) < fw(e)*0.5 + 70 && Math.abs(e.y - q.y) < 40) hkHit(q, e, {dmg:4, kb:6, stun:12, el:'steel', hs:0, shake:1}, q.face);
-    if(o.a >= 3 && o.t % 40 === 20){ const e = hkNear(q, q.x + q.face*200, q.y, 400); if(e){ muzzle(q.x + q.face*70, q.y - 50, '#ffb36b'); hkHit(q, e, {dmg:12, kb:8, knockdown:true, el:'steel'}); sfx('boom'); } } }}); }};
-hkKind('tank', o => { const p = o.by; if(p) skillArt('armoured-car',p.x,p.y-p.z-52,148,104,artFade(o)); }, true);
+  hkFx({kind:'tank',by:p,x:p.x,y:p.y,a:lv,life:T,tick:o=>{
+    const q=o.by;o.x=q.x;o.y=q.y;
+    if(o.t%15===0)for(const e of foes(q))if(live(e)&&Math.sign(e.x-q.x)===q.face&&Math.abs(e.x-q.x)<fw(e)*0.5+70&&Math.abs(e.y-q.y)<40){
+      const mass=dvMass(e);
+      hkHit(q,e,{dmg:4,kb:6,stun:12,el:'steel',hs:0,shake:1},q.face);
+      if(dvMass(e)<mass)dvCue('tank',q,q.x+q.face*72,q.y,{b:2,a:q.face,z:q.z+18,life:13});
+    }
+    if(o.a>=3&&o.t%40===20){
+      const e=hkNear(q,q.x+q.face*200,q.y,400);
+      if(e){muzzle(q.x+q.face*70,q.y-50,'#ffb36b');hkHit(q,e,{dmg:12,kb:8,knockdown:true,el:'steel'});dvCue('tank',q,q.x+q.face*72,q.y,{b:3,a:q.face,z:q.z+45,life:16});sfx('boom');}
+    }
+  }});
+}};
+hkKind('tank',o=>{
+  if(typeof DV_BATTLE!=='undefined')DV_BATTLE.tank(o);
+  else if(o.by)skillArt('armoured-car',o.by.x,o.by.y-o.by.z-52,148,104,artFade(o));
+},true);
 SIG.davinci.preHurt = (p, d, dir) => {
   if(!(p.tankT > G.frame)) return null;
   const foe = G.pvp ? null : hkNear(p, p.x, p.y, 300);
   const front = G.pvp ? dir === -p.face : !foe || Math.sign(foe.x - p.x) === p.face;
   if(!front) return null;
-  sparks(p.x + p.face*60, p.y - 50, -p.face, 6, false); sfx('clang');
-  return 'miss';
+  sparks(p.x+p.face*60,p.y-50,-p.face,6,false);
+  dvCue('tank',p,p.x+p.face*70,p.y,{b:1,a:p.face,z:p.z+47,life:17});
+  sfx('clang');sfx('dv-rivet');return 'miss';
 };
 HK.dvvitruv = {at:8, dur:30, fn:(p, lv) => { const n = lv >= 3 ? 3 : 2;
-  for(let i = 0; i < n; i++) hkFx({kind:'vitru', by:p, x:p.x, y:p.y, a:i, life:12 + i*10, end:o => { hkArea(o.by, o.by.x, o.by.y, 160, {dmg:lv >= 2 ? 17 : 14, kb:8, stun:24, el:'steel', hs:3, shake:4}); sfx('swing'); }});
-  hkPop(p, 'VITRUVIAN MAN!', '#e0a040'); }};
-hkKind('vitru', o => { const p = o.by; if(p) skillArt('flying-machine',p.x,p.y-p.z-107.5,255,215,artFade(o)); }, true);
+  for(let i=0;i<n;i++)hkFx({kind:'vitru',by:p,x:p.x,y:p.y,a:i,life:12+i*10,end:o=>{
+    hkArea(o.by,o.by.x,o.by.y,160,{dmg:lv>=2?17:14,kb:8,stun:24,el:'steel',hs:3,shake:4});
+    dvCue('vitru',o.by,o.by.x,o.by.y,{b:1,a:o.a,life:14});sfx('swing');sfx('dv-compass');
+  }});
+  hkPop(p,'VITRUVIAN MAN!','#e0a040');
+}};
+hkKind('vitru',o=>{
+  if(typeof DV_BATTLE!=='undefined')DV_BATTLE.drafting(o);
+  else if(o.by)skillArt('flying-machine',o.by.x,o.by.y-o.by.z-107.5,255,215,artFade(o));
+},true);
 
 /* ===================== PICASSO · paint, distortion, colour ===================== */
 const pcMass=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0)+(e.ward||0);
@@ -10277,7 +10335,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const bodyBase = () => {
     if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
     if(!ghost&&p.cls==='darwin'&&DARWIN_ART.pose(ctx,p,bob))return;
-    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||p.cls==='lincoln')&&HERO_ACT_POSE[p.cls]?.(p))return;
+    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||p.cls==='lincoln'||p.cls==='davinci')&&HERO_ACT_POSE[p.cls]?.(p))return;
     if(fr){ bodyK(fr); return; }
     if(wf >= 0){ const j = wf|0, t = wf - j; bodyW(j, 1); if(t > 0.55) bodyW((j + 1) % 4, (t - 0.55)/0.45); return; }
     bodyS();
@@ -10336,6 +10394,7 @@ function drawPlayerFx(p, ghost){
   if(ghost || p.hp <= 0) return;
   if(p.cls==='washington')gwCastTell(p);
   if(p.cls==='lincoln'&&typeof LINCOLN_BATTLE!=='undefined')LINCOLN_BATTLE.hint(p);
+  if(p.cls==='davinci'&&typeof DV_BATTLE!=='undefined')DV_BATTLE.readyHint(p);
   const S = sigOf(p), y0 = p.y - p.z;
   if(p.state==='cast' && p.cast==='parry') skillArt('shield-hit',p.x+p.face*29,y0-56,62,108,parryOn(p) ? .92 : .29,0,p.face);
   if(p.awT > 0 && G.frame%3===0) G.parts.push({type:'spark', x:p.x+rand(-20,20), y:y0-rand(10,90), vx:0, vy:-2.4, life:16, max:16, color:classOf(p).col, w:2.5});
@@ -10403,8 +10462,9 @@ function drawStatusFx(e){
   if(mask & S.reduce && !(mask & S.apron) && !palette){
     // Benevolence has a real garment overlay. Leave only a subtle status cue, not a competing bubble.
     const ren=e.cls==='confucius'&&confWard(e);
+    const dav=e.cls==='davinci'&&typeof DV_BATTLE!=='undefined'&&DV_BATTLE.tankActive(e);
     if(e.cls==='buffett'&&typeof BF_ART!=='undefined'&&BF_ART.moatActive(e))BF_ART.protect(x,y,e);
-    else paintFx('status-protection',1,x,y-h*(ren?.32:.42),w*(ren?1.36:3.08),h*(ren?.55:1.18),ren?.13:.72+pulse*.13,0,1,'projection');
+    else if(!dav)paintFx('status-protection',1,x,y-h*(ren?.32:.42),w*(ren?1.36:3.08),h*(ren?.55:1.18),ren?.13:.72+pulse*.13,0,1,'projection');
   }
   if(mask & S.shield && !wuStoneState(e) && !sigOf(e).ownsShieldPaint?.(e) && !globalThis.ZHU_ART?.ownsShield?.(e)) paintFx('status-protection', 0, x, y-h*0.43, w*(3.1+pulse*0.13), h*1.19, 0.72+pulse*0.14, 0, 1, 'projection');
   if(mask & S.immune && adaptation!==ADAPT_FORMS.length && !(e.cls==='leijun'&&typeof LEI_ART!=='undefined'&&LEI_ART.mount(e))){
@@ -10428,7 +10488,7 @@ function drawStatusFx(e){
 function drawCutins(){
   for(const p of G.players){
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
-    if(p.state!=='ult' || p.t > 38 || p.cls==='einstein' || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
+    if(p.state!=='ult' || p.t > 38 || (p.cls==='davinci'&&typeof DV_BATTLE!=='undefined') || p.cls==='einstein' || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
     ctx.save(); ctx.globalAlpha = al;
@@ -12651,6 +12711,7 @@ for(const [en,cn] of [
  ['records entrants and replays their net HP loss after 3 s (up to 90 base each)','记录进场目标，3 秒后重放其净生命损失（每个目标基础上限 90）']
 ]){I18N.s[en]=cn;I18N_LC.set(en.toLowerCase(),cn);}
 }
+for(const [id] of CLASSES.davinci.sk) if(!CST.includes(id)) CST.push(id);
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
@@ -13254,5 +13315,7 @@ window.__NET = NET;
 <script src="heroes/picasso-combat.js"></script>
 <script src="heroes/picasso-cinematic.js"></script>
 <script src="heroes/buffett-performance.js"></script>
+<script src="heroes/davinci-combat.js"></script>
+<script src="heroes/davinci-cinematic.js"></script>
 </body>
 </html>
