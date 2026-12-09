@@ -1053,42 +1053,295 @@
       }
     }};
 
-    const odinUd=tr('Raise three matching rune circles. After a warning, the runes burst and briefly pin enemies.','升起三座卢恩法阵。预警结束后，法阵爆发并短暂定身。');
+    // The three original Odin wire addresses stay in their published positions.
+    // Bird uses z 40–47 for explicitly observed marks, wards and contacts; glyph z
+    // is gate 1 or one of the true root phases 11–13.
+    const odinKeys=['pose-release-birds','pose-plant','pose-ward','pose-cock','pose-throw','pose-tree','huginn-1','huginn-2','huginn-3','muninn-1','muninn-2','muninn-3','gate','shield','spear','roots'];
+    for(const k of odinKeys){
+      const im=new Image();im.src='fx/odin-'+k+'.webp';FXI['odin-'+k]=im;
+    }
+    for(const id of ['odinBird','odinGlyph','odinSpear'])delete DEBUT_FIELD_PAINT[id];
+    const opaint=(k,x,y,w,h,a=1,twist=0,d=1)=>drawWidePaint('odin-'+k,x,y,w,h,a,twist,d);
+    const oFeet={'release-birds':.51,plant:.52,ward:.51,cock:.52,throw:.48,tree:.52};
+    const oAlpha=(o,n=12)=>clamp((o.life-o.t)/n,0,1);
+    function oPose(k,h=SPR_H,a=1,lean=0){
+      const key='odin-pose-'+k;if(!fxOk(key))return false;
+      const im=FXI[key],w=h*im.naturalWidth/im.naturalHeight;
+      ctx.save();ctx.rotate(lean);ctx.globalAlpha*=a;ctx.drawImage(im,-w*oFeet[k],-h,w,h);ctx.restore();
+      return true;
+    }
+    function oPoseAt(p,k,h,lean=0){
+      ctx.save();ctx.translate(p.x,p.y-p.z);ctx.scale(p.face||1,1);oPose(k,h,1,lean);ctx.restore();
+    }
+    function oNeedle(pts,col,a,w){
+      if(a<=0||!pts.length)return;
+      ctx.save();ctx.globalAlpha*=a;ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineJoin='round';ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(...pts[0]);for(const p of pts.slice(1))ctx.lineTo(...p);
+      ctx.stroke();ctx.restore();
+    }
+    function oFeather(x,y,l,d,a,hue){
+      ctx.save();ctx.translate(x,y);ctx.scale(d,1);ctx.rotate(-.31);ctx.globalAlpha*=a;
+      ctx.fillStyle=hue;ctx.beginPath();ctx.moveTo(-l*.40,l*.30);ctx.quadraticCurveTo(-l*.27,-l*.37,l*.48,-l*.39);ctx.quadraticCurveTo(l*.29,l*.24,-l*.40,l*.30);ctx.fill();
+      oNeedle([[-l*.48,l*.32],[l*.36,-l*.29]],'#ccebe1',.57,1);
+      ctx.restore();
+    }
+    const oEvent=(p,z,e,life,extra={})=>fx('odinBird',p,e.x,e.y,0,p.face||1,0,z,life,{tg:e,...extra});
+    function ravenArt(o){
+      const p=o.by,e=o.tg,z=o.z,t=o.t,f=oAlpha(o),d=o.a||1;
+      if(z<40){
+        const silver=o.b===1,cycle=(Math.floor(t/(silver?3:2))+(silver?2:0))%4;
+        const image=(silver?'muninn-':'huginn-')+[1,2,3,2][cycle],y=o.y-(silver?34:45)+Math.sin(t*.45)*2;
+        opaint(image,o.x,y,silver?62:63,56,f,.032*Math.sin(t*.31),d);
+        oNeedle([[o.x-d*64,o.y-7],[o.x-d*33,o.y-4],[o.x-d*4,o.y-4]],silver?'#c0c7db':'#376478',f*.42,1.52);
+        for(let i=0;i<2;i++)oFeather(o.x-d*(21+i*13),y+16+i*4,6,d,f*.58,silver?'#8b9bb4':'#264558');
+        return;
+      }
+      if(z===40){
+        if(!e||!live(e))return;
+        const x=e.x-d*26,y=e.y-(e.z||0)-65;
+        oFeather(x,y,10,d,.87,'#254653');
+        oNeedle([[x-6,y+1],[x,y-3],[x+6,y+1],[x,y+4],[x-6,y+1]],'#9be2cf',.76,1.25);
+        return;
+      }
+      if(z===41){
+        if(!p||p.hp<=0)return;
+        const q=t/o.life,x=lerp(o.x,p.x+d*17,q),y=lerp(o.y-53,p.y-p.z-62,q)-18*Math.sin(Math.PI*q);
+        oFeather(x,y,12,d,f*.89,'#5cab99');
+        return;
+      }
+      if(z===42){
+        if(!e||e.hp<=0)return;
+        const side=e.face||1,y=e.y-(e.z||0)-41,ratio=clamp(o.r/(o.b||1),0,1),p0=clamp(t/7,0,1);
+        const px=lerp(o.px??o.x,e.x+side*20,p0),py=lerp((o.py??o.y)-43,y,p0);
+        if(o.a===1){
+          const q=1-f;
+          for(let i=0;i<5;i++){
+            const xx=e.x+(i-2)*(7+q*10),yy=y-21+i*10+q*14;
+            oNeedle([[xx-3,yy-3],[xx+2,yy+2],[xx+6,yy-1]],i%2?'#ffd390':'#a3e0c7',f*.84,2.4);
+          }
+        }else{
+          opaint('shield',px,py,71,65,f*(.51+.34*ratio),-.94*side,side);
+          if(ratio>.58)oNeedle([[px+side*18,py-16],[px+side*27,py+1],[px+side*23,py+16]],'#b1ead7',.76,2.4);
+          if(t<8&&p&&e!==p)oNeedle([[o.px??o.x,(o.py??o.y)-45],[px-side*8,py-11],[px,py]],'#b6ead4',.74*(1-p0*.5),1.7);
+        }
+        return;
+      }
+      const y=o.y-(z===43||z===44?46:7);
+      if(z===43||z===44){
+        const colored=z===44?'#bff3d5':'#ecc490';
+        for(let i=0;i<5;i++){
+          const a=i*1.26,dist=8+t*1.8,dx=Math.cos(a)*dist,dy=Math.sin(a)*dist;
+          oNeedle([[o.x+dx*.46,y+dy*.43],[o.x+dx*.7,y+dy*.61-4],[o.x+dx,y+dy]],colored,f*.83,1.9);
+        }
+        if(z===44)oFeather(o.x-d*6,y-6-t*.55,13,d,f,'#89c1a4');
+      }else{
+        const color=z===46?'#f9ca8e':'#bce3b9',hasBind=z!==46;
+        const x=e?.x??o.x, yy=(e?.y??o.y)-(e?.z||0)-6;
+        if(hasBind){
+          for(const side of [-1,1])oNeedle([[x+side*(17+t*.45),yy+5],[x+side*6,yy+4],[x+side*1,yy-10],[x+side*8,yy-10]],color,f*.84,2.25);
+        }else oNeedle([[x-17,yy+4],[x-7,yy-9],[x+8,yy-1],[x+16,yy-12]],color,f*.76,2.1);
+      }
+    }
+    function runeFloor(o){
+      const x=o.x,y=o.y,r=o.r,b=o.b||1,t=o.t-b,u=clamp(o.t/b,0,1),f=oAlpha(o,15), gate=o.z===1;
+      const hw=gate?r:r+(G.pvp?PT.w*.4:0),col=gate?'#98d7bf':'#cdd9a2';
+      if(gate||t<=2)vfxRangeOval(x,y,hw,o.a,col,gate?(t<0?.39:.61):.54);
+      if(gate){
+        const tall=(t>=0?1:clamp(.2+u*.8,0,1))*86;
+        opaint('gate',x,y-13-tall*.45,hw*1.68,tall,f*(t<0?.56:.83),0,o.by?.face||1);
+        if(t>=0){
+          for(const side of [-1,1]){
+            const px=x+side*hw*.49,by=y-22;
+            const v=(t*1.9+(side<0?12:0))%39,yy=by-v;
+            oNeedle([[px-5,yy+2],[px+1,yy-6],[px+5,yy+3],[px+1,yy]],'#aeead2',f*.77,1.75);
+          }
+        }
+        return;
+      }
+      const rise=t>=0?1:clamp((o.t/b)*.82,.18,.87),tall=(t<0?23+68*rise:118+Math.min(t,9)*.8);
+      ctx.save();ctx.beginPath();ctx.rect(0,Math.max(0,y-tall-10),W,tall+22);ctx.clip();
+      opaint('roots',x,y-8-tall*.40,hw*(t<0?1.44:1.94),tall,f*(t<0?.42+.32*rise:1),.03*(o.z-12),o.px||1);
+      ctx.restore();
+      if(t>=0)for(let i=0;i<6;i++){
+        const a=i*1.047+o.z*.13,ex=Math.cos(a)*hw,ey=Math.sin(a)*o.a;
+        const k=clamp(.39+t*.09,.46,1);
+        oNeedle([[x+ex*.07,y+ey*.11],[x+ex*.42*k,y+ey*.32*k-7],[x+ex*.71*k,y+ey*.66*k],[x+ex*.95*k,y+ey*.91*k]],i%2?'#ca9f73':'#829b71',f*.65,2+i%3);
+      }
+    }
+    function spearDraw(o){
+      const d=o.a||1,x=o.x,y=o.y,r=o.r,b=o.b||1,age=o.t-b,q=clamp(o.t/b,0,1),f=oAlpha(o),back=G.pvp?PT.w*.5:0;
+      if(age<=1)vfxRangeRect(Math.min(x-d*back,x+d*r),Math.max(x-d*back,x+d*r),y-o.z,y+o.z,'#a2dcc8',.53);
+      if(age<0){
+        oNeedle([[x+d*(16+q*7),y-64],[x+d*(34+q*11),y-53]],'#b8ede1',.49+.38*q,2.9);
+        // The aim remains separate from the gear held in the artist-drawn windup pose.
+        return;
+      }
+      const length=Math.min(204,r*.51),u=clamp(age/9,0,1);
+      const point=x+d*lerp(length*.73,r,u),height=y-45,alpha=f*clamp(1-(age-7)*.09,0,1);
+      oNeedle([[x-d*back,height+4],[x+d*r*.33,height-1],[x+d*r*.72,height+2],[x+d*r,height]],'#d1f0da',f*.61,5.7);
+      oNeedle([[x,height+13],[x+d*r*.38,height+10],[x+d*r,height+9]],'#9d8057',f*.5,2.8);
+      opaint('spear',point-d*length*.45,height,length,46,alpha,.014,d);
+      if(age>=2&&age<=12)opaint('spear',point-d*length*.67,height+4,length*.82,40,alpha*.21,0,d);
+    }
+    HKD.odinBird.draw=ravenArt;HKD.odinGlyph.draw=runeFloor;HKD.odinSpear.draw=spearDraw;
+    const odinCasts={debutOdinRaven:'release-birds',debutOdinGate:'plant',debutOdinWard:'ward',debutOdinSpear:'cock'};
+    HERO_ACT_POSE.odin=p=>{
+      const k=p.state==='ult'?'tree':p.cast==='debutOdinSpear'&&p.t>=24?'throw':odinCasts[p.cast];
+      if(!k)return false;
+      return oPose(k,SPR_H*(k==='plant'?.88:k==='cock'?.96:1),1,k==='throw'?.064:k==='ward'?-.043:0);
+    };
+    if(typeof CINE_ART!=='undefined'){
+      CINE_PROFILE.odin={beam:1,ult:1.84};
+      const beamArt=(p,c,g)=>{
+        // The core animates the original actor in place. Trace the one held spear
+        // without painting another actor or projectile during the freeze.
+        const u=c.reducedMotion ? .74 : c.progress,d=p.face||1,x=p.x,y=p.y-p.z;
+        g.save();
+        for(let i=0;i<6;i++){
+          const q=clamp(u*1.21-i*.105,0,1),tail=x+d*(-21+q*45+i*6),tip=x+d*(28+q*64+i*8);
+          const yy=y-51-i*6-q*13;
+          oNeedle([[tail,yy+11],[lerp(tail,tip,.60),yy+4],[tip,yy]],i%2?'#a8d7c2':'#e8cc9b',.27+.54*q,1.45+.42*(i%3));
+        }
+        for(let i=0;i<3;i++){
+          const q=clamp((u-.12)*1.27,0,1),px=x+d*(23+i*10+q*(34+i*7)),py=y-66-i*11-q*(8+i*4);
+          oNeedle([[px-8*d,py+3],[px,py-3],[px+8*d,py-6]],i%2?'#f7deb0':'#c7ebd8',.70*q,1.9);
+        }
+        g.restore();return true;
+      };
+      const cutIn=(p,c,g)=>{
+        if(c.slot==='beam')return beamArt(p,c,g);
+        const u=c.reducedMotion ? .75 : c.progress,d=p.face||1,x=p.x,y=p.y-p.z;
+        g.save();
+          // Woodcut seam: the great tree takes root as the spear is grounded.
+          const base=clamp(x+d*123,165,W-158),fade=.37+.30*u;
+          g.fillStyle='rgba(23,24,18,.62)';g.fillRect(0,0,W,H);
+          for(let i=2;i>=0;i--){
+            const sx=clamp(base+d*(i-1)*(119+u*29),58,W-68),yy=y-31-i*14,reach=237+131*u+i*7;
+            opaint('roots',sx,yy-42,reach,165+41*u,fade-i*.079,.06*(i-1),d);
+            const tx=x+d*15;
+            oNeedle([[tx,y-12],[lerp(tx,sx,.23),y-36-i*11],[lerp(tx,sx,.56),y-24-i*15],[sx,yy-8]],i%2?'#b1c99e':'#b6805e',.47+u*.32,4.4-i*.7);
+            for(let j=0;j<4;j++)oFeather(sx+d*(j*21-38),yy-24-j*13,8+i,d,.32+u*.35,'#243d36');
+          }
+          oPoseAt(p,'tree',126,-.018);
+        g.restore();return true;
+      };
+      cutIn.sound=c=>{if(AC?.state==='running')sfxX(c.slot==='ult'?'od-cine-root':'od-cine-spear',1);};
+      CINE_ART.odin=cutIn;
+      if(typeof CINE_F_LOCAL!=='undefined')CINE_F_LOCAL.odin=beamArt;
+    }
+    Object.assign(HERO_SFX,{
+      sk_debutOdinRaven:()=>{noise(.12,.20,1105,1.28,'bandpass',0,.11,2180);tone('triangle',244,441,.15,.13);},
+      'od-wing-low':()=>{noise(.23,.28,1325,.8,'bandpass',0,.16,2950);tone('triangle',347,177,.22,.13,.04,.24);},
+      'od-wing-high':()=>{noise(.19,.20,1712,1.25,'bandpass',.075,.14,2710);tone('triangle',466,242,.16,.12,.082,.18);},
+      'od-feather':()=>arp([489,326],.043,.11,.14,'sine',0,.18),
+      sk_debutOdinGate:()=>tone('triangle',171,59,.25,.29,0,.17),
+      'od-gate-open':()=>{noise(.21,.29,485,1.46,'bandpass',0,.18,154);tone('triangle',211,339,.21,.16,.045,.17);},
+      'od-gate-bind':()=>tone('sine',774,471,.14,.19,0,.14),
+      sk_debutOdinWard:()=>tone('triangle',324,688,.21,.24,0,.12),
+      'od-ward-fold':()=>arp([287,431,575],.062,.19,.16,'triangle',0,.28),
+      'od-ward-break':()=>{noise(.19,.32,2220,1.24,'bandpass',0,.16,713);tone('triangle',519,222,.19,.17);},
+      sk_debutOdinSpear:()=>{tone('triangle',165,293,.31,.20,0,.28);noise(.23,.18,964,1.23,'bandpass',.04,.18,350);},
+      'od-spear-fly':()=>{noise(.32,.35,2740,.9,'bandpass',0,.16,629);tone('sine',165,57,.2,.3);},
+      'od-spear-knock':k=>tone('triangle',k>1?405:241,k>1?196:115,.14,.24,0,.13),
+      'od-tree-ready':()=>pad([67,100,150],.75,.27,'triangle',0,.32),
+      'od-tree-shift':k=>{noise(.5,.38,577-k*88,1.4,'bandpass',0,.24,172);tone('sine',116-k*16,31,.31,.44,.05,.23);},
+      'od-cine-spear':()=>{tone('triangle',113,337,.57,.33,0,.25,.09);noise(.36,.25,2982,1.24,'bandpass',.33,.18,1198);},
+      'od-cine-root':()=>{pad([54,81,126],1.48,.44,'triangle',0,.48);noise(.83,.28,312,1.45,'bandpass',.24,.26,103);},
+    });
+    const odinUd=tr('Yggdrasil roots rise in three marked areas. Each burst briefly pins opponents it can reach.','世界树根在三处标示区域依次突起；命中时可短暂定身。');
     const odinTrait=tr('A basic hit against a foe marked by your ravens restores 3 energy, once every 3 s.','普攻命中被你的渡鸦标记的敌人时回复 3 能量，3 秒最多触发一次。');
-    hkHero('odin',{ult:'Twilight of the Gods',ud:odinUd,sig:{name:'Raven Sight',desc:odinTrait,reset:p=>{p.odinSight=p.odinMark=0;p.odinBy=null;},hit:(p,e,a,d,blocked)=>{
-      if(d>0&&!blocked&&ATK[a.id]&&e.odinBy===p&&e.odinMark>G.frame&&!(p.odinSight>G.frame)){p.odinSight=G.frame+180;gainMeter(p,3,true);}
-    }},sk:sk('odin')});
+    function oMark(p,e){
+      if(e.odinFeatherMark)e.odinFeatherMark.dead=true;
+      e.odinFeatherMark=oEvent(p,40,e,240,{tick:o=>{
+        if(!live(e)||e.odinBy!==p||e.odinMark<=G.frame||e.odinFeatherMark!==o)o.dead=true;
+      }});
+    }
+    function oWard(p,e,hp){
+      // The old ward helper treats equal top-ups as valid and keeps any longer timer.
+      if(!(e.barrier<=hp))return false;
+      ward(e,hp,240);
+      if(e.odinWardArt)e.odinWardArt.dead=true;
+      let prevT=e.barrierT,prevHp=e.barrier;
+      e.odinWardArt=oEvent(p,42,e,e.barrierT+1,{r:hp,a:0,b:hp,px:p.x,py:p.y,tick:o=>{
+        if(o.a===1)return;
+        if(e.hp<=0||!G.players.includes(e)||e.odinWardArt!==o){o.dead=true;return;}
+        if(e.barrier<=0){
+          e.odinWardArt=null;o.a=1;o.life=o.t+15;sfx('od-ward-break');return;
+        }
+        // A stronger replacement from another ward must not inherit these plates.
+        if(e.barrier>prevHp||e.barrierT>prevT){e.odinWardArt=null;o.dead=true;return;}
+        prevT=e.barrierT;prevHp=e.barrier;o.r=e.barrier;o.x=e.x;o.y=e.y;
+      }});
+      return true;
+    }
+    hkHero('odin',{ult:'Twilight of the Gods',ud:odinUd,sig:{
+      name:'Raven Sight',desc:odinTrait,authoredCast:(p,ult)=>ult||!!odinCasts[p.cast],
+      reset:p=>{p.odinSight=p.odinMark=0;p.odinBy=p.odinFeatherMark=p.odinWardArt=null;},
+      hit:(p,e,a,d,blocked)=>{
+        if(d>0&&!blocked&&ATK[a.id]&&e.odinBy===p&&e.odinMark>G.frame&&!(p.odinSight>G.frame)){
+          p.odinSight=G.frame+180;gainMeter(p,3,true);
+          oEvent(p,41,e,22);sfx('od-feather');
+        }
+      },
+    },sk:sk('odin')});
     HK.debutOdinRaven={at:5,dur:21,fn:(p,l)=>{
-      for(const dy of [-24,24])hkShot(p,'odinBird',{x:at(p,32),y:clamp(p.y+dy,GT,GB),a:p.face,vx:p.face*10,rad:15,life:41,
-        onHit:(o,e)=>{e.odinMark=G.frame+240;e.odinBy=p;hkHit(p,e,attack(tier(l,10,2),'flow'),p.face);}});
+      for(const [idx,dy] of [-24,24].entries())hkShot(p,'odinBird',{x:at(p,32),y:clamp(p.y+dy,GT,GB),a:p.face,b:idx,vx:p.face*10,rad:15,life:41,
+        onHit:(o,e)=>{
+          // Contact/mark order is deliberately unchanged, even if the following hit is avoided.
+          e.odinMark=G.frame+240;e.odinBy=p;oMark(p,e);
+          hkHit(p,e,attack(tier(l,10,2),'flow'),p.face);
+        }});
+      sfx('od-wing-low');sfx('od-wing-high');
     }};
     HK.debutOdinGate={at:8,dur:25,fn:(p,l)=>{
       const x=at(p,128),y=p.y,r=96,ry=63,seen=new Set();
-      fx('odinGlyph',p,x,y,r,ry,20,0,133,{tick:o=>{
+      fx('odinGlyph',p,x,y,r,ry,20,1,133,{tick:o=>{
         if(o.t<20)return;
+        if(o.t===20)sfx('od-gate-open');
         for(const e of foes(p))if(live(e)&&!seen.has(e)&&Math.hypot((e.x-x)/r,(e.y-y)/ry)<=1){
-          seen.add(e);hkHit(p,e,attack(tier(l,13,3),'nature',{pin:o,kb:0}));
+          seen.add(e);
+          const pin=e.pinUntil||0,hp=e.hp,shield=e.barrier||0;
+          hkHit(p,e,attack(tier(l,13,3),'nature',{pin:o,kb:0}));
+          if((e.pinUntil||0)>pin&&pinned(e)){oEvent(p,45,e,17);sfx('od-gate-bind');}
+          else if(e.hp<hp||(e.barrier||0)<shield)oEvent(p,46,e,10);
         }
       }});
     }};
     HK.debutOdinWard={at:5,dur:21,fn:(p,l)=>{
-      ward(p,G.pvp?14:tier(l,25,6),240);
-      for(const e of allies(p))if(e!==p&&live(e)&&Math.hypot(e.x-p.x,(e.y-p.y)*1.6)<215)ward(e,G.pvp?8:tier(l,14,4),240);
-      ring(p.x,p.y-38,25,4,20,colors.odin);sfx('clang');
+      let applied=oWard(p,p,G.pvp?14:tier(l,25,6));
+      for(const e of allies(p))if(e!==p&&live(e)&&Math.hypot(e.x-p.x,(e.y-p.y)*1.6)<215)
+        applied=oWard(p,e,G.pvp?8:tier(l,14,4))||applied;
+      if(applied)sfx('od-ward-fold');
     }};
     HK.debutOdinSpear={at:12,dur:29,fn:(p,l)=>{
       const x=p.x,y=p.y,d=p.face;
       fx('odinSpear',p,x,y,390,d,18,42,36,{tick:o=>{
         if(o.t!==18)return;
         for(const e of foes(p))if(live(e)&&(e.x-x)*d>=-fw(e)*.5&&(e.x-x)*d<390&&Math.abs(e.y-y)<42){
-          hkHit(p,e,attack(tier(l,34,6)+(e.odinBy===p&&e.odinMark>G.frame?5:0),'steel',{kb:7,stun:24}),d);
+          const mark=e.odinBy===p&&e.odinMark>G.frame,hp=e.hp,shield=e.barrier||0;
+          hkHit(p,e,attack(tier(l,34,6)+(mark?5:0),'steel',{kb:7,stun:24}),d);
+          if(e.hp<hp||(e.barrier||0)<shield){oEvent(p,mark?44:43,e,16);sfx('od-spear-knock',mark?2:1);}
         }
-        sfx('heavy');
+        sfx('od-spear-fly');
       }});
     }};
-    HULT.odin={tick:(p,T,fire)=>{
+    HULT.odin={authoredDraw:true,draw:(p,T,t)=>{
+      if(t>=42)return;
+      const u=clamp(t/42,0,1);
+      opaint('roots',at(p,59),p.y-19,97+u*87,59+u*24,.27+u*.27,-.032,p.face||1);
+    },tick:(p,T,fire)=>{
+      if(p.t===1)sfx('od-tree-ready');
       if(!fire)return;
-      for(let i=0;i<3;i++)area('odinGlyph',p,at(p,26+145*i),p.y,128,82,24+i*16,tier(T,38,9),colors.odin,{el:'nature',attack:{ult:true,noMeter:true,pin:{},kb:2}});
+      for(let i=0;i<3;i++){
+        const x=at(p,26+145*i),y=p.y,warm=24+i*16;
+        fx('odinGlyph',p,x,y,128,82,warm,11+i,warm+20,{px:p.face,py:y,tick:o=>{
+          if(o.t!==warm)return;
+          const pins=foes(p).map(e=>[e,e.pinUntil||0]);
+          hkArea(p,x,y,128,attack(tier(T,38,9),'nature',{ult:true,noMeter:true,pin:{},kb:2}),undefined,82);
+          for(const [e,prior] of pins)if((e.pinUntil||0)>prior&&pinned(e))oEvent(p,47,e,16);
+          sfx('od-tree-shift',i);
+        }});
+      }
     }};
   }});
 })();
