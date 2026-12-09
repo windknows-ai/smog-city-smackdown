@@ -79,6 +79,8 @@ const puppeteer = require('puppeteer-core');
         p.meter = 440;
         const cost = ultCost(1, p);
         press('KeyI');
+        const hold=G.cine?.duration||0;
+        for(let f=0;f<hold&&G.cine;f++)step();
         return [p.state, p.ultTier, p.meter, cost];
       };
       const ultTraining = cast(training('leijun', true));
