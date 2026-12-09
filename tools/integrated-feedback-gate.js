@@ -20,10 +20,12 @@ const tests=[
  ['mendeleev-redesign',[],net?{MD_NET:'1'}:{}],
  ['buffett-performance',net?['--online']:[]],
  ['darwin-redesign',[]],
+ ['lubu-render-layers',[]],
+ ['lubu-redesign',[]],
  ['bolt-multihit',['--expect-fixed']],
  ['jensen-ult-budget',[path.join(out,'jensen.json'),'--expect-35']]
 ];
-if(net)tests.push(['qin-redesign',[],{QIN_NET:'yes'}],['guanyu-gate-online',['--local']],['bolt-51',['--online']],['jensen-redesign',['--expect-35'],{JH_NET:'1'}]);
+if(net)tests.push(['lubu-online',['--local']],['qin-redesign',[],{QIN_NET:'yes'}],['guanyu-gate-online',['--local']],['bolt-51',['--online']],['jensen-redesign',['--expect-35'],{JH_NET:'1'}]);
 let failures=[];
 for(const [name,args,vars] of tests){
  const r=spawnSync(process.execPath,[path.join(__dirname,name+'.js'),target,...args],{stdio:'inherit',env:{...process.env,...vars}});
