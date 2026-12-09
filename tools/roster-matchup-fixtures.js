@@ -124,12 +124,14 @@ const url=process.argv[2]||'http://127.0.0.1:53054/';
     strong:document.querySelector('.matchup-group.strong [data-element]')?.dataset.element,
     weak:document.querySelector('.matchup-group.weak [data-element]')?.dataset.element,
     factors:[...document.querySelectorAll('.matchup-factor')].map(el=>el.textContent),
-    heroLinks:document.querySelectorAll('.roster-matchups [data-matchup]').length,
+    strongHeroes:[...document.querySelectorAll('.matchup-group.strong [data-matchup]')].map(e=>e.dataset.matchup),
+    weakHeroes:[...document.querySelectorAll('.matchup-group.weak [data-matchup]')].map(e=>e.dataset.matchup),
   }));
   const ids=await page.evaluate(()=>CLASS_ORDER);assert.equal(ids.length,51);
   assert.deepEqual([...new Set(edges.flatMap(e=>e.slice(0,2)))].sort(),ids.slice().sort(),'every roster fighter is represented in the independent combat regression');
   const cycle={flow:'energy',energy:'nature',nature:'smog',smog:'steel',steel:'flow'};
   const affinities=await page.evaluate(()=>Object.fromEntries(CLASS_ORDER.map(id=>[id,HERO_EL[id]])));
+  const order=await page.evaluate(()=>PICK_ORDER.map(i=>CLASS_ORDER[i]));
   for(const id of ids){
     await select(id);
     const d=await details(), own=affinities[id];
@@ -137,7 +139,8 @@ const url=process.argv[2]||'http://127.0.0.1:53054/';
     assert.equal(d.strong,cycle[own],id+' advantage');
     assert.equal(d.weak,Object.keys(cycle).find(k=>cycle[k]===own),id+' weakness');
     assert.deepEqual(d.factors,own?['Damage dealt ×1.3','Damage dealt ×0.7']:[],id+' modifiers');
-    assert.equal(d.heroLinks,0);
+    assert.deepEqual(d.strongHeroes,order.filter(id=>affinities[id]===d.strong),id+' must list all fighters of the weaker element');
+    assert.deepEqual(d.weakHeroes,order.filter(id=>affinities[id]===d.weak),id+' must list all fighters of the stronger element');
   }
   await select('newton');
   await page.waitForFunction(()=>document.querySelector('.roster-portrait').src.endsWith('/newton.webp'));
@@ -146,11 +149,24 @@ const url=process.argv[2]||'http://127.0.0.1:53054/';
   assert.equal(newton.weak,'energy');
   await page.evaluate(()=>setLang('zh'));
   await page.waitForFunction(()=>document.querySelector('#roster-matchups-title').textContent==='属性克制');
-  assert.equal(await page.$eval('.matchup-group.strong h4',e=>e.textContent),'克制属性');
-  assert.equal(await page.$eval('.matchup-group.weak h4',e=>e.textContent),'被克制属性');
+  assert.equal(await page.$eval('.matchup-group.strong h4',e=>e.textContent),'克制的角色');
+  assert.equal(await page.$eval('.matchup-group.weak h4',e=>e.textContent),'被克制的角色');
   assert.match(await page.$eval('.matchup-group.strong .matchup-element',e=>e.textContent),/雾霾.*×1\.3/);
   assert.match(await page.$eval('.matchup-group.weak .matchup-element',e=>e.textContent),/能量.*×0\.7/);
-  if(process.argv[3])await page.screenshot({path:process.argv[3]});
+  if(!newton.strongHeroes.length)assert.match(await page.$eval('.matchup-group.strong .matchup-empty',e=>e.textContent),/暂无此属性/);
+  const other=newton.weakHeroes[0];
+  assert.ok(other,'Newton should list at least one energy hero');
+  await page.click('.matchup-group.weak [data-matchup="'+other+'"]');
+  assert.equal(await page.$eval('#smog-roster',e=>e.dataset.details),other);
+  assert.equal(await page.$eval('#smog-roster',e=>e.dataset.hero),'newton','inspect cannot silently change selected fighter');
+  assert.ok((await details()).strongHeroes.includes('newton'));
+  if(process.argv[3]){
+   await page.$eval('.roster-panel',e=>{e.scrollTop=e.querySelector('.roster-matchups').offsetTop;});
+   await new Promise(r=>setTimeout(r,440));
+   await page.screenshot({path:process.argv[3]});
+  }
+  await page.click('.roster-matchup-back');
+  assert.equal(await page.$eval('#smog-roster',e=>e.dataset.details),'newton');
   await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
   await page.waitForFunction(()=>typeof openSelect==='function');
   await page.evaluate(()=>{setLang('zh');openSelect('heroes');});
@@ -158,6 +174,6 @@ const url=process.argv[2]||'http://127.0.0.1:53054/';
   assert.ok(await page.evaluate(()=>{const e=document.querySelector('.roster-panel');return e.scrollWidth===e.clientWidth;}),'mobile panel cannot horizontally overflow');
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify(sample.map(p=>[p.win,p.lose,p.bare.hpLost,p.ready.hpLost,p.ready.returned,p.reverse.hpLost])));
-  console.log('PASS '+edges.length+' real PvP tactical A/B interactions, independent elemental display over all 51 roster entries, English/Chinese and mobile layout');
+  console.log('PASS '+edges.length+' independent real combat regressions and full elemental hero lists for all 51 fighters, both languages, reversible inspection, and mobile layout');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

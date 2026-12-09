@@ -105,6 +105,10 @@
 .matchup-element{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:7px;background:#263831;border:1px solid #aac5b42e;border-inline-start:2px solid var(--matchup-element);color:#eef7ed;font-size:clamp(10px,.95cqw,14px)}
 .matchup-factor{color:#becdc5;font-size:.9em}
 @media(orientation:portrait) and (max-width:700px){.roster-matchup-grid{grid-template-columns:minmax(0,1fr)}}
+.matchup-hero-list{display:grid;gap:3px;margin:5px 0 0;padding:0;list-style:none}
+#smog-roster .matchup-hero{display:grid;grid-template-columns:21px minmax(0,1fr);align-items:center;gap:6px;width:100%;padding:3px 4px;white-space:normal;text-align:left;line-height:1.2;font-size:clamp(10px,.80cqw,14px)!important}
+.matchup-hero img{display:block;width:21px;height:21px;object-fit:cover;object-position:center 18%;border-radius:2px;background:#111b17}
+.matchup-hero span{overflow-wrap:anywhere}
 
 /* Embedded title showcase uses the same cards, art, detail and scroll rail. */
 #smog-roster[data-mode=showcase]{inset:auto;left:var(--show-x);top:var(--show-y);width:var(--show-w);height:var(--show-h);margin:0;border:1px solid #77c9ab55;border-radius:13px;grid-template-columns:minmax(0,23fr) minmax(0,28fr) minmax(0,49fr);grid-template-areas:"top top top" "art detail roster" "bottom bottom bottom";grid-template-rows:auto minmax(0,1fr) auto}

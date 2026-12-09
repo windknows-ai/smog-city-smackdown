@@ -53,6 +53,12 @@ const ROSTER_PICKER=(()=>{
  const find=s=>root.querySelector(s), back=find('[data-back]'), heading=find('h1'), previews=find('[data-preview]'), counter=find('.roster-counter'), portrait=find('.roster-portrait'), idmark=find('.roster-idmark'), type=find('.roster-type'), heroName=find('h2'), subtitle=find('.roster-hero-title'), stats=find('.roster-stats'), bio=find('.roster-bio'), skillbar=find('.roster-skillbar'), detail=find('.roster-panel'), copy=find('.roster-skill-text'), matchupTitle=find('#roster-matchups-title'), matchupHint=find('.roster-matchup-hint'), matchupGrid=find('.roster-matchup-grid'), inspectBack=find('.roster-matchup-back'), railHead=find('.roster-rail-head'), win=find('.roster-window'), grid=find('.roster-grid'), options=find('[data-options]'), players=find('.roster-players'), summary=find('.roster-summary'), cta=find('.roster-cta');
  const roles=['✚','✦','⌘','⬟'];
  const roleOrders=PICK_ROLES.map((_,role)=>PICK_ORDER.filter(i=>pickRole(CLASS_ORDER[i])===role));
+ const elementRosters=new Map();
+ for(const i of PICK_ORDER){
+  const id=CLASS_ORDER[i],el=HERO_EL[id];
+  if(!elementRosters.has(el))elementRosters.set(el,[]);
+  elementRosters.get(el).push(id);
+ }
  const byMode=new Map(),cards=new Map(),groups=[],skills=[];
  let mode=null, current=null, lastHero=null, lastSig='', epoch=0, selectedPlayer=0, drag=null, inertia=0, suppress=0, openGame=null;
  const tr=(en,zh)=>LANG==='zh'?zh:en, activate=k=>{initAudio();menuPress(k);};
@@ -267,7 +273,7 @@ const ROSTER_PICKER=(()=>{
   matchupHint.textContent=tr('Elemental damage modifiers, not a prediction of who wins.','只看属性伤害倍率，不代表对局胜负。');
   matchupGrid.replaceChildren();
   const own=HERO_EL[id],advantage=BEATS[own],weakness=elWeak(own);
-  for(const [element,title,zh,cls] of [[advantage,'Strong Against','克制属性','strong'],[weakness,'Weak Against','被克制属性','weak']]){
+  for(const [element,title,zh,cls] of [[advantage,'Strong Against','克制的角色','strong'],[weakness,'Weak Against','被克制的角色','weak']]){
    const block=document.createElement('section');block.className='matchup-group '+cls;
    const h=document.createElement('h4');h.textContent=tr(title,zh);block.append(h);
    if(!element){
@@ -282,6 +288,22 @@ const ROSTER_PICKER=(()=>{
     const multiplier='×'+elMul(own,element);
     factor.textContent=tr('Damage dealt '+multiplier,'打对方 '+multiplier);
     row.append(icon,label,factor);block.append(row);
+   }
+   if(element){
+    const members=elementRosters.get(element)||[];
+    if(!members.length){
+     const none=document.createElement('p');none.className='matchup-empty';none.textContent=tr('No playable heroes of this element.','暂无此属性的可选英雄。');block.append(none);
+    }else{
+     const list=document.createElement('ul');list.className='matchup-hero-list';
+     for(const key of members){
+      const item=document.createElement('li'), name=L(CLASSES[key].name);
+      const control=button(item,'',()=>inspect(key));control.classList.add('matchup-hero');control.dataset.matchup=key;
+      const avatar=document.createElement('img');avatar.src='art/'+key+'.webp';avatar.alt='';avatar.loading='lazy';avatar.decoding='async';
+      const label=document.createElement('span');label.textContent=name;
+      control.append(avatar,label);control.title=name;list.append(item);
+     }
+     block.append(list);
+    }
    }
    matchupGrid.append(block);
   }
