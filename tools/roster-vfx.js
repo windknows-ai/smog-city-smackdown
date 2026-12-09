@@ -74,7 +74,7 @@ const base=process.argv[2]||'http://127.0.0.1:51857/index.html', old=process.arg
   const intentional=new Set();
   let i=actual.findIndex((v,i)=>{
    if(JSON.stringify(v)===JSON.stringify(previous[i]))return false;
-   const key=v[0]+':'+v[2];if(!reviewed.has(key))return true;
+   const broad=v[0]+':'+v[2],key=broad+(v[1]?':pvp':':pve');if(!reviewed.has(key)&&!reviewed.has(broad))return true;
    intentional.add(key);return false;
   });
   assert.equal(i,-1,i>=0?'changed simulation in '+actual[i].slice(0,4).join(' '):undefined);

@@ -2286,7 +2286,7 @@ function hitEnemy(e, a, dir){
   if(!a.reflected && by && by.isP) mult *= elHit(by, e, a);
   if(!a.reflected && by && hasPerk('sun', by) && !a.ult && Math.random() < 0.15){ mult *= 2; popText(e.x, e.y-e.z-T.h-34, 'CRIT!', '#ffb347', 18, 30); }
   const dmg = a.dmg * mult;
-  if(G.tstop > 0 && !a.tsRel){ e.tsD = (e.tsD||0) + dmg; e.flash = 7; if(by) sigHit(by, e, a, dmg); G.combo++; G.comboT = 120; popText(e.x + rand(-10, 10), e.y-e.z-T.h-10, Math.round(dmg) + '', '#ffd84a', 14, 200, 0); return; }
+  if((G.tstop > 0 || G.esDelay) && !a.tsRel){ e.tsD = (e.tsD||0) + dmg; e.flash = 7; if(by) sigHit(by, e, a, dmg); G.combo++; G.comboT = 120; popText(e.x + rand(-10, 10), e.y-e.z-T.h-10, Math.round(dmg) + '', '#ffd84a', 14, 200, 0); return; }
   const protectedTarget = trainingTargetInvincible(e);
   if(protectedTarget) G.training.damage += dmg;
   else e.hp -= dmg;
@@ -2999,8 +2999,9 @@ function ultTick0(){
   const p = ME, T = p.ultTier || 1, c = archOf(p);
   const fire = p.t===42, volley = p.t>42 && (p.t-42)%14===0 && (p.t-42)/14 < T;
   if(fire){
-    G.proj = G.proj.filter(pr => pr.owner!=='enemy');
-    G.flash = 1; G.shake = 18 + T*3; G.hitstop = 14; sfx('ultfire', T*0.3);
+    const recordOnly=p.cls==='einstein'&&!G.pvp;
+    if(!recordOnly){G.proj = G.proj.filter(pr => pr.owner!=='enemy');G.hitstop=14;}
+    G.flash = recordOnly?(CINE_MOTION.matches?0:.14):(HULT[p.cls]?.impactFlash?.() ?? 1); G.shake = 18 + T*3; sfx('ultfire', T*0.3);
   }
   if(HULT[p.cls]) HULT[p.cls].tick(p, T, fire, volley);
   else if(c==='warrior'){
@@ -4036,7 +4037,7 @@ function matchUltimateTiers(cls, versus, p=null, scale=1){
     if(lock) effect = L('PvP uses only tier I and spends only one tier of energy.');
     else if(versus && cls==='einstein'){
       const damage = previewNumber(neutralPvpHit(cls, 4, 48, scale));
-      effect = L(`Time stops for 3 s. When it resumes, the delayed burst deals ${damage} neutral damage before passives and defence.`);
+      effect = LANG==='zh' ? `演出后战斗继续，3 秒后爆发，造成 ${damage} 点中立伤害（未计被动和防御）。` : `Combat continues after the intro. The burst lands after 3 s for ${damage} neutral damage before passives and defence.`;
     } else if(versus && cls==='shakespeare'){
       const damage = previewNumber(neutralPvpHit(cls, 4, 30, scale));
       effect = L(`Stun marked fighters, then spotlight them one by one for ${damage} neutral damage before passives and defence.`);
@@ -4048,7 +4049,8 @@ function matchUltimateTiers(cls, versus, p=null, scale=1){
       effect += ' ' + L(versus ? `${previewNumber(neutralPvpHit(cls,4,damage,scale))} neutral damage per blast before passives and defence.` :
         `${damage} base damage per blast.`);
     } else if(cls==='einstein'){
-      effect = L(`Time stops for ${previewNumber(3 + 0.5*index)} s. Stored monster damage lands at 120% when time resumes.`);
+      const seconds=previewNumber(3 + 0.5*index);
+      effect = LANG==='zh' ? `记录 ${seconds} 秒内对怪物的命中伤害，随后按 120% 结算；怪物和敌方弹幕照常行动。` : `Record damage to monsters for ${seconds} s, then apply 120% of it. Monsters and hostile shots keep moving.`;
     } else if(cls==='shakespeare'){
       effect = L(`Stun nearby enemies, then hit them one at a time for ${30 + 10*index} base damage.`);
     } else if(index===0 || versus) effect = L((versus && PVP_ULT_COPY[cls]) || C.ud || '');
@@ -6265,7 +6267,12 @@ const esHealth=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)-(e.tsD||0);
 function esView(kind,p,e,opt={}){
   return hkFx(Object.assign({kind,by:p,x:e.x,y:e.y,z:(e.z||0)+fh(e)*.56,tg:e,life:20},opt));
 }
-hkHero('einstein', {ult:'RELATIVITY', ud:'Monsters and hostile shots stop for 3 s. Stored damage lands when time resumes.',
+for(const [en,cn] of [
+ ['Record damage to monsters for 3 s, then apply 120% of it. Monsters and hostile shots keep moving.','记录 3 秒内对怪物的命中伤害，随后按 120% 结算；怪物和敌方弹幕照常行动。'],
+ ['The ultimate records hits for a delayed burst without stopping enemies in PvE.','PvE 中，大招会记录命中并延迟结算，不会停住敌人。'],
+ ['RECORDING HITS','记录命中'],['RECORDED DAMAGE RELEASED','记录伤害结算'],['NO RECORDED HITS','没有记录到命中']
+]){I18N.s[en]=cn;I18N_LC.set(en.toLowerCase(),cn);}
+hkHero('einstein', {ult:'RELATIVITY', ud:'Record damage to monsters for 3 s, then apply 120% of it. Monsters and hostile shots keep moving.',
   sig:{name:'E = mc²',desc:'Inspired by mass–energy equivalence. Each 50 energy held adds 4% damage, up to 40%. Dashing briefly roots nearby foes, once per foe every 2 s.',
     dmg:(p,e)=>(1+Math.min(.4,p.meter/50*.04))*(e.dilateUntil>G.frame&&e.dilateBy===p?1.25:1),
     dash:p=>{for(const e of foes(p))if(live(e)&&Math.abs(e.x-p.x)<200&&Math.abs(e.y-p.y)<80){
@@ -6281,7 +6288,7 @@ hkHero('einstein', {ult:'RELATIVITY', ud:'Monsters and hostile shots stop for 3 
      ['root foes within 220 for 0.7 s in PvE or 0.47 s in PvP','300 reach, 0.87 s root in PvE','rooted foes take +25% from him for 4 s']],
     ['esrewind','Time Rewind',480,50,'Frames foes that enter the area. After 3 s it replays their net HP loss since entry, even outside the field.','DAMAGE',
      ['records entrants and replays their net HP loss after 3 s (up to 90 base each)','replays 120%','a much bigger circle']]],
-  tips:['Dash into a crowd to briefly root nearby foes.','Time Rewind first, then go all out inside the circle.','The ultimate freezes time: your hits pile up and land together.']});
+  tips:['Dash into a crowd to briefly root nearby foes.','Time Rewind first, then go all out inside the circle.','The ultimate records hits for a delayed burst without stopping enemies in PvE.']});
 HK.esjump={at:4,dur:16,fn:(p,lv)=>{
   let t=null,bd=0;for(const e of foes(p))if(live(e)){const d=Math.abs(e.x-p.x);if(d<520&&d>bd){bd=d;t=e;}}
   const ox=p.x,oy=p.y,oz=p.z,oldFace=p.face,worm=(x,y,f)=>hkFx({kind:'worm',by:p,x,y,a:lv,b:f,life:lv>=2?70:42,tick:o=>{
@@ -6348,8 +6355,11 @@ HK.esrewind={at:10,dur:22,fn:(p,lv)=>{
 hkKind('rewind',o=>EIN_ART.rewind(ctx,o));
 HULT.einstein={tick:(p,T,fire)=>{
   if(!fire)return;
-  G.tstop=180+30*(T-1);G.tstopBy=p;p.state='idle';p.t=0;p.inv=Math.max(p.inv,G.tstop);
-  hkFx({kind:'es-relativity',by:p,x:p.x,y:p.y,a:G.pvp?1:0,life:G.tstop});
+  const duration=180+30*(T-1);
+  if(G.pvp){G.tstop=duration;G.tstopBy=p;}
+  else G.esDelay={by:p,left:duration};
+  p.state='idle';p.t=0;p.inv=Math.max(p.inv,duration);
+  hkFx({kind:'es-relativity',by:p,x:p.x,y:p.y,a:G.pvp?1:0,life:duration});
   if(G.pvp)hkFx({kind:'tsrel',by:p,life:G.tstop,end:o=>{
     for(const e of foes(o.by))if(live(e)){
       const old=esHealth(e);hkHit(o.by,e,{dmg:48,kb:8,knockdown:true,ult:true,noMeter:true,el:'energy',hs:6,shake:8});
@@ -6357,15 +6367,20 @@ HULT.einstein={tick:(p,T,fire)=>{
     }
     popText(W/2,200,'TIME RESUMES','#ffd84a',34,60);
   }});
-  sfx('es-ult');popText(W/2,200,G.pvp?'3 s UNTIL RELEASE':'TIME STOPS','#ffd84a',38,82);
+  sfx('es-ult');popText(W/2,200,G.pvp?'3 s UNTIL RELEASE':'RECORDING HITS','#ffd84a',38,82);
 }};
-function tstopEnd(){
-  const p=G.tstopBy;G.tstopBy=null;let n=0;
-  for(const e of G.enemies.slice())if(e.tsD>0&&!e.dead){
-    const d=e.tsD*1.2;e.tsD=0;n++;const old=esHealth(e);
+function settleEinsteinDamage(p){
+  let n=0;
+  for(const e of G.enemies.slice())if(e.tsD>0){
+    const d=e.tsD*1.2;e.tsD=0;if(e.dead)continue;n++;const old=esHealth(e);
     hkHit(p,e,{dmg:d,tsRel:true,kb:10,knockdown:true,stagger:100,ult:true,noMeter:true,el:'energy',hs:6,shake:8});
     if(p?.cls==='einstein'&&esHealth(e)<old)esView('es-release',p,e,{px:p.x,py:p.y-p.z-60,life:27});
   }
+  return n;
+}
+function tstopEnd(){
+  const p=G.tstopBy;G.tstopBy=null;
+  const n=settleEinsteinDamage(p);
   G.flash=.7;G.shake=16;sfx(p?.cls==='einstein'?'es-replay':'boom');popText(W/2,200,n?'TIME RESUMES!':'TIME RESUMES','#ffd84a',32,60);
 }
 
@@ -8583,10 +8598,10 @@ function jbReveal(p,T,n){
   for(const [e,d] of old)if(jbHealth(e)<d)hkFx({kind:'jb-wave-hit',by:p,tg:e,x:e.x,y:e.y,z:(e.z||0)+fh(e)*.53,a:n,b:p.face,px:p.x,py:p.y,life:23});
   sfx(n===2?'jb-second':'jb-first');
 }
-HULT.jobs={tick:(p,T,fire)=>{
+HULT.jobs={impactFlash:()=>CINE_MOTION.matches?0:.16,tick:(p,T,fire)=>{
   if(fire)jbReveal(p,T,1);
   if(p.t===ultDur(p)-4)hkFx({kind:'omt',by:p,x:p.x,y:p.y,a:T,b:p.face,life:110,end:o=>{
-    jbReveal(o.by,o.a,2);G.flash=Math.max(G.flash,.5);G.shake=14;
+    jbReveal(o.by,o.a,2);G.flash=Math.max(G.flash,CINE_MOTION.matches?0:.12);G.shake=14;
   }});
 }};
 hkKind('omt',o=>JOBS_ART.pending(ctx,o),true);
@@ -9943,6 +9958,12 @@ function simStep(M){
   hkBlock();
   nwBowl();
   if(G.tstop > 0 && --G.tstop === 0) tstopEnd();
+  if(G.esDelay && --G.esDelay.left === 0){
+    const {by}=G.esDelay;G.esDelay=null;
+    const n=settleEinsteinDamage(by);
+    if(n){G.flash=Math.max(G.flash,CINE_MOTION.matches?0:.14);G.shake=Math.max(G.shake,8);}
+    sfx(n?'es-replay':'es-clock');popText(W/2,200,n?'RECORDED DAMAGE RELEASED':'NO RECORDED HITS','#ffd84a',26,55);
+  }
   updateMols();
 
   for(let i=0;i<G.enemies.length;i++) for(let j=i+1;j<G.enemies.length;j++){

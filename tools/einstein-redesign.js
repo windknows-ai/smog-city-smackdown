@@ -45,19 +45,19 @@ const url=process.argv[2]||'http://127.0.0.1:51935/';
     e.hp=800;for(let j=0;j<190;j++){e.x=700;e.y=p.y;step();}
     const fStats=[paid,fr,timer,captured,e.hp<800,!G.cine];
     [p,e]=reset(mode);p.meter=ultCost(1,p);startUlt();const up=pose(p,'relativity');
-    for(let j=0;j<80&&G.tstop<=0;j++)step();
-    const t=G.tstop,raw=kind('es-relativity');const inv=p.inv>150&&!!raw;
+    for(let j=0;j<80&&!G.tstop&&!G.esDelay;j++)step();
+    const t=mode?G.tstop:G.esDelay?.left,raw=kind('es-relativity');const inv=p.inv>150&&!!raw;
     let modeCheck=false;
     if(!mode){
       const oldHp=e.hp, before=e.t;hkHit(p,e,{dmg:10,el:'energy',kb:0,stun:0,hs:0});
       const stored=e.tsD>0&&e.hp===oldHp;run(16);
-      modeCheck=stored&&e.t===before&&!G.cine;
+      modeCheck=stored&&e.t>before&&!G.cine&&!G.tstop;
     }else{
       const oldX=p.x,ehp=e.hp;devPress(DEV.solo,'right');run(38);devRelease(DEV.solo,'right');
       modeCheck=p.x>oldX&&e.hp===ehp&&!G.cine;
     }
     run(230);
-    const u=[up,t>=179,inv,modeCheck,G.tstop===0,e.hp<820,!G.cine];
+    const u=[up,t>=179,inv,modeCheck,G.tstop===0&&!G.esDelay,e.hp<820,!G.cine];
     results.push({mode,q,es,r,f:fStats,u});
    }
    return results;

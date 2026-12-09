@@ -231,15 +231,12 @@ function relativity(g,o){
  const x=sat(p.x+p.face*45,31,929),y=p.y-p.z-100;
  watch(g,x,y,.39,a,u,1);
  g.save();g.globalAlpha*=a;g.font='bold 14px Georgia,serif';g.textAlign='center';g.fillStyle=ivory;g.fillText(secs,x,y+5);g.restore();
- if(!o.a&&G.tstop>0){
-  for(const e of G.enemies)if(live(e)){
+ if(!o.a){
+  for(const e of G.enemies)if(live(e)&&e.tsD>0){
    const yy=e.y-e.z,xx=e.x,h=fh(e);
    g.save();g.globalAlpha*=a*.64;brackets(g,xx,yy-h*.51,fw(e)*.56+7,h*.44,pewter,1.3);
-   if(e.tsD>0)perforate(g,xx-20,yy-7,40,10,1,false);
+   perforate(g,xx-20,yy-7,40,10,1,false);
    g.restore();
-  }
-  for(const q of G.proj)if(q.owner==='enemy'){
-   const qy=q.y-(q.z||0);g.save();g.globalAlpha*=a*.6;brackets(g,q.x,qy,11,8,pewter,1.2);g.restore();
   }
  }
 }
