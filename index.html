@@ -61,8 +61,9 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script>
 const SOLO_ROOM_SAMPLE = new URLSearchParams(location.search).get('soloRooms')==='1';
 const SOLO_ROUTE_SAMPLE = SOLO_ROOM_SAMPLE || new URLSearchParams(location.search).get('soloRoutes')==='1';
-const soloRouteKey = key => SOLO_ROOM_SAMPLE ? key + '_district_sample' : SOLO_ROUTE_SAMPLE ? key + '_street_sample' : key;
-try{ for(const key of (SOLO_ROUTE_SAMPLE ? [] : ['ssm_run','ssm_run_best','ssm_solo','ssm_meta'])){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
+const SOLO_CONNECTED = new URLSearchParams(location.search).get('soloConnected')==='1';
+const soloRouteKey = key => SOLO_CONNECTED ? key + '_connected_sample' : SOLO_ROOM_SAMPLE ? key + '_district_sample' : SOLO_ROUTE_SAMPLE ? key + '_street_sample' : key;
+try{ for(const key of ((SOLO_ROUTE_SAMPLE || SOLO_CONNECTED) ? [] : ['ssm_run','ssm_run_best','ssm_solo','ssm_meta'])){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
 /* =========================================================
    SMOG CITY SMACKDOWN — a sustainability beat-'em-up
@@ -71,7 +72,7 @@ try{ for(const key of (SOLO_ROUTE_SAMPLE ? [] : ['ssm_run','ssm_run_best','ssm_s
    Every K.O. plants a tree and the skyline heals as you fight.
    ========================================================= */
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const W = 960, H = 540, GT = 335, GB = 505;
+const W = 960, H = 540; let GT = 335, GB = 505;
 const UIF = 'Bahnschrift, "Segoe UI Variable Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", sans-serif';   // clean, slightly condensed game-UI face
 let RS = 1;   // backing-store pixels per game pixel: keeps the canvas sharp on big and hi-DPI screens
 let RSCAP = 3, FXQ = 1;   // FXQ: particle density, lowered only while frames are slow // lowered step by step only if this computer cannot hold ~60 fps at full sharpness
@@ -10086,6 +10087,7 @@ function pickNav(M){
 }
 let INFO = false;   // the in-match skill / upgrade panel (online: does not pause anyone)
 function toTitle(){
+  if(window.ConnectedSolo?.active()) window.ConnectedSolo.exit();
   RUNON = false; INFO = false; netLeave(); MODE = 'solo'; PVP = null; newGame('title');
 }
 function step(){
@@ -10178,6 +10180,8 @@ function simStep(M){
   if(G.training && trainingInput(M)) return;
   if(!G.training && !cinStep) padDropIn();
   gatherInputs(!cinStep);
+  const connect = window.ConnectedSolo?.active() ? window.ConnectedSolo : null;
+  if(connect) connect.input();
   if(G.training?.versus) trainingOpponentInput();
   if(G.pvp && G.pvp.st!=='fight') for(const p of G.players){ p.inp.held = {}; p.inp.runHold = 0; p.runPend = 0; for(const k in p.buf) p.buf[k] = 0; }
 
@@ -10193,7 +10197,7 @@ function simStep(M){
     for(const k in p.cds) if(p.cds[k]>0) p.cds[k]--;
     if(p.tauntBuff>0) p.tauntBuff--;
   }
-  for(const p of G.players){ THEME_P = p.state==='ult' || p.state==='cast' ? p : null; updatePlayer(p); }
+  for(const p of G.players){ THEME_P = p.state==='ult' || p.state==='cast' ? p : null; const prior=connect?[p.x,p.y]:null; updatePlayer(p); if(connect) connect.bound(p,prior); }
   THEME_P = null;
   ME = G.players[0];
   const ts = G.slow>0 ? 0.3 : 1; if(G.slow>0) G.slow--;
@@ -10235,7 +10239,8 @@ function simStep(M){
 
   if(G.banner>0) G.banner--;
   const alive = G.enemies.length;
-  if(G.training) trainingTick();
+  if(connect) connect.tick();
+  else if(G.training) trainingTick();
   else if(G.pvp) pvpTick();
   else if(G.between>0){
     G.between--;
@@ -13040,7 +13045,8 @@ function render(){
   const battleCue=pvpCinematicView(), localBeam=battleCue?.slot==='beam';
   const skStage=battleCue?.slot==='ult'&&G.players.some(p=>p.idx===battleCue.player&&p.uid===battleCue.uid&&p.cls==='shakespeare');
   if(G.shake>0 && SET.shake && !localBeam) ctx.translate(rand(-1,1)*G.shake, rand(-1,1)*G.shake);
-  drawBackground();
+  const connectedView=window.ConnectedSolo?.active() ? window.ConnectedSolo : null;
+  if(connectedView) connectedView.paint(); else drawBackground();
   if(districtRoom()&&(G.state==='play'||G.state==='rclear'&&(RUN.route==='choose'||RUN.route.startsWith('room:'))))districtTravelSurface();
   drawRoots();
   for(const p of G.players)if(p.cls==='ranger'&&p.state==='cast'&&p.cast==='rglance'&&p.t<14){
@@ -13131,6 +13137,7 @@ function render(){
   if(inGame && !G.pvp && !localBeam) drawCutins();
   if(inGame && !localBeam && !skStage && !blStage && !fgStage) drawPvpCinematic(false,battleCue);
   if(districtRoom()&&(G.state==='play'||G.state==='rclear'&&(RUN.route==='choose'||RUN.route.startsWith('room:'))))districtHUD();
+  else if(connectedView) connectedView.hud();
   else if(inGame && G.state==='play') drawHUD();
   if(inGame && battleCue) drawPvpSkillName(battleCue);
   drawOverlay();
@@ -14522,5 +14529,6 @@ document.addEventListener('DOMContentLoaded',()=>{
 },{once:true});
 </script>
 <script src="roster-picker.js"></script>
+<script src="solo-connected.js"></script>
 </body>
 </html>
