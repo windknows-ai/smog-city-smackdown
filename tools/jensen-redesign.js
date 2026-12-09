@@ -154,6 +154,9 @@ const url=process.argv[2]||'http://127.0.0.1:51942/';
      await guest.evaluate(()=>devRelease(DEV.solo,'down'));
     }
     if(slot==='beam'||slot==='ult'||slot==='root')await guest.waitForFunction(i=>G.players[1-i].hp<650&&!pvpCinematicView(),{timeout:14000},id);
+    if(slot==='ult'&&process.argv.includes('--expect-35')){
+      for(const page of both)await page.waitForFunction(()=>Math.abs(G.players[1].hp-615)<.05&&G.hk.some(o=>o.kind==='jh-dispatch'&&o.a===5&&o.r===1),{timeout:14000});
+    }
     console.log('Actual host/guest: '+slot);
    }
   }
