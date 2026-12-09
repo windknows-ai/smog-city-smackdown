@@ -32,6 +32,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/ranger-visual.js"></script>
 <script src="heroes/darwin-art.js"></script>
 <script src="heroes/carney-visual.js"></script>
+<script src="heroes/mrbeast-visual.js"></script>
 <script>
 try{ for(const key of ['ssm_run','ssm_run_best','ssm_solo','ssm_meta']){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
@@ -1996,6 +1997,7 @@ function skillZone(o, name, radius, depth=0.42, alpha=artFade(o)){
 }
 function heroFxPulse(p, ult=false){
   if(p.cls==='carney'&&(ult||['cnflight','cncoin','cnreserve','cntax'].includes(p.cast)))return;
+  if(p.cls==='mrbeast'&&(ult||['mbcash','mbbox','mbtrees','mblast'].includes(p.cast)))return;
   if(p.cls==='mbappe'&&(ult||p.cast==='mbappFinish')&&typeof MB_CINE!=='undefined')return;
   const signature=sigOf(p);
   if(signature.authoredCastPulse?.(p,ult)||signature.authoredCast?.(p,ult))return;
@@ -5073,7 +5075,7 @@ function hkDraw(top){
   if(!G.hk) return;
   for(const o of G.hk){
     if(o.kind==='boat'&&top){gwBoatFront(o);continue;}
-    const D = HKD[o.kind], above = o.kind==='sweep' ? o.by?.cls==='musk' : o.kind==='bark'&&o.by?.cls==='ranger' ? true : (o.kind==='carbon'&&o.by?.cls==='carney'&&(o.r===-22||o.r===-24)) ? true : D?.top;
+    const D = HKD[o.kind], above = o.kind==='sweep' ? o.by?.cls==='musk' : o.kind==='bark'&&o.by?.cls==='ranger' ? true : (o.kind==='carbon'&&o.by?.cls==='carney'&&(o.r===-22||o.r===-24)) ? true : (o.kind==='circle'&&o.by?.cls==='mrbeast'&&o.r<0) ? true : D?.top;
     if(D && above===!!top){ ctx.save(); if(!drawDebutCombatPaint(o))D.draw(o); ctx.restore(); }
   }
 }
@@ -6491,6 +6493,7 @@ const mark = (e, k, T) => { e[k] = Math.max(e[k]||0, G.frame + T); };
 function hkPick(p, x, y, n){ const L = autoFoes(p, x, y); if(!G.pvp) L.sort((a, b) => Math.abs(a.x - x) + Math.abs(a.y - y) - Math.abs(b.x - x) - Math.abs(b.y - y)); return L.slice(0, n); }
 function hkLob(p, kind, tx, ty, T, end, ico){ return hkFx({kind, by:p, x:p.x, y:ty, a:tx, b:p.x, life:T, ico, tick:o => { o.x = o.b + (o.a - o.b)*o.t/T; o.z = Math.sin(Math.PI*o.t/T)*120 + 30; }, end}); }
 hkKind('lob', o => {
+  if(o.by?.cls==='mrbeast'){MB_BATTLE_ART.boxFlight(ctx,o);return;}
   if(o.by?.cls==='ranger'){ctx.save();ctx.globalAlpha*=artFade(o,2,4);RANGER_VIS.pod(ctx,o.x,o.y-o.z,.95,o.t*.16);ctx.restore();return;}
   drawIco(o.ico||'gear',o.x,o.y-(o.z||0),38,o.t*.19,1,artFade(o,2,4));
 }, true);
@@ -6500,7 +6503,7 @@ function sapling(p, x, y, life){
   if(trees.length >= 8) trees[0].dead = true;
   hkFx({kind:'sapling', by:p, x:clamp(x, 30, W-30), y:clamp(y, GT+10, GB), life:life || 600, block:[22, 30], tick:o => { if(o.t % 60 === 59) for(const q of allies(o.by)) if(q.hp > 0 && Math.hypot(q.x - o.x, (q.y - o.y)*1.6) < 80) healP(q, 2); if(o.shoot && o.t % 40 === 0){ const e = hkNear(o.by, o.x, o.y, 300); if(e){ zap(o.x, o.y - 60, e.x, e.y - e.z - 40, '#8dffb0'); hkHit(o.by, e, {dmg:3, kb:1, stun:8, el:'nature', hs:0, shake:0}); } } }});
 }
-hkKind('sapling', o => { if(o.by?.cls==='ranger'){RANGER_VIS.sapling(ctx,o);return;} const h=56*Math.min(1,(o.t+2)/30); skillArt('sapling',o.x,o.y-h/2,45,h,artFade(o,12,30)); });
+hkKind('sapling', o => { if(o.by?.cls==='mrbeast'){MB_BATTLE_ART.planter(ctx,o);return;} if(o.by?.cls==='ranger'){RANGER_VIS.sapling(ctx,o);return;} const h=56*Math.min(1,(o.t+2)/30); skillArt('sapling',o.x,o.y-h/2,45,h,artFade(o,12,30)); });
 
 /* ===================== ECO RANGER · trees and terrain ===================== */
 HERO_ACT_POSE.ranger=p=>RANGER_VIS.body(ctx,p);
@@ -6581,6 +6584,19 @@ HULT.ranger = {tick:(p, T, fire) => { if(!fire) return;
 };
 
 /* ===================== MRBEAST · money, challenges, the audience ===================== */
+HERO_ACT_POSE.mrbeast=p=>MB_BATTLE_ART.body(ctx,p);
+HERO_SFX['mb-rush']=()=>{noise(.14,.19,2210,.8,'bandpass',0,.13,625);arp([390,520,780],.027,.068,.12,'triangle');};
+HERO_SFX['mb-bill']=()=>{tone('triangle',775,1158,.12,.17,0,.26);noise(.07,.10,3280,1.8,'bandpass',0,.11,5200);};
+HERO_SFX['mb-box']=()=>{tone('triangle',249,339,.10,.17,.01,.13);noise(.15,.18,780,1.1,'bandpass',0,.06,1870);};
+HERO_SFX['mb-ice']=()=>{noise(.21,.10,3900,2.1,'bandpass',0,.22,2400);arp([1047,783,659],.045,.14,.10,'sine',0,.34);};
+HERO_SFX['mb-pack']=()=>{arp([392,587,783],.043,.13,.14,'triangle',0,.24);};
+HERO_SFX['mb-tree']=()=>{noise(.16,.17,441,1.2,'bandpass',0,.11,295);arp([261,330,392],.048,.12,.13,'sine',0,.24);};
+HERO_SFX['mb-ready']=()=>{tone('triangle',248,176,.16,.21,0,.26);tone('sine',395,484,.13,.10,.06,.12);};
+HERO_SFX['mb-finish']=()=>{noise(.23,.22,581,.82,'bandpass',0,.18,231);tone('sine',101,58,.26,.30,0,.16);};
+HERO_SFX['mb-drop']=()=>{tone('triangle',370,767,.14,.12,0,.2);noise(.20,.10,1595,1.4,'bandpass',.01,.1,380);};
+HERO_SFX['mb-tick']=()=>{tone('triangle',1038,764,.055,.12);noise(.072,.09,2389,1.5,'bandpass',0,.12,971);};
+const mbHpView=e=>(e.hp||0)+(e.barrier||0)+(e.shield||0)+(e.tileHp||0);
+const mbFx=(p,r,x,y,life,meta={})=>hkFx({kind:'circle',by:p,x,y,r,life,a:p.face,pvpRound:G.pvp?.round,...meta});
 hkHero('mrbeast', {heal:true, ult:'MILLION-DOLLAR CHALLENGE', ud:'It rains money: every bill stings; +1 credit for every foe on screen',
   sig:{name:'Live Stream', desc:'Inspired by his video audience. For every 10 hits in the combo, deal 5% more damage, up to 25%. Taking an unblocked hit resets his PvP combo.',
     descPve:'For every ten hits in the on-screen combo, audience hype adds 5% base damage, up to 25%.',
@@ -6601,30 +6617,53 @@ hkHero('mrbeast', {heal:true, ult:'MILLION-DOLLAR CHALLENGE', ud:'It rains money
       ['40 damage to foes inside after 2 s','50 damage','the circle pulls foes toward the middle']]],
   tips:['Keep the combo going: more viewers, more damage.','Cash Dash bills heal: dash past them and back.','Herd foes into Last to Leave before it goes off.']});
 HK.mbcash = {at:1, dur:20, move:true, fn:(p, lv) => { const ox = p.x, n = lv >= 3 ? 5 : lv >= 2 ? 4 : 3;
-  hkDash(p, p.x + p.face*200, p.y); p.inv = Math.max(p.inv, 14);
+  const oy=p.y;hkDash(p,p.x+p.face*200,p.y);p.inv=Math.max(p.inv,14);
+  mbFx(p,-31,ox,oy,22,{px:p.x,py:p.y});
   for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - p.y) < 46) hkHit(p, e, {dmg:6, kb:4, stun:20, el:'nature'});
-  for(let i = 0; i < n; i++) hkFx({kind:'bill', by:p, x:lerp(ox, p.x, (i + 0.5)/n), y:clamp(p.y + rand(-30, 30), GT+10, GB), a:lv, life:480, tick:o => { for(const q of allies(o.by)) if(q.hp > 0 && (q.hp < q.maxHp || o.a >= 3) && Math.abs(q.x - o.x) < 34 && Math.abs(q.y - o.y) < 30 && o.t > 20){ healP(q, o.a >= 2 ? 5 : 4); if(o.a >= 3) gainMeter(q, 5, true); popText(o.x, o.y - 40, '+$', '#7dff9b', 14, 24); sfx('pickup'); o.dead = true; break; } }});
-  sfx('swing'); hkPop(p, 'CASH DASH!', '#7dff9b'); }};
-hkKind('bill', o => drawIco('cash',o.x,o.y-(o.z||0)-12,32,Math.sin(o.t*.1)*.3,1,artFade(o,2,5)));
+  for(let i = 0; i < n; i++) hkFx({kind:'bill', by:p, x:lerp(ox, p.x, (i + 0.5)/n), y:clamp(p.y + rand(-30, 30), GT+10, GB), a:lv, life:480, tick:o => { for(const q of allies(o.by)) if(q.hp > 0 && (q.hp < q.maxHp || o.a >= 3) && Math.abs(q.x - o.x) < 34 && Math.abs(q.y - o.y) < 30 && o.t > 20){ healP(q, o.a >= 2 ? 5 : 4); if(o.a >= 3) gainMeter(q, 5, true); popText(o.x, o.y - 40, '+$', '#7dff9b', 14, 24); sfx('mb-bill'); o.dead = true; break; } }});
+  sfx('swing');sfx('mb-rush');hkPop(p,'CASH DASH!','#7dff9b'); }};
+hkKind('bill', o => {if(o.by?.cls==='mrbeast'){MB_BATTLE_ART.bill(ctx,o);return;}drawIco('cash',o.x,o.y-(o.z||0)-12,32,Math.sin(o.t*.1)*.3,1,artFade(o,2,5));});
 HK.mbbox = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40, W-40);
   hkLob(p, 'lob', tx, p.y, 24, o => { const picks = shuffle(['boom', 'ice', 'pack']).slice(0, lv >= 3 ? 2 : 1);
-    for(const k of picks){ hkFx({kind:'mystery-reveal',by:o.by,x:o.a,y:o.y,a:['boom','ice','pack'].indexOf(k),life:k==='pack'?46:29});
-      if(k === 'boom') hkBoom(o.by, o.a, o.y, 100, lv >= 2 ? 26 : 20, '#7dff9b');
-      if(k === 'ice'){ ring(o.a, o.y - 30, 20, 9, 22, '#9fe8ff', true); for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.a, (e.y - o.y)*1.8) < 130){ e.stun = Math.max(e.stun|0, 120); e.rooted = Math.max(e.rooted|0, 120); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } e.frostT = G.frame + (e.isP ? 60 : 120); } popText(o.a, o.y - 110, 'FROZEN!', '#9fe8ff', 18, 40); }
-      if(k === 'pack'){ G.pickups.push({x:o.a, y:o.y, z:30, vz:4, t:0}); popText(o.a, o.y - 110, 'HEALTH PACK!', '#7dff9b', 18, 40); } } }, 'parcel');
-  sfx('throw'); hkPop(p, 'MYSTERY BOX!', '#7dff9b'); }};
-HK.mbtrees = {at:8, dur:18, fn:(p, lv) => { const n = lv >= 2 ? 4 : 3; for(let i = 0; i < n; i++){ const a = i*Math.PI*2/n; sapling(p, p.x + Math.cos(a)*90, p.y + Math.sin(a)*40, 600); if(lv >= 3){ const s = G.hk[G.hk.length - 1]; if(s && s.kind === 'sapling') s.shoot = true; } }
-  leaves(p.x, p.y - 30, 12); sfx('perk'); hkPop(p, '#TEAMTREES!', '#7dff9b'); }};
+    for(const k of picks){
+      const reveal=hkFx({kind:'mystery-reveal',by:o.by,x:o.a,y:o.y,a:['boom','ice','pack'].indexOf(k),life:k==='pack'?46:29});
+      if(k==='boom')hkBoom(o.by,o.a,o.y,100,lv>=2?26:20,'#7dff9b');
+      if(k==='ice'){
+        const pts=[];
+        for(const e of foes(o.by))if(live(e)&&Math.hypot(e.x-o.a,(e.y-o.y)*1.8)<130){
+          pts.push([e.x,e.y]);e.stun=Math.max(e.stun|0,120);e.rooted=Math.max(e.rooted|0,120);
+          if(e.isP)stunP(e,e.stun|0);else{e.state='hurt';e.t=0;}e.frostT=G.frame+(e.isP?60:120);
+        }
+        reveal.pts=pts.length?pts.slice(0,12):undefined;
+        sfx('mb-ice');popText(o.a,o.y-110,'FROZEN!','#9fe8ff',18,40);
+      }
+      if(k==='pack'){G.pickups.push({x:o.a,y:o.y,z:30,vz:4,t:0});sfx('mb-pack');popText(o.a,o.y-110,'HEALTH PACK!','#7dff9b',18,40);}
+    }
+  },'parcel');
+  sfx('mb-box');hkPop(p,'MYSTERY BOX!','#7dff9b'); }};
+HK.mbtrees = {at:8, dur:18, fn:(p, lv) => { const n = lv >= 2 ? 4 : 3; for(let i = 0; i < n; i++){ const a = i*Math.PI*2/n; sapling(p, p.x + Math.cos(a)*90, p.y + Math.sin(a)*40, 600); if(lv >= 3){ const s = G.hk[G.hk.length - 1]; if(s&&s.kind==='sapling'){s.shoot=true;s.b=1;} } }
+  leaves(p.x,p.y-30,12);sfx('mb-tree');hkPop(p,'#TEAMTREES!','#7dff9b'); }};
 HK.mblast = {at:8, dur:18, fn:(p, lv) => { const x = clamp(p.x + p.face*150, 120, W-120);
   hkFx({kind:'circle', by:p, x, y:p.y, r:160, a:lv, life:120, tick:o => { if(o.a >= 3) for(const e of foes(o.by)) if(live(e) && !bossy(e) && Math.hypot(e.x - o.x, (e.y - o.y)*2.2) < o.r + 60){ e.x += Math.sign(o.x - e.x)*0.8; e.y += Math.sign(o.y - e.y)*0.4; } },
-    end:o => { let n = 0; for(const e of foes(o.by)) if(live(e) && Math.hypot(e.x - o.x, (e.y - o.y)*2.2) < o.r){ n++; hkHit(o.by, e, {dmg:o.a >= 2 ? 50 : 40, kb:12, knockdown:true, el:'nature', hs:5, shake:6}); } G.shake = 10; sfx('boom'); popText(o.x, o.y - 140, n ? `${n} ELIMINATED!` : 'NOBODY STAYED', '#7dff9b', 22, 50); }});
-  hkPop(p, 'LAST TO LEAVE WINS!', '#7dff9b'); }};
-hkKind('circle', o => skillZone(o,'reticle',o.r||150,.52));
+    end:o => {
+      let n=0;const pts=[];
+      for(const e of foes(o.by))if(live(e)&&Math.hypot(e.x-o.x,(e.y-o.y)*2.2)<o.r){
+        n++;const hp=mbHpView(e),pt=[e.x,e.y-e.z];
+        hkHit(o.by,e,{dmg:o.a>=2?50:40,kb:12,knockdown:true,el:'nature',hs:5,shake:6});if(mbHpView(e)<hp)pts.push(pt);
+      }
+      mbFx(o.by,-32,o.x,o.y,24,{pts:pts.length?pts.slice(0,12):undefined});
+      G.shake=10;sfx('mb-finish');popText(o.x,o.y-140,n?`${n} ELIMINATED!`:'NOBODY STAYED','#7dff9b',22,50);
+    }});
+  sfx('mb-ready');hkPop(p,'LAST TO LEAVE WINS!','#7dff9b'); }};
+hkKind('circle', o => {if(o.by?.cls==='mrbeast'){MB_BATTLE_ART.field(ctx,o);return;}skillZone(o,'reticle',o.r||150,.52);});
 HULT.mrbeast = {tick:(p, T, fire) => {
-  if(fire){ const n = autoFoes(p).length; if(G.run && RUN){ RUN.cr += n; popText(W/2, 220, `+${n} CREDITS`, '#ffd84a', 24, 60); } }
-  if(p.t > 42 && p.t % 4 === 0){ const e = autoPick(autoFoes(p)); if(e){ hkHit(p, e, {dmg:3 + T, kb:0, stun:8, ult:true, noMeter:true, el:'nature', hs:0, shake:0}); } }
-}};
-HULT.mrbeast.draw = (p, T, k) => { if(k < 42) return; for(let i = 0; i < 30; i++){ const x = hsh(i)*W, y = ((k - 42)*(4 + hsh(i*3)*4) + hsh(i*7)*H) % (H + 40) - 20; drawIco('cash', x, y, 26, k*0.05 + i, 1); } };
+  if(fire){const n=autoFoes(p).length;if(G.run&&RUN){RUN.cr+=n;popText(W/2,220,`+${n} CREDITS`,'#ffd84a',24,60);}sfx('mb-drop');}
+  if(p.t>42&&p.t%4===0){const e=autoPick(autoFoes(p));if(e){
+    const hp=mbHpView(e),pt=[e.x,e.y-e.z-fh(e)*.53];
+    hkHit(p,e,{dmg:3+T,kb:0,stun:8,ult:true,noMeter:true,el:'nature',hs:0,shake:0});
+    if(mbHpView(e)<hp){mbFx(p,-33,e.x,e.y,15,{pts:[pt],b:p.t/4});sfx('mb-tick');}
+  }}
+},draw:(p,T,k)=>MB_BATTLE_ART.ultWorld(ctx,p,k)};
 
 /* ===================== GRETA · protest, standing firm, the crowd ===================== */
 hkHero('greta', {ult:'FRIDAYS FOR FUTURE', ud:'Every smokestack stops; all the smog turns into damage on every foe',
@@ -8592,6 +8631,7 @@ hkKind('reboot',o=>{
 },true);
 const MYSTERY_ART=['mystery-blast','mystery-freeze','mystery-health'];
 hkKind('mystery-reveal', o => {
+  if(o.by?.cls==='mrbeast'){MB_BATTLE_ART.reveal(ctx,o);return;}
   const k=clamp(o.a|0,0,2), f=artFade(o,3,14);
   if(k===1) paintCombatFootprint(MYSTERY_ART[k],o.x,o.y,260,260/1.8,.75*f,1,true);
   drawWidePaint(MYSTERY_ART[k],o.x,o.y-(k===2?48+o.t*.6:40),k===2?76:208,k===2?77:128,f);
@@ -11973,6 +12013,7 @@ function drawUltFx(p, lead=true){
     return;
   }
   if(lead){ ctx.fillStyle=hexA('#08101c',pre*tail*(.26+.045*tier)); ctx.fillRect(-20,-20,W+40,H+40); }
+  if(p.cls==='mrbeast'){HULT.mrbeast.draw(p,tier,k);return;}
   if(p.cls==='ranger'){HULT.ranger.draw(p,tier,k);return;}
   if(p.cls==='wukong'){
     if(k<42){
@@ -12692,6 +12733,7 @@ for(const [id] of CLASSES.carney.sk) if(!CST.includes(id)) CST.push(id);
 for(const [id] of CLASSES.buffett.sk) if(!CST.includes(id)) CST.push(id);
 for(const id of ['pcsmear','pccubism','pcpalette','pcguernica'])if(!CST.includes(id))CST.push(id);
 for(const [id] of CLASSES.einstein.sk) if(!CST.includes(id)) CST.push(id);
+for(const [id] of CLASSES.mrbeast.sk) if(!CST.includes(id)) CST.push(id);
 
 function installEinsteinKit(){
 /* Only append new roles to the released HKK registry. */
