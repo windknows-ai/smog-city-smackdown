@@ -82,9 +82,26 @@ const NW_CAP=(()=>{
   }
   return dmg;
  }
+ const ward=active?new Image():null;
+ if(ward){ward.decoding='async';ward.src='fx/captain-team-ward.webp';}
  const visual=(o,key)=>{
-  // Candidate-only diagnostic uses existing game art, never a shipping art asset.
   const op=Math.min(1, (o.life-o.t)/9+.12);
+  if(key==='defence'&&ward?.naturalWidth){
+   const team=o.life>=200;
+   if(team&&o.b<=0)return;
+   const face=o.a||1,size=team?104:o.life>=25?76:58;
+   const approach=clamp(o.t/5,.3,1),height=size*(.88+approach*.12);
+   const width=height*ward.naturalWidth/ward.naturalHeight;
+   ctx.save();
+   ctx.translate(o.x+face*(team?14:7),o.y-o.z-(team?50:38));
+   if(face<0)ctx.scale(-1,1);
+   const integrity=team?clamp(o.b/poolMax,0,1):1;
+   ctx.globalAlpha*=op*approach*(.36+.4*integrity);
+   ctx.drawImage(ward,-width/2,-height/2,width,height);
+   ctx.restore();
+   return;
+  }
+  // Remaining Q/F/release marker and failed-load fallback are only diagnostics.
   if(key==='shield')drawIco('star',o.x,o.y-o.z-44,43,((o.b===-1)?-o.t:o.t)*.17,o.a||1,op);
   else drawIco('star',o.x,o.y-o.z-28,key==='defence'?41:54,key==='sweep'?o.a*.32:0,o.a||1,op*.8);
  };

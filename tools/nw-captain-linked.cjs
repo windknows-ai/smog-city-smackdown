@@ -8,6 +8,14 @@ const base=process.env.CAP_ORIGIN||'http://127.0.0.1:53217/';
   const pages=[],errs=[];
   for(let j=0;j<4;j++){
    const p=await(await b.createBrowserContext()).newPage();pages.push(p);p.on('pageerror',e=>errs.push(e.stack));
+   if(process.env.CAP_VISUAL)await p.evaluateOnNewDocument(()=>{
+    window.capWardDraws=0;
+    const draw=CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage=function(img,...args){
+     if(img?.src?.endsWith('/fx/captain-team-ward.webp')&&img.naturalWidth>0)window.capWardDraws++;
+     return draw.call(this,img,...args);
+    };
+   });
    await p.goto(base+'?newKits=captain');await p.keyboard.press('Enter');
   }
   const [h,attacker,squad,other]=pages;
@@ -46,14 +54,24 @@ const base=process.env.CAP_ORIGIN||'http://127.0.0.1:53217/';
   await press(h,'e');await w(h,()=>NW_CAP.hasBonus(G.players[2]));
   await all(()=>G.players[0].x>332);
   const E=await shared();
+  if(process.env.CAP_VISUAL)await Promise.all(pages.map(p=>p.evaluate(()=>{window.capWardDraws=0;})));
   await seed(428,350);await press(h,'r');await all(()=>G.players[2].barrier===12);
   const R=await shared();
+  if(process.env.CAP_VISUAL)await all(()=>window.capWardDraws>0);
   await seed();await press(h,'f');await all(()=>pvpCinematicView()?.slot==='beam'); console.log('all peers saw F cue'); await all(()=>G.players[1].hp<300);
   const F=await shared();
   await seed(428,251,770);
   await press(h,'i');await all(()=>pvpCinematicView()?.slot==='ult'); console.log('all peers saw I cue');
   await w(h,()=>NW_CAP.releasing(G.players[0]));
   await all(()=>G.hk.some(o=>o.kind==='cap-defence'&&o.b===24));
+  if(process.env.CAP_VISUAL){
+   await Promise.all(pages.map(p=>p.evaluate(()=>{window.capWardDraws=0;})));
+   await all(()=>window.capWardDraws>0);
+   if(process.env.CAP_SCREEN){
+    await h.screenshot({path:process.env.CAP_SCREEN+'-host.png'});
+    await attacker.screenshot({path:process.env.CAP_SCREEN+'-guest.png'});
+   }
+  }
   await h.evaluate(()=>{G.players[3].x=495;});
   await all(()=>Math.abs(G.players[3].x-495)<3);
   await press(h,'i');await all(()=>Math.abs(G.players[1].hp-282)<.2&&G.players[3].hp===300);

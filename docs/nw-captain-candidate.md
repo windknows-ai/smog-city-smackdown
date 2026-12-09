@@ -29,3 +29,11 @@ PvE dummy actual Q/E/R/F: 6.435 / 5.148 / 2.574 / 11.583. PvP test Q 3.2955, F h
 
 The browser local tests use real input and manually stage player/target positions; PvE Boss verification uses normal native target/damage functions in a fixture. No human balance or physical phone acceptance. The separate four-tab test uses the existing relay and observes the authoritative combat results on each peer. No accepted portrait / Sprite / individual animations / custom plaque or final F/I effects in this gameplay-only lane. Original stars are test visuals, not proposed assets. The pool value is synced for its test effect but still needs a finished readout treatment with approved art.
 
+
+## Defense art slice
+
+An original painted barrier is drawn by the candidate-only renderer at the existing E/R/I protection objects, with the Ultimate opacity tied to its already-authoritative remaining pool. The 200 × 300 RGBA WebP is 12,882 bytes. No collider, duration, ability, registry or network rules changed. The Q throw, F strikes and optional I wave still use diagnostic markers; do not treat those effects as finished.
+
+- Red verification: `CAP_VISUAL=1 node tools/nw-captain-linked.cjs` hit the expected R Canvas-asset assertion before the renderer/asset was added.
+- Green: the same four Chromium peers passed the R and I Canvas draw assertions for the decoded WebP and the native Q/E/R/F/I linked cases. Host/guest I captures: `smog-captain-ward-host.png` / `smog-captain-ward-guest.png` (temporary local QA outputs). I still recorded 282 HP for the original eligible opponent and 300 HP for the late entrant on all peers. The files were reviewed for position and transparency.
+- Character art remains incomplete. The original Washington roster sprite and portrait were inspected as references; a request that supplied the real Washington sprite to the image tool was rejected at the output stage. There is no accepted dedicated Captain portrait or animation set. The screenshots explicitly do not qualify as a full character visual pass; the Captain body still fails the visual completeness gate.
