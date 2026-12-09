@@ -10164,7 +10164,7 @@ function drawPortrait(cls, x, y, sc){
   ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); drawPlayer(fake); ctx.restore();
 }
 function drawPlayer(p, ghost, locked=false){
-  if(!ghost&&p.cls==='earhart'&&typeof EAR_ART!=='undefined'&&EAR_ART.loaded()){
+  if(!ghost&&((p.cls==='earhart'&&typeof EAR_ART!=='undefined'&&EAR_ART.loaded())||(p.cls==='wright'&&typeof WR_ART!=='undefined'&&WR_ART.loaded()))){
     const pre=pvpCinematicView();if(pre?.slot==='beam'&&pre.uid===p.uid&&pre.progress>.08&&pre.progress<.92)return;
   }
   if(!ghost&&p.cls==='leijun'&&typeof LEI_ART!=='undefined'&&LEI_ART.mount(p))return;
@@ -10609,7 +10609,7 @@ function drawStatusFx(e){
   if(mask & S.shield && (!e.isP||e.barrier>0||e.tileHp>0)){
     const statusArt=sigOf(e);
     if(statusArt.ownsShieldPaint?.(e))statusArt.paintWardFallback?.(e);
-    else if(!wuStoneState(e)&&!globalThis.ZHU_ART?.ownsShield?.(e))paintFx('status-protection',0,x,y-h*.43,w*(3.1+pulse*.13),h*1.19,.72+pulse*.14,0,1,'projection');
+    else if(!wuStoneState(e)&&!globalThis.ZHU_ART?.ownsShield?.(e)&&!(typeof WR_ART!=='undefined'&&WR_ART.ownsShieldPaint(e)))paintFx('status-protection',0,x,y-h*.43,w*(3.1+pulse*.13),h*1.19,.72+pulse*.14,0,1,'projection');
   }
   if(mask & S.immune && adaptation!==ADAPT_FORMS.length && !(e.cls==='leijun'&&typeof LEI_ART!=='undefined'&&LEI_ART.mount(e))){
     const riding=e.cls==='confucius'&&e.state==='cast'&&e.cast==='cfcart'&&confCart(e), conducting=e.cls==='confucius'&&e.state==='ult';
@@ -10634,6 +10634,7 @@ function drawStatusFx(e){
 function drawCutins(){
   for(const p of G.players){
     if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')continue;
+    if(p.cls==='wright'&&typeof WR_ART!=='undefined')continue;
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())continue;
     if(p.cls==='jobs')continue;
@@ -12110,6 +12111,7 @@ function drawQte(p){
 function hsh(i){ const s = Math.sin(i*127.1 + 311.7)*43758.5453; return s - Math.floor(s); }
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
 function drawUltFx(p, lead=true){
+  if(p.cls==='wright'&&typeof WR_ART!=='undefined')return;
   if(p.cls==='buffett'&&typeof BF_ART!=='undefined')return;
   if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')return;
   if(p.cls==='mbappe'&&typeof MB_CINE!=='undefined')return;
@@ -13501,5 +13503,6 @@ CINE_PROFILE.jobs=JOBS_ART.profile;
 CINE_ART.jobs=JOBS_ART.cinema;
 document.addEventListener('DOMContentLoaded',installJobsKit,{once:true});
 </script>
+<script src="heroes/wright-performance.js"></script>
 </body>
 </html>

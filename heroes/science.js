@@ -31,8 +31,9 @@
       ctx.restore();
     }
     const kinds=['new-well','new-glider','new-grid','new-star'];
-    kinds.forEach((k,i)=>hkKind(k,o=>draw(o,i),i===1));
+    kinds.forEach((k,i)=>hkKind(k,o=>i===1&&o.by?.cls==='wright'&&typeof WR_ART!=='undefined'?WR_ART.glider(o):draw(o,i),i===1));
     hkKind('new-screen',o=>{
+      if(o.a===1&&typeof WR_ART!=='undefined'){WR_ART.shield(o);return;}
       const {x,y,r}=o,c=palette[o.a|0]||palette[0];
       ctx.save();ctx.globalAlpha*=artFade(o)*.9;ctx.strokeStyle=c;ctx.lineWidth=3;
       ctx.beginPath();ctx.arc(x,y-(o.z||0)-56,Math.max(16,r),-.85,1.45);ctx.stroke();ctx.restore();
@@ -62,23 +63,26 @@
         ring(x,y-22,19,r/17,14,palette[i],true);sfx('boom');
       }});
     }
-    function aid(p,i,x,y,r,heal,energy){
+    function aid(p,i,x,y,r,heal,energy,stationKind=0){
       const met=new Set();
-      hkFx({kind:kinds[i],by:p,x,y,r,life:240,tick:o=>{
+      hkFx({kind:kinds[i],by:p,x,y,r,b:stationKind,life:240,tick:o=>{
         if(o.t<12||!live(p))return;
         for(const a of allies(p))if(live(a)&&!met.has(a)&&inZone(a,x,y,r)){
-          met.add(a);healP(a,heal);gainMeter(a,energy,true);sparks(a.x,a.y-a.z-42,a.face,7,true);
+          met.add(a);const hp=healP(a,heal),before=a.meter;gainMeter(a,energy,true);
+          if(i===1){if(hp>0||a.meter>before){WR_ART.emit(WR_ART.ACT.claim,p,19,{tg:a,x:a.x,y:a.y,z:a.z});sfx('wr-check',.57);}}
+          else sparks(a.x,a.y-a.z-42,a.face,7,true);
         }
       }});
     }
-    function flight(p,x,dir,span,dmg,drop,ult=false){
-      const end=clamp(x+dir*span,35,W-35),y=p.y,seen=new Set();
-      hkFx({kind:kinds[1],by:p,x,y,z:37,r:42,a:dir,life:1+Math.ceil(Math.abs(x-end)/13),tick:o=>{
+    function flight(p,x,dir,span,dmg,drop,ult=false,y=p.y,leg=0){
+      const end=clamp(x+dir*span,35,W-35),seen=new Set();
+      hkFx({kind:kinds[1],by:p,x,y,z:37,r:42,a:dir,b:leg,pts:[[x,y],[end,y]],life:1+Math.ceil(Math.abs(x-end)/13),tick:o=>{
         const last=o.x;o.x=clamp(o.x+dir*13,35,W-35);
         if(dmg)for(const e of foes(p))if(!seen.has(e)&&e.z<65&&Math.abs(e.y-y)<35&&Math.abs(e.x-(last+o.x)/2)<fw(e)*.5+30){
-          seen.add(e);atk(p,e,dmg,'flow',{ult,noMeter:ult});
+          seen.add(e);const hp=e.hp,b=e.barrier||0;atk(p,e,dmg,'flow',{ult,noMeter:ult});
+          if(e.hp<hp||(e.barrier||0)<b)WR_ART.emit(WR_ART.ACT.receipt,p,14,{tg:e,x:e.x,y:e.y,z:e.z});
         }
-      },end:()=>{if(drop&&live(p))aid(p,1,end,y,75,drop,7);}});
+      },end:()=>{if(drop&&live(p)){aid(p,1,end,y,75,drop,7,ult?WR_ART.CODE.relayStation:WR_ART.CODE.arrival);sfx('wr-arrive');}}});
     }
     const set=(id,at,dur,fn,opts={})=>HK[id]={at,dur,fn,...opts};
     function shots(p,i,l,dmg){
@@ -101,14 +105,18 @@
     HULT.hawking={tick(p,T,fire){if(fire)area(p,0,ahead(p,170),p.y,230,180,54+11*(T-1),{pull:.06,ult:true,kb:6});}};
     set('wrglide',4,20,(p,l)=>{const dist=[0,180,220,250][l],x0=p.x,d=p.face,x1=ahead(p,dist);
       hkLine(p,x0,p.y,d,Math.abs(x1-x0),33,{dmg:l===3?16:12,el:'flow',kb:3,stun:13});
-      flight(p,x0,d,dist,0,0);hkDash(p,x1,p.y);sfx('swing');
+      flight(p,x0,d,dist,0,0);const g=p.ghosts.length;hkDash(p,x1,p.y);if(p.ghosts.length>g)p.ghosts.splice(g);sfx('wr-roll');
     },{move:true});
-    set('wrcheck',7,18,(p,l)=>aid(p,1,ahead(p,65),p.y,l===3?100:76,10+2*l,6+2*l));
-    set('wrwing',5,17,(p,l)=>{const q=nearbyTeammate(p);shield(q||p,6+3*l,1);if(q)shield(p,3+l,1);sfx('clang');});
-    set('wrflight',9,25,(p,l)=>flight(p,p.x,p.face,l===3?510:420,32+l*5,12));
+    set('wrcheck',7,18,(p,l)=>{aid(p,1,ahead(p,65),p.y,l===3?100:76,10+2*l,6+2*l,WR_ART.CODE.checkpoint);sfx('wr-check');});
+    set('wrwing',5,17,(p,l)=>{const q=nearbyTeammate(p);shield(q||p,6+3*l,1);if(q){shield(p,3+l,1);WR_ART.emit(WR_ART.ACT.lift,p,18,{tg:q});}sfx('wr-shield');});
+    set('wrflight',9,25,(p,l)=>{
+      const depot=WR_ART.stationAt(p,true),y=depot?.y??p.y,span=l===3?510:420;
+      if(depot)WR_ART.emit(WR_ART.ACT.aligned,p,18,{x:p.x,y,r:span,b:p.face,tg:p});
+      flight(p,p.x,p.face,span,32+l*5,12,false,y,WR_ART.CODE.flight);sfx('wr-takeoff');
+    });
     HULT.wright={tick(p,T,fire){if(!fire)return;const d=p.face;
-      flight(p,ahead(p,-305),d,600,34+4*T,12,true);
-      hkFx({kind:'none',by:p,life:47,end:()=>{if(live(p))flight(p,clamp(p.x+d*300,35,W-35),-d,600,28+4*T,10,true);}});
+      const x=ahead(p,-305);flight(p,x,d,600,34+4*T,12,true,p.y,WR_ART.CODE.outbound);sfx('wr-takeoff');
+      hkFx({kind:'none',by:p,life:47,end:()=>{if(live(p)){const next=clamp(p.x+d*300,35,W-35);flight(p,next,-d,600,28+4*T,10,true,p.y,WR_ART.CODE.return);WR_ART.emit(WR_ART.ACT.relaunch,p,21,{x:next,b:-d});sfx('wr-takeoff');}}});
     }};
     // Published new-grid/new-screen indexes are unchanged. Their Altman-only
     // a/b modes carry presentation and keep all original radii/ticks separate.
@@ -415,7 +423,7 @@
     ]);
     add('wright',['KITTY HAWK RELAY','基蒂霍克接力'],['Send two gliders in opposite directions. Their landing points restore ally HP and energy.','两架滑翔机沿相反方向飞行；降落点为友军回血回能。'],
       [['Co-Pilots','双人驾驶'],['Every fifth unblocked damaging basic hit grants 3 energy to you and a nearby ally.','每第五次未被格挡、造成伤害的普攻给自己及附近队友各回 3 能量。'],{
-        hit(p,e,a,d,b){if(activate(p,a,d,b,5)){gainMeter(p,3,true);const q=nearbyTeammate(p);if(q)gainMeter(q,3,true);}}
+        authoredCastPulse:()=>true,hit(p,e,a,d,b){if(activate(p,a,d,b,5)){gainMeter(p,3,true);const q=nearbyTeammate(p);if(q){gainMeter(q,3,true);WR_ART.emit(WR_ART.ACT.lift,p,17,{tg:q});}else WR_ART.emit(WR_ART.ACT.lift,p,17,{tg:p});}}
       }],[
       ['wrglide',['Crosswind Glide','侧风滑翔'],310,['Glide through the lane and hit each foe once.','沿直线滑翔，每个敌人只受击一次。'],'MOVE',
         [['Glide 180 units.','滑翔 180 单位。'],['Glide 220 units.','滑翔 220 单位。'],['Glide 250 units and hit harder.','滑翔 250 单位，伤害提高。']]],
@@ -423,7 +431,7 @@
         [['Checkpoint lasts 4 s.','检查点持续 4 秒。'],['The checkpoint gives more energy.','提供更多能量。'],['The checkpoint is wider.','范围更宽。']]],
       ['wrwing',['Wing Warp','变形机翼'],430,['Shield a nearby ally and yourself. Without an ally, take the stronger shield.','给附近队友大护盾、自己小护盾；没有队友则给自己大护盾。'],'SHIELD',
         [['The large shield absorbs 9.','大护盾吸收 9 点伤害。'],['The large shield absorbs 12.','吸收 12 点伤害。'],['The large shield absorbs 15.','吸收 15 点伤害。']]],
-      ['wrflight',['Controlled Flight','受控飞行'],540,['A glider sweeps the lane and drops an aid point at its end.','滑翔机扫过直线路径，并在终点放下补给点。'],'DAMAGE',
+      ['wrflight',['Controlled Flight','受控飞行'],540,['A glider sweeps one straight lane and drops aid at its end. During launch, hold back while grounded inside your own ready checkpoint to use its lane.','滑翔机沿一条直线飞行，在终点放下补给。起飞时脚踩自己已就绪的补给站并按住后退方向，滑翔机会沿补给站所在路线飞行。'],'DAMAGE',
         [['One glider pass and one aid point.','一次滑翔和一个补给点。'],['The pass hits harder.','滑翔伤害提高。'],['The pass flies farther.','滑翔距离增加。']]]
     ]);
     add('altman',['PUBLIC BETA','公开测试'],['Three waves expand from a hub, damaging foes and healing or shielding nearby allies.','测试中心扩散三次波动，伤害敌人，并给周围友军回复或护盾。'],
