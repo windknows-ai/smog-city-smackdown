@@ -37,6 +37,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/carney-visual.js"></script>
 <script src="heroes/mrbeast-visual.js"></script>
 <script src="heroes/usain-visual.js"></script>
+<script src="heroes/biden-rail.js"></script>
 <script>
 try{ for(const key of ['ssm_run','ssm_run_best','ssm_solo','ssm_meta']){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
@@ -6499,6 +6500,7 @@ const mark = (e, k, T) => { e[k] = Math.max(e[k]||0, G.frame + T); };
 function hkPick(p, x, y, n){ const L = autoFoes(p, x, y); if(!G.pvp) L.sort((a, b) => Math.abs(a.x - x) + Math.abs(a.y - y) - Math.abs(b.x - x) - Math.abs(b.y - y)); return L.slice(0, n); }
 function hkLob(p, kind, tx, ty, T, end, ico){ return hkFx({kind, by:p, x:p.x, y:ty, a:tx, b:p.x, life:T, ico, tick:o => { o.x = o.b + (o.a - o.b)*o.t/T; o.z = Math.sin(Math.PI*o.t/T)*120 + 30; }, end}); }
 hkKind('lob', o => {
+  if(o.by?.cls==='biden'){BIDEN_ART.cone(ctx,o);return;}
   if(o.by?.cls==='mrbeast'){MB_BATTLE_ART.boxFlight(ctx,o);return;}
   if(o.by?.cls==='ranger'){ctx.save();ctx.globalAlpha*=artFade(o,2,4);RANGER_VIS.pod(ctx,o.x,o.y-o.z,.95,o.t*.16);ctx.restore();return;}
   drawIco(o.ico||'gear',o.x,o.y-(o.z||0),38,o.t*.19,1,artFade(o,2,4));
@@ -6883,12 +6885,15 @@ HULT.ponyma = {tick:(p, T, fire) => { if(!fire) return; p.dealt0 = p.dealt || 0;
 hkKind('read',o=>{for(const e of o.tgs||[])queueTargetMark(e,'jade-orbs','#7cdbf0',o);},true);
 
 /* ===================== BIDEN · rail, infrastructure, comebacks ===================== */
-hkHero('biden', {heal:true, ult:'HIGH-SPEED RAIL', ud:'A bullet train screams down the street and back',
+const BD_ULT_TEXT='A train crosses the entire street depth and returns. Each pass can hit an opponent once.';
+I18N.s[BD_ULT_TEXT]='列车横扫街道的整个纵深后折返；每趟最多命中同一名对手一次。';
+I18N_LC.set(BD_ULT_TEXT.toLowerCase(),I18N.s[BD_ULT_TEXT]);
+hkHero('biden', {heal:true, ult:'HIGH-SPEED RAIL', ud:BD_ULT_TEXT,
   sig:{name:'Comeback Kid', desc:'Inspired by his return to the presidential race. Below 40% HP, deal 30% more damage and gain energy 50% faster. In PvE, survive the first fatal hit of the stage with 25% HP.',
     descPvp:'Inspired by his return to the presidential race. Below 40% HP, deal 30% more base damage and gain energy 50% faster.',
     dmg:p => p.hp < p.maxHp*0.4 ? 1.3 : 1, meterK:p => p.hp < p.maxHp*0.4 ? 1.5 : 1,
     hurt:(p, d) => p.againT > G.frame ? d*0.6 : d,
-    cheat:p => { const k = G.run && RUN ? RUN.world*10 + RUN.stage : G.level*100 + G.wave; if(p.comeback === k) return false; p.comeback = k; p.hp = Math.round(p.maxHp*0.25); p.inv = 120; popText(p.x, p.y-p.z-130, 'COMEBACK!', '#ffcf3a', 26, 70); sfx('perk'); return true; }},
+    cheat:p => { const k = G.run && RUN ? RUN.world*10 + RUN.stage : G.level*100 + G.wave; if(p.comeback === k) return false; p.comeback = k; p.hp = Math.round(p.maxHp*0.25); p.inv = 120; bdPaint(p,7,p.x,p.y,28,{z:p.z}); popText(p.x, p.y-p.z-130, 'COMEBACK!', '#ffcf3a', 26, 70); sfx('perk'); return true; }},
   sk:[
     ['bdtrain','Amtrak',360,0,'Ride a train down the lane, carrying foes along','MOVE',
       ['ride to the far side; foes in the lane are swept along, 8 damage','10 damage','dropped foes are knocked down']],
@@ -6899,40 +6904,34 @@ hkHero('biden', {heal:true, ult:'HIGH-SPEED RAIL', ud:'A bullet train screams do
     ['bdbridge','Infrastructure Bill',420,50,'Bridge girders slam down in a line','DAMAGE',
       ['6 girders down the lane, 14 damage each','18 damage','9 girders']]],
   tips:['Low on health? That is when he hits hardest.','He gets back up once per stage: play bold.','Amtrak sweeps the whole lane: wait until it is crowded.']});
+const bdVital=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0);
+const bdPaint=(p,r,x,y,life,meta={})=>hkFx({kind:'bd-art',by:p,r,x,y,life,a:p.face,pvpRound:G.pvp?.round,...meta});
 HK.bdtrain = {at:1, dur:200, move:true, fn:(p, lv) => { p.inv = Math.max(p.inv, 30);
   hkFx({kind:'train', by:p, x:p.x, y:p.y, a:p.face, b:lv, life:400, load:new Set(), tick:o => { const q = o.by; o.x += o.a*14; q.x = clamp(o.x, 30, W-30); q.y = o.y; q.face = o.a; q.inv = Math.max(q.inv, 6); q.t = Math.min(q.t, 100);
-    for(const e of foes(q)) if(live(e) && Math.abs(e.x - o.x) < 70 && Math.abs(e.y - o.y) < 46){ if(!o.load.has(e)){ o.load.add(e); hkHit(q, e, {dmg:o.b >= 2 ? 10 : 8, kb:0, stun:30, el:'steel'}, o.a); } if(!bossy(e)){ e.x = clamp(o.x + o.a*60, 20, W-20); if(!e.isP) e.stun = Math.max(e.stun|0, 6); } }
+    for(const e of foes(q)) if(live(e) && Math.abs(e.x - o.x) < BIDEN_ART.Q_X && Math.abs(e.y - o.y) < BIDEN_ART.Q_Y){ if(!o.load.has(e)){ o.load.add(e); const v=bdVital(e); hkHit(q, e, {dmg:o.b >= 2 ? 10 : 8, kb:0, stun:30, el:'steel'}, o.a); if(bdVital(e)<v){bdPaint(q,1,e.x,e.y,18,{a:o.a,z:e.z});sfx('bd-clack');} } if(!bossy(e)){ e.x = clamp(o.x + o.a*60, 20, W-20); if(!e.isP) e.stun = Math.max(e.stun|0, 6); } }
     if(o.x < 30 || o.x > W - 30){ o.dead = true; q.state = 'idle'; q.t = 0; if(o.b >= 3) for(const e of o.load) if(live(e)) hkHit(q, e, {dmg:2, kb:8, knockdown:true, el:'steel'}, o.a); } }});
-  sfx('throw'); hkPop(p, 'ALL ABOARD AMTRAK!', '#ffcf3a'); }};
-hkKind('train', o => skillProp(o,'blue-train',252,98,49,artFade(o),0,o.a||1));
+  sfx('bd-doors'); hkPop(p, 'ALL ABOARD AMTRAK!', '#ffcf3a'); }};
+hkKind('train', o=>BIDEN_ART.railBounds(ctx,o,false));
+HKD.train.foreground=o=>BIDEN_ART.train(ctx,o,false);
 HK.bdcone = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40, W-40);
-  hkLob(p, 'lob', tx, p.y, 22, o => hkFx({kind:'ice', by:p, x:o.a, y:o.y, r:lv >= 2 ? 120 : 95, a:lv, life:lv >= 2 ? 420 : 300, tick:q => { for(const e of foes(q.by)) if(live(e) && e.z < 20 && Math.hypot(e.x - q.x, (e.y - q.y)*2.2) < q.r && pinE(e, q, 18, 30)){ if(q.a >= 3){ e.stun = Math.max(e.stun|0, 42); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } e.frostT = G.frame + (e.isP ? 21 : 42); } } }}), 'scoop');
-  sfx('throw'); hkPop(p, 'ICE CREAM!', '#ffc0e0'); }};
-hkKind('ice', o => skillZone(o,'ice-field',o.r||90,.45));
+  hkLob(p, 'lob', tx, p.y, 22, o => hkFx({kind:'ice', by:p, x:o.a, y:o.y, r:lv >= 2 ? 120 : 95, a:lv, life:lv >= 2 ? 420 : 300, tick:q => { for(const e of foes(q.by)) if(live(e) && e.z < 20 && Math.hypot(e.x - q.x, (e.y - q.y)*2.2) < q.r && pinE(e, q, 18, 30)){ bdPaint(q.by,2,e.x,e.y,22,{z:e.z}); sfx('bd-frost'); if(q.a >= 3){ e.stun = Math.max(e.stun|0, 42); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } e.frostT = G.frame + (e.isP ? 21 : 42); } } }}), 'scoop');
+  sfx('bd-toss'); hkPop(p, 'ICE CREAM!', '#ffc0e0'); }};
+hkKind('ice', o=>BIDEN_ART.ice(ctx,o));
 HK.bdagain = {at:6, dur:16, fn:(p, lv) => { const tot = p.maxHp*(lv >= 2 ? 0.3 : 0.25); p.againT = G.frame + 180; if(lv >= 3) gainMeter(p, 20, true);
   const ally = nearbyTeammate(p);
   if(ally) grantTeamWard(ally, 'coverT', 180, 1);
-  hkFx({kind:'none', by:p, life:180, pvpRound:G.pvp?.round, tick:o => { if(o.t % 15 === 0) healP(o.by, tot/12); }}); ring(p.x, p.y-p.z-44, 30, 4, 18, '#ffcf3a', true); sfx('perk'); hkPop(p, 'RUN IT BACK!', '#ffcf3a'); }};
+  hkFx({kind:'none', by:p, life:180, pvpRound:G.pvp?.round, tick:o => { if(o.t % 15 === 0) healP(o.by, tot/12); }}); bdPaint(p,3,p.x,p.y,180,{z:p.z}); sfx('bd-cover'); hkPop(p, 'RUN IT BACK!', '#ffcf3a'); }};
 HK.bdbridge = {at:10, dur:22, fn:(p, lv) => { const n = lv >= 3 ? 9 : 6, d = p.face;
-  for(let i = 0; i < n; i++){ const x = p.x + d*(80 + i*70); if(x < 20 || x > W - 20) break; hkFx({kind:'girder', by:p, x, y:p.y, life:16 + i*6, end:o => { hkArea(o.by, o.x, o.y, 60, {dmg:lv >= 2 ? 18 : 14, kb:6, knockdown:true, el:'steel'}); dust(o.x, o.y, 8); G.shake = Math.max(G.shake, 6); sfx('heavy'); }}); }
+  for(let i = 0; i < n; i++){ const x = p.x + d*(80 + i*70); if(x < 20 || x > W - 20) break; hkFx({kind:'girder', by:p, x, y:p.y, a:d, life:16 + i*6, end:o => { hkArea(o.by, o.x, o.y, BIDEN_ART.F_R, {dmg:lv >= 2 ? 18 : 14, kb:6, knockdown:true, el:'steel'}, null, BIDEN_ART.F_Y); bdPaint(o.by,4,o.x,o.y,21,{a:o.a}); dust(o.x, o.y, 8); G.shake = Math.max(G.shake, 6); sfx('bd-bolt'); }}); }
   hkPop(p, 'INFRASTRUCTURE BILL!', '#ffcf3a'); }};
-hkKind('girder', o => { const f=Math.min(1,o.t/Math.max(1,o.life-2)); skillArt('bronze-bridge',o.x,o.y-53-500*(1-f),108,52,artFade(o),-Math.PI/2); }, true);
+hkKind('girder', o=>BIDEN_ART.bridgeGround(ctx,o,Math.min(.74,(o.t+1)/7)));
+HKD.girder.foreground=o=>BIDEN_ART.girder(ctx,o);
 HULT.biden = {tick:(p, T, fire) => { if(!fire) return;
   hkFx({kind:'hsr', by:p, x:-300, y:(GT + GB)/2, a:1, life:Math.round((W + 600)*2/30), tick:o => { o.x += o.a*30; o.hit = o.hit || new Set(); if(o.a > 0 && o.x > W + 300){ o.a = -1; o.hit.clear(); }
-    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < 120){ o.hit.add(e); hkHit(o.by, e, {dmg:25 + 10*(T-1), kb:14*o.a, knockdown:true, stagger:60, ult:true, noMeter:true, el:'steel'}, o.a); } }}); }};
-hkKind('hsr', o => {
-  const a=artFade(o);
-  vfxRangeRect(o.x-120,o.x+120,GT,GB,'#ffdc91',a*.95);
-  // The wake covers the entire live collision strip; the railcar stays in scale.
-  const wake=FXI['express-rail-wake'];
-  if(fxOk('express-rail-wake')){
-    const height=GB-GT, scale=Math.max(240/wake.naturalWidth,height/wake.naturalHeight);
-    ctx.save();ctx.beginPath();ctx.rect(o.x-120,GT,240,height);ctx.clip();
-    drawWidePaint('express-rail-wake',o.x,(GT+GB)/2,wake.naturalWidth*scale,wake.naturalHeight*scale,a*.82,0,o.a||1);
-    ctx.restore();
-  }
-  drawWidePaint('express-rail-wide',o.x,o.y+17,240,68,a,0,o.a||1);
-}, true);
+    if((o.a===1&&o.x>=-120&&o.x< -90)||(o.a===-1&&o.x<=W+120&&o.x>W+90))sfx(o.a===1?'bd-rail0':'bd-rail1');
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < BIDEN_ART.U_X){ o.hit.add(e); const v=bdVital(e); hkHit(o.by, e, {dmg:25 + 10*(T-1), kb:14*o.a, knockdown:true, stagger:60, ult:true, noMeter:true, el:'steel'}, o.a); if(bdVital(e)<v)bdPaint(o.by,5,e.x,e.y,22,{a:o.a,z:e.z}); } }}); }};
+hkKind('hsr',o=>BIDEN_ART.railBounds(ctx,o,true));
+HKD.hsr.foreground=o=>BIDEN_ART.train(ctx,o,true);
 
 /* ===================== DA VINCI · inventions from the notebooks ===================== */
 const dvMass=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0)+(e.ward||0);
@@ -10479,7 +10478,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   ctx.save();
   ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
   if(ghost) ctx.globalAlpha = ghost*0.35;
-  else if(p.inv>0 && p.state!=='dash' && p.state!=='ult' && !(p.cls==='buffett'&&p.state==='cast'&&p.cast==='bfdip') && !(p.cls==='earhart'&&p.state==='cast'&&['msnut','msdribble'].includes(p.cast)) && (p.inv>>2)%2) ctx.globalAlpha = 0.45;
+  else if(p.inv>0 && p.state!=='dash' && p.state!=='ult' && !(p.cls==='buffett'&&p.state==='cast'&&p.cast==='bfdip') && !(p.cls==='biden'&&p.state==='cast'&&p.cast==='bdtrain') && !(p.cls==='earhart'&&p.state==='cast'&&['msnut','msdribble'].includes(p.cast)) && (p.inv>>2)%2) ctx.globalAlpha = 0.45;
   const sy = ghost ? 1 : (p.sy || 1), sx = clamp(2 - sy, 0.78, 1.25);
   let rot = 0, dx = 0, sk = 0, bob = 0, br = 1;
   const moving = Math.hypot(p.vx||0, p.vy||0) > 0.4;
@@ -10561,7 +10560,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(cfPose[1]<1){ctx.save();ctx.globalAlpha*=1-cfPose[1];bodyBase();ctx.restore();}
     drawConfBody(cfPose);
   };
-  if(xf&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
+  if(xf&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
   if(fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1]){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
@@ -10596,7 +10595,7 @@ function drawAura(p){
   }
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
   else if(p.odT > 0){ fxDraw('flare', p.x, y0 - 46, 110, 110, G.frame*0.04, C.col, 0.35 + 0.15*Math.sin(G.frame*0.4)); }
-  if(p.state==='ult' && p.cls!=='bolt' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
+  if(p.state==='ult' && p.cls!=='bolt' && p.cls!=='biden' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
 }
 function drawChargeArt(p){
   const combo = p.state==='qte', q = p.qte, tick = combo ? G.frame : p.t;
@@ -10683,7 +10682,7 @@ function drawStatusFx(e){
     const ren=e.cls==='confucius'&&confWard(e);
     const dav=e.cls==='davinci'&&typeof DV_BATTLE!=='undefined'&&DV_BATTLE.tankActive(e);
     if(e.cls==='buffett'&&typeof BF_ART!=='undefined'&&BF_ART.moatActive(e))BF_ART.protect(x,y,e);
-    else if(!dav)paintFx('status-protection',1,x,y-h*(ren?.32:.42),w*(ren?1.36:3.08),h*(ren?.55:1.18),ren?.13:.72+pulse*.13,0,1,'projection');
+    else if(!dav&&!(e.cls==='biden'&&BIDEN_ART.braceActive(e)))paintFx('status-protection',1,x,y-h*(ren?.32:.42),w*(ren?1.36:3.08),h*(ren?.55:1.18),ren?.13:.72+pulse*.13,0,1,'projection');
   }
   if(mask & S.shield && (!e.isP||e.barrier>0||e.tileHp>0)){
     const statusArt=sigOf(e);
@@ -10696,6 +10695,7 @@ function drawStatusFx(e){
     else if(conducting)drawWidePaint('confucius-bell',x-51*e.face,y-h*.94,19,23,.66+pulse*.17,.16*pulse*e.face);
     else if(e.cls==='buffett'&&typeof BF_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&e.cast==='bfdip'))BF_ART.immune(e,pulse);
     else if(e.cls==='earhart'&&typeof EAR_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&['msnut','msdribble'].includes(e.cast)))EAR_ART.immune(e,pulse);
+    else if(e.cls==='biden'&&BIDEN_ART.immune(ctx,e,pulse)){}
     else if(e.cls==='guanyu'&&e.state==='ult'&&GUAN_ART.hasWard(e))drawIco('spark',x-31*e.face,y-15,12+3*pulse,0,e.face,.60);
     else paintFx('status-protection', 2, x, y-h*0.41, w*3.5, h*1.24, 0.65+pulse*0.15, Math.sin(phase*0.62)*0.08, 1, 'projection');
   }
@@ -10714,7 +10714,7 @@ function drawCutins(){
   for(const p of G.players){
     if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')continue;
     if(p.cls==='wright'&&typeof WR_ART!=='undefined')continue;
-    if(p.cls==='bolt')continue;
+    if(p.cls==='bolt'||p.cls==='biden')continue;
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())continue;
     if(p.cls==='jobs')continue;
@@ -12196,6 +12196,7 @@ function drawUltFx(p, lead=true){
   if(p.cls==='earhart'&&typeof EAR_ART!=='undefined')return;
   if(p.cls==='mbappe'&&typeof MB_CINE!=='undefined')return;
   if(p.cls==='leijun'&&typeof LEI_ART!=='undefined')return;
+  if(p.cls==='biden')return;
   if(p.cls==='bolt'){HULT.bolt.draw(p,p.ultTier||1,p.t);return;}
   if(p.cls==='carney'){HULT.carney.draw(p,p.ultTier||1,p.t);return;}
   if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())return;
@@ -12953,6 +12954,7 @@ for(const [id] of CLASSES.davinci.sk) if(!CST.includes(id)) CST.push(id);
 for(const [id] of CLASSES.earhart.sk) if(!CST.includes(id)) CST.push(id);
 for(const [id] of CLASSES.jobs.sk) if(!CST.includes(id)) CST.push(id);
 for(const [id] of CLASSES.bolt.sk) if(!CST.includes(id)) CST.push(id);
+for(const [id] of CLASSES.biden.sk) if(!CST.includes(id)) CST.push(id);
 
 function installJobsKit(){
   for(const [name,draw,top] of [
@@ -13586,5 +13588,17 @@ CINE_ART.jobs=JOBS_ART.cinema;
 document.addEventListener('DOMContentLoaded',installJobsKit,{once:true});
 </script>
 <script src="heroes/wright-performance.js"></script>
+<script>
+HERO_ACT_POSE.biden=p=>BIDEN_ART.pose(ctx,p);
+Object.assign(HERO_SFX,BIDEN_ART.fxSounds);
+CINE_PROFILE.biden=BIDEN_ART.profile;
+CINE_ART.biden=BIDEN_ART.cinema;
+CINE_F_LOCAL.biden=BIDEN_ART.localF;
+// Biden’s optional contact payload follows all published HKK IDs, including boot installers.
+document.addEventListener('DOMContentLoaded',()=>{
+  hkKind('bd-art',o=>BIDEN_ART.paintEvent(ctx,o,false));
+  HKD['bd-art'].foreground=o=>BIDEN_ART.paintEvent(ctx,o,true);
+},{once:true});
+</script>
 </body>
 </html>
