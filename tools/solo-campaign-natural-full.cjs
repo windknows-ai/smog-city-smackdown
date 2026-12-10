@@ -16,12 +16,14 @@ const catalog=[['C1-T01'],['C2-T01'],['C3-T01']],composition={fight:3,elite:1,sh
 const center=r=>[r.x+r.w/2,r.y+r.h/2];
 const inside=(a,x,y,m=0)=>!!a&&x>=a.x-m&&x<a.x+a.w+m&&y>=a.y-m&&y<a.y+a.h+m;
 (async()=>{
-const b=await pp.launch({headless:'new',executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--window-size=1280,720']});
+const b=await pp.launch({headless:'new',executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--window-size=1280,720'],protocolTimeout:600000});
 const p=await b.newPage();await p.setViewport({width:1280,height:720});
 const errors=[];p.on('pageerror',e=>errors.push(e.message));
 const result={hero,floors:[],errors};
 const shot=async n=>{await p.screenshot({path:path.join(shots,n+'.png')});log('shot',n);};
-const tap=async(keys,ms)=>{for(const k of keys)await p.keyboard.down(k);try{await wait(ms);}finally{for(const k of keys)await p.keyboard.up(k);}};
+const press=k=>{note('press '+k);return p.keyboard.press(k);};
+const trail=[];const note=x=>{trail.push(new Date().toISOString().slice(11,19)+' '+x);if(trail.length>40)trail.shift();};
+const tap=async(keys,ms)=>{note('hold '+keys.join('+')+' '+ms);for(const k of keys)await p.keyboard.down(k);try{await wait(ms);}finally{for(const k of keys)await p.keyboard.up(k);}};
 // ---------- HQ ----------
 const hq=()=>p.evaluate(()=>window.InteractiveHeroLobby?.snapshot());
 async function hqWalk(tx,ty,tol=18){
@@ -35,7 +37,7 @@ async function hqWalk(tx,ty,tol=18){
 }
 async function enterFromHQ(tag){
  await p.goto(base+'?interactiveLobby=1',{waitUntil:'networkidle0'});await wait(1200);
- if(!(await hq())?.visible){await p.keyboard.press('Enter');await wait(1500);}
+ if(!(await hq())?.visible){await press('Enter');await wait(1500);}
  let s=await hq();if(!s?.visible)throw Error('HQ not visible');
  log('HQ',tag,JSON.stringify(s));await shot(tag+'-hq');
  // Around the command table (744,445 r91): west lane, then north to the portal.
@@ -43,7 +45,7 @@ async function enterFromHQ(tag){
   :[[600,s.y],[600,250],[740,232]];
  for(const [x,y] of path){if((await hq()).near==='solo')break;try{await hqWalk(x,y);}catch(e){if((await hq()).near!=='solo')throw e;}}
  s=await hq();if(s.near!=='solo')throw Error('portal prompt missing '+JSON.stringify(s));
- await p.keyboard.press('KeyX');await wait(400);
+ await press('KeyX');await wait(400);
  await p.click('[data-lobby-connected]');
  await p.waitForSelector('[data-dungeon-hero]',{timeout:20000});await wait(800);
  await shot(tag+'-pick');
@@ -51,7 +53,8 @@ async function enterFromHQ(tag){
 }
 // ---------- dungeon ----------
 let dodges=0;
-const read=()=>p.evaluate(()=>{const s=DungeonWorld.snapshot();if(!s)return null;const q=G.players[0];
+const read=()=>Promise.race([readNow(),new Promise((_,j)=>setTimeout(()=>j(Error('PAGE HUNG >60s')),60000))]);
+const readNow=()=>p.evaluate(()=>{const s=DungeonWorld.snapshot();if(!s)return null;const q=G.players[0];
  return {...s,face:q.face,hp:q.hp,maxHp:q.maxHp,meter:q.meter,pstate:q.state,
   es:G.enemies.filter(e=>!e.dead&&!e.remove).map(e=>({x:e.x,y:e.y,hp:e.hp,t:e.type,k:e._puriPart,boss:!!e.T?.boss,st:e.state}))};});
 let map=null;
@@ -75,7 +78,7 @@ async function fight(){
   if(threat&&n-lastDash>8){lastDash=n;
    const ax=s.x-threat.x,ay=s.y-threat.y,keys=[];
    if(Math.abs(ax)>4)keys.push(ax>0?'ArrowRight':'ArrowLeft');if(Math.abs(ay)>14||!keys.length)keys.push(ay>=0?'ArrowDown':'ArrowUp');
-   for(const k of keys)await p.keyboard.down(k);await p.keyboard.press('KeyL');await wait(160);for(const k of keys)await p.keyboard.up(k);
+   for(const k of keys)await p.keyboard.down(k);await press('KeyL');await wait(160);for(const k of keys)await p.keyboard.up(k);
    dodges++;s=await read();continue;
   }
   const e=s.es.find(e=>e.k==='left')??s.es.find(e=>e.k==='right')??s.es.slice().sort((a,c)=>Math.hypot(a.x-s.x,a.y-s.y)-Math.hypot(c.x-s.x,c.y-s.y))[0];
@@ -97,12 +100,12 @@ async function fight(){
   if(Math.abs(e.x-s.x)>12&&Math.sign(e.x-s.x)!==s.face)await tap([e.x>s.x?'ArrowRight':'ArrowLeft'],25);
   const dx=Math.abs(e.x-s.x),dy=Math.abs(e.y-s.y);
   if(dy<50&&dx<240){
-   if(e.boss||s.es.length>=3)await p.keyboard.press('KeyI');
-   if(!s.cd.gale)await p.keyboard.press('KeyQ');
-   else if(!s.cd.beam&&s.meter>=50&&dx<120)await p.keyboard.press('KeyF');
-   else if(!s.cd.root&&dx<120)await p.keyboard.press('KeyE');
-   else if(!s.cd.vac&&dx<140)await p.keyboard.press('KeyR');
-   else await p.keyboard.press(n%4===3?'KeyK':'KeyJ');
+   if(e.boss||s.es.length>=3)await press('KeyI');
+   if(!s.cd.gale)await press('KeyQ');
+   else if(!s.cd.beam&&s.meter>=50&&dx<120)await press('KeyF');
+   else if(!s.cd.root&&dx<120)await press('KeyE');
+   else if(!s.cd.vac&&dx<140)await press('KeyR');
+   else await press(n%4===3?'KeyK':'KeyJ');
   }
   await wait(110);s=await read();
  }
@@ -151,14 +154,14 @@ async function useShop(r){
   const s=await read(),pop=s.popup;
   if(pop?.action==='buy'&&pop.price!=null&&s.credits>=pop.price){
    const heal=pop.icon==='aid';if(heal&&s.hp>s.maxHp*.85)continue;if(!heal&&s.hp<s.maxHp*.6&&s.credits-pop.price<30)continue;
-   await p.keyboard.press('KeyG');await wait(400);const t=await read();log('BUY',pop.name,pop.price,'cr',s.credits,'->',t.credits,'hp',s.hp.toFixed(1),'->',t.hp.toFixed(1));
+   await press('KeyG');await wait(400);const t=await read();log('BUY',pop.name,pop.price,'cr',s.credits,'->',t.credits,'hp',s.hp.toFixed(1),'->',t.hp.toFixed(1));
   }
  }
 }
 async function openChest(r){
  const c=r.props.find(o=>o.kind==='chest');if(!c)return;
  await go(c.x,c.y+55,14);const s=await read();
- if(s.popup?.icon==='chest'){await p.keyboard.press('KeyG');await wait(900);log('CHEST opened');await sweepDrops(r.id);}
+ if(s.popup?.icon==='chest'){await press('KeyG');await wait(900);log('CHEST opened');await sweepDrops(r.id);}
 }
 async function playFloor(){
  let s=await read();
@@ -199,7 +202,7 @@ async function playFloor(){
  const portal=br.props.find(o=>o.kind==='portal');
  for(const oy of [-45,-25,-65]){await go(portal.x,portal.y+oy,10);if((await read()).popup?.icon==='portal')break;}
  s=await read();if(s.popup?.icon!=='portal')throw Error('no portal prompt '+JSON.stringify({x:s.x,y:s.y,pop:s.popup}));
- const before=s.floor;await p.keyboard.press('KeyG');
+ const before=s.floor;await press('KeyG');
  for(let k=0;k<80;k++){await wait(150);const t=await read().catch(()=>null);if(!t||t.floor>before||t.done)break;}
  return {...rec,end:{hp:+s.hp.toFixed(1),max:+s.maxHp.toFixed(0),cr:s.credits,cleared:s.cleared.length}};
 }
@@ -218,12 +221,14 @@ try{
  result.outcome=outcome;log('OUTCOME',outcome);await shot('run1-settlement-'+outcome);
  // back to HQ, then a brand-new run from the portal
  await p.click('#dngCampaignBack');await p.waitForNavigation({waitUntil:'networkidle0'}).catch(()=>{});await wait(1500);
- if(!(await hq())?.visible){await p.keyboard.press('Enter');await wait(1200);}
+ if(!(await hq())?.visible){await press('Enter');await wait(1200);}
  result.hqAfter=await hq();log('HQ after',JSON.stringify(result.hqAfter));await shot('run1-back-hq');
  await enterFromHQ('run2');
  s=await read();result.newRun={stage:s.campaignStage,cr:s.credits,hp:s.hp,max:s.maxHp,floor:s.floor};
  log('NEW RUN',JSON.stringify(result.newRun));await shot('run2-1-1');
-}catch(e){result.fatal=e.message;log('FATAL',e.message);await shot('fatal').catch(()=>{});}
+}catch(e){result.fatal=e.message;result.trail=trail;
+ if(/HUNG/.test(e.message)){log('HUNG trail',JSON.stringify(trail.slice(-15)));const late=await Promise.race([readNow().then(()=> 'recovered'),new Promise(r=>setTimeout(()=>r('still hung after 3 more min'),180000))]);result.hang=late;log('HANG',late);}
+log('FATAL',e.message);await shot('fatal').catch(()=>{});}
 finally{
  fs.writeFileSync(path.join(shots,'result-'+hero+'.json'),JSON.stringify(result,null,1));
  log('RESULT',JSON.stringify({outcome:result.outcome,floors:result.floors.length,fatal:result.fatal,errors}));
