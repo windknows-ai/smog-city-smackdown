@@ -4435,8 +4435,9 @@ function runWaves(){
 function runLoot(e){
   let v = e.mini ? 15 : (RDROP[e.type] || 2); if(e.elite) v += 3;
   v = Math.round(v * RWK[RUN.world] * (RUN.co ? coK() : 1) * (1 + Math.max(0, ...G.players.map(q => gearV(q, 'magnet')))));
+  if(window.DungeonWorld?.lootScale) v = DungeonWorld.lootScale(e, v);
   if(!window.DungeonWorld?.active()||!DungeonWorld.loot(e,v)) RUN.cr += v; G.runCr = (G.runCr || 0) + v;
-  popText(e.x, e.y - e.z - e.T.h - 64, `+${v} CR`, '#ffd84a', e.T.boss ? 26 : 15, 55);
+  if(v > 0) popText(e.x, e.y - e.z - e.T.h - 64, `+${v} CR`, '#ffd84a', e.T.boss ? 26 : 15, 55);
   for(const p of RUN.co ? G.players : [G.players[0]])   // recovery bonus: heroes without a heal of their own get 2% max HP a K.O.
     if(p && p.hp > 0 && (runComp(p) || gearV(p, 'thermos'))) restoreHp(p, p.maxHp*((runComp(p) ? 0.02 : 0) + gearV(p, 'thermos')));
 }

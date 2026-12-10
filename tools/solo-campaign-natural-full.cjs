@@ -188,9 +188,10 @@ async function playFloor(){
  const route=(a,b)=>{const prev={[a]:null},q=[a];while(q.length){const x=q.shift();if(x===b)break;for(const n of adj[x])if(!(n in prev)){prev[n]=x;q.push(n);}}const out=[];for(let x=b;x!=null;x=prev[x])out.unshift(x);return out;};
  const shopRoom=map.rooms.find(q=>q.type==='shop');
  for(let i=1;i<tour.length;i++){
-  if(tour[i]==='boss'&&shopRoom){ // low before the boss: walk back to the shop for a health kit, like a player would
+  const nextType=map.rooms.find(q=>q.id===tour[i])?.type,fightNext=nextType==='fight'||nextType==='elite';
+  if((tour[i]==='boss'||fightNext&&tour[i-1]!==shopRoom?.id)&&shopRoom){ // low before a fight or the boss: walk back to the shop for a health kit, like a player would
    const t=await read();
-   if(t.hp<t.maxHp*.9&&t.credits>=30){
+   if((tour[i]==='boss'?t.hp<t.maxHp*.9:t.hp<t.maxHp*.5)&&t.credits>=30){
     const there=route(tour[i-1],shopRoom.id);log('DETOUR to shop',there.join('>'),'hp',t.hp.toFixed(1),'cr',t.credits);
     for(let k=1;k<there.length;k++){s=await travel(there[k-1],there[k]);if(dead(s))return {...rec,dead:true,at:there[k]};}
     await useShop(shopRoom);
