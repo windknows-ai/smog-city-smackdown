@@ -33,6 +33,14 @@ const mapAt=(c,s)=>floor.make(run,c,s,{composition});
    DungeonWorld.bound(player,[x,y]);
   },[x,y]);
   const carry=()=>p.evaluate(()=>{const q=G.players[0];return [q.hp,q.meter,RUN.cr,RUN.sk.gale,RUN.gear?.vest??0,RUN.ult];});
+  const equipment=()=>p.evaluate(()=>{const q=G.players[0];return {kit:DungeonWorld.campaignEquipment(q),hp:q.hp,max:q.maxHp,damage:runEquipmentDamage(q),meta:RUN.mt??null};});
+  const dummyDamage=()=>p.evaluate(()=>{
+   const q=G.players[0],e=mkEnemy('gob'),combo=G.combo;
+   Object.assign(e,{x:q.x+34,y:q.y,z:0,hp:1000,maxHp:1000,state:'move',shield:0});G.combo=0;
+   hitEnemy(e,{dmg:10,kb:0,hs:0,shake:0,noMeter:true,by:q},1); G.combo=combo;
+   return 1000-e.hp;
+  });
+  const preEquipmentDamage=await dummyDamage();assert.ok(preEquipmentDamage>0);
   await p.evaluate(()=>{const q=G.players[0];RUN.cr=71;RUN.sk.gale=2;RUN.gear={vest:1};q.hp=81;q.meter=96;window.campaignTestRun=RUN;window.campaignTestPlayer=q;});
   const completed=[],seeds=new Set();
   for(let n=0;n<15;n++){
@@ -56,6 +64,7 @@ const mapAt=(c,s)=>floor.make(run,c,s,{composition});
    await wait(()=>DungeonWorld.snapshot().cleared.includes('boss'));
    await wait(()=>DungeonWorld.snapshot().popup?.icon==='portal');
    const before=await carry();
+   if(n<14)assert.equal((await equipment()).kit,null,'final-floor kit cannot land early');
    await p.keyboard.press('g');
    await wait(next=>DungeonWorld.snapshot().campaignStage===next,next);
    const after=await carry();
@@ -65,10 +74,21 @@ const mapAt=(c,s)=>floor.make(run,c,s,{composition});
    assert.ok(after[2]>=before[2],id+' credits lost at portal');
    assert.ok(await p.evaluate(()=>RUN===window.campaignTestRun&&G.players[0]===window.campaignTestPlayer),id+' reset the live run/player objects');
    assert.equal(await p.evaluate(()=>G.enemies.length===0||DungeonWorld.snapshot().done),true);
+   if(next==='3-5'){
+    const k=await equipment();assert.deepEqual(k,{kit:{damageFloor:2.3,hpFloor:313,hpApplied:188},hp:before[0],max:313,damage:2.3,meta:null});
+    assert.deepEqual((await read()).pickupFeed.map(x=>[x.stat,x.amount]),[['damage-percent',130],['hp',188]]);
+    assert.ok(Math.abs((await dummyDamage())/preEquipmentDamage-2.3)<1e-9,'the floor scales a native damage settlement, not merely a displayed value');
+    await p.evaluate(()=>{RUN.mt={dmg:50};});assert.equal((await equipment()).damage,2.5,'real better gear/legacy bonuses must beat the floor without stacking it');
+    await p.evaluate(()=>{delete RUN.mt;});
+    await wait(()=>DungeonWorld.snapshot().transition==null);
+    await p.keyboard.press('c');await p.waitForSelector('[data-gear=campaign-final-floor]');
+    await p.keyboard.press('Escape');
+   }
    completed.push([id,next,boss.type,before[0],before[1],before[2]]);
   }
   const final=await read();
   assert.equal(final.campaignStage,'3-6');assert.equal(final.done,true);assert.equal(final.floor,15);
+  assert.equal((await equipment()).max,313,'leaving the final floor cannot compound the grant');
   assert.equal(await p.$('#dngNext'),null);
   assert.match(await p.$eval('.dng-overlay h2',el=>el.textContent),/3-6/);
   await p.keyboard.press('g');assert.equal((await read()).campaignStage,'3-6');
@@ -84,6 +104,7 @@ const mapAt=(c,s)=>floor.make(run,c,s,{composition});
    return;
   }
   await p.click('#dngAgain');await wait(()=>DungeonWorld.snapshot().campaignStage==='1-1');
+  assert.deepEqual(await equipment(),{kit:null,hp:125,max:125,damage:1,meta:null});
   assert.deepEqual((await carry()).slice(2),[0,1,0,false]);
   await p.evaluate(()=>{G.state='over';});
   await p.waitForSelector('[data-campaign-settlement=failed] #dngCampaignBack');
@@ -92,6 +113,7 @@ const mapAt=(c,s)=>floor.make(run,c,s,{composition});
   const legacy=await b.newPage();await legacy.goto(base+'/?soloDungeon=1&soloDungeonPurification=1&soloDungeonPurificationBoss=1&seed=2');
   await legacy.click('[data-dungeon-hero=wukong]:enabled');
   assert.equal(await legacy.evaluate(()=>DungeonWorld.snapshot().campaignStage??null),null);
+  assert.equal(await legacy.evaluate(()=>DungeonWorld.campaignEquipment(G.players[0])),null);
   assert.deepEqual(errs,[]);
   console.log('PASS 15 G transitions and separate 3-6 results; body/build unchanged; old Purification baseline untouched.',JSON.stringify(completed));
  }finally{await b.close();}

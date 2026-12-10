@@ -299,6 +299,7 @@ function pickupFeed(ctx,S){
   feedLane.set(r,y);
   const color=r.kind==='gear'?(tierAccent[r.tier]??info[0]):info[0],opacity=enter*leave;
   const pulse=1-unit(old/20),n=String(Math.round(r.amount*10)/10),amount=r.kind==='scroll'?'+'+n+' 级':r.kind==='gear'?r.stat==='hp'?'+'+n+' Max HP':'已装备':r.kind==='bless'?'已获得':'+'+n+(r.kind==='coin'?' CR':r.kind==='heal'?' HP':' EN');
+  const displayAmount=r.stat==='damage-percent'?'+'+n+'% DMG':amount;
   ctx.save();ctx.beginPath();ctx.rect(762,151,182,127);ctx.clip();
   ctx.globalAlpha=opacity;ctx.fillStyle='#101d26ee';ctx.beginPath();ctx.roundRect(x,y,width,h,6);ctx.fill();
   rect(ctx,x+1,y+5,2,h-10,color+'ce');
@@ -306,9 +307,9 @@ function pickupFeed(ctx,S){
   if(tex[info[1]])sprite(ctx,info[1],x+17,y+23,18,opacity);
   else drawItem(ctx,info[1],x+17,y+13,16,opacity);
   ctx.font='750 12px system-ui,"Microsoft YaHei",sans-serif';
-  const textWidth=width-48-Math.min(65,Math.ceil(ctx.measureText(amount).width));
+  const textWidth=width-48-Math.min(65,Math.ceil(ctx.measureText(displayAmount).width));
   labelFit(ctx,r.name+(r.count>1&&r.kind!=='coin'?' ×'+r.count:''),x+31,y+17,textWidth,'#e8f3ec',11);
-  labelFit(ctx,amount,x+width-8,y+17,60,color,12,'right');
+  labelFit(ctx,displayAmount,x+width-8,y+17,60,color,12,'right');
   ctx.restore();
  }
 }

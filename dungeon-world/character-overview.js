@@ -112,8 +112,8 @@ function skillCard(box,p,c,index,key,data){
 function statCard(box,p,c,data){
  if(!data){
  const root=add(box,'div','','overview-core');
- const gearDamage=1+gearV(p,'gloves'),metaDamage=1+.03*(mtOf().dmg|0),overdrive=p.odT>0?1.25:1;
- const baseDmg=p.dmgK||1, factor=baseDmg*gearDamage*metaDamage*overdrive*(p.cls==='jackma'?.9:1);
+ const overdrive=p.odT>0?1.25:1;
+ const baseDmg=p.dmgK||1, factor=baseDmg*runEquipmentDamage(p)*overdrive*(p.cls==='jackma'?.9:1);
  const listed=(ids)=>ids.map(id=>number(ATK[id].dmg)).join(' / ')+' → '+ids.map(id=>number(ATK[id].dmg*factor)).join(' / ');
  const moveK=(p.spdK||1)*(hasPerk('bike',p)?1.15:1)*(p.odT>0?1.2:1)*(p.slipT>0?.58:1);
  const mask=Math.min(.45,gearV(p,'mask')), incoming=(p.armorK||1)*(1-mask)*(hasPerk('bark',p)?.75:1)*(p.guard>0?.3:1);
@@ -164,7 +164,13 @@ function statEntries(p){
 function activeCard(box,p){
  add(box,'h4',tr('装备','Equipment'));
  const gear=Object.entries(gearOf(p)).filter(([id,l])=>GEAR[id]&&l>0);
- if(!gear.length)add(box,'p',tr('暂无装备。','No equipment yet.'),'overview-note');
+ const kit=window.DungeonWorld?.campaignEquipment?.(p);
+ if(!gear.length&&!kit)add(box,'p',tr('暂无装备。','No equipment yet.'),'overview-note');
+ if(kit){
+  const row=group(box,tr('终关保障装备','Final-floor guaranteed equipment'),tr('伤害至少 ×','Damage at least ×')+number(kit.damageFloor)+tr(' · 生命上限至少 ',' · Max HP at least ')+number(kit.hpFloor));
+  row.dataset.gear='campaign-final-floor';
+  add(row,'small',tr('来源：完成 3-4；仅在本局生效，不恢复当前生命','Earned by clearing 3-4; this run only; does not heal.'));
+ }
  for(const [id,rank] of gear){
   const g=GEAR[id],raw=gearV(p,id);
   const percent=x=>number(100*x)+'%';

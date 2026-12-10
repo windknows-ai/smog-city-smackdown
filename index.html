@@ -2317,7 +2317,7 @@ function hitEnemy(e, a, dir){
   if(e.ward>0) mult *= 0.6;   // a Sludge Shaman's ward
   if(by && hasPerk('momentum', by) && (a.id==='SL' || a.id==='DA' || a.toss)) mult *= 1.6;
   if(!a.reflected && by && by.dmgK) mult *= by.dmgK;
-  if(!a.reflected && G.run && by && by.isP){ mult *= (1 + gearV(by, 'gloves'))*(1 + 0.03*(mtOf().dmg|0)); if(by.cls==='jackma') mult *= 0.9; if(!ATK[a.id] && !a.toss && !a.noMeter && !a.ult && G.frame - (by.lastSkT||-999) < 360) mult *= 1 + 0.3*((by.lastSkLv||1) - 1); }
+  if(!a.reflected && G.run && by && by.isP){ mult *= runEquipmentDamage(by); if(by.cls==='jackma') mult *= 0.9; if(!ATK[a.id] && !a.toss && !a.noMeter && !a.ult && G.frame - (by.lastSkT||-999) < 360) mult *= 1 + 0.3*((by.lastSkLv||1) - 1); }
   if(!a.reflected && by) mult *= sigDmg(by, e, a);
   if(!a.reflected && by && by.isP) mult *= elHit(by, e, a);
   if(!a.reflected && by && hasPerk('sun', by) && !a.ult && Math.random() < 0.15){ mult *= 2; popText(e.x, e.y-e.z-T.h-34, 'CRIT!', '#ffb347', 18, 30); }
@@ -4168,6 +4168,11 @@ const GEAR = {
 const GEARK = Object.keys(GEAR);
 function gearOf(p){ if(!RUN) return {}; if(RUN.co){ const S = coPS(p); return S.gear || (S.gear = {}); } return RUN.gear || (RUN.gear = {}); }
 function gearV(p, id){ if(!G.run || !RUN || !p || !p.isP) return 0; const t = gearOf(p)[id]|0; return t ? GEAR[id].v*GTM[t] : 0; }
+function runEquipmentDamage(p){
+ const current=(1+gearV(p,'gloves'))*(1+.03*(mtOf().dmg|0));
+ const kit=window.DungeonWorld?.campaignEquipment?.(p);
+ return kit?Math.max(current,kit.damageFloor):current;
+}
 function runGear(p){
   const R = RUN, rr = R.co ? coPS(p).rr|0 : R.rr, r = mulberry(R.seed + 555 + R.world*313 + R.loop*1229 + rr*29 + (R.co ? p.idx*104729 : 0));
   const lo = [1, 1, 2][R.world] + Math.min(2, R.loop), hi = Math.min(5, [1, 2, 3][R.world] + R.loop), own = gearOf(p), out = [];

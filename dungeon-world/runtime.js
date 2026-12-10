@@ -57,6 +57,26 @@ function pressureFloor(){
 function campaignStage(){
  return S.done?'3-6':S.map.chapter+'-'+S.map.stage;
 }
+function campaignEquipment(p){
+ return SOLO_DUNGEON_CAMPAIGN&&active()&&!G.pvp&&G.players[0]===p?S.campaignEquipment??null:null;
+}
+function syncCampaignEquipmentHp(p){
+ const kit=campaignEquipment(p);if(!kit)return 0;
+ const hpWithoutKit=p.maxHp-kit.hpApplied,extra=Math.max(0,kit.hpFloor-hpWithoutKit);
+ p.maxHp=hpWithoutKit+extra;p.hp=Math.min(p.hp,p.maxHp);kit.hpApplied=extra;return extra;
+}
+function grantCampaignEquipment(p){
+ if(!SOLO_DUNGEON_CAMPAIGN||S.floor!==15||S.campaignEquipment)return;
+ const role=classOf(p),baseHp=role.hp+(role.perks.includes('hedge')?25:0);
+ const damageFloor=2.3,hpFloor=Math.ceil(baseHp*2.5);
+ const damageBefore=runEquipmentDamage(p);
+ S.campaignEquipment={damageFloor,hpFloor,hpApplied:0};
+ const hp=syncCampaignEquipmentHp(p);
+ const name=LANG==='zh'?'终关保障装备':'Final-floor guaranteed equipment';
+ receive('gear',name,hp,0,'hp');
+ receive('gear',LANG==='zh'?'终关伤害保障':'Final-floor damage guarantee',Math.max(0,Math.round((damageFloor-damageBefore)*100)),0,'damage-percent');
+ say(name);cue('open');emit('upgrade',p.x,p.y,{good:'gear'});
+}
 const puriArt={};
 const puriArtReady=(SOLO_PURIFICATION_B01||SOLO_DUNGEON_CAMPAIGN)?Promise.all(['body','valve-left','valve-right'].map(async part=>{
  const img=new Image();img.src='dungeon-world/art/purification-enemies/c1-t01-b01-'+part+'.webp';
@@ -156,7 +176,7 @@ function refreshGrowthStats(p){
   // Preserve existing vest/native max-HP contributions separately. Repeating a
   // receipt, rendering, and floor transitions do not compound the grant.
   const extra=d.final-d.base,base=p.maxHp-n.applied;
-  if(extra!==n.applied){p.maxHp=Math.max(1,base+extra);p.hp=Math.min(p.hp,p.maxHp);n.applied=p.maxHp-base;}
+  if(extra!==n.applied){p.maxHp=Math.max(1,base+extra);n.applied=p.maxHp-base;syncCampaignEquipmentHp(p);p.hp=Math.min(p.hp,p.maxHp);}
  }
 }
 function growthDispatch(cmd){
@@ -391,7 +411,7 @@ function settleDrop(d,p){
  } else if(d.kind==='gear'){
   const own=gearOf(p),was=gearV(p,'vest');
   if((own.vest||0)<d.v){
-   own.vest=d.v;const hp=Math.round(gearV(p,'vest')-was);p.maxHp+=hp;
+   own.vest=d.v;const before=p.maxHp; p.maxHp+=Math.round(gearV(p,'vest')-was);syncCampaignEquipmentHp(p);const hp=p.maxHp-before;
    receive('gear','太阳能护甲 '+GR[d.v],hp,d.v,'hp');
   }
   say('装备拾取 · '+GEAR.vest.n+' '+GR[d.v]);sfx('perk');emit('upgrade',p.x,p.y,{good:'gear'});
@@ -436,6 +456,7 @@ function resetFloor(seed,carry){
  G.enemies=[];G.boss=null;G.queue=[];G.proj=[];G.roots=[];G.hk=[];G.zones=[];G.bhz=[];G.parts=[];G.texts=[];G.props=[];G.mols=[];G.pickups=[];G.winT=0;G.between=0;G.tstop=0;G.banner=0;G.aq=G.aqFloor=100;G.truckT=9999999;
  const [x,y]=center(room('start'));Object.assign(p,{x,y,z:0,vx:0,vy:0,vz:0,state:'idle',t:0,face:1});if(carry){RUN.ult=true;G.state='play';}
  S.legal.set(p,[x,y]);S.cam={x:x-480,y:y-270,at:performance.now()};refreshDoors();say(carry?'进入下一层试跑':'沿走廊探索；小地图只记走过的房间');
+ if(carry)grantCampaignEquipment(p);
 }
 function begin(hero){
  window.SoloCharacterPanel?.close(false);
@@ -757,7 +778,7 @@ function boot(){
  Promise.all([V.ready,soloPurificationReady,puriArtReady]).then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
 }
 addEventListener('keydown',e=>{if(active()&&!e.repeat&&e.code==='Key'+V.interactKey)S.interact=true;});
-window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,purificationPose,growthSnapshot,augmentContact});
+window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,purificationPose,growthSnapshot,augmentContact,campaignEquipment:p=>{const kit=campaignEquipment(p);return kit?{...kit}:null;}});
 if(growthFixture)window.__DUNGEON_GROWTH_TEST__=Object.freeze({queue:queueGrowthReward,dispatch:growthDispatch,preview:growthPreview,augmentationEvents:()=>growthActive()?S.events.filter(x=>x.kind==='skill-augmentation').map(x=>({...x})):[]});
 document.addEventListener('DOMContentLoaded',boot,{once:true});
 })();
