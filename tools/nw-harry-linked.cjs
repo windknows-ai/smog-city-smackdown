@@ -20,8 +20,8 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await all(()=>CLASSES.harrypotter?.sk[0][1]==='Disarming Charm');
  await h.evaluate(()=>netHost());await w(h,()=>NET.code&&NET.room);
  const code=await h.evaluate(()=>NET.code);await g.evaluate(c=>netJoin(c),code);
- await w(g,()=>NET.hostPeer);await g.evaluate(()=>{MYLINE=['tesla'];sendLine();});
- await w(h,()=>G.players.length===2&&G.players[1].pkRaw?.[0]==='tesla');
+ await w(g,()=>NET.hostPeer);await g.evaluate(()=>{MYLINE=['newton'];sendLine();});
+ await w(h,()=>G.players.length===2&&G.players[1].pkRaw?.[0]==='newton');
  await h.evaluate(()=>{MYLINE=['harrypotter'];sendLine();Object.assign(RULES,{mode:1,fmt:1,time:170,haz:0,can:0,dmg:100,hp:100,en:0});syncPVP();startRoom();});
  await all(()=>G.pvp?.st==='fight'&&G.players[0].cls==='harrypotter');
  async function seed(x,reset=true,y=450){await h.evaluate(({x,reset,y})=>{
@@ -32,26 +32,46 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  async function press(p,k){await p.bringToFront();await p.keyboard.down(k);await new Promise(r=>setTimeout(r,67));await p.keyboard.up(k);}
  const ready=()=>w(h,()=>['idle','walk'].includes(G.players[0].state));
  const out=()=>Promise.all(pages.map(p=>p.evaluate(()=>({m:G.players[0].meter,h:G.players[1].hp,self:G.players[0].hp,fx:G.hk.filter(o=>o.kind==='harry-magic').map(o=>[o.px,o.x,o.r])}))));
- const result={};
- await seed(375);await press(h,'q');await all(()=>G.players[1].hp<300);result.Q=await out();
+ const drawMark=()=>Promise.all(pages.map(p=>p.evaluate(()=>({...window.harryDraws}))));
+ const proof={};
+ async function record(slot,mark,file){
+  if(!process.env.HARRY_VISUAL)return;
+  await Promise.all(pages.map((p,i)=>w(p,(file,n)=>window.harryDraws[file]>n,file,mark[i][file]||0)));
+  proof[slot]=(await drawMark()).map((after,i)=>after[file]-(mark[i][file]||0));
+  if(process.env.HARRY_SCREEN)await Promise.all(pages.map((p,i)=>p.screenshot({path:process.env.HARRY_SCREEN+'-'+slot+'-'+(i?'guest':'host')+'.png'})));
+ }
+ async function apple(){
+  await g.bringToFront();
+  for(const id of ['L1','L2','L3','L4']){
+   await g.keyboard.press('KeyJ');
+   await w(h,id=>G.players[1].state==='atk'&&G.players[1].atk?.id===id,id);
+   if(id!=='L4'){
+    await w(h,id=>G.players[1].atk?.id===id&&G.players[1].t>=G.players[1].atk.a1+2,id);
+    const early=await h.evaluate(()=>[G.proj.some(o=>o.kind==='shot'&&o.by===G.players[1]),G.hk.some(o=>o.kind==='harry-magic'&&o.px===4),G.players[0].hp]);
+    assert.deepEqual(early,[false,false,300],id+' neither shoots nor triggers a catch');
+   }
+  }
+ }
+ const result={};let mark;
+ await seed(375);mark=await drawMark();await press(h,'q');await all(()=>G.players[1].hp<300);result.Q=await out();await record('Q',mark,'harry-comet.webp');
  assert.equal(await h.evaluate(()=>NW_HARRY.forbidBasic(G.players[1],'light')),true);
- await ready();await seed(380);await press(h,'e');await all(()=>G.players[1].hp<300);
- assert.ok(await h.evaluate(()=>G.players[1].pinUntil>G.frame));result.E=await out();await ready();
- await seed(412);await press(h,'r');await all(()=>G.hk.some(o=>o.kind==='harry-magic'&&o.px===1));await ready();
- await press(g,'j');await w(h,()=>NW_HARRY.canContinue(G.players[0],'vac'));
+ await ready();await seed(380);mark=await drawMark();await press(h,'e');await all(()=>G.players[1].hp<300);
+ assert.ok(await h.evaluate(()=>G.players[1].pinUntil>G.frame));result.E=await out();await record('E',mark,'harry-comet.webp');await ready();
+ await seed(448);mark=await drawMark();await h.keyboard.press('KeyR');await all(()=>G.hk.some(o=>o.kind==='harry-magic'&&o.px===1));
+ await apple();await w(h,()=>NW_HARRY.canContinue(G.players[0],'vac'));await record('R-ward-catch',mark,'harry-comet.webp');
  assert.equal(await h.evaluate(()=>G.players[0].hp),300);
- await press(h,'r');await all(()=>G.players[1].hp<300);result.R=await out();await ready();
+ mark=await drawMark();await press(h,'r');await all(()=>G.players[1].hp<300);result.R=await out();await record('R-return',mark,'harry-comet.webp');await ready();
  await seed(420);await press(h,'f');await all(()=>pvpCinematicView()?.slot==='beam');
  await all(()=>G.hk.some(o=>o.kind==='harry-magic'&&o.px===1));assert.equal(await h.evaluate(()=>G.players[1].hp),300);
  await ready();const f0=await h.evaluate(()=>[pst(G.players[0]).casts[3],G.players[0].meter]);
- await press(h,'f');await all(()=>G.players[1].hp<300);result.F=await out();
+ mark=await drawMark();await press(h,'f');await all(()=>G.players[1].hp<300);result.F=await out();await record('F-stag',mark,'harry-silver-stag.webp');
  assert.equal(await h.evaluate(()=>pst(G.players[0]).casts[3]),f0[0]);await ready();
- await seed(412);await press(h,'i');await all(()=>pvpCinematicView()?.slot==='ult');
- await all(()=>G.hk.some(o=>o.kind==='harry-magic'&&o.px===3));await ready();await press(g,'j');
+ await seed(448);await press(h,'i');await all(()=>pvpCinematicView()?.slot==='ult');
+ await all(()=>G.hk.some(o=>o.kind==='harry-magic'&&o.px===3));await ready();mark=await drawMark();await apple();
  await all(()=>G.hk.some(o=>o.kind==='harry-magic'&&o.px===4));assert.equal(await h.evaluate(()=>G.players[0].hp),300);
- if(process.env.HARRY_SCREEN){await h.screenshot({path:process.env.HARRY_SCREEN+'-host.png'});await g.screenshot({path:process.env.HARRY_SCREEN+'-guest.png'});}
+ await record('I-catch',mark,'harry-comet.webp');
  const i0=await h.evaluate(()=>pst(G.players[0]).casts[4]);
- await press(h,'i');await all(()=>G.players[1].hp<300);result.I=await out();
+ mark=await drawMark();await press(h,'i');await all(()=>G.players[1].hp<300);result.I=await out();await record('I-return',mark,'harry-comet.webp');
  assert.equal(await h.evaluate(()=>pst(G.players[0]).casts[4]),i0);
  await seed(420);await press(h,'i');await all(()=>G.hk.some(o=>o.kind==='harry-magic'&&o.px===3));await ready();
  await press(h,'i');await all(()=>G.players[1].hp===287);result.weak=await out();
@@ -62,6 +82,6 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  if(process.env.HARRY_VISUAL){await all(()=>window.harryDraws['harry-comet.webp']>0&&window.harryDraws['harry-silver-stag.webp']>0);}
  const bare=await b.newPage();await bare.goto(base);assert.equal(await bare.evaluate(()=>ROSTER.length===51&&!CLASSES.harrypotter),true);
  assert.deepEqual(errs,[]);
- console.log(JSON.stringify({...result,network:'2 linked Chromium peers',capture:'remote Tesla J, separate charged and weak echo paths, no late target',visual:!!process.env.HARRY_VISUAL}));
+ console.log(JSON.stringify({...result,network:'2 linked Chromium peers',capture:'remote Newton four presses, no early catch; separate charged and weak echo paths, no late target',visual:proof}));
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());
