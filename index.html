@@ -10454,9 +10454,13 @@ function startTrainingWithArt(hero,versus,fromPreview=null){
   const prefix=ownedFX[hero];
   const fxArt=new Set(fx?.groups.get(hero)||[]);
   if(prefix&&fx)for(const [src,im] of fx.keys){
-    if(src.split('/').at(-1).startsWith(prefix))fxArt.add(im);
+    const name=src.split('/').at(-1);
+    if(name.startsWith(prefix)||(hero==='lightyagami'&&name.startsWith('light_')))fxArt.add(im);
   }
   const assets=[image,...fxArt];
+  // Also wait for the authored body transitions used by short moves.
+  if(SPRK[hero]?.length)for(const suffix of ['_w','_h'])assets.push(sharedArt('spr/'+hero+suffix+'.webp'));
+  if(SPRW[hero]?.length)for(let j=0;j<4;j++)assets.push(sharedArt('spr/'+hero+'_k'+j+'.webp'));
 
 
 
