@@ -55,7 +55,9 @@ const NAIWA_ART=(()=>{
         key='pose-'+phase;
       }
     }else if(p.state==='ult'){
-      phase=t<15?'reach':t<39?'lift':'flood';key='pose-'+phase;
+      const floodAt=G.pvp ? HULT.naiwa.pvpStage.fireAt : 39;
+      const liftAt=G.pvp ? Math.ceil(floodAt/2) : 15;
+      phase=t<liftAt?'reach':t<floodAt?'lift':'flood';key='pose-'+phase;
       if(t>72){key='pose-inhale';phase='';}
     }else if(p.state==='cast'){
       switch(p.cast){

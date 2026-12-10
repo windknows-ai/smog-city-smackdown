@@ -19,9 +19,6 @@ const EAR_ART=(()=>{
     ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
     if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.1;ctx.stroke();}
   }
-  function text(s,x,y,size,col){
-    ctx.font='850 '+size+'px system-ui,sans-serif';ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,x,y);
-  }
   function cel(i,x,y,h=0,d=1,alpha=1,bank=0){
     if(!atlas.naturalWidth||alpha<=0)return false;
     const [sx,sy,sw,sh,mid,base]=CELLS[i],hh=h||base,w=hh*sw/sh;
@@ -230,7 +227,6 @@ const EAR_ART=(()=>{
     const r=pts[Math.min(pts.length-1,Math.max(0,Math.round(16*turn)))];fly(r[0],r[1]-15,72,1,k*17,.96,(still?0:Math.sin(k*4)*.15));
     cel(4,267,492,248,1,.98);
     if(ignite>0){for(let i=0;i<4;i++){const x=779+i*25;map(x,428+i*7-ignite*42,24,17,ignite*(1-(i*.11)),1);}}
-    text(L('AROUND THE WORLD'),477,53,32,'#faeccb');
     ctx.restore();
   }
   const mxCart=t=>-35+Math.sin(t*Math.PI*1.55)*48;
