@@ -73,18 +73,21 @@ function install(){
    }
    if(o.r===2||o.r===3){
      const t=clamp(o.t/o.life,0,1), dy=o.py-o.y, dx=o.px-o.x;
-     // Haaland's native final shots fly for eight ticks on a straight lane.
-     // Keep the live space ahead visible, but let the authored ball/trail own
-     // the space already crossed. Preserve the full guide if that art is absent.
-     const shotArt=o.r===3&&o.by.cls==='haaland'&&ready(assets.haaland.trail);
-     if(shotArt&&o.t>=8)return;
-     const travel=shotArt&&o.t>2?o.t/8:0;
+     // Keep the live space ahead visible; let the authored ball/trail own
+     // crossed space. The two flight guides are distinct from landing marks,
+     // and the default full guide remains wherever authored art is absent.
+     const flight=o.r===3&&(o.life===14?8:o.by.cls==='neymar'&&o.life===22?24:0);
+     const shotArt=flight&&ready(assets[o.by.cls]?.trail);
+     if(shotArt&&o.t>=flight)return;
+     const travel=shotArt&&o.t>2?o.t/flight:0;
      const a=o.r===2?.49:.88;
      ctx.save();ctx.strokeStyle=o.by.cls==='neymar'?'#efde78':'#bedcff';ctx.globalAlpha=a*Math.min(1,(1-t)*5);
      ctx.lineWidth=o.r===2?1.5:2;ctx.setLineDash(o.r===2?[5,10]:[]);
      ctx.beginPath();
-     const sx=o.x+dx*travel,sy=o.y+dy*travel;
-     ctx.moveTo(sx,sy);ctx.quadraticCurveTo((sx+o.px)*.5,(sy+o.py)*.5+(o.b||0)*2,o.px,o.py);
+     const mx=o.x+dx*.5,my=o.y+dy*.5+(o.b||0)*2;
+     const cx=lerp(mx,o.px,travel),cy=lerp(my,o.py,travel);
+     const sx=lerp(lerp(o.x,mx,travel),cx,travel),sy=lerp(lerp(o.y,my,travel),cy,travel);
+     ctx.moveTo(sx,sy);ctx.quadraticCurveTo(cx,cy,o.px,o.py);
      ctx.stroke();ctx.restore();
      return;
    }
