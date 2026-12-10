@@ -145,11 +145,12 @@ async function sweepDrops(roomId){
 }
 async function useShop(r){
  const counter=r.props.find(o=>o.kind==='counter');if(!counter)return;
- for(const ox of [-187,-95,95]){ // item slots drawn below the counter
+ const low=(await read()).hp<(await read()).maxHp*.6;
+ for(const ox of low?[-95,-187,95]:[-187,-95,95]){ // item slots drawn below the counter
   try{await go(counter.x+ox,counter.y+72+30,12);}catch{continue;}
   const s=await read(),pop=s.popup;
   if(pop?.action==='buy'&&pop.price!=null&&s.credits>=pop.price){
-   const heal=pop.icon==='aid';if(heal&&s.hp>s.maxHp*.7)continue;
+   const heal=pop.icon==='aid';if(heal&&s.hp>s.maxHp*.85)continue;if(!heal&&s.hp<s.maxHp*.6&&s.credits-pop.price<30)continue;
    await p.keyboard.press('KeyG');await wait(400);const t=await read();log('BUY',pop.name,pop.price,'cr',s.credits,'->',t.credits,'hp',s.hp.toFixed(1),'->',t.hp.toFixed(1));
   }
  }
@@ -174,7 +175,7 @@ async function playFloor(){
  for(let i=1;i<tour.length;i++){
   if(tour[i]==='boss'&&shopRoom){ // low before the boss: walk back to the shop for a health kit, like a player would
    const t=await read();
-   if(t.hp<t.maxHp*.6&&t.credits>=30){
+   if(t.hp<t.maxHp*.75&&t.credits>=30){
     const there=route(tour[i-1],shopRoom.id);log('DETOUR to shop',there.join('>'),'hp',t.hp.toFixed(1),'cr',t.credits);
     for(let k=1;k<there.length;k++){s=await travel(there[k-1],there[k]);if(dead(s))return {...rec,dead:true,at:there[k]};}
     await useShop(shopRoom);
