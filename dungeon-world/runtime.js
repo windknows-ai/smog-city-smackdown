@@ -54,9 +54,12 @@ const ROOM_CR_K=1.6;    // each room pays 60% more than the old 4-monster room d
 function roomRoll(r){let h=2166136261>>>0;for(const ch of S.seed+'|'+S.floor+'|'+r.id)h=Math.imul(h^ch.charCodeAt(0),16777619)>>>0;return h/4294967296;}
 function roomSize(r){const lo=7+Math.round((S.floor-1)*5/14);return Math.min(14,lo+Math.floor(roomRoll(r)*3)+(r.type==='elite'?1:0));}
 const ELITES_PER_ROOM=4;   // elite rooms keep the old 4 glowing elites; the rest are ordinary escorts
+const CAMPAIGN_ALIVE_LIMIT=3;
+const campaignBodyCost=type=>type==='blob'?3:1; // parent and its two native split children
 function campaignWaves(base,n,r){
- const pool=base.flat(),waves=[],per=3;/* never more than 3 alive at once, like the old rooms */let i=Math.floor(roomRoll(r)*pool.length);
- while(n>0){const k=Math.min(per,n);waves.push(Array.from({length:k},()=>pool[i++%pool.length]));n-=k;}
+ const pool=base.flat(),primary=[],waves=[];let i=Math.floor(roomRoll(r)*pool.length);
+ while(n>0){const type=pool[i++%pool.length],cost=campaignBodyCost(type);if(cost>n)continue;primary.push(type);n-=cost;}
+ for(let j=0;j<primary.length;j+=CAMPAIGN_ALIVE_LIMIT)waves.push(primary.slice(j,j+CAMPAIGN_ALIVE_LIMIT));
  return waves;
 }
 function campaignEncounter(r){
@@ -65,18 +68,22 @@ function campaignEncounter(r){
  const base=pack[r.type];if(!base)return base;
  return campaignWaves(base,roomSize(r),r);
 }
-const dropOf=(t,elite)=>({gob:2,blob:3,blobling:1,bot:3,drone:3,brute:4,shaman:4,bomber:2}[t]||2)+(elite?3:0);
+const dropOf=(t,elite)=>(RDROP[t]||2)+(elite?3:0);
 function roomLootK(r){
  if(!SOLO_DUNGEON_CAMPAIGN||!r||r.type==='boss')return 1;
  const pack=campaignRooms[S.map.chapter-1],old=(pack[r.type]||[]).flat(),now=(S.encounters[r.id]||[]).flat(),el=r.type==='elite';
  const sum=(a,cap)=>a.reduce((t,x,i)=>t+dropOf(x,el&&i<cap),0);
- return now.length?ROOM_CR_K*sum(old,old.length)/sum(now,SOLO_DUNGEON_CAMPAIGN?ELITES_PER_ROOM:now.length):1;
+ const splitCredits=now.filter(t=>t==='blob').length*2*dropOf('blobling',false);
+ return now.length?ROOM_CR_K*sum(old,old.length)/(sum(now,ELITES_PER_ROOM)+splitCredits):1;
 }
 // Called by runLoot before the "+N CR" text so the number shown is the number paid.
-function lootScale(e,v){
- if(!active()||!SOLO_DUNGEON_CAMPAIGN||e.T?.boss||e.mini)return v;
- const r=room(e._dungeonRoom||S.fighting);if(!r||r.type==='boss')return v;
- const c=S.lootCarry||(S.lootCarry={});const x=v*roomLootK(r)+(c[r.id]||0),out=Math.floor(x);c[r.id]=x-out;return out;
+function lootScale(e,base,economy){
+ if(!active()||!SOLO_DUNGEON_CAMPAIGN||e.T?.boss||e.mini)return null;
+ const r=room(e._dungeonRoom||S.fighting);if(!r||r.type==='boss')return null;
+ // Authored split children carry their room tag. Unbudgeted adds cannot inflate the pool.
+ if(e.isAdd&&e._dungeonRoom!==r.id)return 0;
+ // Scale the unrounded base payout before the economy multiplier; carry fractional credits across room kills.
+ const c=S.lootCarry||(S.lootCarry={});const x=base*roomLootK(r)*economy+(c[r.id]||0),out=Math.floor(x+1e-9);c[r.id]=Math.max(0,x-out);return out;
 }
 function pressureFloor(){
  return SOLO_DUNGEON_CAMPAIGN?S.map.chapter===1&&S.map.stage===5:SOLO_PURIFICATION_B01;
@@ -459,7 +466,7 @@ function dropStep(p){for(const d of S.drops){
   const q=Math.min(1,(S.clock-d.f)/14),h=q*q;d.x=d.ox+(p.x-d.ox)*h;d.y=d.oy+(p.y-d.oy)*h;d.z=28*Math.sin(q*Math.PI);d.spin+=.41;
   if(q>=1)settleDrop(d,p);
  }}S.drops=S.drops.filter(d=>d.mode!=='done');}
-function loot(e,v){const r=room(e._dungeonRoom||S.fighting)||at(e);if(!r)return false;const x=clamp(e.x,r.x+18,r.x+r.w-18),y=clamp(e.y,r.y+18,r.y+r.h-18);scatter(x,y,v);return true;}
+function loot(e,v){if(v<=0)return true;const r=room(e._dungeonRoom||S.fighting)||at(e);if(!r)return false;const x=clamp(e.x,r.x+18,r.x+r.w-18),y=clamp(e.y,r.y+18,r.y+r.h-18);scatter(x,y,v);return true;}
 function onDeath(e){
  if(S.puri&&['left','right'].includes(e._puriPart)){
   const {body,cycle}=S.puri;
@@ -479,7 +486,7 @@ function resetFloor(seed,carry){
  S.labels=SOLO_PURIFICATION?Object.fromEntries(S.map.rooms.map(r=>[r.id,puriNames[r.type]?puriNames[r.type]+' '+r.id.split('-').at(-1):labels[r.type]])):labels;
  S.rooms=Object.fromEntries(S.map.rooms.map(r=>[r.id,{visited:r.id==='start',clear:false}]));
  S.props=S.map.rooms.flatMap(r=>r.props.map(o=>({...o,id:r.id+':'+o.kind+':'+o.x,room:r.id,hp:o.kind==='crate'?2:Infinity})));
- S.legal=new WeakMap();S.projectiles=new WeakSet();S.drops=[];S.pickups=[];S.events=[];S.gates=null;S.puri=null;S.waves=[];S.spawnAt=0;S.clearAt=0;S.fighting=null;S.done=false;S.interact=false;S.shopItems=null;S.lootCarry=null;S.bossEndF=null;S.portalReadyF=null;S.transition=carry?{start:S.clock,kind:'enter'}:null;
+ S.legal=new WeakMap();S.projectiles=new WeakSet();S.drops=[];S.pickups=[];S.events=[];S.gates=null;S.puri=null;S.waves=[];S.spawnAt=0;S.clearAt=0;S.fighting=null;S.done=false;S.interact=false;S.shopItems=null;S.lootCarry=null;S.splitQueue=[];S.bossEndF=null;S.portalReadyF=null;S.transition=carry?{start:S.clock,kind:'enter'}:null;
  G.enemies=[];G.boss=null;G.queue=[];G.proj=[];G.roots=[];G.hk=[];G.zones=[];G.bhz=[];G.parts=[];G.texts=[];G.props=[];G.mols=[];G.pickups=[];G.winT=0;G.between=0;G.tstop=0;G.banner=0;G.aq=G.aqFloor=100;G.truckT=9999999;
  const [x,y]=center(room('start'));Object.assign(p,{x,y,z:0,vx:0,vy:0,vz:0,state:'idle',t:0,face:1});if(carry){RUN.ult=true;G.state='play';}
  S.legal.set(p,[x,y]);S.cam={x:x-480,y:y-270,at:performance.now()};refreshDoors();say(carry?'进入下一层试跑':'沿走廊探索；小地图只记走过的房间');
@@ -563,12 +570,29 @@ function spawnWave(){
  const r=room(S.fighting);const wave=S.waves.shift()||[];
  if(pressureFloor()&&r.type==='boss'){spawnPressureBoss(r);S.spawnAt=0;return;}
  const [cx,cy]=center(r);
- wave.forEach((type,j)=>{const e=spawn(type);let q={x:cx+(j%2?-1:1)*(105+j*42),y:cy+(j%3-1)*95};
+ const managed=SOLO_DUNGEON_CAMPAIGN&&['fight','elite'].includes(r.type);
+ wave.forEach((type,j)=>{const e=spawn(type,false,!managed);let q={x:cx+(j%2?-1:1)*(105+j*42),y:cy+(j%3-1)*95};
   if(distance(G.players[0],q)<128||!bodyOK(q.x,q.y,17))q={x:cx-95+j*95,y:cy+110};
-  Object.assign(e,{x:clamp(q.x,r.x+34,r.x+r.w-34),y:clamp(q.y,r.y+32,r.y+r.h-32),_dungeonRoom:r.id,_worldSpawnF:S.clock,cd:Math.max(e.cd,35),elite:r.type==='elite'&&(!SOLO_DUNGEON_CAMPAIGN||S.eliteBudget-->0)||e.elite});
+  Object.assign(e,{x:clamp(q.x,r.x+34,r.x+r.w-34),y:clamp(q.y,r.y+32,r.y+r.h-32),_dungeonRoom:r.id,_worldSpawnF:S.clock,cd:Math.max(e.cd,35),elite:managed ? r.type==='elite'&&S.eliteBudget-->0 : r.type==='elite'||e.elite});
   enemyBound(e,[e.x,e.y]);records?.enemy(e.type,'seen');emit('spawn',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss)emit('boss',e.x,e.y,{boss:true});
  });
  S.spawnAt=0;
+}
+function queueCampaignBloblings(e){
+ if(!active()||!SOLO_DUNGEON_CAMPAIGN||e.type!=='blob'||e.mini||e.isAdd||e._dungeonRoom!==S.fighting)return false;
+ const r=room(S.fighting);if(!r||!['fight','elite'].includes(r.type))return false;
+ for(const d of [-1,1])S.splitQueue.push({room:r.id,x:e.x+d*22,y:e.y+d*8,d});
+ return true;
+}
+function flushCampaignBloblings(){
+ if(!S.splitQueue.length)return;
+ let available=CAMPAIGN_ALIVE_LIMIT-enemies().length;
+ while(available-->0&&S.splitQueue.length){
+  const q=S.splitQueue.shift(),r=room(q.room);if(!r||r.id!==S.fighting)continue;
+  const b=spawn('blobling',true,false);
+  Object.assign(b,{x:clamp(q.x,r.x+26,r.x+r.w-26),y:clamp(q.y,r.y+26,r.y+r.h-26),_dungeonRoom:r.id,_worldSpawnF:S.clock,face:q.d,state:'air',vz:5,vx:q.d*2.5,z:10});
+  enemyBound(b,[b.x,b.y]);records?.enemy(b.type,'seen');emit('spawn',b.x,b.y,{boss:false,enemy:b.type});
+ }
 }
 function trigger(r){S.fighting=r.id;S.eliteBudget=ELITES_PER_ROOM;S.waves=S.encounters[r.id].map(a=>a.slice());RUN.ult=RUN.ult||r.type==='boss';refreshDoors();say(r.type==='boss'?'污染核心启动 · I 已解锁':'入口封闭 · 清理房内敌人');sfx('warn');S.spawnAt=G.frame+22;}
 function enterAt(x,y){
@@ -625,7 +649,7 @@ function shopPopup(it,p){
  const missing=Math.max(0,it.price-RUN.cr),base={price:it.price,missing,action:'buy'};
  if(it.k==='heal'){
   const heal=Math.max(0,Math.min(p.maxHp-p.hp,p.maxHp*.35*HEAL_BOOST));
-  return {...base,name:'急救包',category:'消耗品 · 标准',icon:'aid',effect:'恢复 45.5% 最大生命 · 本次 +'+popupNumber(heal)+' HP',duration:'立即生效 · 每件限购 1 次',blocked:heal<=0?'生命已满':null};
+  return {...base,name:'急救包',category:'消耗品 · 标准',icon:'aid',effect:'恢复 45.5% 最大生命 · 本次 +'+popupNumber(heal)+' HP',duration:SOLO_DUNGEON_CAMPAIGN?'立即生效 · 本层已购 '+(it.bought|0)+'/3 次':'立即生效 · 每件限购 1 次',blocked:heal<=0?'生命已满':null};
  }
  if(it.k==='energy'){
   const en=Math.max(0,Math.min(60,MAXM-p.meter));
@@ -698,8 +722,9 @@ function tick(){
  if(S.fighting){
   const target=room(S.fighting);
   if(S.spawnAt&&G.frame>=S.spawnAt)spawnWave();
+  flushCampaignBloblings();
   stepPressureBoss(p);
-  if(!S.spawnAt&&!G.enemies.some(e=>!e.remove)){
+  if(!S.spawnAt&&!S.splitQueue.length&&!G.enemies.some(e=>!e.remove)){
    if(S.waves.length){say('下一波来袭');S.spawnAt=G.frame+35;}
    else if(target.type==='boss'&&S.bossEndF!=null&&S.clock-S.bossEndF<44){/* leave room sealed while the native death + collapse settles */}
    else{S.rooms[target.id].clear=true;S.fighting=null;const [x,y]=center(target);scatter(x,y,10);if(target.type==='elite'&&!(gearOf(p).vest>=1))scatter(x+28,y,1,1,'gear');if(target.type==='boss'){const po=S.props.find(o=>o.kind==='portal');S.portalReadyF=S.clock;emit('portal',po.x,po.y,{birth:true});scatter(x+23,y+13,4,3);scatter(x-15,y+10,50,1,'energy');cue('portal');}G.boss=null;G.bhz=[];sfx('clear');say(target.type==='boss'?'核心已清除 · 升降梯开放':'净化完成 · 门已开启');refreshDoors();}
@@ -810,7 +835,7 @@ function boot(){
  Promise.all([V.ready,soloPurificationReady,puriArtReady]).then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
 }
 addEventListener('keydown',e=>{if(active()&&!e.repeat&&e.code==='Key'+V.interactKey)S.interact=true;});
-window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,lootScale,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,purificationPose,growthSnapshot,augmentContact,campaignEquipment:p=>{const kit=campaignEquipment(p);return kit?{...kit}:null;}});
+window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,lootScale,queueCampaignBloblings,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,purificationPose,growthSnapshot,augmentContact,campaignEquipment:p=>{const kit=campaignEquipment(p);return kit?{...kit}:null;}});
 if(growthFixture)window.__DUNGEON_GROWTH_TEST__=Object.freeze({queue:queueGrowthReward,dispatch:growthDispatch,preview:growthPreview,augmentationEvents:()=>growthActive()?S.events.filter(x=>x.kind==='skill-augmentation').map(x=>({...x})):[]});
 document.addEventListener('DOMContentLoaded',boot,{once:true});
 })();

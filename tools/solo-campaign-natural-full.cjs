@@ -8,8 +8,12 @@ const pp=require(process.env.SOLO_PUPPETEER||'puppeteer-core'),fs=require('fs'),
 const F=require('../dungeon-world/biome-floor.js');
 const base=(process.argv[2]||'http://127.0.0.1:8770/').replace(/\/?$/,'/');
 const hero=process.argv[3]||'wukong';
+const floorLimit=Math.min(15,Math.max(1,Number(process.env.SOLO_AUDIT_FLOORS)||15));
+const maxMs=Number(process.env.SOLO_AUDIT_MAX_MS)||Infinity;
+const seed=process.env.SOLO_AUDIT_SEED;
+const startTime=Date.now();
 if(!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(base))throw Error('localhost only');
-const shots=path.join(__dirname,'..','shots','natural',process.env.RUN_TAG||'');fs.mkdirSync(shots,{recursive:true});
+const shots=path.resolve(process.env.SOLO_AUDIT_OUT||path.join(__dirname,'..','shots','natural',process.env.RUN_TAG||''));fs.mkdirSync(shots,{recursive:true});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const log=(...a)=>console.log(new Date().toISOString().slice(11,19),...a);
 const catalog=[['C1-T01'],['C2-T01'],['C3-T01']],composition={fight:3,elite:1,shop:1,chest:1};
@@ -19,7 +23,7 @@ const inside=(a,x,y,m=0)=>!!a&&x>=a.x-m&&x<a.x+a.w+m&&y>=a.y-m&&y<a.y+a.h+m;
 const b=await pp.launch({headless:'new',executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--window-size=1280,720'],protocolTimeout:600000});
 const p=await b.newPage();await p.setViewport({width:1280,height:720});const cdp=await p.createCDPSession();await cdp.send('Debugger.enable');
 // Watchdog: any page call (read, key) stuck for 60 s -> pause the page's JS and log where it is, then exit.
-let lastOk=Date.now(),dumped=false;const okNow=v=>{lastOk=Date.now();return v;};
+let lastOk=Date.now(),dumped=false;const okNow=v=>{lastOk=Date.now();if(lastOk-startTime>maxMs)throw Error('opening audit time limit');return v;};
 for(const m of ['down','up','press']){const orig=p.keyboard[m].bind(p.keyboard);p.keyboard[m]=(...a)=>orig(...a).then(okNow);}
 const origEval=p.evaluate.bind(p);p.evaluate=(...a)=>origEval(...a).then(okNow);
 setInterval(async()=>{if(dumped||Date.now()-lastOk<60000)return;dumped=true;
@@ -31,7 +35,7 @@ setInterval(async()=>{if(dumped||Date.now()-lastOk<60000)return;dumped=true;
  }catch(x){console.log('HANG STACK fail',x.message);}
  process.exit(3);},5000);
 const errors=[];p.on('pageerror',e=>errors.push(e.message));
-const result={hero,floors:[],errors};
+const result={hero,floorLimit,seed:seed??null,floors:[],errors};
 const shot=async n=>{await p.screenshot({path:path.join(shots,n+'.png')});log('shot',n);};
 const press=k=>{note('press '+k);return p.keyboard.press(k);};
 const trail=[];const note=x=>{trail.push(new Date().toISOString().slice(11,19)+' '+x);if(trail.length>40)trail.shift();};
@@ -48,7 +52,7 @@ async function hqWalk(tx,ty,tol=18){
  }throw Error('HQ walk timeout');
 }
 async function enterFromHQ(tag){
- await p.goto(base+'?interactiveLobby=1',{waitUntil:'networkidle0'});await wait(1200);
+ await p.goto(base+'?interactiveLobby=1'+(seed?'&seed='+encodeURIComponent(seed):''),{waitUntil:'networkidle0'});await wait(1200);
  if(!(await hq())?.visible){await press('Enter');await wait(1500);}
  let s=await hq();if(!s?.visible)throw Error('HQ not visible');
  log('HQ',tag,JSON.stringify(s));await shot(tag+'-hq');
@@ -226,10 +230,14 @@ try{
  let s=await read();
  if(s.campaignStage!=='1-1'||s.credits!==0)throw Error('not a fresh 1-1 '+JSON.stringify(s));
  await shot('run1-1-1');
- for(let f=1;f<=15;f++){
+ for(let f=1;f<=floorLimit;f++){
   s=await read();const rec=await playFloor();result.floors.push(rec);log('FLOOR DONE',JSON.stringify(rec));
   if(rec.dead)break;
   if([1,5,6,10,11,15].includes(f))await shot('run1-after-'+rec.stage);
+ }
+ if(floorLimit<15&&!result.floors.at(-1)?.dead){
+  result.outcome='opening-clear';const now=await read();result.nextStage=now.campaignStage;
+  log('OUTCOME',result.outcome,result.nextStage);return;
  }
  for(let k=0;k<60&&!(await p.$('.dng-overlay[data-campaign-settlement]'));k++)await wait(250);
  const outcome=await p.evaluate(()=>document.querySelector('.dng-overlay')?.dataset.campaignSettlement||null);
