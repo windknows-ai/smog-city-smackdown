@@ -5726,7 +5726,7 @@ HULT.musk={pvpStage:{fireAt:9,recoveryAt:136,lockFrames:124,contains:(p,q)=>inAu
  for(const e of L){const n=L.filter(o=>Math.abs(o.x-e.x)<180).length;if(n>best){best=n;bx=e.x;}}
  hkFx({kind:'ship',by:p,x:origin.x,y:origin.y,a:clamp(bx,60,W-60),b:origin.x,life:110,r:T,end:o=>{
   if(stage&&G.ultStage!==stage)return;
-  G.flash=ultImpactFlash(.20);G.shake=26;sfx('mk-ship-touch');
+  G.shake=26;sfx('mk-ship-touch');
   hkFx({kind:'mk-impact',by:o.by,x:o.a,y:o.y,r:260,a:5,b:o.by.face,px:o.x,py:o.y,life:35});
   for(const e of autoFoes(o.by,o.x,o.y)){const near=Math.abs(e.x-o.a)<260,old=muskDamageState(e);
    hkHit(o.by,e,{dmg:(near?46:26)+12*(o.r-1),kb:14,knockdown:true,stagger:120,ult:true,noMeter:true,el:'energy'});
