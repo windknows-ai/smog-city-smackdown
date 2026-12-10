@@ -39,7 +39,26 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await tap('i',112);await set(390,420);await ticks(58);sample=await read();assert.equal(sample.hp,400);assert.ok(sample.fx.some(x=>x[0]==='iron-line'&&x[3]===488));
  await page.keyboard.down('ArrowUp');await ticks(12);await page.keyboard.up('ArrowUp');await ticks(5);
  sample=await read();assert.ok(sample.pY<420);assert.ok(sample.fx.some(x=>x[0]==='iron-line'&&x[3]===488&&x[2]<420));assert.equal(sample.hp,400);
+ // Verify expired devices cannot authorize a spender, and a training restart clears live devices.
+ const lifecycle=[];
+ for(const slot of ['q','e']){
+  await init(false);await set(680);await tap(slot,26);
+  assert.ok((await read()).fx.some(o=>o[0]==='iron-device'),'relay not placed');
+  await ticks(560);
+  assert.ok(!(await read()).fx.some(o=>o[0]==='iron-device'),'expired relay still visible');
+  const before=await read();
+  await tap('f',35);await tap('i',105);
+  const after=await read();
+  assert.deepEqual([after.m,after.cd,after.hp,after.cine],[before.m,0,400,null],slot+' expired relay enabled F or I');
+  assert.deepEqual(after.fx,[]);
+  lifecycle.push({slot,expiredSpendersBlocked:true,meter:after.m});
+ }
+ await init(false);await set(680);await tap('q',26);
+ assert.ok((await read()).fx.some(o=>o[0]==='iron-device'));
+ await init(false);await set(680);await tap('i',105);
+ assert.equal((await read()).m,199,'new session inherited relay');
+ assert.deepEqual((await read()).fx,[]);
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({PvE:pve,PvP:{outsider:sample.hp,liveEndpoint:sample.pY,anchor:488},mode:'deterministic Chrome native keyboard + runtime'}));
+ console.log(JSON.stringify({PvE:pve,lifecycle,restartClearedRelay:true,PvP:{outsider:sample.hp,liveEndpoint:sample.pY,anchor:488},mode:'deterministic Chrome native keyboard + runtime'}));
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());
