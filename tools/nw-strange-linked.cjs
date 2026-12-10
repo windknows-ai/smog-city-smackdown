@@ -11,7 +11,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  const pages=[],errs=[];
  for(let j=0;j<2;j++){
   const p=await(await b.createBrowserContext()).newPage();pages.push(p);p.on('pageerror',e=>errs.push(e.stack));
-  await p.evaluateOnNewDocument(()=>{window.strangeDraws={};const orig=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(img,...args){if(img?.src?.includes('/fx/strange-')&&img.naturalWidth){const s=img.src.split('/').at(-1);window.strangeDraws[s]=(window.strangeDraws[s]||0)+1;}return orig.call(this,img,...args);};});
+  await p.evaluateOnNewDocument(()=>{window.strangeDraws={};const orig=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(img,...args){if(img?.src?.includes('/fx/strange-')&&img.naturalWidth){const s=img.src.split('/').at(-1);window.strangeDraws[s]=(window.strangeDraws[s]||0)+1;if(s==='strange-doorway.webp'&&args[2]===220&&args[3]===80&&this.globalAlpha>.04)window.strangeDraws.close=(window.strangeDraws.close||0)+1;}return orig.call(this,img,...args);};});
   await p.goto(base+'?newKits=doctorstrange');await p.keyboard.press('Enter');
  }
 
@@ -62,9 +62,33 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await all(()=>G.players[1].x>=548);await g.keyboard.up('ArrowRight');
  await press(h,'i');await w(h,()=>!G.hk.some(o=>o.kind==='strange-gate'&&o.r===3));assert.equal(await h.evaluate(()=>G.players[1].hp),300,'opponent moved through a gate and escaped independent close');
  if(process.env.STRANGE_VISUAL){await all(()=>window.strangeDraws['strange-doorway.webp']>0&&window.strangeDraws['strange-lash.webp']>0);}
+ const natural=[];
+ for(const eligible of [true,false]){
+  await seed(eligible?450:565,true);
+  await all(()=>!G.hk.some(o=>o.kind==='strange-gate'&&o.r>=2));
+  const beforeDraw=await Promise.all(pages.map(p=>p.evaluate(()=>window.strangeDraws.close||0)));
+  const prevCasts=await h.evaluate(()=>pst(G.players[0]).casts[4]);
+  await press(h,'i');
+  await all(()=>G.hk.filter(o=>o.kind==='strange-gate'&&o.r===2).length===2&&G.hk.some(o=>o.kind==='strange-gate'&&o.r===3));
+  await ready();
+  if(!eligible) await seed(450);
+  const before=await out();
+  assert.ok(before.every(p=>p.h===300),'no early hit');
+  await Promise.all(pages.map((p,j)=>w(p,n=>window.strangeDraws.close>n,beforeDraw[j])));
+  await all(()=>!G.hk.some(o=>o.kind==='strange-gate'&&o.r>=2));
+  const after=await out();
+  assert.ok(Math.abs(after[0].h-(eligible?274.4:300))<.03,'auto-close hit eligibility');
+  assert.ok(Math.abs(after[1].h-after[0].h)<.6,'auto-close damage replicated');
+  assert.equal(await h.evaluate(()=>pst(G.players[0]).casts[4]),prevCasts+1,'one paid cast');
+  const count=await Promise.all(pages.map(p=>p.evaluate(()=>window.strangeDraws.close)));
+  await new Promise(r=>setTimeout(r,380));
+  assert.deepEqual(await Promise.all(pages.map(p=>p.evaluate(()=>window.strangeDraws.close))),count,'close flash stops drawing');
+  assert.deepEqual((await out()).map(o=>o.h),after.map(o=>o.h),'no duplicate damage');
+  natural.push({eligible,hostHP:after[0].h,guestHP:after[1].h,closeDraws:count.map((n,j)=>n-beforeDraw[j])});
+ }
  const bare=await b.newPage();await bare.goto(base);assert.equal(await bare.evaluate(()=>ROSTER.length===51&&!CLASSES.doctorstrange),true);
  for(const [slot,n] of Object.entries({Q:6.4,E:8,R:3.2,F:14.4,I:25.6})){assert.ok(Math.abs(300-result[slot][0].h-n)<.03,slot+' damage');assert.ok(Math.abs(result[slot][1].h-result[slot][0].h)<.6,slot+' peer HP');}
  assert.deepEqual(errs,[]);
- console.log(JSON.stringify({...result,network:'2 linked Chromium peers',close:'no new capture, enemy gate escape, one paid cast',visual:!!process.env.STRANGE_VISUAL}));
+ console.log(JSON.stringify({...result,network:'2 linked Chromium peers',close:'no new capture, enemy gate escape, one paid cast',natural,visual:!!process.env.STRANGE_VISUAL}));
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

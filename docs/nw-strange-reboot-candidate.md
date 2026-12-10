@@ -16,3 +16,7 @@
 - Without approved dedicated Sprite the debut lane intentionally shows aura/label and portals but no body, consistent with the baseline's no-generic-fighter policy. Visual evidence here confirms effect rendering only, not character art.
 
 - Additional Chromium keyboard regression (unchanged gameplay): I auto-closes with no input, clearing the field and gates and applying no duplicate damage or energy spend. Eligible targets dropped from 400 to 374.4 PvE and 382.08 PvP training; a PvP target moved from outside-opening to field center stayed at 400. Training restart cleared the live field and anchor pair. All prior Q/E/R/F/I training assertions passed. This does not replace a linked replay, human or full-dungeon test.
+
+### Linked-browser natural expiry
+
+Run `node tools/nw-strange-linked.cjs` with `STRANGE_VISUAL=1` and the local Puppeteer setup. With native I input in two linked Chromium contexts and no second press, both exits and the mirror field replicated, and both canvases drew the painted close flash. The opening-eligible target finished at 274.4 / 300 HP on both clients; an opening-ineligible target placed inside before expiry stayed at 300 / 300 on both. Exactly one cast was counted per trial; the flash stopped drawing, field and both exits disappeared, and no later damage occurred. Default startup still exposes 51 fighters. This is isolated linked-browser evidence, not a human match or official launch. Portal/lash effects do not substitute for the missing dedicated fighter portrait and pose sheets.
