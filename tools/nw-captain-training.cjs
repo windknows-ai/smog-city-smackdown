@@ -117,6 +117,30 @@ const near=(a,b,t=.1)=>assert.ok(Math.abs(a-b)<t,JSON.stringify({a,b,t}));
    pve[key]={damage:300-d.e.hp,shield:d.ally.bar};
   }
   console.log(JSON.stringify({Q:300-back.e.hp,E:eBonus,Rshield:12,heldF:300-f.e.hp,returnF:300-fAir.e.hp,ultimate:iDmg,pool:use,pve}));
+  // Classic Solo entry and wave, separate from the training dummy/Boss fixture.
+  await page.evaluate(()=>{toTitle();openSelect('solo');SEL.i=CLASS_ORDER.indexOf('captain');startSolo();});
+  const wave=await page.evaluate(()=>{
+   for(let i=0;i<1100&&!G.enemies.length;i++)step();
+   const p=G.players[0];
+   const e=G.enemies.find(q=>q.hp>0&&q.z<30);
+   if(!e)throw Error('no natural grounded enemy');
+   const y=Math.min(GB-30,Math.max(GT+30,e.y));
+   const x=Math.min(W-150,Math.max(170,e.x));
+   Object.assign(e,{x,y,vx:0,vy:0,cd:999,inv:0,state:'move'});
+   Object.assign(p,{x:x-95,y,face:1,state:'idle',vx:0,vy:0,z:0,inv:0});
+   return {id:e.id,type:e.type,hp:e.hp,roster:p.cls,nativeRun:!!G.run,training:!!G.training,rank:{...RUN.sk},ult:RUN.ult};
+  });
+  assert.ok(Number.isInteger(wave.id)&&wave.nativeRun&&!wave.training&&wave.roster==='captain');
+  assert.deepEqual(wave.rank,{gale:1,root:0,vac:0,beam:0});assert.equal(wave.ult,false);
+  await tap('q',32);
+  const soloAfter=await page.evaluate(id=>{
+   const p=G.players[0],e=G.enemies.find(q=>q.id===id);
+   return {hp:e?.hp??0,id:e?.id,ultCine:G.cine?.slot??null,stop:G.tstop||0,qCd:p.cds.gale};
+  },wave.id);
+  assert.equal(soloAfter.id,wave.id);
+  assert.ok(soloAfter.hp<wave.hp&&soloAfter.qCd>0,JSON.stringify({wave,soloAfter}));
+  assert.equal(soloAfter.stop,0);
+  console.log(JSON.stringify({classicSolo:{wave,soloAfter,positionsStaged:true}}));
   assert.deepEqual(errors,[]);
   await page.goto(origin);
   const off=await page.evaluate(()=>({count:CLASS_ORDER.length,found:CLASSES.captain,active:NW_CAP.active}));
