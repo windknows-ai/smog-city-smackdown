@@ -107,6 +107,8 @@ function beginUltStage(p){
   const saved=G.ultStageCue;G.ultStageCue=null;
   const stage=saved?.caster===p&&saved.uid===p.uid&&saved.round===G.pvp.round&&G.frame<=saved.frame+1?saved:captureUltStage(p);
   if(!stage)return;
+  // Snapshot a delayed field without pinning anyone or blocking another cinematic.
+  if(stage.profile.commitOnly){p.ultTok.opening=stage;return;}
   stage.until=G.frame+stage.profile.lockFrames;
   stage.source=p.ultTok;stage.source.anchors=stage.anchors;stage.source.stage=stage;
   if(stage.profile.paintReadOpening){

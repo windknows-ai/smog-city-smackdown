@@ -32,9 +32,9 @@
     const k=HKQ.find(([id])=>id==='hawking')?.[1];
     if(k){
       k.ud=copy;I18N.s[copy]=zh;I18N_LC.set(copy.toLowerCase(),zh);
-      k.tips=['Use the lens to briefly hold a target in place, then set up a well or a two-wave field.','The ultimate lane is locked at windup; leave its outline sideways before the collapse.'];
+      k.tips=['Use the lens to briefly hold a target in place, then set up a well or a two-wave field.','In PvP the lane and eligible targets are set when you press Ultimate. Leave the marked field before it collapses to avoid the blast.'];
       I18N.s[k.tips[0]]='用透镜短暂定住目标，再布置引力井或两段辐射。';
-      I18N.s[k.tips[1]]='大招在起手时锁定纵深；坍缩前从边缘横向撤出范围。';
+      I18N.s[k.tips[1]]='PvP：按下大招时就锁定纵深和范围内的目标。塌缩之前走出标记区域，可以躲开爆发。';
       const S=k.sig;
       S.authoredCastPulse=(p,u)=>ready()&&(u||!!cast[p.cast]);
       S.ownsShieldPaint=ward;
@@ -226,25 +226,32 @@
       }
       sfx('haw-panel');
     };
-    HULT.hawking={tick:(p,T,fire)=>{
+    const horizonRadius=230;
+    const opening={commitOnly:true,lockFrames:0,
+      openingOrigin:p=>({x:targetX(p),y:targetY(p,aimOffset(p)),face:p.face}),
+      contains:(o,q)=>((q.x-o.x)/(horizonRadius+fw(q)*.4))**2+((q.y-o.y)/(horizonRadius*.54))**2<=1
+    };
+    HULT.hawking={pvpStage:opening,tick:(p,T,fire)=>{
+      const commit=G.pvp?p.ultTok?.opening:null;
       if(p.t===1){
         const shift=aimOffset(p);
         p.hawLane=shift;
-        view(mode.aim,p,targetX(p),targetY(p,shift),{r:230,life:43,a:p.face,tick:o=>{
+        view(mode.aim,p,commit?.origin.x??targetX(p),commit?.origin.y??targetY(p,shift),{r:horizonRadius,life:43,a:commit?.origin.face??p.face,tick:o=>{
           if(!live(p)||p.state!=='ult'||p.t>=42){o.dead=true;return;}
-          o.x=targetX(p);o.y=targetY(p,shift);o.a=p.face;
+          if(!commit){o.x=targetX(p);o.y=targetY(p,shift);o.a=p.face;}
         }});
         sfx('haw-aim');
       }
       if(!fire)return;
-      const x=targetX(p),y=targetY(p,p.hawLane??0),r=230;
+      const x=commit?.origin.x??targetX(p),y=commit?.origin.y??targetY(p,p.hawLane??0),r=horizonRadius;
       p.hawLane=null;
-      view(mode.horizon,p,x,y,{r,a:p.face,life:195,tick:o=>{
+      const eligible=commit?q=>commit.anchors.has(q.uid):null;
+      view(mode.horizon,p,x,y,{r,a:commit?.origin.face??p.face,life:195,tick:o=>{
         if(!live(p))return;
-        if(o.t<180)for(const q of foes(p))if(Math.hypot(q.x-x,(q.y-y)*1.85)<=r&&!pinned(q)&&q.z<18&&Math.abs(q.x-x)>12)
+        if(o.t<180)for(const q of foes(p))if((!eligible||eligible(q))&&Math.hypot(q.x-x,(q.y-y)*1.85)<=r&&!pinned(q)&&q.z<18&&Math.abs(q.x-x)>12)
           q.vx=clamp(q.vx+(x-q.x)*.06*(G.pvp?.65:1),-3.6,3.6);
         if(o.t===180){
-          hkArea(p,x,y,r,{dmg:54+11*(T-1),el:'energy',kb:6,stun:17,ult:true,noMeter:true},null,r*.54);
+          hkArea(p,x,y,r,{dmg:54+11*(T-1),el:'energy',kb:6,stun:17,ult:true,noMeter:true},eligible,r*.54);
           sfx('haw-collapse');
         }
       }});
