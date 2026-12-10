@@ -1704,7 +1704,17 @@ try { const v = localStorage.getItem('ssm_solo'); if(v && CLASSES[v]) SOLO_CLS =
 let PVP = null;   // PvP battle settings ({teams}) or null for co-op
 // fighter art (Codex key art, art/<id>.webp); a fighter without art falls back to the in-game model
 const ART = {}, ARTF = {};
-for(const c of ROSTER){ const im = new Image(); im.decoding = 'async'; im.onload = () => { ART[c.id] = im; }; im.src = 'art/' + c.id + '.webp'; }
+// One immutable Image object per media URL for the lifetime of this document.
+const artRequests=new Map();
+function sharedArt(src){
+  let im=artRequests.get(src);
+  if(!im){im=new Image();im.decoding="async";artRequests.set(src,im);im.src=src;}
+  return im;
+}
+function lazyArt(map,key,src){
+  Object.defineProperty(map,key,{enumerable:true,get(){const im=sharedArt(src);return im.naturalWidth?im:undefined;}});
+}
+for(const {id} of ROSTER) lazyArt(ART,id,"art/"+id+".webp");
 const SEL = {i:0, last:-1, t:0};             // highlighted fighter on the select screens
 function selectPreviewPvP(mode){
   if(SEL.previewContext!==mode){
@@ -1739,6 +1749,7 @@ function newGame(state='play', keepPlayers, training=null){
     captured:{CO2:0,CH4:0,NO2:0}, escaped:0, uid:0, diff:DIFF,
     truck:null, truckT:420, level:-1, bombT:360, perks:[], perkChoices:[], perkSel:1, menuSel:0, fx:[], fxSeq:0, zones:[], hk:[], tstop:0, bhz:[], energy:[], killE:0, waves:null, aqPer:AQ_PER, pickT:0};
   for(const p of G.players) p.uid = ++G.uid;
+  if(state==='play') for(const p of players) for(const id of p.line||[p.cls]) warmCombatFighter(id);
   G.run = !training && RUNON && !PVP && !['title','splash','select','lobby','classpick'].includes(state) && (RUN && RUN.co ? !!keepPlayers : MODE==='solo' && !keepPlayers);
   if(G.run) runApply();
   if(!training && !['title','splash','select'].includes(state) && !PVP){
@@ -11226,6 +11237,7 @@ function drawPortrait(cls, x, y, sc){
   ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); drawPlayer(fake); ctx.restore();
 }
 function drawPlayer(p, ghost, locked=false){
+  warmCombatFighter(p.cls);
   if(!ghost&&((p.cls==='earhart'&&typeof EAR_ART!=='undefined'&&EAR_ART.loaded())||(p.cls==='wright'&&typeof WR_ART!=='undefined'&&WR_ART.loaded()))){
     const pre=pvpCinematicView();if(pre?.slot==='beam'&&pre.uid===p.uid&&pre.progress>.08&&pre.progress<.92)return;
   }
@@ -11378,7 +11390,9 @@ const SPR = {}, SPRA = {"biden":0.499,"brucelee":0.474,"carney":0.412,"confucius
 // attack keyframes drawn by Codex at the stance's scale: [foot anchor x, height vs stance, baseline offset]
 // walk cycle drawn by Codex: four frames (contact, passing, contact, passing) [foot anchor x, height vs frame 0, baseline offset]
 const SPRWM = {"biden":[[0.481,1,0],[0.263,1.01,0],[0.519,0.996,0],[0.214,1.013,0]],"brucelee":[[0.523,1,0],[0.368,1.03,0],[0.528,0.997,0],[0.495,1.031,0.002]],"carney":[[0.494,1,0],[0.22,1.043,0.005],[0.494,1,0],[0.219,1.043,0.005]],"confucius":[[0.481,1,0],[0.288,1.004,0],[0.463,1,0],[0.327,1,0]],"curie":[[0.487,1,0],[0.376,1.019,0.002],[0.497,0.998,0.002],[0.395,1.015,0]],"darwin":[[0.465,1,0],[0.343,1.015,0.005],[0.492,1.007,0.007],[0.416,1.002,0.002]],"davinci":[[0.496,1,0],[0.319,1.005,0],[0.487,1.003,0.002],[0.318,1.005,0]],"einstein":[[0.459,1,0],[0.301,1.013,0],[0.473,0.998,0],[0.299,1.014,0]],"greta":[[0.441,1,0],[0.277,1.026,0.005],[0.437,0.998,0.003],[0.26,1.02,0.005]],"jackma":[[0.442,1,0],[0.301,1.033,0],[0.439,0.997,0],[0.3,1.033,0]],"leijun":[[0.481,1,0],[0.279,1.012,0],[0.487,1,0.001],[0.328,1.013,0.001]],"mozart":[[0.492,1,0],[0.334,1.042,0.004],[0.507,1,0],[0.39,1.042,0.004]],"mrbeast":[[0.464,1,0],[0.285,1.034,-0.007],[0.476,0.998,0],[0.294,1.028,-0.007]],"musk":[[0.43,1,0],[0.235,1.013,0],[0.461,0.995,0],[0.284,1.01,0]],"newton":[[0.492,1,0],[0.407,1.035,0.007],[0.548,1.002,0.004],[0.405,1.035,0.007]],"picasso":[[0.488,1,0],[0.295,1.028,0],[0.466,1,0.002],[0.295,1.029,0]],"ponyma":[[0.495,1,0],[0.223,1.021,-0.001],[0.5,1,0],[0.274,1.018,-0.001]],"ranger":[[0.47,1,0],[0.308,1.004,0],[0.482,1.005,0.007],[0.373,1.002,0.002]],"ronaldo":[[0.484,1,0],[0.193,1.023,0.003],[0.499,1,0],[0.197,1.023,0.003]],"shakespeare":[[0.48,1,0],[0.317,1.006,0],[0.471,0.985,0],[0.34,0.994,0]],"tesla":[[0.48,1,0],[0.331,1.034,0.002],[0.488,0.998,0.002],[0.344,1.029,0.002]],"trump":[[0.465,1,0],[0.294,1.038,0.002],[0.441,1.002,0],[0.345,1.038,0.002]],"bolt":[[0.483,1,0],[0.23,1.028,0.003],[0.484,0.999,0.001],[0.246,1.029,0.003]],"churchill":[[0.504,1,0],[0.551,1.018,0],[0.524,0.995,0],[0.669,1.018,0]],"edison":[[0.495,1,0],[0.355,1.017,0.003],[0.497,1.002,0.002],[0.427,1.014,0.002]],"gates":[[0.46,1,0],[0.254,1.027,0],[0.471,0.998,0],[0.223,1.027,0]],"jensen":[[0.489,1,0],[0.359,1.042,0.004],[0.521,0.999,0.001],[0.429,1.038,0.003]],"jobs":[[0.49,1,0],[0.329,1.003,-0.002],[0.492,1,0],[0.237,1.003,-0.002]],"lincoln":[[0.475,1,0],[0.339,1.015,0.002],[0.481,0.997,0.002],[0.362,1.015,0.002]],"mendeleev":[[0.543,1,0],[0.565,1.016,0],[0.554,1,0],[0.568,1.014,0.002]],"turing":[[0.473,1,0],[0.266,1.039,0],[0.478,1,0],[0.314,1.039,0]],"vangogh":[[0.468,1,0],[0.281,1.013,-0.006],[0.483,0.995,0.002],[0.295,1.014,-0.006]],"yuan":[[0.421,1,0],[0.199,1.013,-0.002],[0.42,0.994,0],[0.206,1.013,0]],"washington":[[0.452,1,0],[0.22,1.022,0],[0.442,0.998,-0.002],[0.207,1.022,0]],"earhart":[[0.496,1,0],[0.454,1.032,0],[0.49,1,0.002],[0.405,1.029,0]],"buffett":[[0.486,1,0],[0.274,1.01,0.002],[0.513,0.995,-0.002],[0.299,1.007,0.002]],"naiwa":[[0.474,1,0],[0.291,1.037,0.002],[0.488,0.993,0],[0.306,1.035,0.002]]}, SPRW = {};
-function loadWalk(){ for(const id in SPRWM) for(let j = 0; j < 4; j++){ const im = new Image(); im.decoding = 'async'; im.onload = () => { (SPRW[id] = SPRW[id] || [])[j] = im; }; im.src = 'spr/' + id + '_k' + j + '.webp'; } }
+function loadWalk(){
+  for(const id in SPRWM) for(let j=0;j<4;j++) lazyArt(SPRW[id] ||= [],j,"spr/"+id+"_k"+j+".webp");
+}
 const SPRM = {"biden":[[0.499,1,0],[0.539,0.98,0],[0.339,0.884,0]],"brucelee":[[0.474,1,0],[0.504,0.974,0],[0.488,0.988,0]],"carney":[[0.412,1,0],[0.512,1,0],[0.362,0.95,0]],"confucius":[[0.486,1,0],[0.466,1.119,0],[0.319,0.89,0]],"curie":[[0.481,1,0],[0.523,0.96,0],[0.33,0.923,0]],"mozart":[[0.501,1,0],[0.526,1.079,0],[0.333,0.897,0]],"darwin":[[0.418,1,0],[0.452,1.119,-0.003],[0.33,0.931,-0.003]],"davinci":[[0.45,1,0],[0.392,0.932,0],[0.313,0.872,0]],"einstein":[[0.412,1,0],[0.456,1.026,0],[0.32,0.93,0]],"greta":[[0.408,1,0],[0.499,1.325,0],[0.432,0.812,0.001]],"leijun":[[0.462,1,0],[0.453,1.045,0],[0.334,0.933,-0.001]],"mrbeast":[[0.406,1,0],[0.514,0.982,-0.002],[0.341,0.936,-0.002]],"musk":[[0.384,1,0],[0.357,0.951,0.002],[0.306,0.908,0.002]],"newton":[[0.468,1,0],[0.549,1.09,-0.002],[0.341,0.863,-0.002]],"picasso":[[0.428,1,0],[0.493,0.982,0.004],[0.299,0.888,0.004]],"ponyma":[[0.499,1,0],[0.519,1.165,0],[0.347,0.921,0]],"ranger":[[0.45,1,0],[0.478,1.071,0],[0.319,0.897,0]],"ronaldo":[[0.476,1,0],[0.723,0.998,-0.002],[0.368,0.998,-0.002]],"shakespeare":[[0.437,1,0],[0.556,1.122,0],[0.31,0.897,0]],"tesla":[[0.439,1,0],[0.499,1.177,-0.002],[0.319,0.91,-0.002]],"trump":[[0.41,1,0],[0.457,1.424,0],[0.485,0.868,0]],"jackma":[[0.423,1,0],[0.548,0.996,0.002],[0.356,0.929,0]],"bolt":[[0.499,1,0],[0.409,0.782,0.002],[0.375,0.847,0]],"churchill":[[0.499,1,0],[0.493,0.992,0],[0.452,0.985,0]],"edison":[[0.469,1,0],[0.499,1.22,0],[0.296,0.895,-0.003]],"gates":[[0.463,1,0],[0.499,1.082,0],[0.423,0.968,-0.007]],"jensen":[[0.478,1,0],[0.547,1.014,0],[0.401,0.964,0]],"jobs":[[0.499,1,0],[0.478,0.978,0],[0.455,0.899,0]],"lincoln":[[0.438,1,0],[0.542,0.994,0],[0.368,0.954,0]],"mendeleev":[[0.533,1,0],[0.511,1.29,0],[0.303,0.846,-0.003]],"turing":[[0.407,1,0],[0.432,1.291,0],[0.293,0.912,0]],"vangogh":[[0.451,1,0],[0.492,0.975,0.003],[0.326,0.918,0.003]],"yuan":[[0.379,1,0],[0.492,1.013,0.002],[0.328,0.93,0.007]],"washington":[[0.43,1,0],[0.463,0.997,0],[0.335,0.952,0]],"earhart":[[0.5,1,0],[0.531,0.951,0],[0.292,0.924,0.008]],"buffett":[[0.476,1,0],[0.49,1,0],[0.405,0.982,0]],"naiwa":[[0.499,1,0],[0.499,0.997,0],[0.439,0.992,0]]}, SPRK = {};
 // Each painted frame carries its own horizontal pivot, relative height and baseline offset.
 const DEBUT_SPRITE_META = {
@@ -11403,17 +11417,18 @@ for(const [id, [stance, walk0, walk1, walk2, walk3, windup, strike]] of Object.e
   SPRM[id] = [stance, windup, strike];
 }
 for(const {id} of ROSTER){
-  const stance = new Image();
-  stance.decoding = 'async';
-  stance.onload = () => { SPR[id] = stance; };
-  stance.src = 'spr/' + id + '.webp';
-  for(const [frame, suffix] of [[1, '_w'], [2, '_h']]){
-    const pose = new Image();
-    pose.decoding = 'async';
-    pose.onload = () => { (SPRK[id] = SPRK[id] || [])[frame] = pose; };
-    pose.src = 'spr/' + id + suffix + '.webp';
-  }
+  lazyArt(SPR,id,"spr/"+id+".webp");
+  SPRK[id]=[];
+  for(const [frame,suffix] of [[1,"_w"],[2,"_h"]]) lazyArt(SPRK[id],frame,"spr/"+id+suffix+".webp");
 }
+function warmCombatFighter(id){
+  // Access all real frames once when the fighter first renders, not at application startup.
+  if(warmedCombatFighters.has(id) || !ROSTER.some(r=>r.id===id)) return;
+  warmedCombatFighters.add(id);
+  void SPR[id]; void SPRK[id][1]; void SPRK[id][2];
+  if(SPRW[id]) for(let j=0;j<4;j++) void SPRW[id][j];
+}
+const warmedCombatFighters = new Set();
 loadWalk();
 const SPR_H = 122, HIP = 0.54;
 const sprOf = p => (p && SPR[p.cls]) || null;
@@ -11774,7 +11789,7 @@ function drawBeam(p){
 
 /* ---- monster sprites (drawn by Codex), animated like puppets; the canvas models stay as a fallback ---- */
 const MSPR = {}, MSPRA = {"jelly":0.438,"gridlock":0.415,"stack":0.412,"baron":0.333,"gobking":0.512,"tanker":0.5,"titan":0.47,"trashbeast":0.5,"blob":0.443,"bomber":0.457,"bot":0.423,"brute":0.472,"drone":0.508,"gob":0.403,"golem":0.486,"shaman":0.408};
-for(const n of ['gob','blob','bot','drone','brute','golem','shaman','bomber','gobking','trashbeast','jelly','titan','gridlock','tanker','stack','baron']){ const im = new Image(); im.decoding = 'async'; im.onload = () => { MSPR[n] = im; }; im.src = 'mon/' + n + '.webp'; }
+for(const n of Object.keys(MSPRA)) lazyArt(MSPR,n,'mon/'+n+'.webp');
 const MON_H = {gobking:170, trashbeast:175, jelly:200, titan:225, gridlock:195, tanker:180, stack:185, baron:215, gob:64, blob:72, bot:80, drone:58, brute:90, golem:200, shaman:86, bomber:64, blobling:42}, MON_SRC = {blobling:'blob'};
 const monSpr = e => MSPR[MON_SRC[e.type] || e.type] || (ET[e.type] && (ET[e.type].boss || ET[e.type].bossy) ? MSPR.golem : null);
 const TINTC = new Map();
