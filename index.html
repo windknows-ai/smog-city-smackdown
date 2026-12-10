@@ -447,7 +447,7 @@ const BEAM_LEN = 360;
 const PARRY = {on:6, off:15, dur:40, energy:8};
 const parryOn = p => p.state==='cast' && p.cast==='parry' && p.t >= PARRY.on && p.t <= PARRY.off;
 function parryHit(p){
-  p.state = 'cast'; p.cast = 'parry'; p.t = PARRY.dur - 8; p.inv = Math.max(p.inv||0, 10); gainMeter(p, PARRY.energy);
+  p.state = 'cast'; p.cast = 'parry'; p.t = PARRY.dur - 8; p.inv = Math.max(p.inv||0, 10); gainMeter(p, PARRY.energy, false, true);
   G.hitstop = Math.max(G.hitstop||0, 5); sfx('clang'); sparks(p.x + p.face*26, p.y - p.z - 50, p.face, 14, true);
   ring(p.x + p.face*20, p.y - p.z - 50, 26, 4, 14, '#bff4ff'); popText(p.x, p.y - p.z - 112, 'PARRY!', '#bff4ff', 20, 36);
 }
@@ -1324,11 +1324,14 @@ let G;
 // innate perks (a fighter's passive) count as owned; team-wide checks see everyone's passives
 const hasPerk = (id, p) => !!G && (p ? !!((p.perks && p.perks.includes(id)) || innate(p).includes(id)) : (G.perks.includes(id) || G.players.some(q => innate(q).includes(id))));
 const isMulti = () => MODE!=='solo' || (!!G && G.players.length>1);
-function gainMeter(p, v, raw){
+// Standard earned PvP energy only; fixed skill awards, refunds and training fills keep their values.
+const PVP_COMBAT_METER_GAIN = 1.25;
+function gainMeter(p, v, raw, combat=false){
   if(!p || p.hp<=0) return;
   const S = sigOf(p); if(S.meterK) v *= S.meterK(p);
   if(G.run && p.isP) v *= 1 + gearV(p, 'battery');
   v *= (raw || !(p.ultCool>0) ? 1 : 0.25);
+  if(combat && G.pvp) v *= PVP_COMBAT_METER_GAIN;
   p.meter = Math.min(MAXM, p.meter + v);
   if(S.share && v > 0 && !raw) for(const q of allies(p)) if(q !== p && q.hp > 0) q.meter = Math.min(MAXM, q.meter + v*S.share);
 }
@@ -1516,9 +1519,9 @@ function hitPvP(q, a, dir){
     if(G.frame - (by.pcT||-999) > 55) by.pc = 0;
     by.pc = (by.pc||0) + 1; by.pcT = G.frame; st.combo = Math.max(st.combo, by.pc);
     if(by.pc>=3 && (by.pc<=5 || by.pc%5===0)) popText(q.x, q.y-q.z-142, `${by.pc} HITS`, by.col.tag, 16 + Math.min(10, by.pc), 30);
-    if(!a.noMeter) gainMeter(by, a.dmg*0.26);
+    if(!a.noMeter) gainMeter(by, a.dmg*0.26, false, true);
   }
-  gainMeter(q, dmg*0.45, true);                              // getting hit charges your ultimate too
+  gainMeter(q, dmg*0.45, true, true);                              // getting hit charges your ultimate too
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
   const big = a.dmg >= 10;
   sfx(blocked ? 'clang' : big ? 'heavy' : 'hit');
@@ -2495,7 +2498,7 @@ function releaseCast(p){ p.cast = null; p.ultBeams = null; }
 const dodgeHeal = p => clamp(Math.round(classOf(p).hp*0.08), 7, 12);   // 85 HP → 7 … 150 HP → 12
 function perfectDodge(p){
   if(sigOf(p).dodgeBuff) p.sigBuff = sigOf(p).dodgeBuff;
-  G.slow = 75; G.dodges++; gainMeter(p, 15); p.inv = Math.max(p.inv, 24);
+  G.slow = 75; G.dodges++; gainMeter(p, 15, false, true); p.inv = Math.max(p.inv, 24);
   if(p.hp > 0 && G.frame - (p.dodgeHealT||-999) > 60){ p.dodgeHealT = G.frame; restoreHp(p, dodgeHeal(p)*(G.pvp ? 0.5 : 1)); }
   popText(p.x, p.y-p.z-110, 'PERFECT DODGE!', '#7fffe0', 26, 70); sfx('dodge');
   ring(p.x, p.y-p.z-40, 10, 9, 22, '#7fffe0');
