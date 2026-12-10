@@ -3289,6 +3289,13 @@ function trySkills(){
     return;
   }
 }
+// This private candidate has only six compatible debut kits. Legacy recovery is unchanged here.
+const NW_F_RECOVERY = new Set(['captain','ironman','doctorstrange','harrypotter','dumbledore','luffy']);
+function privateFRecoveryEnd(p,c,end){
+  if(!NW_F_RECOVERY.has(p.cls)||classOf(p).sk[3][0]!==c) return end;
+  const active=HK[c]?.at;  // these six only schedule independent effects here
+  return active<end ? active+Math.floor((end-active)/4) : end;
+}
 function castTick(p){ const S = p.srcTok; return srcRun(S && S.cast === p.cast && S.f === p.castF ? S : null, () => castTick0(p)); }
 function castTick0(p){
   THEME_P = p;
@@ -3326,7 +3333,7 @@ function castTick0(p){
     case 'cage': if(t===8) doCage(); break;
     case 'sink': if(t===10) doSink(); break;
   }
-  if(p.state==='cast' && p.t>=(c==='taunt' && G.pvp ? 102 : CAST_DUR[c]||24)){ p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; sigOf(p).afterCast?.(p, c); }
+  if(p.state==='cast' && p.t>=privateFRecoveryEnd(p,c,c==='taunt' && G.pvp ? 102 : CAST_DUR[c]||24)){ p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; sigOf(p).afterCast?.(p, c); }
 }
 const HEAL_K = 0.5;
 function restoreHp(target, amount, cap=target.maxHp){
