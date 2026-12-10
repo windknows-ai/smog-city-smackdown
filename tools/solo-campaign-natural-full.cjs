@@ -9,7 +9,7 @@ const F=require('../dungeon-world/biome-floor.js');
 const base=(process.argv[2]||'http://127.0.0.1:8770/').replace(/\/?$/,'/');
 const hero=process.argv[3]||'wukong';
 if(!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(base))throw Error('localhost only');
-const shots=path.join(__dirname,'..','shots','natural');fs.mkdirSync(shots,{recursive:true});
+const shots=path.join(__dirname,'..','shots','natural',process.env.RUN_TAG||'');fs.mkdirSync(shots,{recursive:true});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const log=(...a)=>console.log(new Date().toISOString().slice(11,19),...a);
 const catalog=[['C1-T01'],['C2-T01'],['C3-T01']],composition={fight:3,elite:1,shop:1,chest:1};
@@ -71,7 +71,7 @@ async function fight(){
    s=await read();continue;
   }
   // Dodge: an enemy close by is winding up -> dash away (a well-timed dash is the game's perfect dodge).
-  const threat=s.es.find(e=>e.st==='windup'&&Math.hypot(e.x-s.x,(e.y-s.y)*1.6)<(e.boss?170:115));
+  const threat=s.es.find(e=>(e.st==='windup'||(e.boss&&e.st==='attack'))&&Math.hypot(e.x-s.x,(e.y-s.y)*1.6)<(e.boss?210:115));
   if(threat&&n-lastDash>8){lastDash=n;
    const ax=s.x-threat.x,ay=s.y-threat.y,keys=[];
    if(Math.abs(ax)>4)keys.push(ax>0?'ArrowRight':'ArrowLeft');if(Math.abs(ay)>14||!keys.length)keys.push(ay>=0?'ArrowDown':'ArrowUp');
@@ -97,7 +97,7 @@ async function fight(){
   if(Math.abs(e.x-s.x)>12&&Math.sign(e.x-s.x)!==s.face)await tap([e.x>s.x?'ArrowRight':'ArrowLeft'],25);
   const dx=Math.abs(e.x-s.x),dy=Math.abs(e.y-s.y);
   if(dy<50&&dx<240){
-   if(s.meter>=100&&(e.boss||s.es.length>=3))await p.keyboard.press('KeyI');
+   if(e.boss||s.es.length>=3)await p.keyboard.press('KeyI');
    if(!s.cd.gale)await p.keyboard.press('KeyQ');
    else if(!s.cd.beam&&s.meter>=50&&dx<120)await p.keyboard.press('KeyF');
    else if(!s.cd.root&&dx<120)await p.keyboard.press('KeyE');
@@ -175,7 +175,7 @@ async function playFloor(){
  for(let i=1;i<tour.length;i++){
   if(tour[i]==='boss'&&shopRoom){ // low before the boss: walk back to the shop for a health kit, like a player would
    const t=await read();
-   if(t.hp<t.maxHp*.75&&t.credits>=30){
+   if(t.hp<t.maxHp*.9&&t.credits>=30){
     const there=route(tour[i-1],shopRoom.id);log('DETOUR to shop',there.join('>'),'hp',t.hp.toFixed(1),'cr',t.credits);
     for(let k=1;k<there.length;k++){s=await travel(there[k-1],there[k]);if(dead(s))return {...rec,dead:true,at:there[k]};}
     await useShop(shopRoom);
