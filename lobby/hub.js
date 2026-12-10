@@ -3,8 +3,9 @@
 'use strict';
 const params=new URLSearchParams(location.search);
 if(params.get('interactiveLobby')==='0'||params.has('preview')||params.get('soloDungeon')==='1'||params.get('soloConnected')==='1'||params.get('soloRooms')==='1'||params.get('soloRoutes')==='1')return;
-const artHQ=params.get('hqArchitecture')==='0'?null:window.HqArchitecture;
-const LOBBY_KEY='ssm_interactive_hero', POS_KEY=artHQ?'ssm_hq_architecture_position':'ssm_interactive_position', vw=1480,vh=860,radius=15;
+const artHQ=params.get('hqArt')!=='old'&&params.get('hqArchitecture')!=='0'&&window.HqV3?window.HqV3:params.get('hqArchitecture')==='0'?null:window.HqArchitecture;
+const v3=!!artHQ?.v3;
+const LOBBY_KEY='ssm_interactive_hero', POS_KEY=v3?'ssm_hq_v3_position':artHQ?'ssm_hq_architecture_position':'ssm_interactive_position', vw=v3?artHQ.floor.w:1480,vh=v3?artHQ.floor.h:860,radius=15;
 const floor=artHQ?.floor||{w:vw,h:vh,floorRects:[{x:74,y:74,w:1332,h:704}]};
 const legacyStations=[
  {id:'heroes',x:746,y:342,r:44,w:146,a:'hero-terminal',old:'kiosk',en:'Hero archive',zh:'英雄殿堂',enSub:'Browse and select a fighter',zhSub:'查看档案并选择出战英雄'},
@@ -22,7 +23,7 @@ const portal=stations.find(o=>o.id==='solo');
 const furnishings=artHQ?[]:[{x:207,y:531,r:33,a:'bench',w:138},{x:1257,y:459,r:34,a:'bench',w:126},{x:883,y:573,r:42,a:'holo-map',w:139}];
 const staticProps=artHQ?artHQ.research.concat(artHQ.arenaFixtures,artHQ.civicFixtures):[{x:190,y:245,r:42,a:'pipes',w:132},{x:1280,y:136,r:40,a:'pipes',w:124},{x:205,y:640,r:43,a:'reactor',w:130},{x:1260,y:655,r:37,a:'filtration',w:132},{x:948,y:453,r:31,a:'lamp',w:68},{x:565,y:481,r:31,a:'lamp',w:68}];
 const interactiveStation=o=>!!o.id&&o.id!=='relay';
-const obstacles=artHQ?stations.concat(artHQ.command,staticProps.filter(o=>o.solid)):stations.concat(staticProps,furnishings,{x:801,y:648,r:21});
+const obstacles=artHQ?stations.concat(artHQ.command,staticProps.filter(o=>o.solid),artHQ.solids||[]):stations.concat(staticProps,furnishings,{x:801,y:648,r:21});
 const dividers=artHQ?artHQ.walls:[{x:229,y:500,w:215,h:32},{x:224,y:272,w:166,h:28},{x:1038,y:507,w:195,h:32},{x:1228,y:273,w:168,h:29}];
 const labels={menu:['Shortcuts','快捷菜单'],legacy:['Classic menu','旧版菜单'],vault:['Open Seed Vault','打开种子仓库'],return:['Back','返回'],use:['Use this fighter','使用当前英雄'],interact:['Interact','交互'],move:['Move','移动'],dash:['Dash','冲刺'],title:['Smog City · Purification HQ','雾霾城 · 净化总部'],keys:['WASD / arrows · move   L · dash   X · interact   H · guide','WASD / 方向键移动　L 冲刺　X 交互　H 教学'],host:['Host classic co-op','创建经典合作房'],pvpHost:['Host PvP · FFA','创建 PvP · 自由混战'],pvpTeam:['Host PvP · 2v2','创建 PvP · 双人组队'],join:['Join by code','输入房间码'],settings:['Settings','设置'],coopJoin:['Join classic co-op by code','用房间码加入经典合作'],pvpJoin:['Join PvP by code','用房间码加入 PvP'],quickJoin:['Quick join by code','快捷加入房间'],solo:['Classic solo (separate mode)','经典单人（独立模式）'],guide:['Guide','教学'],linked:['Play solo dungeon','开始单人地下城'],locked:['Not connected yet','尚未接入']};
 const baseSpawn=artHQ?.spawn||{x:747,y:474}, held=new Set(), assets=new Map(), sprites=new Map();
@@ -216,7 +217,7 @@ function tick(){
   if(distance>0)stepDistance+=distance;
   if(distance>0&&stepDistance>=33){
    stepDistance%=33;
-   stepSurface=window.HqFinishes.materialAt(artHQ,pos.x,pos.y);
+   stepSurface=v3?artHQ.materialAt(pos.x,pos.y):window.HqFinishes.materialAt(artHQ,pos.x,pos.y);
    toneHQ(stepSurface==='felt'||stepSurface==='rubber'?'cf_cloth':'cf_roll',stepSurface==='walnut' ? .24 : .19);
   }
  }
@@ -237,7 +238,7 @@ function thing(im,x,y,w,maxH=Infinity){
 function updateCamera(){
  const r=c.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1),wi=Math.max(1,Math.round(r.width*dpr)),he=Math.max(1,Math.round(r.height*dpr));
  if(c.width!==wi||c.height!==he){c.width=wi;c.height=he;}
- const scale=wi/he>=1.18?Math.min(wi/vw,he/vh):Math.max(wi/880,he/1120);
+ const scale=v3?Math.max(wi/artHQ.view.w,he/artHQ.view.h):wi/he>=1.18?Math.min(wi/vw,he/vh):Math.max(wi/880,he/1120);
  const cw=wi/scale,ch=he/scale;
  const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
  const tx=cw>=vw?(vw-cw)*.5:clamp(pos.x-cw*.5,0,vw-cw);
@@ -258,6 +259,20 @@ function paint(){
  if(!shown)return;
  updateCamera();ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#081617';ctx.fillRect(0,0,c.width,c.height);
  ctx.setTransform(cam.scale,0,0,cam.scale,-cam.x*cam.scale,-cam.y*cam.scale);
+ if(v3){
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const py=progress&&approach?pos.y+(portal.y-pos.y)*Math.min(1,progress*1.4):pos.y,px=progress&&approach?pos.x+(portal.x-pos.x)*Math.min(1,progress*1.4):pos.x;
+  const actors=[{y:py,draw(){
+   const im=actor();ctx.save();ctx.fillStyle='rgba(0,10,12,.42)';ctx.beginPath();ctx.ellipse(px,py,22,8,0,0,2*Math.PI);ctx.fill();
+   ctx.translate(px,py);if(lastDir[0]<0)ctx.scale(-1,1);thing(im,0,-Math.sin(stepTime*.1)*(walking?2.4:.8),72,112);ctx.restore();
+  }},{y:612,draw(){
+   const near=Math.hypot(992-pos.x,612-pos.y)<170,pose=reduce?'idle':near&&stepTime%180>143?'wave':stepTime%76>38?'breathe':'idle';
+   thing(piece("staff-"+pose,"merchant"),992,612,52,96);
+  }}];
+  artHQ.paint(ctx,stepTime,actors,nearest,reduce);
+  if(progress){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='rgba(4,14,15,'+Math.max(0,progress-.15)+')';ctx.fillRect(0,0,c.width,c.height);}
+  return;
+ }
  const f=piece('floor','floor'),wall=piece('wall','wall');
  if(artHQ)archFloor();
  if(!artHQ&&valid(f)){
@@ -396,5 +411,5 @@ function mount(api){
  control.onpointercancel=control.onpointerup=control.onlostpointercapture=e=>{if(e.pointerId===joystick){joystick=null;joy=null;control.firstElementChild.style.transform='';}};
  addEventListener('keydown',handle,true);addEventListener('keyup',handle,true);addEventListener('blur',resetInputs);
 }
-window.InteractiveHeroLobby=Object.freeze({mount,sync,tick,paint,snapshot:()=>({visible:shown,x:pos.x,y:pos.y,hero,near:nearest?.id||null,legal:can(pos.x,pos.y),architecture:!!artHQ})});
+window.InteractiveHeroLobby=Object.freeze({mount,sync,tick,paint,snapshot:()=>({visible:shown,x:pos.x,y:pos.y,hero,near:nearest?.id||null,legal:can(pos.x,pos.y),architecture:!!artHQ,v3})});
 })();
