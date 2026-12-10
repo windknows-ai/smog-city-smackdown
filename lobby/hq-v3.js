@@ -1,6 +1,6 @@
 /* Hero HQ v3: one painted scene (lobby/art/v3). World units = pixels of concept.png (1644x957).
    base.png = floor/walls without props; props are cut from concept.png at the same place and y-sorted
-   with the player; foreground.png (green screen) occludes the player. Opt in with ?hqArt=v3. */
+   with the player; foreground.png (green screen) occludes the player. Default HQ; ?hqArt=old (or hqArchitecture=0) falls back. */
 (function(){
 'use strict';
 const R=(x,y,w,h)=>({x,y,w,h});

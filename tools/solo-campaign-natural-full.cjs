@@ -39,7 +39,9 @@ async function enterFromHQ(tag){
  let s=await hq();if(!s?.visible)throw Error('HQ not visible');
  log('HQ',tag,JSON.stringify(s));await shot(tag+'-hq');
  // Around the command table (744,445 r91): west lane, then north to the portal.
- for(const [x,y] of [[600,s.y],[600,250],[740,232]]){if((await hq()).near==='solo')break;try{await hqWalk(x,y);}catch(e){if((await hq()).near!=='solo')throw e;}}
+ const path=s.v3?[[822,Math.min(s.y,760)],[620,740],[620,330],[660,300],[822,265]] // v3: west lane round the desk and holo table
+  :[[600,s.y],[600,250],[740,232]];
+ for(const [x,y] of path){if((await hq()).near==='solo')break;try{await hqWalk(x,y);}catch(e){if((await hq()).near!=='solo')throw e;}}
  s=await hq();if(s.near!=='solo')throw Error('portal prompt missing '+JSON.stringify(s));
  await p.keyboard.press('KeyX');await wait(400);
  await p.click('[data-lobby-connected]');
@@ -56,7 +58,7 @@ let map=null;
 const roomOf=(x,y)=>map.rooms.find(r=>inside(r,x,y));
 async function fight(){
  let s=await read(),n=0;const id=s.fighting;log('FIGHT',id,'hp',s.hp.toFixed(1),'/',s.maxHp.toFixed(0));
- let lastState=s.state,lastDash=-99;
+ let lastState=s.state,lastDash=-99,blocked=0,side2=1;
  while(s.fighting){
   if(s.hp<=0||s.state==='over')return s;
   if(s.state!==lastState){log('STATE',lastState,'->',s.state,JSON.stringify({x:s.x,y:s.y,hp:s.hp,es:s.es.length,cur:s.current,fighting:s.fighting,g:await p.evaluate(()=>({st:G.state,stage:G.stage,wave:G.wave,between:G.between,win:G.winT}))}));lastState=s.state;}
@@ -83,7 +85,14 @@ async function fight(){
   const keys=[];
   if(Math.abs(ty-s.y)>22)keys.push(ty>s.y?'ArrowDown':'ArrowUp');
   if(Math.abs(tx-s.x)>20)keys.push(tx>s.x?'ArrowRight':'ArrowLeft');
-  if(keys.length&&s.pstate!=='atk'&&!(area&&inside(area,tx,ty,10)))await tap(keys,Math.min(150,Math.max(30,Math.max(Math.abs(tx-s.x),Math.abs(ty-s.y))*3)));
+  if(keys.length&&s.pstate!=='atk'&&!(area&&inside(area,tx,ty,10))){
+   await tap(keys,Math.min(150,Math.max(30,Math.max(Math.abs(tx-s.x),Math.abs(ty-s.y))*3)));
+   const m=await read();
+   if(Math.hypot(m.x-s.x,m.y-s.y)<1.5&&Math.hypot(tx-s.x,ty-s.y)>40){ // walking into a prop: go round it
+    if(++blocked>2){blocked=0;side2=-side2;const horiz=Math.abs(tx-s.x)>Math.abs(ty-s.y);
+     await tap([horiz?(side2>0?'ArrowDown':'ArrowUp'):(side2>0?'ArrowRight':'ArrowLeft')],260);}
+   }else blocked=0;
+  }
   s=await read();
   if(Math.abs(e.x-s.x)>12&&Math.sign(e.x-s.x)!==s.face)await tap([e.x>s.x?'ArrowRight':'ArrowLeft'],25);
   const dx=Math.abs(e.x-s.x),dy=Math.abs(e.y-s.y);

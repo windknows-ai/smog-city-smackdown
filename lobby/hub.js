@@ -3,7 +3,7 @@
 'use strict';
 const params=new URLSearchParams(location.search);
 if(params.get('interactiveLobby')==='0'||params.has('preview')||params.get('soloDungeon')==='1'||params.get('soloConnected')==='1'||params.get('soloRooms')==='1'||params.get('soloRoutes')==='1')return;
-const artHQ=params.get('hqArt')==='v3'&&window.HqV3?window.HqV3:params.get('hqArchitecture')==='0'?null:window.HqArchitecture;
+const artHQ=params.get('hqArt')!=='old'&&params.get('hqArchitecture')!=='0'&&window.HqV3?window.HqV3:params.get('hqArchitecture')==='0'?null:window.HqArchitecture;
 const v3=!!artHQ?.v3;
 const LOBBY_KEY='ssm_interactive_hero', POS_KEY=v3?'ssm_hq_v3_position':artHQ?'ssm_hq_architecture_position':'ssm_interactive_position', vw=v3?artHQ.floor.w:1480,vh=v3?artHQ.floor.h:860,radius=15;
 const floor=artHQ?.floor||{w:vw,h:vh,floorRects:[{x:74,y:74,w:1332,h:704}]};
@@ -413,5 +413,5 @@ function mount(api){
  control.onpointercancel=control.onpointerup=control.onlostpointercapture=e=>{if(e.pointerId===joystick){joystick=null;joy=null;control.firstElementChild.style.transform='';}};
  addEventListener('keydown',handle,true);addEventListener('keyup',handle,true);addEventListener('blur',resetInputs);
 }
-window.InteractiveHeroLobby=Object.freeze({mount,sync,tick,paint,snapshot:()=>({visible:shown,x:pos.x,y:pos.y,hero,near:nearest?.id||null,legal:can(pos.x,pos.y),architecture:!!artHQ})});
+window.InteractiveHeroLobby=Object.freeze({mount,sync,tick,paint,snapshot:()=>({visible:shown,x:pos.x,y:pos.y,hero,near:nearest?.id||null,legal:can(pos.x,pos.y),architecture:!!artHQ,v3})});
 })();

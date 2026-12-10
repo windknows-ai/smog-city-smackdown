@@ -23,7 +23,7 @@ const server=http.createServer((req,res)=>{
  const showHQ=()=>p.waitForSelector('#interactive-hero-lobby:not([hidden])');
  const balance=()=>p.evaluate(()=>({seeds:META.seeds,lv:META.lv.cr||0}));
  const screenshot=name=>shots?p.screenshot({path:path.join(shots,name+'.png')}):null;
- await p.goto(base+'?interactiveLobby=1&seed=2');
+ await p.goto(base+'?interactiveLobby=1&hqArt=old&seed=2');
  await p.waitForFunction(()=>G.state==='splash');await key('Enter');await showHQ();
  await walk('KeyW',v=>InteractiveHeroLobby.snapshot().y<=v,425);
  await walk('KeyA',v=>InteractiveHeroLobby.snapshot().x<=v,540);
