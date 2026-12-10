@@ -6,11 +6,12 @@ if(!srcArg||!outArg)throw Error('usage: node tools/build-cdn-artifact.cjs SOURCE
 const src=fs.realpathSync(srcArg),out=path.resolve(outArg);
 if(fs.existsSync(out))throw Error('Output directory must be new (keeps all retained releases intact)');
 if(out===src||out.startsWith(src+path.sep))throw Error('Output must be outside the input checkout');
-const include=new Set(['art','spr','fx','ico','mon','lobby','dungeon-world','heroes']);
+const include=new Set(require('./cdn-runtime-roots.cjs'));
 const staticExt=/\.(?:js|css|json|webp|png|jpg|jpeg|svg|avif|gif|ico|ogg|mp3|wav|woff2?)$/;
 const files=new Map();function collect(dir,rel=''){
  const kids=fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0);
  for(const ent of kids){const sub=rel+ent.name,abs=path.join(dir,ent.name);
+  if(ent.name==='art-review')continue;
   if(ent.isDirectory()&&(rel||include.has(ent.name)))collect(abs,sub+'/');
   else if(ent.isFile()&&staticExt.test(ent.name)&&sub!=='vercel.json'&&!/^lobby\/art\/v3\/[^/]+\.png$/.test(sub))files.set(sub,fs.readFileSync(abs));
  }
@@ -64,6 +65,7 @@ add(release,files);
 function readArchive(dir,rel='',map=new Map()){
  for(const ent of fs.readdirSync(dir,{withFileTypes:true})){
    const abs=path.join(dir,ent.name), key=rel+ent.name;
+   if(ent.name==='art-review')throw Error('refusing review media in retained archive: '+key);
    if(ent.isDirectory())readArchive(abs,key+'/',map);
    else if(ent.isFile()&&staticExt.test(key))map.set(key,fs.readFileSync(abs));
    else throw Error('unexpected retained asset '+key);
