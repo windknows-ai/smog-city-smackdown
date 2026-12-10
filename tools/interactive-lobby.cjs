@@ -41,7 +41,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await p.waitForSelector('#interactive-hero-lobby:not([hidden])');assert.equal((await snap()).hero,'tesla');
   await route('archive');await p.waitForSelector('.lobby-records');assert.equal((await p.$$('.lobby-records [data-discovered=false]')).length,6,'only six executable preview enemy types, hidden initially');await p.keyboard.press('Escape');
   await route('settings');await p.waitForFunction(()=>G.state==='settings');await p.keyboard.press('Escape');await p.waitForSelector('#interactive-hero-lobby:not([hidden])');
-  await route('vault');await p.waitForFunction(()=>G.state==='vault');await p.keyboard.press('Escape');await p.waitForSelector('#interactive-hero-lobby:not([hidden])');
+  await route('vault');await p.click('[data-lobby-vault]');await p.waitForFunction(()=>G.state==='vault');await p.keyboard.press('Escape');await p.waitForSelector('#interactive-hero-lobby:not([hidden])');
   await route('training');await p.waitForSelector('#smog-roster[data-mode=training]');await p.keyboard.press('Enter');
   await p.waitForFunction(()=>G.state==='play'&&G.training?.target);assert.equal(await p.evaluate(()=>G.players[0].cls),'tesla');
   await p.keyboard.press('Escape');await p.waitForFunction(()=>G.state==='pause');await p.keyboard.press('Backspace');await p.waitForSelector('#interactive-hero-lobby:not([hidden])');

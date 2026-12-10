@@ -14639,6 +14639,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 window.InteractiveHeroLobby?.mount({
  title:()=>G.state==='title'&&!NET.role,
  language:()=>LANG,
+ seedBalance:()=>META.seeds,
  defaultHero:()=>SOLO_CLS,
  validHero:id=>typeof id==='string'&&CLASS_ORDER.includes(id),
  selectedHero:()=>CLASS_ORDER[SEL.i],
