@@ -12,7 +12,7 @@ const NW_IRON=(()=>{
  const snapshot=(a,b,qs,r,zr)=>new Set(qs.filter(q=>contains(a,b,q,r,zr)).map(key));
  const canStrike=(ids,seen,q,a,b,r,zr)=>ids.has(key(q))&&!seen.has(key(q))&&contains(a,b,q,r,zr);
  if(typeof module==='object'&&module.exports) return module.exports={contains,snapshot,canStrike};
- const ID='ironman', active=['127.0.0.1','localhost'].includes(location.hostname)&&[ID,'captain-iron','captain-iron-strange','private-four','private-five','private-six'].includes(new URLSearchParams(location.search).get('newKits'));
+ const ID='ironman', active=['127.0.0.1','localhost'].includes(location.hostname)&&[ID,'captain-iron','captain-iron-strange','private-four','private-five','private-six','private-eight'].includes(new URLSearchParams(location.search).get('newKits'));
  if(active)(globalThis.SMOG_DEBUT||=[]).push({roster:[{id:ID,name:'IRON MAN',zh:'钢铁侠',roleIndex:2,arch:'engineer',hp:105,dmg:1,armor:1.01,col:'#df7f55',
   title:'HOLD A CROSSFIRE',field:'Repulsor Relay',bio:'Set two short-lived devices, then fight around the line between them.',el:'energy',look:{body:'#772b28',trim:'#de994f',legs:'#642722'}}],install(){}});
  const K={q:'ironRelay',e:'ironAnchor',r:'ironPlate',f:'ironCross'};

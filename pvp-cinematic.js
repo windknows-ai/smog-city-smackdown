@@ -32,8 +32,8 @@ function cineDuration(p, slot){
 // this check never writes skill state, cooldowns, hp, stats, or energy.
 function cineIntent(p){
   if(p.hp<=0||p.elim||p.out||p.netGone) return null;
-  if(NW_LUFFY.canCue(p)&&p.buf.ult>1&&!(typeof NW_CAP!=='undefined'&&NW_CAP.releasing(p))&&!(typeof NW_IRON!=='undefined'&&NW_IRON.needsDevice(p,'ult'))&&!NW_HARRY.canContinue(p,'ult')&&!NW_STRANGE.recast(p)&&ultCmdState(p)&&p.meter>=NW_LUFFY.price(p,ultCost(1,p))) return 'ult';
-  if(p.buf.beam<=1||!canCast(p, p.t+1)) return null;
+  if(NW_LUFFY.canCue(p)&&NW_KOBE.canCue(p)&&p.buf.ult>1&&!(typeof NW_CAP!=='undefined'&&NW_CAP.releasing(p))&&!(typeof NW_IRON!=='undefined'&&NW_IRON.needsDevice(p,'ult'))&&!NW_HARRY.canContinue(p,'ult')&&!NW_STRANGE.recast(p)&&ultCmdState(p)&&p.meter>=NW_LUFFY.price(p,ultCost(1,p))) return 'ult';
+  if(p.buf.beam<=1||!canCast(p, p.t+1)||!NW_GIL.canF(p)) return null;
   const nextFrame=G.frame+1, noCooldown=G.training?.noCooldown;
   const C=classOf(p), S=sigOf(p);
   for(const [i,k] of SLOTS.entries()){
@@ -73,7 +73,10 @@ function pvpCinematicStart(){
   if(choice.slot==='ult')NW_HARRY.pre(G.players.find(p=>p.idx===choice.player&&p.uid===choice.uid));
   if(choice.slot==='ult')NW_DUMBLE.pre(G.players.find(p=>p.idx===choice.player&&p.uid===choice.uid));
   G.cine={...choice, id:++CINE_SEQ, elapsed:0};
-  if(choice.slot==='ult')NW_LUFFY.lock(G.players.find(p=>p.uid===choice.uid));
+  if(choice.slot==='ult'){
+    const p=G.players.find(p=>p.uid===choice.uid);
+    NW_LUFFY.lock(p); NW_GIL.lock(p); NW_KOBE.lock(p);
+  }
   return true;
 }
 

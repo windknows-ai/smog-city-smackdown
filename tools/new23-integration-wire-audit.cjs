@@ -1,0 +1,45 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),pp=require('puppeteer-core');
+const [hq,shared,gil,kobe,eight,out]=process.argv.slice(2).map(x=>path.resolve(x));
+const opts=[['hq',hq,53960,''],['shared-normal',shared,53960,''],['six',shared,53967,'private-six'],['gil',gil,53192,'gil'],['kobe',kobe,53188,'kobe'],['eight-off',eight,53967,''],['eight-six',eight,53967,'private-six'],['eight',eight,53967,'private-eight'],['eight-nonlocal',eight,53967,'private-eight']];
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png'};
+const keeps=(old,next)=>assert.deepEqual(next.slice(0,old.length),old);
+(async()=>{
+ const b=await pp.launch({headless:true,executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe'}),sets={};
+ try{
+ for(const [label,root,port,flag] of opts){
+   const p=await b.newPage(),err=[],origin='http://'+(label==='eight-nonlocal'?'candidate.invalid':'127.0.0.1')+':'+port;
+   p.on('pageerror',e=>err.push(e.message));
+   await p.setRequestInterception(true);
+   p.on('request',async r=>{
+    if(r.url().startsWith('data:'))return r.continue();
+    if(!r.url().startsWith(origin+'/'))return r.abort();
+    const n=new URL(r.url()).pathname, file=path.resolve(root,'.'+decodeURIComponent(n==='/'?'/index.html':n));
+    if(!file.startsWith(root+path.sep))return r.abort();
+    try{return await r.respond({status:200,contentType:mime[path.extname(file)]||'application/octet-stream',body:await fs.promises.readFile(file)});}
+    catch{if(!r.isInterceptResolutionHandled())return r.respond({status:404,body:''});}
+   });
+   await p.goto(origin+'/?newKits='+flag,{waitUntil:'load'});
+   sets[label]=await p.evaluate(()=>({fighters:CLASS_ORDER.slice(),cls:CLS_K.slice(),effect:HKK.slice(),cast:CST.slice(),kit:[typeof NW_GIL!=='undefined'&&NW_GIL.active,typeof NW_KOBE!=='undefined'&&NW_KOBE.active]}));
+   assert.deepEqual(err,[]);
+   await p.close();
+ }
+ fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,JSON.stringify(sets,null,2));
+ const base=sets['shared-normal'],pub=sets.hq,six=sets.six;
+ for(const a of ['fighters','effect','cast','cls']){
+   assert.deepEqual(pub[a],base[a]); assert.deepEqual(sets['eight-off'][a],base[a]); assert.deepEqual(sets['eight-six'][a],six[a]); assert.deepEqual(sets['eight-nonlocal'][a],base[a]); keeps(six[a],sets.eight[a]);
+   if(a==='fighters'||a==='cls')assert.deepEqual(six[a].filter(k=>base[a].includes(k)),base[a]);else keeps(base[a],six[a]);
+   const suffix=sets.eight[a].slice(six[a].length);assert.equal(new Set(suffix).size,suffix.length); for(const id of suffix)assert.ok(!six[a].includes(id),a+':'+id);
+ }
+ for(const [key,cls,fx,casts] of [['gil','gilgamesh','nw-gil-treasury',['nwGilQ','nwGilE','nwGilR','nwGilF']],['kobe','kobe','nw-kobe-shot',['nwKobeQ','nwKobeE','nwKobeR','nwKobeF']]]) {
+   assert.ok(sets[key].fighters.includes(cls));assert.ok(sets.eight.fighters.includes(cls));
+   assert.equal(sets[key].effect.filter(f=>f===fx).length,1);
+   for(const k of casts)assert.ok(sets[key].cast.includes(k)&&!six.cast.includes(k));
+   assert.ok(!six.effect.includes(fx));
+ }
+ fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,JSON.stringify(sets,null,2));
+ for(const [id,row] of Object.entries(sets)){
+   console.log(id, row.fighters.length,row.cls.length,row.effect.length, row.cast.length, 'effects added/non-public',row.effect.map((v,j)=>[v,j]).filter(([v])=>!base.effect.includes(v)), 'private casts',row.cast.map((v,j)=>[v,j]).filter(([v])=>!base.cast.includes(v)));
+ }
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});
