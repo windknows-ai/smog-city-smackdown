@@ -36,6 +36,20 @@ const puriArtReady=SOLO_PURIFICATION_B01?Promise.all(['body','valve-left','valve
  const img=new Image();img.src='dungeon-world/art/purification-enemies/c1-t01-b01-'+part+'.webp';
  await img.decode();puriArt[part]=img;
 })):null;
+// Candidate only: reuse the native melee actor in ordinary rooms while the
+// authored mud-lane behavior remains a design item. Feet are registered
+// across the three differently cropped original art poses.
+const scraperPoses={};
+if(SOLO_PURIFICATION)for(const [key,anchorX,footY] of [['idle',88,205],['windup',150,243],['active',131,229]]){
+ const im=new Image();im.decoding='async';
+ im.src='dungeon-world/art/purification-enemies/c1-t01-n01-'+key+'.webp';
+ scraperPoses[key]={im,anchorX,footY,k:.26};
+}
+function purificationPose(o){
+ if(!active()||!SOLO_PURIFICATION||S.map.theme!=='C1-T01'||o.type!=='gob'||room(o._dungeonRoom)?.type!=='fight')return null;
+ const k=o.dead?'idle':o.state==='attack'?'active':o.state==='windup'?'windup':'idle';
+ const pose=scraperPoses[k];return pose?.im.naturalWidth?pose:null;
+}
 let S=null, overlay=null, shell=null;
 function active(){return !!(S&&typeof G!=='undefined'&&G===S.game);}
 function growthActive(){return !!(active()&&S.progression&&MODE==='solo'&&G.run&&!G.pvp&&!G.training&&!NET.role&&!RUN?.co&&G.players.length===1);}
@@ -686,7 +700,7 @@ function boot(){
  Promise.all([V.ready,soloPurificationReady,puriArtReady]).then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
 }
 addEventListener('keydown',e=>{if(active()&&!e.repeat&&e.code==='Key'+V.interactKey)S.interact=true;});
-window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,growthSnapshot,augmentContact});
+window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,purificationPose,growthSnapshot,augmentContact});
 if(growthFixture)window.__DUNGEON_GROWTH_TEST__=Object.freeze({queue:queueGrowthReward,dispatch:growthDispatch,preview:growthPreview,augmentationEvents:()=>growthActive()?S.events.filter(x=>x.kind==='skill-augmentation').map(x=>({...x})):[]});
 document.addEventListener('DOMContentLoaded',boot,{once:true});
 })();

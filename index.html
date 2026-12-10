@@ -11618,9 +11618,10 @@ function tintOf(im, col){
   x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
   TINTC.set(k, c); return c;
 }
-function drawMonSprite(e, im){
+function drawMonSprite(e, im, pose=null){
   const T = e.T, t = e.anim, st = e.state, src = MON_SRC[e.type] || e.type;
-  const h = MON_H[e.type] || T.h*1.2, k = h/im.height, w = im.width*k, ax = (MSPRA[src] !== undefined ? MSPRA[src] : 0.5)*w;
+  const k=pose?.k??((MON_H[e.type] || T.h*1.2)/im.height), h=im.height*k, w=im.width*k;
+  const ax=pose?pose.anchorX*k:(MSPRA[src] ?? 0.5)*w, foot=pose?pose.footY*k:h;
   ctx.save();
   const hop = e.walking && st==='move' && !e.dead && !T.fly ? -Math.abs(Math.sin(t*0.25))*4 : 0;
   ctx.translate(e.x, e.y - e.z + hop);
@@ -11642,8 +11643,8 @@ function drawMonSprite(e, im){
     if(T.fly) rot += Math.sin(t*0.1)*0.08 + (st==='attack' ? 0.4 : 0);
   }
   ctx.translate(dx, 0); ctx.rotate(rot); ctx.scale(sx, sy);
-  ctx.drawImage(im, -ax, -h, w, h);
-  const ov = (col, al) => { ctx.globalAlpha = al; ctx.drawImage(tintOf(im, col), -ax, -h, w, h); ctx.globalAlpha = 1; };
+  ctx.drawImage(im, -ax, -foot, w, h);
+  const ov = (col, al) => { ctx.globalAlpha = al; ctx.drawImage(tintOf(im, col), -ax, -foot, w, h); ctx.globalAlpha = 1; };
   if(e.flash > 0) ov('#ffffff', 0.75);
   else if(st==='windup' && (t>>2)%2===0) ov(e.move==='heal' ? '#6aff7a' : '#ff3030', e.move==='fuse' ? 0.55 : 0.3);
   else if(e.enraged) ov('#ff2a1a', 0.18 + 0.08*Math.sin(t*0.2));
@@ -11656,7 +11657,8 @@ function drawMonSprite(e, im){
 }
 function drawEnemy(e){
   if(e.type==='tent'){ drawTent(e); return; }
-  if(e.ko){ ctx.save(); ctx.globalAlpha = 0.35; const im = monSpr(e); if(im) drawMonSprite(e, im); ctx.restore(); if(G.frame % 6 === 0) smogPuff(e.x + rand(-20, 20), e.y-e.T.h, 2); txt(Math.ceil(e.koT/60) + 's', e.x, e.y-e.T.h-20, 14, 900, '#ffb33a', 'center'); return; }
+  const pose=window.DungeonWorld?.purificationPose?.(e);
+  if(e.ko){ ctx.save(); ctx.globalAlpha = 0.35; const im = pose?.im || monSpr(e); if(im) drawMonSprite(e, im, pose); ctx.restore(); if(G.frame % 6 === 0) smogPuff(e.x + rand(-20, 20), e.y-e.T.h, 2); txt(Math.ceil(e.koT/60) + 's', e.x, e.y-e.T.h-20, 14, 900, '#ffb33a', 'center'); return; }
   const T = e.T, t = e.anim;
   if(e.type==='shaman' && e.state==='windup' && e.move==='heal' && !e.dead){   // green beams to the monsters it is about to heal
     const f = clamp(e.t/66, 0, 1);
@@ -11684,8 +11686,8 @@ function drawEnemy(e){
     ctx.fillStyle = `rgba(255,90,210,${0.24+0.1*Math.sin(t*0.15)})`; ctx.beginPath(); ctx.ellipse(e.x, e.y, T.w*0.9, 12, 0, 0, 7); ctx.fill();
     ctx.font='900 15px '+UIF+''; ctx.textAlign='center'; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.6)'; if(visible){ const x = labelX('★ ELITE'); ctx.strokeText('★ ELITE', x, statusY); ctx.fillStyle='#ff9df0'; ctx.fillText('★ ELITE', x, statusY); }
   }
-  const MS = monSpr(e);
-  if(MS) drawMonSprite(e, MS);
+  const MS = pose?.im || monSpr(e);
+  if(MS) drawMonSprite(e, MS, pose);
   else if(MON_SRC[e.type] || e.type==='shaman' || e.type==='bomber'){   // simple stand-ins until the sprites load
     ctx.fillStyle = e.flash > 0 ? '#fff' : e.type==='shaman' ? '#3a6a3a' : e.type==='bomber' ? '#e0b020' : '#6a5a8a';
     ctx.beginPath(); ctx.ellipse(e.x, e.y - e.z - T.h*0.45, T.w*0.5, T.h*0.5, 0, 0, 7); ctx.fill();
