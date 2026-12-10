@@ -51,7 +51,10 @@
         return paint(ctx,'actor',j,i<0?0:3+i*2,i===3?-3:0,i===3?133:120,i===3?124:116,1,b);
       }
       const s=poses[p.state==='ult'?'ult':p.cast];
-      return !!s&&p.t<s[3]&&paint(ctx,'actor',p.t>=s[2]?s[1]:s[0],0,0,p.t>=s[2]?s[5]:s[4],p.t>=s[2]?s[5]:s[4]);
+      if(!s||p.t>=s[3])return false;
+      const payoff=p.state==='ult'&&G.pvp ? HULT.churchill.pvpStage.fireAt : s[2];
+      const strike=p.t>=payoff,scale=strike?s[5]:s[4];
+      return paint(ctx,'actor',strike?s[1]:s[0],0,0,scale,scale);
     };
     Object.assign(HERO_SFX,{
       'cc-brick-step':()=>{noise(.09,.22,338,1.35,'bandpass',0,.052,174);tone('triangle',158,96,.1,.11);},
