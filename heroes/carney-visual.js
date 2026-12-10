@@ -152,8 +152,8 @@ const CARNEY_VIS=(()=>{
     const y=334+27*press;
     docket(g,696,y,t);
     painted(g,'seal',699,y+26,67+10*press,1,1,-.12);
-    pose(g,'vault',374+14*lean,425,296,1,1-u(t,.07,.28));
-    pose(g,'stamp',369+54*lean,425,327+19*lean,1,u(t,.08,.29),rm?0:-.16+.15*press);
+    const stamp=u(t,.08,.29)>=.5, x=374+(stamp?38:14)*lean;
+    pose(g,stamp?'stamp':'vault',x,425,stamp?327+19*lean:296,1,1,rm||!stamp?0:-.16+.15*press);
     if(press){
       const p=.92*(1-u(t,.72,.98));
       for(let i=0;i<6;i++){
@@ -190,10 +190,9 @@ const CARNEY_VIS=(()=>{
     text(g,sign[0],BLUE,17,76,84);text(g,sign[1],rise>.25?GOLD:'#b79777',17,667,84);
     painted(g,'recession',244,418,138+40*down,1,.96*down);
     painted(g,'boom',767,419,130+76*rise,1,.96*rise);
-    const pos=439+77*rise, fade=u(t,.15,.35);
+    const pos=439+77*rise, recovery=u(t,.42,.62)>=.5;
     ellipse(g,'rgba(14,20,30,.86)',pos,427,142,14);
-    pose(g,'drop',pos,428,323,d,1-u(t,.42,.62),rm?0:-.07*d);
-    pose(g,'rise',pos,427,337,d,fade*u(t,.42,.62),rm?0:.06*d);
+    pose(g,recovery?'rise':'drop',pos,recovery?427:428,recovery?337:323,d,1,rm?0:(recovery?.06:-.07)*d);
     if(rise>.04)for(let i=0;i<9;i++){
       const x=551+i*37,y=226+i%4*32-40*rise;map(g,x,y,.25+rise*.11,i%2?GOLD:'#e3a761',i*.58);
     }
