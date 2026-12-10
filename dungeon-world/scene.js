@@ -5,7 +5,10 @@ if(!SOLO_DUNGEON)return;
 const names=['floor','floor-cool','wall','gate','crate','kiosk','chest','reactor','chest-body','chest-lid','merchant-wave','debris','valve','fan'];
 const tex={};
 function load(n,src='dungeon-world/art/'+n+'.webp'){return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>{tex[n]=i;resolve(i);};i.onerror=reject;i.src=src;});}
-const ready=Promise.all([...names.map(n=>load(n)),load('steam','fx/smoke.webp')]);for(const n of ['merchant','portal','aid','cell','pipes','lamp','filtration'])load(n).catch(()=>{});
+const portalReducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const portalAssets=SOLO_PURIFICATION?[load('portal'),load('portal-flow','fx/jensen-auth-mist.webp')].map(p=>p.catch(()=>{})):[];
+const ready=Promise.all([...names.map(n=>load(n)),load('steam','fx/smoke.webp'),...portalAssets]);
+for(const n of ['merchant','aid','cell','pipes','lamp','filtration',...(SOLO_PURIFICATION?[]:['portal'])])load(n).catch(()=>{});
 const patterns=new WeakMap(),scenery=new WeakMap(),merchantMotion=new WeakMap();
 const theme={transit:['floor-cool','#85d2cf'],maintenance:['floor','#dec28a'],filtration:['floor','#7bceaa'],depot:['floor-cool','#e8c180'],market:['floor-cool','#ffc590'],reactor:['floor','#de9992'],laboratory:['floor-cool','#a7bed9']};
 const center=r=>[r.x+r.w/2,r.y+r.h/2];
@@ -67,7 +70,39 @@ function crate(c,S,o,h){
  const a=age(S,o.hitF),f=a<10?Math.sin(a*2.4)*(1-a/10):0;
  posed(c,'crate',o.x+f*4,o.y+1,h,1,1,f*.042);
 }
+function purificationPortal(c,S,o,h,t){
+ const readyAge=age(S,S.portalReadyF??S.bossEndF);
+ const rise=Number.isFinite(readyAge)?out(readyAge/34):1;
+ const travelling=S.transition?.kind==='exit',travel=travelling?unit(age(S,S.transition.start)/31):0;
+ const calm=portalReducedMotion.matches;
+ const surface=unit(rise*(1-.92*travel*travel));
+ const x=o.x,y=o.y+1,im=tex.portal,w=h*im.naturalWidth/im.naturalHeight;
+ const cy=y-h*.545,rx=w*.264,ry=h*.28,phase=calm?0:t*.014;
+ // Only the aperture and its lighting animate. The original metal frame never changes size or anchor.
+ if(surface>.012){
+  c.save();c.beginPath();c.ellipse(x,cy,rx,ry,0,0,Math.PI*2);c.clip();
+  const glow=c.createRadialGradient(x,cy,2,x,cy,ry+3);
+  glow.addColorStop(0,'rgba(28,108,115,.90)');glow.addColorStop(.52,'rgba(11,54,62,.86)');glow.addColorStop(1,'rgba(4,18,27,.98)');
+  c.globalAlpha=surface;rect(c,x-rx,cy-ry,rx*2,ry*2,glow);c.restore();
+  c.save();c.beginPath();c.ellipse(x,cy,rx,ry,0,0,Math.PI*2);c.clip();
+  const drift=calm?0:Math.sin(phase*.70),flow=1+.12*travel;
+  posed(c,'portal-flow',x+drift*9,cy+ry,ry*2.2,flow,flow,.14+Math.sin(phase)*.19,surface*.72);
+  c.globalCompositeOperation='screen';
+  posed(c,'portal-flow',x-drift*7,cy+ry*.81,ry*1.88,-flow,flow,-.28+Math.cos(phase)*.16,surface*(.29+.17*travel));
+  c.restore();
+ }
+ haze(c,x,y-h*.42,w*.66,'#6bcfc4',.36*surface);
+ sprite(c,'portal',x,y,h);
+ const pulse=travelling?Math.sin(Math.PI*Math.min(1,travel*1.63)):(calm?.46:.42+.15*Math.sin(phase*2.3));
+ for(const side of [-1,1]){
+  haze(c,x+side*w*.291,y-h*.204,w*.17,'#5cf3de',rise*(.34+.42*pulse));
+  haze(c,x+side*w*.293,y-h*.62,w*.15,'#8efce6',rise*(.15+.29*pulse));
+ }
+ if(travelling)haze(c,x,cy,h*.57,'#a9fff0',rise*pulse*.72);
+ if(rise>.85&&!travelling)textAt(c,'净化出口',x,y-h+2,'#c1f5e7',14);
+}
 function portal(c,S,o,h,t){
+ if(SOLO_PURIFICATION&&tex.portal&&tex['portal-flow']){purificationPortal(c,S,o,h,t);return;}
  const a=age(S,S.portalReadyF??S.bossEndF),p=Number.isFinite(a)?out((a-2)/36):1;
  if(p<=0)return;
  const x=o.x,y=o.y,col='#7bf1de';
