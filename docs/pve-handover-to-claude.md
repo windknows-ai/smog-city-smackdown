@@ -57,3 +57,5 @@ Git 在同一个本地仓库的多个 worktree 中。工作目录基准为 Windo
 - HQ 历史候选真实双端 FFA 回合/重连（07a0edc）、四端 2v2 及旧合作（b8c4dfb）；新三章多人并未通过同步、断线和奖励一致性终验。
 - 首发边界：3 个完整主题（每章一主题）、15 关、每关 7–9 房、复用怪物与 Boss、完整大厅往返、基础成长经济、自然胜负/重开/结算。全量 21 主题、168 普通、126 精英、84 小 Boss、42 大 Boss 不阻塞首发。上一统计 15/55 样板、0/55 终验，不能把 15 关的单局跑通报为 15 项最终验收。
 - 继续以 docs/pve-55-acceptance-status.md 的 55 项编号为唯一主键。P0（23）：1、2、3、4、5、7、14、15、16、17、18、20、21、34、35、36、37、38、39、40、41、42、43。P1（18）：19、22、23、24、25、26、27、28、29、30、31、33、44、45、52、53、54、55。P2（14）：6、8、9、10、11、12、13、32、46、47、48、49、50、51。Claude 成果未收到时明确写「Claude负责，等待最新进度同步。」保留文档与追踪表，按 Frank 的最新 90 分钟完整报告要求区分优先级、负责人、候选、实测、已上线和最终验收。
+
+Latest production note: `cbfe48c` went public after this handover was sent (art-only over `67cb64f`; `67cb64f` is the fallback). No HQ/PvE runtime files were changed by the art release. Independent exact localhost replay of `3247c58` reproduced the shaman-heal `ReferenceError: h is not defined`; `67cb64f` and `cbfe48c` pass the 2-2 shaman and three-wave check. Claude's development baselines are unchanged.
