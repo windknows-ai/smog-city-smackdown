@@ -2499,7 +2499,11 @@ const dodgeHeal = p => clamp(Math.round(classOf(p).hp*0.08), 7, 12);   // 85 HP 
 function perfectDodge(p){
   if(sigOf(p).dodgeBuff) p.sigBuff = sigOf(p).dodgeBuff;
   G.slow = 75; G.dodges++; gainMeter(p, 15); p.inv = Math.max(p.inv, 24);
-  if(!window.DungeonWorld?.active() && p.hp > 0 && G.frame - (p.dodgeHealT||-999) > 60){ p.dodgeHealT = G.frame; restoreHp(p, dodgeHeal(p)*(G.pvp ? 0.5 : 1)); }
+  if(p.hp > 0 && G.frame - (p.dodgeHealT??-999) > 60){
+    p.dodgeHealT = G.frame;
+    if(!G.pvp && p.isP && window.DungeonWorld?.active()) restoreHp(p, 12, p.maxHp, 'dungeon-perfect-dodge');
+    else if(!window.DungeonWorld?.active()) restoreHp(p, dodgeHeal(p)*(G.pvp ? 0.5 : 1));
+  }
   popText(p.x, p.y-p.z-110, 'PERFECT DODGE!', '#7fffe0', 26, 70); sfx('dodge');
   ring(p.x, p.y-p.z-40, 10, 9, 22, '#7fffe0');
   if(hasPerk('tailwind', p)){ const keep = ME; ME = p; doGale(); ME = keep; for(const k in p.cds) if(p.cds[k] > 0) p.cds[k] = Math.max(0, p.cds[k] - 90); }
@@ -3331,9 +3335,11 @@ function castTick0(p){
 }
 const HEAL_K = 0.5;
 function restoreHp(target, amount, cap=target.maxHp, source){
-  if(target.isP && window.DungeonWorld?.active() && source!=='role' && source!=='shop-kit') return 0;
+  const fixedDungeonDodge=source==='dungeon-perfect-dodge' && target.isP && !G?.pvp && window.DungeonWorld?.active();
+  if(source==='dungeon-perfect-dodge'&&!fixedDungeonDodge) return 0;
+  if(target.isP && window.DungeonWorld?.active() && source!=='role' && source!=='shop-kit' && !fixedDungeonDodge) return 0;
   const scale = G?.pvp && target.isP ? PVP_HEAL_SCALE : 1;
-  const restored = Math.max(0, Math.min(cap - target.hp, amount*HEAL_BOOST*scale));
+  const restored = Math.max(0, Math.min(cap - target.hp, fixedDungeonDodge?amount:amount*HEAL_BOOST*scale));
   target.hp += restored;
   return restored;
 }
