@@ -44,7 +44,30 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await tap('q',25);await set(319);await tap('r',25);await set(350);await tap('f',11);
  await page.evaluate(()=>{let o;for(let i=0;i<80&&!(o=G.hk.find(a=>a.kind==='strange-lane'));i++)step();if(!o)throw Error('missing F lane');while(o.t<13)step();Object.assign(G.training.target,{x:355,y:490});});
  await ticks(1);assert.equal((await read()).hp,400,'F misses after walk out of true range');
+ const center=()=>page.evaluate(()=>G.hk.find(o=>o.kind==='strange-gate'&&o.r===3)?.x??null);
+ const expiryCases=[];
+ for(const {pvp,openingInside} of [{pvp:false,openingInside:true},{pvp:true,openingInside:true},{pvp:true,openingInside:false}]){
+  await init(pvp);
+  await set(openingInside?450:665);
+  await tap('i',105);
+  const cx=await center();assert.ok(cx!==null,'field did not open');
+  await set(cx);
+  await ticks(100);assert.equal((await read()).hp,400,'no hit before automatic close');
+  const before=(await read()).m;
+  await ticks(235);
+  const after=await read();
+  assert.equal(after.hp<400,openingInside,'automatic close eligibility');
+  assert.equal(await center(),null,'field cleaned up');
+  assert.ok(!after.fx.some(row=>row[0]==='strange-gate'),'portal exits and close flash cleaned up');
+  assert.ok(after.m>=before,'expiry did not spend energy again');
+  await ticks(45);assert.equal((await read()).hp,after.hp,'automatic close damaged twice');
+  expiryCases.push({pvp,openingInside,hp:after.hp,meter:after.m});
+ }
+ await init(false);await set(450);
+ await tap('i',105);assert.ok((await center())!==null);
+ await init(false);assert.equal(await center(),null,'training restart retained mirror field');
+ await tap('f',20);assert.equal((await read()).m,220,'training restart retained anchor pair');
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({PvE:pve,PvP:'F dash frame versus outside-range paths',mode:'deterministic Chrome native keyboard and runtime'}));
+ console.log(JSON.stringify({PvE:pve,expiryCases,trainingResetClean:true,PvP:'F dash frame versus outside-range paths',mode:'deterministic Chrome native keyboard and runtime'}));
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());
