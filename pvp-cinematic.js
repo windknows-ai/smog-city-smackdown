@@ -388,4 +388,3 @@ function new18UltCueView(){
   if(!G.players.some(p=>p.uid===c.uid&&p.idx===c.player&&live(p)))return null;
   return {...c,slot:'ult',skill:'ult',progress:age/NEW18_ULT_CUE_FRAMES,reducedMotion:CINE_MOTION.matches,scoped:true,shake:false};
 }
-
