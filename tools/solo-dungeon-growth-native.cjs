@@ -48,6 +48,28 @@ const wait=(page,fn,...args)=>page.waitForFunction(fn,{timeout:12000},...args);
   await page.keyboard.press('q');await wait(page,()=>G.players[0].lastSkLv===2);
   a.equal(await page.evaluate(()=>G.players[0].cdMax.gale),Math.round(qPreview.current.cooldownSeconds*60));
   a.equal(await page.evaluate(()=>window.__DUNGEON_GROWTH_TEST__.dispatch({id:'bad-i',type:'upgrade',skill:'I'}).status),'unavailable-skill');
+  await wait(page,()=>G.players[0].state==='idle'&&G.players[0].z===0);
+  a.equal(await page.evaluate(()=>window.__DUNGEON_GROWTH_TEST__.queue({id:'point-for-boundary',kind:'points',amount:1})),true);
+  await wait(page,()=>DungeonWorld.growthSnapshot().points===1);
+  a.equal(await page.evaluate(()=>window.__DUNGEON_GROWTH_TEST__.dispatch({id:'bad-i-available-point',type:'upgrade',skill:'I'}).status),'unavailable-skill');
+  a.equal((await run()).progress.points,1,'a rejected I request must preserve available points');
+  const checkUltimateCard=async(lastCast,locked)=>{
+   await page.keyboard.press('c');await page.waitForSelector('#dngCharacterSheet[open]');
+   await page.click('[data-open-skill=ult]');
+   const card=await page.evaluate(()=>{
+    const p=G.players[0],element=document.querySelector('[data-skill=ult]');
+    return {locked:element.dataset.locked,lastCast:element.dataset.lastCastTier,nominal:Number(element.dataset.nominal),cd:Number(element.dataset.cooldown),
+     expectedCd:p.pveUltCD,expectedNominal:PVE_CD_EXTRA,
+     tiers:[...element.querySelectorAll('[data-ult-charge-tier]')].map(x=>[Number(x.dataset.ultChargeTier),Number(x.dataset.ultChargeCost)]),
+     costs:Array.from({length:5},(_,i)=>[i+1,ultCost(i+1,p,false)]),
+     disabled:element.querySelector('[data-growth-upgrade=I]').disabled};
+   });
+   a.equal(card.locked,String(locked)); a.equal(card.lastCast,String(lastCast));
+   a.deepEqual(card.tiers,card.costs,'growth C must show the five native cast tiers and exact costs');
+   a.equal(card.cd,card.expectedCd);a.equal(card.nominal,card.expectedNominal);a.equal(card.disabled,true);
+   await page.keyboard.press('Escape');
+  };
+  await checkUltimateCard(0,true);
   const iPreview=await page.evaluate(()=>window.__DUNGEON_GROWTH_TEST__.preview('I'));
   a.equal(iPreview.available,false);a.equal(iPreview.next,null);a.ok(iPreview.current.energy>0);
   await wait(page,()=>G.players[0].state==='idle'&&G.players[0].z===0);
@@ -88,6 +110,20 @@ const wait=(page,fn,...args)=>page.waitForFunction(fn,{timeout:12000},...args);
   const map=makeMap(2),boss=map.rooms.find(r=>r.id==='boss'),portal=map.rooms.find(r=>r.id==='exit').props.find(o=>o.kind==='portal');
   await place(boss.x+boss.w/2,boss.y+boss.h/2);
   await wait(page,()=>G.enemies.some(e=>e.type==='golem'&&!e.dead));
+  const nativeI=await page.evaluate(()=>{const p=G.players[0];p.meter=ultCost(2,p,false);return {cost:p.meter};});
+  await page.keyboard.press('i');
+  await wait(page,()=>G.players[0].qte?.T===2);
+  const directions=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','j','k'];
+  const sequence=await page.evaluate(()=>[...G.players[0].qte.seq]);
+  for(const [i,key] of sequence.entries()){
+   await page.keyboard.press(directions[key]);
+   if(i<sequence.length-1)await wait(page,n=>G.players[0].qte?.i===n,i+1);
+  }
+  await wait(page,()=>G.players[0].state==='ult'&&G.players[0].ultTier===2);
+  const cast=await page.evaluate(()=>({meter:G.players[0].meter,cd:G.players[0].pveUltCD,clock:PVE_CD_EXTRA,stop:G.tstop,points:DungeonWorld.growthSnapshot().points}));
+  a.ok(nativeI.cost>0);a.equal(cast.meter,0,'native Tier II must spend its native energy cost');
+  a.ok(cast.cd>0&&cast.cd<=cast.clock);a.equal(cast.stop,0);a.equal(cast.points,1);
+  await checkUltimateCard(2,false);
   await page.evaluate(()=>{const e=G.enemies.find(e=>e.type==='golem'&&!e.dead);kill(e,1,{kb:8,by:G.players[0]});poof(e);});
   await wait(page,()=>DungeonWorld.snapshot().cleared.includes('boss'));
   await place(portal.x,portal.y+55);await wait(page,()=>DungeonWorld.snapshot().popup?.icon==='portal');
@@ -105,6 +141,15 @@ const wait=(page,fn,...args)=>page.waitForFunction(fn,{timeout:12000},...args);
   a.equal(await noCfg.evaluate(()=>DungeonWorld.growthSnapshot()),null,'query alone does not configure growth');await noCfg.close();
   await page.goto(url+'/?soloDungeonGrowth=1');
   a.equal(await page.evaluate(()=>window.DungeonWorld),undefined,'normal entry cannot activate growth');
-  a.deepEqual(errors,[]);console.log('PASS native growth: pickup settles once, C raises native Q rank/cooldown, I unavailable without a native rule, max-HP no heal, timed buff pauses/expires, G scroll sync, three-choice cancel/resume/select, fixture-assisted native floor carry and reset, legacy/no-config isolation.');
+  await page.evaluate(()=>{
+   startTraining('wukong',true);
+   const p=G.players[0];p.meter=400;
+  });
+  await page.keyboard.press('c');
+  a.equal(await page.$('#dngCharacterSheet'),null,'ordinary PvP must not expose Solo growth overview');
+  await page.keyboard.press('i');
+  await wait(page,()=>G.players[0].state==='ult'&&G.players[0].ultTier===1);
+  a.equal(await page.evaluate(()=>G.players[0].pveUltCD),0,'ordinary PvP must keep its own cooldown');
+  a.deepEqual(errors,[]);console.log('PASS native growth: pickup settles once, C raises native Q rank/cooldown, I locked preview + native QTE Tier II without point spend, max-HP no heal, timed buff pauses/expires, G scroll sync, three-choice cancel/resume/select, fixture-assisted native floor carry and reset, legacy/no-config isolation.');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>srv.close());

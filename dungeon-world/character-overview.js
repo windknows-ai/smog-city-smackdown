@@ -71,6 +71,8 @@ function skillCard(box,p,c,index,key,data){
  const shownCost=view?.current?.energy??cost;
  const card=add(box,'details','','overview-skill');
  Object.assign(card.dataset,{skill:key,locked:String(locked),cooldown:cd,nominal:base});
+ const lastTier=ult?(p.dungeonLastUltTier||0):0;
+ if(ult)card.dataset.lastCastTier=lastTier;
  const summary=add(card,'summary');summary.dataset.openSkill=key;
  add(summary,'kbd',label);
  const intro=add(summary,'span','','overview-skill-name');
@@ -86,12 +88,16 @@ function skillCard(box,p,c,index,key,data){
  const parts=[[tr('剩余冷却','Remaining cooldown'),seconds(cd)]];
  if(!view?.current||view.current.cooldownSeconds==null)parts.unshift([tr('标准冷却','Standard cooldown'),seconds(base)]);
  if(charges)parts.push([tr('充能','Charges'),count+'/'+charges]);
- if(ult)parts.push([tr('最近施放档位','Last cast tier'),p.ultTier&&p.ultTier>1?marks[level]:tr('I / 初始','I / initial')]);
+ if(ult)parts.push([tr('最近施放档位','Last cast tier'),lastTier?marks[lastTier]:tr('尚未施放','Not cast yet')]);
  kv(more,parts);
- if(data){growthSkill(more,label,data,view);}
- else if(ult){
-  for(const tier of matchUltimateTiers(p.cls,false,p,1,'zh'))group(more,tier.label+' · '+tier.cost+' EN',tier.effect.replaceAll('\n',' · '));
- }else{
+ if(data)growthSkill(more,label,data,view);
+ if(ult){
+  add(more,'p',tr('大招档位由能量与按键挑战决定，不是技能点等级。','Ultimate charge tiers depend on energy and the input sequence, not skill points.'),'overview-note');
+  for(const [index,tier] of matchUltimateTiers(p.cls,false,p,1,'zh').entries()){
+   const row=group(more,tier.label+' · '+tier.cost+' EN',tier.effect.replaceAll('\n',' · '));
+   row.dataset.ultChargeTier=index+1;row.dataset.ultChargeCost=tier.cost;
+  }
+ }else if(!data){
   const descriptions=SKLV_TXT[sk[0]];
   if(level)group(more,tr('普通技能等级倍率','Normal skill rank multiplier'),'×'+number(1+0.3*(level-1))+' · '+tr('限施放后 6 秒内符合条件的非普攻、非投掷、非大招及可产能命中；额外成长由技能自身决定。','Applies within 6 s to eligible hits that are not basic, throws, Ultimate, or marked as no-meter; the move can also have specific growth.'));
   for(let i=1;i<=3;i++){

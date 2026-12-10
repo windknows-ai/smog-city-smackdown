@@ -3019,6 +3019,7 @@ function startUlt(tier){
   if(pvePolicy() && p.pveUltCD>0) return;
   if(G.pvp) pst(p).casts[SLOTS.length]++;
   p.state='ult'; p.t=0; p.ultTok = mkSrc(p, 'ult'); p.ultTier = tier; p.meter = Math.max(0, p.meter - cost);
+  if(!G.pvp&&window.DungeonWorld?.active())p.dungeonLastUltTier=tier;
   p.ultCool = G.training?.noCooldown ? 0 : 360;
   if(pvePolicy()) p.pveUltCD = PVE_CD_EXTRA;
   sfx(p.cls==='shakespeare'?'sk-curtain-rise':p.cls==='brucelee'?'bl-duel':p.cls==='naiwa'?'fg-pull-cork':'ult_' + archOf(p)); p.ultBeams = null; p.running = false; p.qte = null;
