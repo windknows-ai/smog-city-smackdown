@@ -11579,8 +11579,8 @@ for(const [id, [stance, walk0, walk1, walk2, walk3, windup, strike]] of Object.e
 }
 for(const {id} of ROSTER){
   lazyArt(SPR,id,"spr/"+id+".webp");
-  if(id==='thor'||id==='tyson')continue;
   SPRK[id]=[];
+  if(id==='thor'||id==='tyson')continue; // No conventional poses; the warm cache still needs an empty pose map.
   for(const [frame,suffix] of [[1,"_w"],[2,"_h"]]) lazyArt(SPRK[id],frame,"spr/"+id+suffix+".webp");
 }
 function warmCombatFighter(id){
