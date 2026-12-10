@@ -228,8 +228,9 @@ const RANGER_VIS=(()=>{
       plantPart(g,3,x,y+12,h*j,.92,.025*Math.sin(i+t*8),i%2?-1:1,1);
     }
     const x=479+(d>0?0:24),plant=ramp(t,.22,.48);
-    pose(g,'lift',x,428,278,d,1-plant,reduced?0:-.12*d);
-    pose(g,'plant',x,423,253,d,plant);
+    // One full-opacity pose at a time: keep the planted and raised staffs from ghosting.
+    const lifted=plant<.5;
+    pose(g,lifted?'lift':'plant',x,lerp(428,423,plant),lerp(278,253,plant),d,1,reduced||!lifted?0:-.12*d*(1-2*plant));
     if(rise>0){
       for(let i=0;i<16;i++){
          const x=115+(i*83%729),y=169+(i*31%174)-rise*45;
