@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict');
+const v=require('../heroes/nw-ironman.js');
+const a={x:100,y:100,z:0},b={x:300,y:150,z:0};
+assert.equal(v.contains(a,b,{x:200,y:125,z:15},18,28),true);
+assert.equal(v.contains(a,b,{x:200,y:125,z:50},18,28),false);
+assert.equal(v.contains(a,b,{x:200,y:143,z:0},18,28),false);
+assert.equal(v.contains(a,b,{x:83,y:100,z:0},18,28),true);
+assert.equal(v.contains(a,b,{x:80,y:100,z:0},18,28),false);
+assert.equal(v.contains(a,a,{x:100,y:109,z:0},18,28),true);
+const near={uid:0,x:200,y:125,z:0},other={uid:1,x:460,y:105,z:0};
+const opening=v.snapshot(a,b,[near,other],18,28);
+assert.deepEqual([...opening],[0]);
+assert.equal(v.canStrike(opening,new Set(),other,a,{x:530,y:120,z:0},18,28),false);
+assert.equal(v.canStrike(opening,new Set([0]),near,a,b,18,28),false);
+assert.equal(v.canStrike(opening,new Set(),near,a,b,18,28),true);
+console.log('PASS reboot Iron Man fixed-anchor fireline, XYZ bounds and opening/repeat gates');

@@ -2,7 +2,7 @@
 
 const MB_CINE=(()=>{
   const assets={};
-  for(const key of ['cut','turf','strike','ball','mesh','bounce','pose-cut','pose-load','pose-pass','pose-shot','pose-stop']){
+  for(const key of ['cut','turf','strike','ball','mesh','bounce','pose-cut','pose-load','pose-pass','pose-shot','pose-stop','stadium']){
     const im=assets[key]=new Image();im.decoding='async';im.src='fx/mbappe-'+key+'.webp';
   }
   const sat=n=>Math.min(1,Math.max(0,n)), lerp=(a,b,k)=>a+(b-a)*k;
@@ -105,7 +105,9 @@ const MB_CINE=(()=>{
     const pass=windowAt(k,.16,.46), back=windowAt(k,.42,.70), move=windowAt(k,.24,.66);
     ctx.save();ctx.globalAlpha*=a;
     const backdrop=ctx.createLinearGradient(0,0,0,H);backdrop.addColorStop(0,'#091228');backdrop.addColorStop(1,'#071a25');ctx.fillStyle=backdrop;ctx.fillRect(0,0,W,H);
-    bleachers();
+    const stadium=assets.stadium;
+    if(stadium.naturalWidth)ctx.drawImage(stadium,0,0,W,H);
+    else bleachers();
     const g=ctx.createLinearGradient(0,171,0,530);g.addColorStop(0,'#315a62');g.addColorStop(1,'#16464b');
     if(d<0){ctx.translate(W,0);ctx.scale(-1,1);}
     const zoom=still?1:1+finish*.12;
@@ -150,7 +152,6 @@ const MB_CINE=(()=>{
     image('ball',ballX,ballY,23-6*shot,1,1,still?0:k*36);
     if(shot>.86)image('mesh',804,320,106+48*finish,(1-fadeLate(k))*.92);
     ctx.setTransform(RS,0,0,RS,0,0);
-    txt(L('THE ONE-TWO'),W/2,39,31,'#eef5ff');
     if(pass>.90)txt(k<.69?'01 / 02':'02 / 02',90,487,22,k<.69?'#b5edff':'#ffe2a0');
     ctx.restore();
   }

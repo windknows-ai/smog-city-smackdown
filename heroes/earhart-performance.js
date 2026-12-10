@@ -1,6 +1,7 @@
 'use strict';
 const EAR_ART=(()=>{
   const atlas=new Image();atlas.src='fx/earhart-poses.webp';
+  const chart=new Image();chart.decoding='async';chart.src='fx/earhart-globe-atlas.webp';
   const CELLS=[[4,9,248,253,.50,112],[264,5,239,262,.47,119],[533,5,213,262,.50,100],
     [4,285,248,246,.47,106],[291,277,186,262,.49,126],[516,338,248,140,.50,52]];
   const ACT={loop:1,beacon:2,cloud:3,pass:4,marker:5,land:6,route:7,roll:8,crit:9,clear:10,takeoff:11};
@@ -211,15 +212,24 @@ const EAR_ART=(()=>{
     const sky=ctx.createRadialGradient(cx-64,cy-88,21,cx,cy,209);sky.addColorStop(0,'#6c9fa1');sky.addColorStop(.73,'#3b626b');sky.addColorStop(1,'#1b3e52');
     oval(cx,cy,rx,ry,sky,'#d0d8b5');
     ctx.save();oval(cx,cy,rx,ry);ctx.clip();ctx.translate(cx,cy);
+    // Keep route, graticule, rim and actor/plane separable from the painted material.
+    const shift=still?0:mxCart(turn);
+    ctx.save();
+    if(chart.naturalWidth){
+      ctx.globalAlpha*=.78;
+      ctx.drawImage(chart,-288+shift,-ry,640,ry*2);
+    }else{
+      ctx.translate(shift,0);ctx.scale(1.04,1.12);
+      for(const c of continent)poly(c,'#9bac91','#bdd2ac',.88);
+    }
+    ctx.restore();
+
     for(let i=-2;i<=2;i++){
       const yy=i*52;
       cord([[-220,yy],[0,yy*1.06],[220,yy]],'#aecbcc',1,.42,[5,5]);
     }
     for(let j=1;j<5;j++)oval(0,0,30+j*33,ry,null,'rgba(156,204,188,.32)');
-    const shift=still?0:mxCart(turn);
-    ctx.save();ctx.translate(shift,0);ctx.scale(1.04,1.12);
-    for(const c of continent)poly(c,'#9bac91','#bdd2ac',.88);
-    ctx.restore();ctx.restore();
+    ctx.restore();
     const pts=[];
     for(let i=0;i<=16;i++){const t=i/16;pts.push([cx+Math.cos(2.5+t*5.2)*189,cy-29+Math.sin(2.5+t*5.2)*79]);}
     cord(pts.slice(0,Math.max(2,Math.round(17*turn))),'#c5dac4',2,.87,[7,5]);

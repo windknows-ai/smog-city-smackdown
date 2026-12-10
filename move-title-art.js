@@ -2,7 +2,9 @@
  // Portrait-free title artwork: a hand-drawn insignia and a thematic motion recipe for every fighter.
  // Read only the existing synchronized cinematic clock. No input, damage, or camera side effects.
  const MOVE_TITLE_ART=(()=>{
- const profiles=Object.fromEntries(`ranger|field|unfurl|#a9e9a4|PARK RANGER|绿境巡守|M16 29V9m0 11Q3 18 4 7q12 0 12 13m0-4Q26 2 30 6q-1 10-14 14M9 29h14
+ const profiles=Object.fromEntries(`thor|crested|slam|#a9cdfa|THUNDER FORGE|雷霆锻炉|M5 6h22v11H5Zm8 11h6l-2 11h-4Zm10 6 6-7h-5l2-5
+laojun|folio|unfurl|#e2bc74|ALCHEMIST SEAL|炼丹炉印|M6 14h20l-2 8-4 4h-8l-4-4Zm3 9-3 5m17-5 3 5M12 10q-4-4 1-7m5 7q4-4-1-7M8 14H3m23 0h3
+ranger|field|unfurl|#a9e9a4|PARK RANGER|绿境巡守|M16 29V9m0 11Q3 18 4 7q12 0 12 13m0-4Q26 2 30 6q-1 10-14 14M9 29h14
 musk|signal|launch|#ff895c|ORBIT SYSTEM|轨道系统|M13 23L9 30l7-3 7-10Q29 8 26 3 16 5 12 17l-7 3 1 6 7-3m8-12a2 2 0 1 0 0 .1
 mrbeast|arena|burst|#ff74ab|BEAST CHALLENGE|野兽挑战|M3 5l8 3 5-6 5 6 8-3-3 16-10 10L6 21Zm7 12 3 1m6 0 3-1m-10 6 4 3 4-3
 greta|folio|unfurl|#acd576|EARTH STRIKE|地球倡议|M5 8l21-4 3 15-21 5Zm10 15 4 8m-5-15c3-7 10-6 9-6-1 6-4 8-9 6
@@ -170,6 +172,12 @@ oppenheimer|signal|drop|#e9b786|CHAIN REACTION|链式反应|M16 12a4 4 0 1 1-.1 
     else if(d.motion==='unfurl')c.rect(0,-3,span,h+6);
     else c.rect(0,-3,w,Math.max(10,h*(.33+.67*entry))+6);
     c.clip();
+   }
+   // Saitama's private kit supplies a painted plate; preserve all existing title paths.
+   if(hero==='saitama'&&d.paintPlate?.(c,w,h)){
+    c.textAlign='center';c.textBaseline='middle';c.font=textFont;
+    c.fillStyle=text;c.lineWidth=2.5;c.strokeStyle='#290b08';c.strokeText(title,w/2,h/2,w-46);c.fillText(title,w/2,h/2,w-46);
+    return {x,y,w,h,frame:d.frame,motion:d.motion,path:d.path,fade,natural,max:w-46,entry,dx,dy};
    }
    const plate=frame(d.frame,w,h),g=c.createLinearGradient(0,0,w,h);
    g.addColorStop(0,light);g.addColorStop(.41,dark);g.addColorStop(1,light);

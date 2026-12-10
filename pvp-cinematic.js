@@ -32,12 +32,12 @@ function cineDuration(p, slot){
 // this check never writes skill state, cooldowns, hp, stats, or energy.
 function cineIntent(p){
   if(p.hp<=0||p.elim||p.out||p.netGone) return null;
-  if(p.buf.ult>1&&ultCmdState(p)&&p.meter>=ultCost(1,p)) return 'ult';
-  if(p.buf.beam<=1||!canCast(p, p.t+1)) return null;
+  if(!NEW18_IDS.has(p.cls)&&!NW_RACING.own(p)&&!NW_FOOTBALL.own(p)&&!NW_HOMELANDER.own(p)&&(!NW_SAITAMA.own(p)||AUTHORS_COMBAT.canIntro(p))&&CANDIDATE_RALLY.canCue(p)&&NW_LUFFY.canCue(p)&&NW_KOBE.canCue(p)&&p.buf.ult>1&&ultCmdState(p)&&p.meter>=NW_LUFFY.price(p,ultCost(1,p))) return 'ult';
+  if(p.buf.beam<=1||!canCast(p, p.t+1)||!NW_GIL.canF(p)) return null;
   const nextFrame=G.frame+1, noCooldown=G.training?.noCooldown;
   const C=classOf(p), S=sigOf(p);
   for(const [i,k] of SLOTS.entries()){
-    if(p.buf[k]<=1) continue;
+    if(p.buf[k]<=1||(NW_FOOTBALL.own(p)&&!AUTHORS_COMBAT.canSkill(p,k))) continue;
     const s=C.sk[i], id=s[0], h=HK[id];
     if(p.pinUntil>nextFrame&&(h?.move||SKTYPE[id]==='MOVE')) continue;
     if(GROUND_ONLY.has(id)&&p.z>0) continue;
@@ -52,7 +52,7 @@ function cineIntent(p){
   return null;
 }
 function cineRecalls(p,k,h,frame){
-  return !!(p.recall?.k===k && frame-p.recall.t<180 && h?.recall);
+  return CANDIDATE_RALLY.recallAllowed(p,k)&&NW_LUFFY.recall(p,k)&&NW_THOR.validRecall(p,k)&&!!(p.recall?.k===k && frame-p.recall.t<180 && h?.recall);
 }
 
 function pvpCinematicStart(){
@@ -69,16 +69,21 @@ function pvpCinematicStart(){
   if(!choice) return false;
   if(choice.slot==='ult'){
     const caster=G.players.find(p=>p.uid===choice.uid);
-    G.ultStageCue=captureUltStage(caster);
+    G.ultStageCue=caster&&!NEW18_IDS.has(caster.cls)?captureUltStage(caster):null;
   }
   G.cine={...choice, id:++CINE_SEQ, elapsed:0};
+  if(choice.slot==='ult'){
+    const p=G.players.find(p=>p.uid===choice.uid);
+    NW_LUFFY.lock(p); NW_GIL.lock(p); NW_KOBE.lock(p); CANDIDATE_RALLY.lock(p,G.cine);
+  }
   return true;
 }
 
 // Only explicitly authored attack stages may pin a target. The shot's true
 // damage routines still apply their usual per-segment geometry and defenses.
 function captureUltStage(p){
-  const profile=p&&HULT[p.cls]?.pvpStage;
+  let profile=p&&HULT[p.cls]?.pvpStage;
+  if(profile&&['rock','arnold'].includes(p.cls)&&NEW18_IDS.has(p.cls))profile={...profile,firstAttackTail:true,new18Opening:true};
   if(!G.pvp||!profile)return null;
   const pose={x:p.x,y:p.y,z:p.z,face:p.face};
   const origin=profile.openingOrigin?.(p,pose)??pose;
@@ -245,6 +250,8 @@ function lockUltStagePose(p,clearInput=false){
   return chosen.profile.ronaldoUltTail||chosen.profile.turingTape||chosen.profile.bidenRail||chosen.profile.yuanField||chosen.profile.davinciOpening||chosen.profile.mendeleevOpening||chosen.profile.altmanOpening||chosen.profile.paintReadOpening||chosen.profile.firstAttackTail?chosen:true;
 }
 function closeUltStage(p){
+  const scoped=p.ultTok?.stage;
+  if(scoped?.profile.new18Opening&&scoped.source===SRC){scoped.finished=true;return;}
   if(G.ultStage?.source===SRC&&G.ultStage.caster===p){
     for(const q of G.players)lockUltStagePose(q);
     G.ultStage=null;
@@ -307,6 +314,8 @@ function drawPvpSkillName(cue){
   if(!p)return;
   const hero=classOf(p), ult=cue.slot==='ult', title=L(ult?hero.ult:hero.sk[3]?.[1]);
   if(!title)return;
+  if((p.cls==='rock'&&ROCK?.plaque(ctx,title,cue))||(p.cls==='arnold'&&ARNOLD?.plaque(ctx,title,cue)))return;
+  if((NW_RACING.own(p)||NW_FOOTBALL.own(p)||NW_HOMELANDER.own(p)||NW_ZHUGE.own(p))&&CINE_PROFILE[p.cls]?.paintTitle?.(p,title,cue))return;
   MOVE_TITLE_ART.paint(ctx,p.cls,title,cue,{training:!!G.training,players:G.players.length,zh:LANG==='zh'});
 }
 
@@ -340,4 +349,42 @@ function cineReceive(cf, epoch){
     p.x=p.nx;p.y=p.ny;if(p.nz!==undefined)p.z=p.nz;
     if(prev?.id!==id)p.sb=[];
   }
+}
+
+/* Private New18 I: report the accepted native move on its own visual channel.
+   A cue never writes movement/input state. Native opening captures own holds. */
+const NEW18_ULT_CUE_FRAMES=44;
+function new18UltCastCounts(){
+  if(G.pvp?.st!=='fight'||!DEBUT_ROSTER.length)return null;
+  return new Map(G.players.filter(p=>NEW18_IDS.has(p.cls)).map(p=>[p,[G.pvp.stats[p.idx]?.casts[SLOTS.length]||0,p.ultTok]]));
+}
+function new18UltCueMark(p){
+  if(G.pvp?.st==='fight'&&p&&NEW18_IDS.has(p.cls))G.new18UltCue={player:p.idx,uid:p.uid,frame:G.frame};
+}
+function new18UltObserve(before){
+  if(!before)return;
+  for(const [p,[casts,token]] of before){
+    if((G.pvp.stats[p.idx]?.casts[SLOTS.length]||0)<=casts&&p.ultTok===token)continue;
+    new18UltCueMark(p);
+  }
+}
+function new18UltCuePack(){
+  const c=G.new18UltCue;
+  if(!c||G.pvp?.st!=='fight'||G.frame-c.frame>=NEW18_ULT_CUE_FRAMES)return undefined;
+  return [c.player,c.uid,c.frame];
+}
+function new18UltCueReceive(row,hostFrame){
+  G.new18UltCue=null;
+  if(!Array.isArray(row)||row.length!==3||G.pvp?.st!=='fight')return;
+  const [player,uid,frame]=row;
+  if(![player,uid,frame,hostFrame].every(Number.isInteger)||frame>hostFrame||hostFrame-frame>=NEW18_ULT_CUE_FRAMES)return;
+  if(G.players.some(p=>p.idx===player&&p.uid===uid&&NEW18_IDS.has(p.cls)))G.new18UltCue={player,uid,frame,hostFrame,received:performance.now()};
+}
+function new18UltCueView(){
+  const c=G.new18UltCue;
+  if(!c||G.state!=='play'||G.pvp?.st!=='fight')return null;
+  const age=NET.role==='guest' ? c.hostFrame-c.frame+Math.max(0,(performance.now()-c.received)*.06) : G.frame-c.frame;
+  if(!Number.isFinite(age)||age<0||age>=NEW18_ULT_CUE_FRAMES)return null;
+  if(!G.players.some(p=>p.uid===c.uid&&p.idx===c.player&&live(p)))return null;
+  return {...c,slot:'ult',skill:'ult',progress:age/NEW18_ULT_CUE_FRAMES,reducedMotion:CINE_MOTION.matches,scoped:true,shake:false};
 }

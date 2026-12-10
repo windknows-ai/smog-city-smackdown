@@ -1,5 +1,22 @@
 {
   "headers": [
-    { "source": "/(.*)", "headers": [ { "key": "Cache-Control", "value": "no-cache, must-revalidate" } ] }
+    {
+      "source": "/((?:art|spr|fx|ico|mon|lobby/art|dungeon-world)/.*\\.(?:webp|png|jpg|jpeg|svg|avif|gif|ogg|mp3|wav))",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/((?!(?:art|spr|fx|ico|mon|lobby/art|dungeon-world)/.*\\.(?:webp|png|jpg|jpeg|svg|avif|gif|ogg|mp3|wav)$).*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    }
   ]
 }

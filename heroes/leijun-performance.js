@@ -128,26 +128,26 @@ const LEI_ART=(()=>{
     const a=sat((o.life-o.t)/18)*Math.max(.15,sat((o.t+1)/8)), kind=o.kind, s=o.a||1;
     if(kind==='robovac'){
       const z=o.t%20, hot=z>=15||z<=3;
-      if(hot)vfxRangeRect(o.x-40-pad(o,.3),o.x+40+pad(o,.3),o.y-30,o.y+30,'#65cdb7',.39*a);
+      if(hot)vfxRangeRect(o.x-LEI_ECO.vacX-pad(o,LEI_ECO.vacBody),o.x+LEI_ECO.vacX+pad(o,LEI_ECO.vacBody),o.y-LEI_ECO.vacY,o.y+LEI_ECO.vacY,'#65cdb7',.39*a);
       ctx.save();ctx.globalAlpha*=a;dungeonSkillArt(o.by,o.x,o.y,()=>vacuum(o.x,o.y,1,(o.t%20)/20*s));ctx.restore();
     }else if(kind==='mifan'){
-      const z=o.t%20,hot=z>=14||z<=4,x1=Math.min(o.x,o.x+s*300),x2=Math.max(o.x,o.x+s*300);
+      const z=o.t%20,hot=z>=14||z<=4,x1=Math.min(o.x,o.x+s*LEI_ECO.fanX),x2=Math.max(o.x,o.x+s*LEI_ECO.fanX);
       if(hot){
-        vfxRangeRect(x1,x2,o.y-60,o.y+60,'#a4e9f0',.35*a);
-        ctx.save();ctx.beginPath();ctx.rect(x1,o.y-60,x2-x1,120);ctx.clip();ctx.globalAlpha*=a*(z<=4?.64:.32);
+        vfxRangeRect(x1,x2,o.y-LEI_ECO.fanY,o.y+LEI_ECO.fanY,'#a4e9f0',.35*a);
+        ctx.save();ctx.beginPath();ctx.rect(x1,o.y-LEI_ECO.fanY,x2-x1,LEI_ECO.fanY*2);ctx.clip();ctx.globalAlpha*=a*(z<=4?.64:.32);
         for(let i=0;i<4;i++){
-          const qz=(z*16+i*83)%300,x=o.x+s*qz,y=o.y-31+i*17;
-          device(ctx,3,x,y,96,.49+.42*Math.sin(qz*Math.PI/300),s,-.075*s,.53,.78);
+          const qz=(z*8+i*41.5)%LEI_ECO.fanX,x=o.x+s*qz,y=o.y-15.5+i*8.5;
+          device(ctx,3,x,y,96,.49+.42*Math.sin(qz*Math.PI/LEI_ECO.fanX),s,-.075*s,.53,.78);
         }ctx.restore();
       }
       ctx.save();ctx.globalAlpha*=a;dungeonSkillArt(o.by,o.x,o.y,()=>fan(o.x,o.y,1,s,o.t*.39));ctx.restore();
     }else if(kind==='speaker'){
       const z=o.t%60,hot=z>=24&&z<=39;
-      if(hot)vfxRangeOval(o.x,o.y,120+pad(o),54,'#d3abf4',.53*a);
+      if(hot)vfxRangeOval(o.x,o.y,LEI_ECO.speakerX+pad(o,LEI_ECO.speakerBody),LEI_ECO.speakerY,'#d3abf4',.53*a);
       ctx.save();ctx.globalAlpha*=a;dungeonSkillArt(o.by,o.x,o.y,()=>speaker(o.x,o.y,1.02,hot));
       if(hot){
-        const gain=phase(z,24,39),w=38+58*gain;
-        for(const d of [-1,1])device(ctx,2,o.x+d*(12+49*gain),o.y-11,w,.60*(1-.68*gain),d,.16*d,.58,.63);
+        const gain=phase(z,24,39),w=19+29*gain;
+        for(const d of [-1,1])device(ctx,2,o.x+d*(6+24.5*gain),o.y-11,w,.60*(1-.68*gain),d,.16*d,.58,.63);
       }ctx.restore();
     }
   }
