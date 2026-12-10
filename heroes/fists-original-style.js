@@ -136,12 +136,22 @@ function install(){
    }};
    const pose=p=>G.hk?.find(o=>o.by===p&&o.kind==='fists-txt'&&o.r===3&&o.t>=0&&o.t<(o.b||8));
    const gathering=p=>G.hk?.some(o=>o.by===p&&o.kind==='fists-txt'&&o.r===4&&!o.dead&&o.t<o.life);
+   // A short jab can finish between renders or snapshots. Its already-replicated
+   // contact effect carries the same actor and heading; never change the cast.
+   const jabPainted=new WeakSet();
+   const jabContact=p=>G.hk?.find(o=>o.by===p&&o.kind==='fists-txt'&&o.r===5&&!o.dead&&o.t<o.life);
+   const jabAfterRenderGap=p=>{
+      if(p.state!=='idle'||p.cast!==K.q[0])return null;
+      const o=jabContact(p);
+      return o&&o.a===p.face&&!jabPainted.has(o)&&Math.abs(p.x+o.a*56-o.x)<16&&Math.abs(p.y-o.y)<12?o:null;
+   };
+
    const sig={
       unit:100,pips:1,
       name:'Something Interesting',
       desc:'Basic contact then a genuine wind-end F hit grants 4 energy, every 7 seconds.',
       reset:p=>{p.fistStance=null;p.saStep=null;p.fistNext=0;p.saBasic=null;},
-      fieldPose:p=>pose(p)||p.fistStance||gathering(p)||pvpCinematicView()?.uid===p.uid,
+      fieldPose:p=>pose(p)||p.fistStance||gathering(p)||jabAfterRenderGap(p)||(p.uid!=null&&pvpCinematicView()?.uid===p.uid),
       hit:(p,e,a,damage,blocked)=>{
         if(!(damage>0)||blocked)return;
         if(ATK[a.id])p.saBasic={target:e,until:G.frame+190};
@@ -168,7 +178,14 @@ function install(){
       if(strike)return saPose(strike.b===9?'i_long':'i_near');
       if(p.fistStance||p.state==='ult'||gathering(p))return saPose('i_gather');
       if(cue&&cue.uid===p.uid&&cue.slot==='beam')return saPose(cue.progress<.61?'w':'f');
-      const key=({saOne:'q',saRush:Math.floor(p.t/5)%2?'e_alt':'e',saSide:'r',saAir:p.t<5?'w':'f'})[p.cast];
+      const lateJab=jabAfterRenderGap(p);
+      if(lateJab&&saPose('q')){jabPainted.add(lateJab);return true;}
+      if(p.state==='cast'&&p.cast===K.q[0]){
+         const painted=saPose('q'),contact=painted&&jabContact(p);
+         if(contact)jabPainted.add(contact);
+         return painted;
+      }
+      const key=({saRush:Math.floor(p.t/5)%2?'e_alt':'e',saSide:'r',saAir:p.t<5?'w':'f'})[p.cast];
       return saPose(key);
    };
    CINE_PROFILE[id]={beam:.62,ult:0};

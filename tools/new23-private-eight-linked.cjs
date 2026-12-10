@@ -129,15 +129,21 @@ if(src.endsWith('fists-txt-online.js')&&['private-sixteen','private-eighteen'].i
  js=js.replace("  await both((i,loss)=>G.players[1-i].hp<=650-loss+.05,i,loss);",`  await both((i,loss)=>G.players[1-i].hp<=650-loss+.05,i,loss).catch(async e=>{console.error('Saitama damage fixture',slot,d,loss,await h.evaluate(()=>G.players.map(p=>({cls:p.cls,hp:p.hp,x:p.x,el:p.el,armor:classOf(p).armor,meter:p.meter,state:p.state}))));throw e;});`);
  js=js.replace("poseKey,fxKey,slot==='beam'||slot==='ult');","poseKey,fxKey,slot==='beam'||slot==='ult').catch(async e=>{console.error('Saitama visual fixture',slot,poseKey,fxKey,JSON.stringify(await Promise.all([h,g].map(p=>p.evaluate(()=>({body:poseTrace,ink:fxTrace,players:G.players.map(p=>[p.cls,p.state,p.cast,p.hp]),frames:saNativeFrames.slice(0,18),actor:saDraw.slice(0,18),spr:saSprite.slice(0,18),castDur:CAST_DUR.saOne,step:saStep.filter(x=>x[1]==='cast').slice(0,20),rend:saFrame.filter(x=>x[2]).slice(0,14),err:window.onerror})) ))));throw e;});");
  js=js.replace(" const data=[];",` await Promise.all([h,g].map(p=>p.waitForFunction(()=>SPR.saitama?.naturalWidth>0&&!!HERO_ACT_POSE.saitama)));
- await Promise.all([h,g].map(p=>p.evaluate(async()=>{await Promise.all(['q','e','e_alt','r','f','i_gather','i_near','i_long','w'].map(async k=>{const im=new Image;im.src='spr/saitama_'+k+'.webp';await im.decode();}));
-  window.saNativeFrames=[];window.saDraw=[];window.saSprite=[];window.saFrame=[];window.saStep=[];const rr=render,rs=step;render=function(){const p=G.players.find(x=>x.cls==='saitama');if(p&&saFrame.length<500)saFrame.push([G.frame,p.state,p.cast,p.t]);return rr();};step=function(){const p=G.players.find(x=>x.cls==='saitama');if(p&&saStep.length<500)saStep.push([G.frame,p.state,p.cast,p.t]);return rs();};const d0=drawPlayer,d1=drawSpritePlayer;
+ await Promise.all([h,g].map(p=>p.evaluate((skip)=>{
+  window.saNativeFrames=[];window.saDraw=[];window.saSprite=[];window.saFrame=[];window.saStep=[];const draw=ctx.drawImage;window.saFirstPose=null;ctx.drawImage=function(im,...a){const r=draw.call(this,im,...a);if(saFirstPose===null&&im?.src?.endsWith('/spr/saitama_q.webp')){saFirstPose='pending';queueMicrotask(()=>{saFirstPose=ctx.canvas.toDataURL('image/png');});}return r;};const rr=render,rs=step;render=function(){const p=G.players.find(x=>x.cls==='saitama');if(p&&saFrame.length<500)saFrame.push([G.frame,p.state,p.cast,p.t]);if(skip&&p?.state==='cast'&&p.cast==='saOne')return;return rr();};step=function(){const p=G.players.find(x=>x.cls==='saitama');if(p&&saStep.length<500)saStep.push([G.frame,p.state,p.cast,p.t]);return rs();};const d0=drawPlayer,d1=drawSpritePlayer;
   drawPlayer=function(p,...a){if(p.cls==='saitama'&&p.state==='cast')saDraw.push([p.state,p.cast,p.t,!!sprOf(p)]);return d0(p,...a);};
   drawSpritePlayer=function(p,...a){if(p.cls==='saitama'&&p.state==='cast')saSprite.push([p.state,p.cast,p.t]);return d1(p,...a);};const real=HERO_ACT_POSE.saitama;HERO_ACT_POSE.saitama=p=>{
     const painted=real(p);if(p.state==='cast'||p.state==='ult')saNativeFrames.push([p.state,p.cast,p.t,painted]);
     return painted;
   };
- })));
+ },process.env.SAITAMA_SKIP_Q_RENDER==='1')));
  const data=[];`);
+ js=js.replace(" assert.deepEqual(errors,[]);console.log('PASS",` if(shots)for(const [i,p] of [h,g].entries()){
+   const shot=await p.evaluate(()=>saFirstPose);
+   assert.ok(shot?.startsWith('data:image/png;base64,'),'actual first Q image was not captured');
+   fs.writeFileSync(process.env.NW_TEST_ART_OUT+'/q-on-render-'+(i?'guest':'host')+'.png',Buffer.from(shot.split(',')[1],'base64'));
+ }
+ assert.deepEqual(errors,[]);console.log('PASS`);
  js=js.replace(" const press=(p,k)=>p.evaluate(k=>{devRelease(DEV.solo,k);devPress(DEV.solo,k);},k);"," const kb={gale:'q',root:'e',vac:'r',beam:'f',ult:'i',right:'ArrowRight',light:'j'};\n const press=(p,k)=>p.keyboard.down(kb[k]);").replace(" const release=(p,k)=>p.evaluate(k=>devRelease(DEV.solo,k),k);"," const release=(p,k)=>p.keyboard.up(kb[k]);");
 }
 if(src.endsWith('fists-txt-online.js')){
