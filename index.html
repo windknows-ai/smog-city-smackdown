@@ -3313,7 +3313,7 @@ function trySkills(){
     const slot = SLOTS.indexOf(k), s = C.sk[slot], id = s[0], cost = s[3] || 0;
     if(pinned(p) && (HK[id]?.move || SKTYPE[id]==='MOVE')) continue;
     if(GROUND_ONLY.has(id) && p.z>0){ popText(p.x, p.y-p.z-110, 'GROUND ONLY', '#ffe08a', 15, 30); sfx('warn'); continue; }
-    if(cineRecalls(p,k,HK[id],G.frame)){ p.recall = null; const pending = srcRun(p.srcTok && p.srcTok.cast === id ? p.srcTok : null, () => HK[id].recall(p, hkLv(p, id))); p.cds[k] = Math.round(p.cds[k]*(HK[id].rk ?? 0.6)); if(!HK[id].rk) popText(p.x, p.y-p.z-130, 'RECOVERED!', '#c8d8ff', 18, 40); sfx('perk'); if(!(id==='mkjet' && pending)){p.state='cast'; p.cast='recall'; p.t=0;} return; }
+    if(cineRecalls(p,k,HK[id],G.frame)){ p.recall = null; const pending = srcRun(p.srcTok && p.srcTok.cast === id ? p.srcTok : null, () => HK[id].recall(p, hkLv(p, id))); p.cds[k] = Math.round(p.cds[k]*(HK[id].rk ?? 0.6)); if(!HK[id].rk) popText(p.x, p.y-p.z-130, 'RECOVERED!', '#c8d8ff', 18, 40); sfx('perk'); if(!(id==='mkjet' && pending)){p.state='cast'; p.cast='recall'; p.fRecall=k==='beam'; p.t=0;} return; }
     const chM = sigChg(p, k);
     if(!noCooldown && (chM ? p.chg[k]<=0 : p.cds[k]>0)){ popText(p.x, p.y-p.z-110, 'RECHARGING…', '#ffe08a', 15, 30); sfx('warn'); continue; }
     if(cost && p.meter < cost){ popText(p.x, p.y-p.z-110, `NEED ${cost} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); continue; }
@@ -3340,6 +3340,25 @@ function trySkills(){
     }
     return;
   }
+}
+// Retain every cast-bound release or active beat; quarter only the trailing action lock.
+function fRecoveryEnd(p, c, end){
+  if(c==='recall') return p.fRecall ? Math.floor(end/4) : end;
+  if(classOf(p).sk[3][0]!==c || !HK[c]) return end;
+  let active = HK[c].at;
+  switch(c){
+    case 'blfury': { const n=4+hkLv(p,c); active=n*Math.floor(50/n); break; }
+    case 'edproto': active=6+(2*(hkLv(p,c)-1)+5)*3; break;
+    case 'ccblood': active=40; break;
+    case 'cntax': active=18; break;  // the actual carbon drop pose follows the stamp
+    case 'debutGojoPurple': active=31; break;  // retain the authored release pose
+    case 'debutOdinSpear': active=24; break;  // retain the authored throw pose
+    case 'mbappFinish': active=22; break;  // effect starts at 2 and fires on its 21st tick
+    case 'dvvitruv': active=19+10*(hkLv(p,c)>=3?2:1); break; // moving-origin spin callback
+    case 'jbcut': return end;  // original exit may deliver a second cap-shared strike
+    case 'btline': case 'msdribble': return end;  // drive/chain already exit on their final beat
+  }
+  return active<end ? active+Math.floor((end-active)/4) : end;
 }
 function castTick(p){ const S = p.srcTok; return srcRun(S && S.cast === p.cast && S.f === p.castF ? S : null, () => castTick0(p)); }
 function castTick0(p){
@@ -3378,7 +3397,7 @@ function castTick0(p){
     case 'cage': if(t===8) doCage(); break;
     case 'sink': if(t===10) doSink(); break;
   }
-  if(p.state==='cast' && p.t>=(c==='taunt' && G.pvp ? 102 : CAST_DUR[c]||24)){ p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; sigOf(p).afterCast?.(p, c); }
+  if(p.state==='cast' && p.t>=fRecoveryEnd(p,c,c==='taunt' && G.pvp ? 102 : CAST_DUR[c]||24)){ p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; sigOf(p).afterCast?.(p, c); }
 }
 const HEAL_K = 0.5;
 function restoreHp(target, amount, cap=target.maxHp){
