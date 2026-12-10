@@ -5,7 +5,7 @@ const params=new URLSearchParams(location.search);
 if(params.get('interactiveLobby')==='0'||params.has('preview')||params.get('soloDungeon')==='1'||params.get('soloConnected')==='1'||params.get('soloRooms')==='1'||params.get('soloRoutes')==='1')return;
 const artHQ=params.get('hqArt')!=='old'&&params.get('hqArchitecture')!=='0'&&window.HqV3?window.HqV3:params.get('hqArchitecture')==='0'?null:window.HqArchitecture;
 const v3=!!artHQ?.v3;
-const LOBBY_KEY='ssm_interactive_hero', POS_KEY=v3?'ssm_hq_v3_position':artHQ?'ssm_hq_architecture_position':'ssm_interactive_position', vw=v3?artHQ.floor.w:1480,vh=v3?artHQ.floor.h:860,radius=15;
+const LOBBY_KEY='ssm_interactive_hero', POS_KEY=artHQ?.v4?'ssm_hq_v4_position':v3?'ssm_hq_v3_position':artHQ?'ssm_hq_architecture_position':'ssm_interactive_position', vw=v3?artHQ.floor.w:1480,vh=v3?artHQ.floor.h:860,radius=15;
 const floor=artHQ?.floor||{w:vw,h:vh,floorRects:[{x:74,y:74,w:1332,h:704}]};
 const legacyStations=[
  {id:'heroes',x:746,y:342,r:44,w:146,a:'hero-terminal',old:'kiosk',en:'Hero archive',zh:'英雄殿堂',enSub:'Browse and select a fighter',zhSub:'查看档案并选择出战英雄'},
@@ -302,11 +302,13 @@ function paint(){
   const body=()=>{const im=actor();ctx.save();ctx.translate(px,py);if(lastDir[0]<0)ctx.scale(-1,1);thing(im,0,-Math.sin(stepTime*.1)*(walking?2.4:.8),72,112);ctx.restore();};
   const actors=[{y:py,box:[px-44,py-124,px+44,py+10],ghost:body,draw(){
    ctx.fillStyle='rgba(0,10,12,.42)';ctx.beginPath();ctx.ellipse(px,py,22,8,0,0,2*Math.PI);ctx.fill();body();
-  }},{y:578,box:[873,474,937,586],draw(){
-   const near=Math.hypot(905-pos.x,578-pos.y)<190,pose=reduce?'idle':near&&stepTime%180>143?'wave':stepTime%76>38?'breathe':'idle';
-   ctx.fillStyle='rgba(0,10,12,.38)';ctx.beginPath();ctx.ellipse(905,578,17,6,0,0,2*Math.PI);ctx.fill();
-   thing(piece("staff-"+pose,"merchant"),905,578,52,96);
   }}];
+  const N=artHQ.v4?artHQ.npc:{x:905,y:578};
+  if(N)actors.push({y:N.y,box:[N.x-32,N.y-104,N.x+32,N.y+8],draw(){
+   const near=Math.hypot(N.x-pos.x,N.y-pos.y)<190,pose=reduce?'idle':near&&stepTime%180>143?'wave':stepTime%76>38?'breathe':'idle';
+   ctx.fillStyle='rgba(0,10,12,.38)';ctx.beginPath();ctx.ellipse(N.x,N.y,17,6,0,0,2*Math.PI);ctx.fill();
+   thing(piece("staff-"+pose,"merchant"),N.x,N.y,52,96);
+  }});
   artHQ.paint(ctx,stepTime,actors,nearest,reduce);
   plates();
   if(progress){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='rgba(4,14,15,'+Math.max(0,progress-.15)+')';ctx.fillRect(0,0,c.width,c.height);}
