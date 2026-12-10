@@ -1,6 +1,6 @@
 const NW_FOOTBALL=(()=> {
 'use strict';
-const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-fourteen','private-sixteen','private-eighteen','private-twenty','private-twenty-one'].includes(new URLSearchParams(location.search).get('newKits'));
+const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-fourteen','private-sixteen','private-eighteen','private-twenty','private-twenty-one','private-twenty-three-mechanics'].includes(new URLSearchParams(location.search).get('newKits'));
 const own=p=>active&&(p?.cls==='neymar'||p?.cls==='haaland');
 let registerFx=()=>{};
 if(!active)return {active,own,registerFx};

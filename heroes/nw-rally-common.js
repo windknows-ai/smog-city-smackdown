@@ -1,7 +1,7 @@
 'use strict';
 // First authored pair: localhost allow-list only; no roster or wire changes outside this opt-in.
 const CANDIDATE_RALLY=(()=>{
- const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-twelve','private-fourteen','private-sixteen','private-eighteen','private-twenty','private-twenty-one'].includes(new URLSearchParams(location.search).get('newKits'));
+ const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-twelve','private-fourteen','private-sixteen','private-eighteen','private-twenty','private-twenty-one','private-twenty-three-mechanics'].includes(new URLSearchParams(location.search).get('newKits'));
  const cards={}, state=new WeakMap(), boost=new WeakMap(), locks=new WeakMap();
  const pos=p=>({x:p.x,y:p.y,z:p.z||0,face:p.face<0?-1:1});
  const bound=(p,dx,dy=0)=>({x:clamp(p.x+(p.face||1)*dx,28,W-28),y:clamp(p.y+dy,GT,GB),z:0});

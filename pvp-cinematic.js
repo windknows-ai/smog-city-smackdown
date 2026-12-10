@@ -54,7 +54,7 @@ function cineIntent(p){
   return null;
 }
 function cineRecalls(p,k,h,frame){
-  return CANDIDATE_RALLY.recallAllowed(p,k)&&NW_LUFFY.recall(p,k)&&!!(p.recall?.k===k && frame-p.recall.t<180 && h?.recall);
+  return CANDIDATE_RALLY.recallAllowed(p,k)&&NW_LUFFY.recall(p,k)&&NW_THOR.validRecall(p,k)&&!!(p.recall?.k===k && frame-p.recall.t<180 && h?.recall);
 }
 
 function pvpCinematicStart(){

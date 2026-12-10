@@ -1,6 +1,6 @@
 'use strict';
 const ROCK = (() => {
-  if(!(['127.0.0.1','localhost'].includes(location.hostname)&&location.port==='53967'&&['private-eighteen','private-twenty','private-twenty-one'].includes(new URLSearchParams(location.search).get('newKits'))))return null;
+  if(!(['127.0.0.1','localhost'].includes(location.hostname)&&location.port==='53967'&&['private-eighteen','private-twenty','private-twenty-one','private-twenty-three-mechanics'].includes(new URLSearchParams(location.search).get('newKits'))))return null;
   const imgs = Object.fromEntries('shoulder grip taunt guard slide wind fly land burst impact rope pad belt chalk canvas plaque-f plaque-i f-load f-land f-impact rope-lash'.split(' ').map(key => {
     const im=new Image(); im.decoding='async'; im.src='fx/rock-'+key+'.webp'; return [key,im];
   }));

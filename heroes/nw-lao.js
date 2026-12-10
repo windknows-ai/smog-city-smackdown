@@ -1,6 +1,6 @@
 'use strict';
 const NW_LAO=(()=>{
- const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-twenty','private-twenty-one'].includes(new URLSearchParams(location.search).get('newKits'));
+ const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-twenty','private-twenty-one','private-twenty-three-mechanics'].includes(new URLSearchParams(location.search).get('newKits'));
  const id='laojun',keys=['nwLaoQ','nwLaoE','nwLaoR','nwLaoF'];
  const names=['Solar Pill','Lunar Pill','Taiji Fire Shift','Open the Kiln','Violet-Gold Furnace'];
  const description=['Send a solar draft through enemies, heal nearby teammates for five HP, and record a solar dose.',

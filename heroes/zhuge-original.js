@@ -1,7 +1,7 @@
 'use strict';
 const NW_ZHUGE=(()=>{
 const id='zhugeliang';
-const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).get('newKits')==='private-twenty-one';
+const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-twenty-one','private-twenty-three-mechanics'].includes(new URLSearchParams(location.search).get('newKits'));
 const own=p=>active&&p?.cls===id;
 let registerFx=()=>{};
 if(!active)return {active,own,registerFx};

@@ -1,6 +1,6 @@
 'use strict';
 const NW_LIGHT=(()=>{
- const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-twenty','private-twenty-one'].includes(new URLSearchParams(location.search).get('newKits'));
+ const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-twenty','private-twenty-one','private-twenty-three-mechanics'].includes(new URLSearchParams(location.search).get('newKits'));
  const id='lightyagami', keys=['nwLightQ','nwLightE','nwLightR','nwLightF'];
  const names=['Write the Name','Tear a Decoy Page','Cross Out the Exit','Rewrite the Page','The Last Rule'];
  const desc=['Mark a target hit by the writing stroke and briefly bind them for 0.55 s.',
