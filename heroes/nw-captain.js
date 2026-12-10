@@ -3,7 +3,7 @@
 const NW_CAP=(()=>{
  'use strict';
  const ID='captain', active=(location.hostname==='127.0.0.1'||location.hostname==='localhost')&&
-  ['captain','captain-iron','captain-iron-strange','private-four','private-five','private-six','private-eight','private-ten','private-twelve','private-fourteen'].includes(new URLSearchParams(location.search).get('newKits'));
+  ['captain','captain-iron','captain-iron-strange','private-four','private-five','private-six','private-eight','private-ten','private-twelve','private-fourteen','private-sixteen'].includes(new URLSearchParams(location.search).get('newKits'));
  const roster={id:ID,name:'CAPTAIN AMERICA',zh:'美国队长',roleIndex:0,arch:'warrior',hp:116,dmg:.99,armor:.91,col:'#729fea',
   title:'HOLD THE LINE',field:'Team Cover / Vibranium',bio:'Throw the shield out to take space, then bring it back to protect an ally.',
   el:'steel',look:{body:'#244878',trim:'#b63438',legs:'#253954',weapon:'shield',boot:'#563135',eye:'#26324a'}};

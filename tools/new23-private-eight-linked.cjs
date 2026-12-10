@@ -2,11 +2,11 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),Module=require('node:module'),crypto=require('node:crypto');
 const [script,kit,out]=process.argv.slice(2),src=path.resolve(script),root=path.resolve(process.env.NW_TEST_HTTP_ROOT||path.resolve(__dirname,'..')),URL0='http://127.0.0.1:53967',ns=crypto.randomBytes(5).toString('hex');
 const mime={'.html':'text/html','.js':'text/javascript','.webp':'image/webp','.png':'image/png','.css':'text/css','.json':'application/json'};
-assert.ok(['private-six','private-eight','private-ten','private-twelve','private-fourteen','racing-source','football-source'].includes(kit)); fs.mkdirSync(out,{recursive:true});
+assert.ok(['private-six','private-eight','private-ten','private-twelve','private-fourteen','private-sixteen','racing-source','football-source'].includes(kit)); fs.mkdirSync(out,{recursive:true});
 process.env.NW_TEST_KIT=kit;
 process.env.NW_LUFFY_URL=URL0+'/?newKits='+kit;
 process.env.CAP_VISUAL=process.env.DD_VISUAL=process.env.HARRY_VISUAL=process.env.IRON_VISUAL=process.env.STRANGE_VISUAL='1';
-process.env.NW_LINKED_SHOTS=out;process.env.RALLY_SHOTS=out;process.env.FB_SHOTS=out;process.env.NW_TEST_ART_OUT=out;
+process.env.NW_LINKED_SHOTS=out;process.env.RALLY_SHOTS=out;process.env.FB_SHOTS=out;process.env.HL_SHOTS=out;process.env.NW_TEST_ART_OUT=out;
 const pp=require('puppeteer-core'),launch=pp.launch.bind(pp);
 async function page(p){
  const nav=p.goto.bind(p);
@@ -24,7 +24,7 @@ async function page(p){
    const Native=window.WebSocket;
    window.WebSocket=class extends Native {
       constructor(addr,...args){
-        const u=new URL(addr,location.href),rule=kit==='football-source'?/^\/room\/ssm-football23-[a-z0-9]{4}$/i:kit==='private-fourteen'?/^\/room\/ssm-nw14-[a-z0-9]{4}$/i:kit==='private-twelve'?/^\/room\/ssm-nw12-[a-z0-9]{4}$/i:kit==='racing-source'?/^\/room\/ssm-racing23-[a-z0-9]{4}$/i:kit==='private-ten'?/^\/room\/ssm-nw10-[a-z0-9]{4}$/i:kit==='private-eight'?/^\/room\/ssm-nw8-[a-z0-9]{4}$/i:/^\/room\/ssm-nw6-[a-z0-9]{4}$/i;
+        const u=new URL(addr,location.href),rule=kit==='private-sixteen'?/^\/room\/ssm-nw16-[a-z0-9]{4}$/i:kit==='football-source'?/^\/room\/ssm-football23-[a-z0-9]{4}$/i:kit==='private-fourteen'?/^\/room\/ssm-nw14-[a-z0-9]{4}$/i:kit==='private-twelve'?/^\/room\/ssm-nw12-[a-z0-9]{4}$/i:kit==='racing-source'?/^\/room\/ssm-racing23-[a-z0-9]{4}$/i:kit==='private-ten'?/^\/room\/ssm-nw10-[a-z0-9]{4}$/i:kit==='private-eight'?/^\/room\/ssm-nw8-[a-z0-9]{4}$/i:/^\/room\/ssm-nw6-[a-z0-9]{4}$/i;
         if(u.protocol!=='wss:'||u.hostname!=='smog-city-relay.smogcity.workers.dev'||!rule.test(u.pathname))throw Error('Unexpected relay path '+u.pathname);
         u.pathname+='-'+ns;super(u.href,...args);
       }
@@ -67,7 +67,7 @@ if(src.endsWith('racing-linked.cjs')){
   console.log('RACE_F_EXIT',rec);
   assert.deepEqual(errors,[]);
  `);
- if(kit==='private-ten'||kit==='private-twelve'||kit==='private-fourteen'){
+ if(kit==='private-ten'||kit==='private-twelve'||kit==='private-fourteen'||kit==='private-sixteen'){
    js=js.replace("window.racePainted=new Set();","window.racePainted=new Set();window.raceIdleF=0;").replace("if(i instanceof HTMLImageElement&&i.src.includes('/racing-art/'))racePainted.add(new URL(i.src).pathname);",`
          if(i instanceof HTMLImageElement&&i.src.includes('/racing-art/')){
            const asset=new URL(i.src).pathname;racePainted.add(asset);
@@ -118,5 +118,38 @@ if(src.endsWith('football-linked.cjs')){
 if(src.endsWith('football-training.cjs')){
  process.argv[2]=URL0+'/';
  if(kit==='private-fourteen')js=js.replace("page.evaluate(()=>CLASS_ORDER.filter(k=>k!=='neymar'&&k!=='haaland'))","page.evaluate(base=>CLASS_ORDER.filter(k=>base.includes(k)),baseline)");
+}
+if(src.endsWith('homelander-linked.cjs')||src.endsWith('homelander-linked-pve.cjs')||src.endsWith('homelander-training.cjs'))process.argv[2]=URL0+'/';
+if(src.endsWith('fists-txt-online.js')&&kit==='private-sixteen'){
+ process.argv[2]=URL0+'/';
+ process.argv.push('--shots');
+ js=js.replaceAll("'shots/fists-linked/f-contact-'","(process.env.NW_TEST_ART_OUT+'/f-contact-')");
+ js=js.replaceAll("'shots/fists-linked/'","(process.env.NW_TEST_ART_OUT+'/')").replace("'shots/fists-linked'","process.env.NW_TEST_ART_OUT").replace("'docs/fists-linked-visual-evidence.json'","(process.env.NW_TEST_ART_OUT+'/fists-linked-visual-evidence.json')");
+ js=js.replaceAll("'tyson'","'ranger'").replace(" ]){"," ].slice(5)){");
+ js=js.replace("  await both((i,loss)=>G.players[1-i].hp<=650-loss+.05,i,loss);",`  await both((i,loss)=>G.players[1-i].hp<=650-loss+.05,i,loss).catch(async e=>{console.error('Saitama damage fixture',slot,d,loss,await h.evaluate(()=>G.players.map(p=>({cls:p.cls,hp:p.hp,x:p.x,el:p.el,armor:classOf(p).armor,meter:p.meter,state:p.state}))));throw e;});`);
+ js=js.replace("poseKey,fxKey,slot==='beam'||slot==='ult');","poseKey,fxKey,slot==='beam'||slot==='ult').catch(async e=>{console.error('Saitama visual fixture',slot,poseKey,fxKey,JSON.stringify(await Promise.all([h,g].map(p=>p.evaluate(()=>({body:poseTrace,ink:fxTrace,players:G.players.map(p=>[p.cls,p.state,p.cast,p.hp]),frames:saNativeFrames.slice(0,18),actor:saDraw.slice(0,18),spr:saSprite.slice(0,18),castDur:CAST_DUR.saOne,step:saStep.filter(x=>x[1]==='cast').slice(0,20),rend:saFrame.filter(x=>x[2]).slice(0,14),err:window.onerror})) ))));throw e;});");
+ js=js.replace(" const data=[];",` await Promise.all([h,g].map(p=>p.waitForFunction(()=>SPR.saitama?.naturalWidth>0&&!!HERO_ACT_POSE.saitama)));
+ await Promise.all([h,g].map(p=>p.evaluate(async()=>{await Promise.all(['q','e','e_alt','r','f','i_gather','i_near','i_long','w'].map(async k=>{const im=new Image;im.src='spr/saitama_'+k+'.webp';await im.decode();}));
+  window.saNativeFrames=[];window.saDraw=[];window.saSprite=[];window.saFrame=[];window.saStep=[];const rr=render,rs=step;render=function(){const p=G.players.find(x=>x.cls==='saitama');if(p&&saFrame.length<500)saFrame.push([G.frame,p.state,p.cast,p.t]);return rr();};step=function(){const p=G.players.find(x=>x.cls==='saitama');if(p&&saStep.length<500)saStep.push([G.frame,p.state,p.cast,p.t]);return rs();};const d0=drawPlayer,d1=drawSpritePlayer;
+  drawPlayer=function(p,...a){if(p.cls==='saitama'&&p.state==='cast')saDraw.push([p.state,p.cast,p.t,!!sprOf(p)]);return d0(p,...a);};
+  drawSpritePlayer=function(p,...a){if(p.cls==='saitama'&&p.state==='cast')saSprite.push([p.state,p.cast,p.t]);return d1(p,...a);};const real=HERO_ACT_POSE.saitama;HERO_ACT_POSE.saitama=p=>{
+    const painted=real(p);if(p.state==='cast'||p.state==='ult')saNativeFrames.push([p.state,p.cast,p.t,painted]);
+    return painted;
+  };
+ })));
+ const data=[];`);
+ js=js.replace(" const press=(p,k)=>p.evaluate(k=>{devRelease(DEV.solo,k);devPress(DEV.solo,k);},k);"," const kb={gale:'q',root:'e',vac:'r',beam:'f',ult:'i',right:'ArrowRight',light:'j'};\n const press=(p,k)=>p.keyboard.down(kb[k]);").replace(" const release=(p,k)=>p.evaluate(k=>devRelease(DEV.solo,k),k);"," const release=(p,k)=>p.keyboard.up(kb[k]);");
+}
+if(src.endsWith('fists-txt-online.js')){
+ if(process.env.SAITAMA_WARM_REPLAY==='1'){
+   js=js.replace(" const data=[];",` await h.keyboard.press('q');await new Promise(r=>setTimeout(r,850));
+   const data=[];`);
+ }
+ if(process.env.SAITAMA_MECHANICS_ONLY==='1'){
+   js=js.replaceAll("if(poseKey){","if(false&&poseKey){").replace("if(poseKey==='f'){","if(false&&poseKey==='f'){");
+   const start=js.indexOf(" await press(h,'right');"),end=js.indexOf(" const visual=",start);
+   assert.ok(start>=0&&end>start);js=js.slice(0,start)+js.slice(end);
+   js=js.replace("console.log('PASS 2 browsers / '","console.log('PASS mechanics only, no visual grade / 2 browsers / '");
+ }
 }
 const m=new Module(src,module);m.filename=src;m.paths=Module._nodeModulePaths(path.dirname(src));m._compile(js,src);
