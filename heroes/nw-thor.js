@@ -27,13 +27,22 @@ const NW_THOR=(()=>{
  }
  const ready=im=>!!im?.naturalWidth;
  const poseDraft=active&&new URLSearchParams(location.search).get('thorArtDraft')==='1';
+ const stepDraft=poseDraft&&new URLSearchParams(location.search).get('thorStepDraft')==='1';
  if(poseDraft)for(const [key,name] of [['heavyContact','thor-h-contact-review-v1.png'],['heldGuard','thor-r-held-guard-review-v1.png']]){
    const im=new Image();im.decoding='async';im.src='art-review/new23/thor/'+name;art[key]=im;
+ }
+ if(stepDraft){
+   const im=new Image();im.decoding='async';im.src='art-review/new23/thor/thor-step-v1.png';art.step=im;
  }
  // Raw authored foot baseline y1002 and body/ground pivot x714. Draw the pose itself,
  // not a second lunge transform. Hammer tip x1464 corresponds to ~93 world units.
  function bodyDraft(p,g,h){
    if(!poseDraft||!own(p)||p.z>3||G.hk?.some(o=>airAway(o,p)))return false;
+   if(stepDraft&&p.state==='walk'&&(p.z||0)===0&&!p.running&&Math.sin(p.cyc||0)>0.55&&ready(art.step)){
+     const i=art.step,s=h/1091;
+     g.drawImage(i,-704*s,-1105*s,i.naturalWidth*s,i.naturalHeight*s);
+     return true;
+   }
    const heldGuard=p.state==='cast'&&p.cast===keys[2]&&p.t>=HK[keys[2]].at&&p.t<=HK[keys[2]].at+9;
    const contact=p.state==='atk'&&p.atk?.id==='HC'&&p.t>=p.atk.a0&&p.t<=p.atk.a1;
    if(!heldGuard&&!contact)return false;
