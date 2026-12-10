@@ -361,11 +361,20 @@ function interactionCard(ctx,S){
  }
  ctx.restore();
 }
+const campaignSceneNames=Object.freeze({
+ 'C1-T01':'地下净化站','C2-T01':'生化实验室','C3-T01':'核污染核心'
+});
+function floorLabel(S){
+ const {chapter,stage,theme}=S.map;
+ return campaignSceneNames[theme]&&Number.isInteger(chapter)&&Number.isInteger(stage)
+   ? campaignSceneNames[theme]+' · '+chapter+'-'+stage
+   : '地下净化站 · 1-'+S.floor;
+}
 function hud(ctx,S,labels,p){
  rect(ctx,15,15,237,91,'#101b22ed');ctx.strokeStyle='#688e8366';ctx.strokeRect(15,15,237,91);
  textAt(ctx,classOf(p).name,26,35,'#ecf7f1',14,'left');textAt(ctx,RUN.cr+' CR',239,35,'#ffdd9a',13,'right');
  bar(25,46,212,15,p.hp/p.maxHp,'#934745','#f08d78','HP '+hpText(p.hp));drawHealthShield(p,25,40,212);meterBar(p,25,72,212,10);textAt(ctx,'能量 '+Math.floor(p.meter)+' / '+MAXM,25,96,'#bce8dc',11,'left');
- mini(ctx,S);textAt(ctx,'地下净化站 · 1-'+S.floor,938,147,'#e3f6eb',13,'right');
+ mini(ctx,S);textAt(ctx,floorLabel(S),938,147,'#e3f6eb',13,'right');
  if(G.boss&&!G.boss.dead){textAt(ctx,'污染核心',480,39,'#ffd1ac',15);bar(360,47,240,12,G.boss.hp/G.boss.maxHp,'#823b4c','#ff9275','');}
  if(S.until>G.frame){rect(ctx,306,432,348,27,'#0d1922dc');textAt(ctx,S.msg,480,450,'#e9efc5',13);}
  pickupFeed(ctx,S);
