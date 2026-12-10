@@ -18,9 +18,10 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  const w=(p,f,...args)=>p.waitForFunction(f,{timeout:16000,polling:33},...args);
  const all=(f,...args)=>Promise.all(pages.map(p=>w(p,f,...args)));
  await all(()=>CLASSES.ironman?.sk[0][1]==='Palm Repulsor');
- const fourth=process.env.NW_TEST_KIT==='private-four';
+ const fifth=process.env.NW_TEST_KIT==='private-five';
+ const fourth=fifth||process.env.NW_TEST_KIT==='private-four';
  const paired=fourth||process.env.NW_TEST_KIT?.startsWith('captain-iron');
- if(paired)await all(n=>ROSTER.length===n&&CLASSES.captain&&NW_CAP.active,fourth?55:process.env.NW_TEST_KIT.endsWith('-strange')?54:53);
+ if(paired)await all(n=>ROSTER.length===n&&CLASSES.captain&&NW_CAP.active,fifth?56:fourth?55:process.env.NW_TEST_KIT.endsWith('-strange')?54:53);
  await h.evaluate(()=>netHost());await w(h,()=>NET.code&&NET.room);
  const code=await h.evaluate(()=>NET.code);
  await g.evaluate(c=>netJoin(c),code);await w(g,()=>NET.hostPeer);await g.evaluate(id=>{MYLINE=[id];sendLine();},paired?'captain':'ranger');

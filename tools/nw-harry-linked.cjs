@@ -19,7 +19,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  const w=(p,f,...args)=>p.waitForFunction(f,{timeout:13000,polling:24},...args), all=(f,...args)=>Promise.all(pages.map(p=>w(p,f,...args)));
  await all(()=>CLASSES.harrypotter?.sk[0][1]==='Disarming Charm');
  const mixed=process.env.HARRY_MATCH==='ironman';
- if(process.env.NW_TEST_KIT==='private-four')await all(()=>ROSTER.length===55&&CLASSES.captain&&CLASSES.ironman&&CLASSES.doctorstrange);
+ if(['private-four','private-five'].includes(process.env.NW_TEST_KIT))await all(n=>ROSTER.length===n&&CLASSES.captain&&CLASSES.ironman&&CLASSES.doctorstrange,process.env.NW_TEST_KIT==='private-five'?56:55);
  await h.evaluate(()=>netHost());await w(h,()=>NET.code&&NET.room);
  const code=await h.evaluate(()=>NET.code);await g.evaluate(c=>netJoin(c),code);
  await w(g,()=>NET.hostPeer);await g.evaluate(id=>{MYLINE=[id];sendLine();},mixed?'ironman':'newton');

@@ -37,7 +37,7 @@ function cineIntent(p){
   const nextFrame=G.frame+1, noCooldown=G.training?.noCooldown;
   const C=classOf(p), S=sigOf(p);
   for(const [i,k] of SLOTS.entries()){
-    if(p.buf[k]<=1||NW_STRANGE.requiresPair(p,k)) continue;
+    if(p.buf[k]<=1||NW_STRANGE.requiresPair(p,k)||NW_DUMBLE.noPoint(p,k)) continue;
     if(NW_HARRY.canContinue(p,k))return null;
     const s=C.sk[i], id=s[0], h=HK[id];
     if(typeof NW_IRON!=='undefined'&&NW_IRON.needsDevice(p,k))continue;
@@ -71,6 +71,7 @@ function pvpCinematicStart(){
   if(!choice) return false;
   if(choice.slot==='ult')NW_STRANGE.preCine(G.players.find(p=>p.idx===choice.player&&p.uid===choice.uid));
   if(choice.slot==='ult')NW_HARRY.pre(G.players.find(p=>p.idx===choice.player&&p.uid===choice.uid));
+  if(choice.slot==='ult')NW_DUMBLE.pre(G.players.find(p=>p.idx===choice.player&&p.uid===choice.uid));
   G.cine={...choice, id:++CINE_SEQ, elapsed:0};
   return true;
 }
