@@ -17,7 +17,7 @@ const center=r=>[r.x+r.w/2,r.y+r.h/2];
 const inside=(a,x,y,m=0)=>!!a&&x>=a.x-m&&x<a.x+a.w+m&&y>=a.y-m&&y<a.y+a.h+m;
 (async()=>{
 const b=await pp.launch({headless:'new',executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--window-size=1280,720'],protocolTimeout:600000});
-const p=await b.newPage();await p.setViewport({width:1280,height:720});
+const p=await b.newPage();await p.setViewport({width:1280,height:720});const cdp=await p.createCDPSession();await cdp.send('Debugger.enable');
 const errors=[];p.on('pageerror',e=>errors.push(e.message));
 const result={hero,floors:[],errors};
 const shot=async n=>{await p.screenshot({path:path.join(shots,n+'.png')});log('shot',n);};
@@ -100,7 +100,7 @@ async function fight(){
   if(Math.abs(e.x-s.x)>12&&Math.sign(e.x-s.x)!==s.face)await tap([e.x>s.x?'ArrowRight':'ArrowLeft'],25);
   const dx=Math.abs(e.x-s.x),dy=Math.abs(e.y-s.y);
   if(dy<50&&dx<240){
-   if(e.boss||s.es.length>=3)await press('KeyI');
+   if(e.boss||s.es.length>=3){note('press KeyI');await p.keyboard.press('KeyI');}
    if(!s.cd.gale)await press('KeyQ');
    else if(!s.cd.beam&&s.meter>=50&&dx<120)await press('KeyF');
    else if(!s.cd.root&&dx<120)await press('KeyE');
@@ -227,7 +227,10 @@ try{
  s=await read();result.newRun={stage:s.campaignStage,cr:s.credits,hp:s.hp,max:s.maxHp,floor:s.floor};
  log('NEW RUN',JSON.stringify(result.newRun));await shot('run2-1-1');
 }catch(e){result.fatal=e.message;result.trail=trail;
- if(/HUNG/.test(e.message)){log('HUNG trail',JSON.stringify(trail.slice(-15)));const late=await Promise.race([readNow().then(()=> 'recovered'),new Promise(r=>setTimeout(()=>r('still hung after 3 more min'),180000))]);result.hang=late;log('HANG',late);}
+ if(/HUNG/.test(e.message)){try{const paused=new Promise(r=>cdp.once('Debugger.paused',r));await cdp.send('Debugger.pause');const ev=await Promise.race([paused,new Promise(r=>setTimeout(()=>r(null),15000))]);
+ const fr=(ev?.callFrames||[]).slice(0,12).map(c=>c.functionName+' @'+c.url.split('/').pop()+':'+(c.location.lineNumber+1)+':'+(c.location.columnNumber+1));log('HANG STACK',JSON.stringify(fr));result.stack=fr;
+ for(const c of (ev?.callFrames||[]).slice(0,3)){const sc=await cdp.send('Debugger.getScriptSource',{scriptId:c.location.scriptId});const L=sc.scriptSource.split(String.fromCharCode(10))[c.location.lineNumber]||'';log('HANG SRC',c.functionName,L.slice(Math.max(0,c.location.columnNumber-200),c.location.columnNumber+200));}}catch(x){log('HANG STACK fail',x.message);}
+log('HUNG trail',JSON.stringify(trail.slice(-15)));const late=await Promise.race([readNow().then(()=> 'recovered'),new Promise(r=>setTimeout(()=>r('still hung after 3 more min'),180000))]);result.hang=late;log('HANG',late);}
 log('FATAL',e.message);await shot('fatal').catch(()=>{});}
 finally{
  fs.writeFileSync(path.join(shots,'result-'+hero+'.json'),JSON.stringify(result,null,1));
