@@ -120,7 +120,7 @@ if(src.endsWith('football-training.cjs')){
  if(kit==='private-fourteen')js=js.replace("page.evaluate(()=>CLASS_ORDER.filter(k=>k!=='neymar'&&k!=='haaland'))","page.evaluate(base=>CLASS_ORDER.filter(k=>base.includes(k)),baseline)");
 }
 if(src.endsWith('homelander-linked.cjs')||src.endsWith('homelander-linked-pve.cjs')||src.endsWith('homelander-training.cjs'))process.argv[2]=URL0+'/';
-if(src.endsWith('fists-txt-online.js')&&kit==='private-sixteen'){
+if(src.endsWith('fists-txt-online.js')&&['private-sixteen','private-eighteen'].includes(kit)){
  process.argv[2]=URL0+'/';
  process.argv.push('--shots');
  js=js.replaceAll("'shots/fists-linked/f-contact-'","(process.env.NW_TEST_ART_OUT+'/f-contact-')");
