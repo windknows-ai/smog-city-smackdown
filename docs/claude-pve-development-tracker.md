@@ -116,5 +116,6 @@
 | 大厅 → 地牢 → 大厅每次整页刷新，每次重新请求约 1,100 个文件 | lobby/hub.js donePortal / 返回按钮 | 🟡 靠长期缓存解决（Codex），页内切换暂缓 |
 | 页面加载有 404（favicon 等） | 本地加载日志 | 🔴 待查 |
 | **首发阻塞**：15 关战役开关 `SOLO_PURIFICATION` 只在 localhost/127.0.0.1 生效（`index.html` 第 66 行），正式站上大厅"开始单人地下城"会落到旧单层地牢而不是 15 关 | index.html:66 | 🔴 上线前需按用户授权去掉主机限制，并同步改大厅入口 |
-| 战役普通/精英房怪物数改为 7~14 只，房间金币总量 1.6 倍、同屏最多 3 只、急救包每层 3 次 | dungeon-world/runtime.js campaignEncounter / lootScale | 🟡 本机机器人跑全程验证中 |
+| 战役普通/精英房怪物数改为 7~14 只，房间金币总量 1.6 倍、同屏最多 3 只、急救包每层 3 次 | dungeon-world/runtime.js campaignEncounter / lootScale | ✅ 悟空机器人 15 关全通（7~14 只/房）；特斯拉机器人在 1-1 精英房阵亡 3 次，偏难 |
 | 大厅弹窗统一金边卡片；全图穿模扫描后裁掉雕像台座、柜子底座、门扇、前墙上的可站区域 | lobby/hub.css, lobby/hq-v3.js | ✅ 已上线 dpl_34xQdjXzQNeJc28v1gXZoN13Uztf |
+| 大厅 v4：一个大房间、四周摆功能物件（Codex 美术 12 张） | lobby/hq-v4.js, lobby/art/v4 | ✅ 已上线 dpl_EVQQpQFBaY2yj1MQ7KzUQioyivah（release 736b7b2）；?hqArt=v3 可切回旧大厅 |
