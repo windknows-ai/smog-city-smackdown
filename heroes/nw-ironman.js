@@ -1,8 +1,9 @@
 /* Loopback-only reboot candidate for the newer two-device kit. */
 const NW_IRON=(()=>{
  'use strict';
+ const DEPTH_RATIO=1.44, F_RADIUS=26, F_IMPACT_TICK=15, F_BEAM_LIFE=34;
  function contains(a,b,q,r,zr){
-  const dx=b.x-a.x,dy=(b.y-a.y)*1.44, qy=(q.y-a.y)*1.44,den=dx*dx+dy*dy;
+  const dx=b.x-a.x,dy=(b.y-a.y)*DEPTH_RATIO, qy=(q.y-a.y)*DEPTH_RATIO,den=dx*dx+dy*dy;
   const f=Math.min(1,Math.max(0,den?((q.x-a.x)*dx+qy*dy)/den:0));
   return Math.hypot(q.x-a.x-dx*f,qy-dy*f)<=r &&
    Math.abs((q.z||0)-(a.z||0)-((b.z||0)-(a.z||0))*f)<=zr;
@@ -90,10 +91,10 @@ const NW_IRON=(()=>{
  function f(p,lv){
   const s=state(p),path=s.f||endpoints(p);s.f=null;if(!path)return;
   const [a,b]=path;
-  beam(p,a,b,34,0,o=>{
+  beam(p,a,b,F_BEAM_LIFE,0,o=>{
    if(!valid(p)){o.dead=true;return;}
-   if(o.t!==15)return;
-   for(const e of targets(p))if(contains(a,b,e,26,36))strike(p,e,{iron:'f',ironDash:true},amp(14.4,lv),5);
+   if(o.t!==F_IMPACT_TICK)return;
+   for(const e of targets(p))if(contains(a,b,e,F_RADIUS,36))strike(p,e,{iron:'f',ironDash:true},amp(14.4,lv),5);
   });
   sfx('warn');
  }
@@ -155,8 +156,17 @@ const NW_IRON=(()=>{
   const i=images.line;if(!i?.naturalWidth)return;
   const dy=o.a-o.b-(o.y-o.z),dx=o.r-o.x,w=Math.hypot(dx,dy),h=20;
   if(w<1)return;
+  const warning=o.life===F_BEAM_LIFE&&o.t<F_IMPACT_TICK;
+  if(warning){
+   // Paint the existing fireline on the floor, in the same stretched depth space as the hit query.
+   const floorDy=(o.a-o.y)*DEPTH_RATIO, floorLength=Math.hypot(dx,floorDy);
+   if(floorLength>=1){
+    ctx.save();ctx.translate(o.x,o.y);ctx.scale(1,1/DEPTH_RATIO);ctx.rotate(Math.atan2(floorDy,dx));
+    ctx.globalAlpha*=.48;ctx.drawImage(i,0,-F_RADIUS,floorLength,2*F_RADIUS);ctx.restore();
+   }
+  }
   ctx.save();ctx.translate(o.x,o.y-o.z-17);ctx.rotate(Math.atan2(dy,dx));
-  ctx.globalAlpha*=clamp((o.life-o.t)/10,0,1)*(o.life<40&&o.t<15?.44:1);ctx.drawImage(i,0,-h/2,w,h);ctx.restore();
+  ctx.globalAlpha*=clamp((o.life-o.t)/10,0,1)*(warning?.44:1);ctx.drawImage(i,0,-h/2,w,h);ctx.restore();
  }
  function register(){
   if(!active)return;

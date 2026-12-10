@@ -39,6 +39,14 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await tap('i',112);await set(390,420);await ticks(58);sample=await read();assert.equal(sample.hp,400);assert.ok(sample.fx.some(x=>x[0]==='iron-line'&&x[3]===488));
  await page.keyboard.down('ArrowUp');await ticks(12);await page.keyboard.up('ArrowUp');await ticks(5);
  sample=await read();assert.ok(sample.pY<420);assert.ok(sample.fx.some(x=>x[0]==='iron-line'&&x[3]===488&&x[2]<420));assert.equal(sample.hp,400);
+ // Same horizontal F line, tested on each side of the drawn floor-band edge.
+ const crossfireBounds=[];
+ for(const dy of [17,19]){
+  await init(true);await set(680);await tap('q',25);await tap('e',29);
+  await set(454,420+dy);await tap('f',65);
+  const {hp}=await read();crossfireBounds.push({depth:dy,hp});
+  assert.ok(dy===17?hp<400:hp===400,'F horizontal depth '+dy+' gave '+hp);
+ }
  // Verify expired devices cannot authorize a spender, and a training restart clears live devices.
  const lifecycle=[];
  for(const slot of ['q','e']){
@@ -59,6 +67,6 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  assert.equal((await read()).m,199,'new session inherited relay');
  assert.deepEqual((await read()).fx,[]);
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({PvE:pve,lifecycle,restartClearedRelay:true,PvP:{outsider:sample.hp,liveEndpoint:sample.pY,anchor:488},mode:'deterministic Chrome native keyboard + runtime'}));
+ console.log(JSON.stringify({PvE:pve,crossfireBounds,lifecycle,restartClearedRelay:true,PvP:{outsider:sample.hp,liveEndpoint:sample.pY,anchor:488},mode:'deterministic Chrome native keyboard + runtime'}));
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());
