@@ -176,3 +176,5 @@
 - 孙悟空 F：手绘金色猴毛、分束和云团接到局部起手及场上分身；原碰撞、消耗和时间不变。
 
 - 2026-12-09: Solo 2-2 wave 1/3 could stop when a shaman healed: its popup referenced an undefined variable, aborting the game loop. Candidate displays the actual restored HP and keeps the ward. Live red, local green; not deployed.
+- 2026-12-10: 战役精英房的 4 只发光精英原来全塞在第 1 波（同屏 3 只精英），改为按波次平摊（每波 1~2 只，同屏最多 2 只），总数仍是 4 只；房间怪数、金币、同屏上限不变。
+- 2026-12-10: 合并 New18 基线（067e96b）时 gainMeter 第 4 参数含义冲突：战役侧是 fixed（不打 PvE 能量折扣），New18 侧是 combat（PvP 战斗得能 ×1.25）。改成显式字符串 'fixed' / 'combat'，每处调用按来源标好。

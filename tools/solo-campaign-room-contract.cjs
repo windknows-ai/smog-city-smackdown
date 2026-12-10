@@ -52,6 +52,8 @@ const expose='window.CampaignAudit=()=>({S,begin,resetFloor,trigger,spawnWave,fl
             flushCampaignBloblings();
             const next=G.enemies.filter(e=>!e.dead&&!e.remove);
             result.maxAlive=Math.max(next.length,result.maxAlive);
+            result.maxEliteAlive=Math.max(next.filter(e=>e.elite).length,result.maxEliteAlive||0);
+            if(next.filter(e=>e.elite).length>2)throw Error("more than two elites alive at once");
             if(next.length>3||!next.length)throw Error('invalid simultaneous pack');
             seen.push(...next.filter(e=>!old.has(e)));
             // Run the unmodified native poof trigger from a deliberately staged combat outcome.

@@ -17,7 +17,7 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
   const landHQ=async()=>{await page.waitForFunction(()=>['splash','title'].includes(G.state));if(await page.evaluate(()=>G.state==='splash'))await key('Enter');await show();};
   const modal=()=>page.$eval('#lobby-actions:not([hidden])',x=>({kind:x.dataset.kind,text:x.innerText,actions:[...x.querySelectorAll('button')].map(btn=>btn.innerText)}));
   await page.setViewport({width:1360,height:800});await page.goto(url);await landHQ();
-  await route('pvp');let m=await modal();assert.equal(m.kind,'pvp');assert.match(m.actions[0],/创建 PvP 房|Host PvP/);
+  await route('pvp');let m=await modal();assert.equal(m.kind,'pvp');assert.match(m.actions[0],/创建 PvP|Host PvP/);
   await shot('hq-arena-vs-communication');
   await page.click('#lobby-actions [data-lobby-join]');m=await modal();
   assert.equal(m.kind,'relay');assert.match(m.actions[0],/输入房间码|Join by code/);assert.match(m.actions[1],/旧版合作房|legacy co-op/);

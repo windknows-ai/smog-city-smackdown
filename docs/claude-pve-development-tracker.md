@@ -119,3 +119,5 @@
 | 战役普通/精英房怪物数改为 7~14 只，房间金币总量 1.6 倍、同屏最多 3 只、急救包每层 3 次 | dungeon-world/runtime.js campaignEncounter / lootScale | ✅ 悟空机器人 15 关全通（7~14 只/房）；特斯拉机器人在 1-1 精英房阵亡 3 次，偏难 |
 | 大厅弹窗统一金边卡片；全图穿模扫描后裁掉雕像台座、柜子底座、门扇、前墙上的可站区域 | lobby/hub.css, lobby/hq-v3.js | ✅ 已上线 dpl_34xQdjXzQNeJc28v1gXZoN13Uztf |
 | 大厅 v4：一个大房间、四周摆功能物件（Codex 美术 12 张） | lobby/hq-v4.js, lobby/art/v4 | ✅ 已上线 dpl_EVQQpQFBaY2yj1MQ7KzUQioyivah（release 736b7b2）；?hqArt=v3 可切回旧大厅 |
+| 合并 New18 基线 067e96b 到战役分支（69 名英雄），gainMeter 第 4 参数改为 fixed/combat 显式模式 | index.html | ✅ 本地 feat/claude-pve-69 e43ddf2，未上线 |
+| 精英房 4 只精英按波次平摊（同屏 ≤2） | dungeon-world/runtime.js spawnWave | ✅ 本地，房间合同测试通过；**1-1 精英房仍偏难**（特斯拉满血阵亡），待用户定方案 |

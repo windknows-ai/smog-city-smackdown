@@ -572,9 +572,11 @@ function spawnWave(){
  if(pressureFloor()&&r.type==='boss'){spawnPressureBoss(r);S.spawnAt=0;return;}
  const [cx,cy]=center(r);
  const managed=SOLO_DUNGEON_CAMPAIGN&&['fight','elite'].includes(r.type);
+ // spread the room's elites over its waves (1-2 per wave) instead of opening with three at once
+ let eliteNow=managed&&r.type==='elite'?Math.min(wave.length,Math.ceil(S.eliteBudget/(S.waves.length+1))):0;
  wave.forEach((type,j)=>{const e=spawn(type,false,!managed);let q={x:cx+(j%2?-1:1)*(105+j*42),y:cy+(j%3-1)*95};
   if(distance(G.players[0],q)<128||!bodyOK(q.x,q.y,17))q={x:cx-95+j*95,y:cy+110};
-  Object.assign(e,{x:clamp(q.x,r.x+34,r.x+r.w-34),y:clamp(q.y,r.y+32,r.y+r.h-32),_dungeonRoom:r.id,_worldSpawnF:S.clock,cd:Math.max(e.cd,35),elite:managed ? r.type==='elite'&&S.eliteBudget-->0 : r.type==='elite'||e.elite});
+  Object.assign(e,{x:clamp(q.x,r.x+34,r.x+r.w-34),y:clamp(q.y,r.y+32,r.y+r.h-32),_dungeonRoom:r.id,_worldSpawnF:S.clock,cd:Math.max(e.cd,35),elite:managed ? eliteNow-->0&&S.eliteBudget-->0 : r.type==='elite'||e.elite});
   enemyBound(e,[e.x,e.y]);records?.enemy(e.type,'seen');emit('spawn',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss)emit('boss',e.x,e.y,{boss:true});
  });
  S.spawnAt=0;

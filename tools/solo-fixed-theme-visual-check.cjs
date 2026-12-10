@@ -26,7 +26,10 @@ const server=http.createServer((req,res)=>{
    return [capture(DungeonMap.make(2),3),capture(F.make(run,1,5),1),capture(F.make(run,2,3),8),capture(F.make(run,3,5),15)];
   });
   assert.deepEqual(labels,['地下净化站 · 1-3','地下净化站 · 1-5','生化实验室 · 2-3','核污染核心 · 3-5']);
-  const assets=await p.evaluate(()=>Object.fromEntries(Object.entries(MSPR).map(([id,image])=>[id,[image.naturalWidth,image.naturalHeight]])));
+  // monster art is lazy (first read starts the load), so touch every entry, then wait for decode
+  await p.evaluate(()=>{for(const id of Object.keys(MSPR))void MSPR[id];});
+  await p.waitForFunction(()=>Object.keys(MSPR).every(id=>MSPR[id]),{timeout:20000});
+  const assets=await p.evaluate(()=>Object.fromEntries(Object.entries(MSPR).map(([id,image])=>[id,[image?.naturalWidth,image?.naturalHeight]])));
   assert.equal(Object.keys(assets).length,16);
   for(const asset of ['baron','golem','shaman','blob','bot','drone','tanker','stack','jelly'])assert.ok(assets[asset]?.every(n=>n>0),asset);
   assert.deepEqual(errors,[]);
