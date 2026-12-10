@@ -260,9 +260,15 @@ function plates(){
  ctx.restore();
  if(!popup.hidden&&nearest){
   const at=L[nearest.id]||[nearest.x,nearest.y],[sx,sy]=toScreen(nearest.x,at[1]-70),W=innerWidth,pw=popup.offsetWidth||260,ph=popup.offsetHeight||70;
-  const right=sx+70+pw<W-12,left=right?sx+70:Math.max(12,sx-70-pw);
-  popup.classList.add('lobby-float');popup.dataset.side=right?'right':'left';
-  popup.style.left=Math.round(left)+'px';popup.style.top=Math.round(Math.min(innerHeight-ph-12,Math.max(12,sy-ph/2)))+'px';
+  // never cover the player: try right of the station, then left, then above it
+  const [qx0,qy0]=toScreen(pos.x-40,pos.y-120),[qx1,qy1]=toScreen(pos.x+40,pos.y+8);
+  const hits=(l,t)=>l<qx1&&l+pw>qx0&&t<qy1&&t+ph>qy0;
+  const top0=Math.min(innerHeight-ph-12,Math.max(12,sy-ph/2));
+  let side='right',left=sx+70,top=top0;
+  if(left+pw>W-12||hits(left,top)){side='left';left=sx-70-pw;}
+  if(left<12||hits(left,top)){side='up';left=Math.min(W-pw-12,Math.max(12,sx-pw/2));top=Math.max(12,Math.min(sy,qy0)-ph-26);}
+  popup.classList.add('lobby-float');popup.dataset.side=side;
+  popup.style.left=Math.round(left)+'px';popup.style.top=Math.round(top)+'px';
  }
 }
 function updateCamera(){
@@ -292,9 +298,9 @@ function paint(){
  if(v3){
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const py=progress&&approach?pos.y+(portal.y-pos.y)*Math.min(1,progress*1.4):pos.y,px=progress&&approach?pos.x+(portal.x-pos.x)*Math.min(1,progress*1.4):pos.x;
-  const actors=[{y:py,box:[px-44,py-124,px+44,py+10],draw(){
-   const im=actor();ctx.save();ctx.fillStyle='rgba(0,10,12,.42)';ctx.beginPath();ctx.ellipse(px,py,22,8,0,0,2*Math.PI);ctx.fill();
-   ctx.translate(px,py);if(lastDir[0]<0)ctx.scale(-1,1);thing(im,0,-Math.sin(stepTime*.1)*(walking?2.4:.8),72,112);ctx.restore();
+  const body=()=>{const im=actor();ctx.save();ctx.translate(px,py);if(lastDir[0]<0)ctx.scale(-1,1);thing(im,0,-Math.sin(stepTime*.1)*(walking?2.4:.8),72,112);ctx.restore();};
+  const actors=[{y:py,box:[px-44,py-124,px+44,py+10],ghost:body,draw(){
+   ctx.fillStyle='rgba(0,10,12,.42)';ctx.beginPath();ctx.ellipse(px,py,22,8,0,0,2*Math.PI);ctx.fill();body();
   }},{y:578,box:[873,474,937,586],draw(){
    const near=Math.hypot(905-pos.x,578-pos.y)<190,pose=reduce?'idle':near&&stepTime%180>143?'wave':stepTime%76>38?'breathe':'idle';
    ctx.fillStyle='rgba(0,10,12,.38)';ctx.beginPath();ctx.ellipse(905,578,17,6,0,0,2*Math.PI);ctx.fill();

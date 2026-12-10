@@ -59,3 +59,4 @@ body:has(.dng-overlay[data-campaign-settlement]) #lobby-return-from-preview{disp
 @keyframes lobby-float-in{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){#lobby-nearby.lobby-float{animation:none;transition:none}}
 #interactive-hero-lobby header::before{content:"";position:absolute;z-index:-1;left:-18px;top:-14px;right:-40px;bottom:-12px;background:radial-gradient(ellipse at 20% 40%,rgba(5,16,18,.78),rgba(5,16,18,0) 72%)}
+#lobby-nearby.lobby-float[data-side=up]::before{left:50%;top:auto;bottom:-7px;transform:translateX(-50%) rotate(-45deg)}
