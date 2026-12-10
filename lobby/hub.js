@@ -25,7 +25,7 @@ const staticProps=artHQ?artHQ.research.concat(artHQ.arenaFixtures,artHQ.civicFix
 const interactiveStation=o=>!!o.id&&o.id!=='relay';
 const obstacles=artHQ?stations.concat(artHQ.command,staticProps.filter(o=>o.solid),artHQ.solids||[]):stations.concat(staticProps,furnishings,{x:801,y:648,r:21});
 const dividers=artHQ?artHQ.walls:[{x:229,y:500,w:215,h:32},{x:224,y:272,w:166,h:28},{x:1038,y:507,w:195,h:32},{x:1228,y:273,w:168,h:29}];
-const labels={menu:['Shortcuts','快捷菜单'],legacy:['Classic menu','旧版菜单'],vault:['Open Seed Vault','打开种子仓库'],return:['Back','返回'],use:['Use this fighter','使用当前英雄'],interact:['Interact','交互'],move:['Move','移动'],dash:['Dash','冲刺'],title:['Smog City · Purification HQ','雾霾城 · 净化总部'],keys:['WASD / arrows · move   L · dash   X · interact   H · guide','WASD / 方向键移动　L 冲刺　X 交互　H 教学'],host:['Host classic co-op','创建经典合作房'],pvpHost:['Host PvP · FFA','创建 PvP · 自由混战'],pvpTeam:['Host PvP · 2v2','创建 PvP · 双人组队'],join:['Join by code','输入房间码'],settings:['Settings','设置'],coopJoin:['Join classic co-op by code','用房间码加入经典合作'],pvpJoin:['Join PvP by code','用房间码加入 PvP'],quickJoin:['Quick join by code','快捷加入房间'],solo:['Classic solo (separate mode)','经典单人（独立模式）'],guide:['Guide','教学'],linked:['Play solo dungeon','开始单人地下城'],locked:['Not connected yet','尚未接入']};
+const labels={menu:['Shortcuts','快捷菜单'],legacy:['Classic menu','旧版菜单'],vault:['Open Seed Vault','打开种子仓库'],return:['Back','返回'],use:['Use this fighter','使用当前英雄'],interact:['Interact','交互'],move:['Move','移动'],dash:['Dash','冲刺'],title:['Smog City · Purification HQ','雾霾城 · 净化总部'],keys:['WASD / arrows · move   L / Shift · dash   X · interact   H · guide','WASD / 方向键移动　L / Shift 冲刺　X 交互　H 教学'],host:['Host classic co-op','创建经典合作房'],pvpHost:['Host PvP · FFA','创建 PvP · 自由混战'],pvpTeam:['Host PvP · 2v2','创建 PvP · 双人组队'],join:['Join by code','输入房间码'],settings:['Settings','设置'],coopJoin:['Join classic co-op by code','用房间码加入经典合作'],pvpJoin:['Join PvP by code','用房间码加入 PvP'],quickJoin:['Quick join by code','快捷加入房间'],solo:['Classic solo (separate mode)','经典单人（独立模式）'],guide:['Guide','教学'],linked:['Play solo dungeon','开始单人地下城'],locked:['Not connected yet','尚未接入']};
 const baseSpawn=artHQ?.spawn||{x:747,y:474}, held=new Set(), assets=new Map(), sprites=new Map();
 const pos={...baseSpawn};let stepDistance=0,stepSurface='';let approach=false,adapter,root,c,ctx,popup,notice,name,menu,head,control,toggle,apply,modal,touch,hero='',lastDir=[1,0],dash=0,dashCool=0,progress=0,vx=0,vy=0,walking=false,shown=false,nearest=null,returning=false,rosterPick=false,joystick=null,joy=null,cam=null,stepTime=0,fade=0,lang='',redirected=false;
 const tr=k=>labels[k][adapter.language()==='zh'?1:0], loc=(o,sub=false)=>adapter.language()==='zh'?(sub?o.zhSub:o.zh):(sub?o.enSub:o.en);
@@ -167,7 +167,7 @@ function syncPrompt(){
  }
 }
 const dirKeys={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1]};
-const known=new Set([...Object.keys(dirKeys),'KeyL','KeyX','KeyH','Escape']);
+const known=new Set([...Object.keys(dirKeys),'KeyL','ShiftLeft','ShiftRight','KeyX','KeyH','Escape']);
 function direction(){
  let x=0,y=0;if(joy)return joy;
  for(const k of held){x+=dirKeys[k]?.[0]||0;y+=dirKeys[k]?.[1]||0;}
@@ -188,7 +188,7 @@ function handle(e){
  e.preventDefault();e.stopImmediatePropagation();
  if(dirKeys[e.code])held.add(e.code);
  if(e.repeat)return;
- if(e.code==='KeyL')dodge();
+ if(e.code==='KeyL'||e.code==='ShiftLeft'||e.code==='ShiftRight')dodge();
  else if(e.code==='KeyH'&&!progress)launch('guide');
  else if(e.code==='KeyX'&&nearest&&!nearest.blocked&&modal.hidden&&menu.hidden)activate(nearest.id);
  else if(e.code==='Escape'&&!progress){
