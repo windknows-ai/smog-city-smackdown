@@ -3142,7 +3142,11 @@ function ultTick0(){
     }
     if(volley){ sfx('beam'); for(const e of randomFoes(2)){ pillar(e.x); hitEnemy(e, {dmg:12, launch:6, hs:2, shake:4, ult:true, noMeter:true, by:p}, e.x>=p.x?1:-1); } }
   }
-  if(p.t>=ultDur(p)){ p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; p.inv = 30; p.ultBeams = null; }
+  if(p.t>=ultDur(p)){
+    p.state = p.z>0 ? 'jump' : 'idle'; p.t=0;
+    if(!G.pvp || !HULT[p.cls]?.noPvpExitInvGrant) p.inv = 30;
+    p.ultBeams = null;
+  }
 }
 // QTE combo: type the keys shown above your head. Each key past the second adds a tier (×2…×5).
 function startQte(p, T){

@@ -109,7 +109,8 @@
        if(q.hp>0&&friends(p).includes(q)&&dx>=22&&dx<=192&&Math.abs(q.y-(o.y+dy*dx/178))<=34&&(q.z||0)<58)cure(p,q,12);
      });
    }
-   HULT[id]={tick(p){
+   // Watching for a rescue is not an offensive Ultimate; don't mint PvP immunity on exit.
+   HULT[id]={noPvpExitInvGrant:true,tick(p){
      if(p.t!==1)return;
      const m=memory(p),s=m.rescue={until:G.frame+240,prev:new Map(beneficiaries(p).map(q=>[q,q.hp])),done:false};
      timed(p,332,o=>watch(p,o,m),{a:p.x,b:p.y,r:5});

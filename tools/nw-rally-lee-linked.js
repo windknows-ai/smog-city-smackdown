@@ -50,12 +50,24 @@ const {origin,pinLocalCandidate,watchArt,artMark,actualArt}=require('./nw-rally-
   await both(()=>Math.abs(G.players[1].hp-349.6)<.049&&Math.abs(G.players[0].hp-314)<.049);
   out.f={opponentHP:await losses(),lift,returning};
   await seed(471,0,109);
-  await h.evaluate(()=>{window.leeTimeline=[];window.leeWatch=setInterval(()=>{const p=G.players[0],r=leeTimeline.at(-1);if(!r||r[0]!==G.frame)leeTimeline.push([G.frame,p.state,p.t,p.inv]);},6);});
+  await h.evaluate(()=>{
+   window.leeExits=[];window.leeExistingProtection=0;
+   const tick=ultTick0;
+   ultTick0=function(){
+    const p=ME, trace=p.cls==='leechongwei'&&p.state==='ult'&&p.t>=ultDur(p);
+    if(trace&&leeExistingProtection)p.inv=leeExistingProtection;
+    const before=trace?[G.frame,p.state,p.t,p.inv]:null;
+    tick();
+    if(trace)leeExits.push({before,after:[G.frame,p.state,p.t,p.inv],ordinary:pvpHittable(p),dashBypass:pvpHittable(p,true)});
+   };
+  });
   mark=await artMark(pages);await press(h,'i');
   const arm=await actualArt(pages,['leechongwei_i.webp'],mark);
   await wait(h,()=>!!CANDIDATE_RALLY.memory(G.players[0]).rescue&&G.players[0].state==='idle'&&G.players[0].inv===0);
-  const immunity=await h.evaluate(()=>{clearInterval(leeWatch);const from=leeTimeline.findIndex(r=>r[1]==='ult');const end=leeTimeline.findIndex((r,i)=>i>from&&r[1]==='idle'&&r[3]>0);const clean=leeTimeline.find((r,i)=>i>end&&r[1]==='idle'&&r[3]===0);return {lastUlt:leeTimeline[end-1],firstProtectedIdle:leeTimeline[end],firstVulnerableIdle:clean};});
-  assert.ok(immunity.lastUlt?.[1]==='ult'&&immunity.firstProtectedIdle?.[3]>0&&immunity.firstVulnerableIdle?.[3]===0);
+  const immunity=await h.evaluate(()=>leeExits[0]);
+  assert.ok(immunity?.before?.[1]==='ult'&&immunity.after[1]==='idle');
+  assert.equal(immunity.after[3],0,'monitor-only Ultimate grants no new idle immunity');
+  assert.equal(immunity.ordinary,true);assert.equal(immunity.dashBypass,true);
   await press(g,'f');
   await wait(h,()=>G.players[0].hp<109);
   await wait(h,()=>CANDIDATE_RALLY.memory(G.players[0]).rescue?.candidate===G.players[0]);
@@ -77,7 +89,13 @@ const {origin,pinLocalCandidate,watchArt,artMark,actualArt}=require('./nw-rally-
   const ordinaryProtection=await h.evaluate(()=>{const p=G.players[0];p.inv=6;return {inv:p.inv,ordinary:pvpHittable(p),dashBypass:pvpHittable(p,true)};});
   assert.deepEqual(ordinaryProtection,{inv:6,ordinary:false,dashBypass:false});
   await wait(h,()=>pvpHittable(G.players[0]));
-  out.protections={nativeDash:true,independent:ordinaryProtection};
+  await seed(600);
+  await h.evaluate(()=>{leeExistingProtection=6;});
+  await press(h,'i');await wait(h,()=>leeExits.length===2);
+  const kept=await h.evaluate(()=>leeExits[1]);
+  assert.equal(kept.before[3],6);assert.equal(kept.after[3],6);
+  assert.equal(kept.ordinary,false);assert.equal(kept.dashBypass,false);
+  out.protections={nativeDash:true,independent:ordinaryProtection,atUltimateExit:kept};
   for(const url of [origin,origin.replace('127.0.0.1','candidate.invalid')+'?newKits=rally']){
    const p=await b.newPage();await pinLocalCandidate(p);
    await p.goto(url,{waitUntil:'domcontentloaded'});
