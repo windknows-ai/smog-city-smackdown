@@ -20,3 +20,16 @@ Runtime QA serves bytes from exact local trees and aborts all offsite HTTP, incl
 - Gilgamesh Q/E/R/F/I: 8/10/4/18/35 on both browsers. F without a planted weapon costs no energy and emits no cue. When legal, F recalls the farther weapon; R shield 8; I respects opening position despite subsequent opposing movement/jump/dash input; synchronous F/I cues.
 - Kobe Q/E/R/F/I: 8/10/4/18/35 on both browsers; same in direct Kobe vs Gilgamesh replay. First I creates the setup without spending/locking, second I locks on actual release; linked F brake/release and I gathering/release Canvas paintings verified. F/I cues synchronized.
 - Luffy vs Iron Man: native Q/E/R/F/I 5.6/7/2.8/12.6/23.8 on both browsers; F setup/recast and I lock preserved.
+
+### Existing six replay on private-eight
+
+| Existing kit | Replayed result |
+|---|---|
+| Captain America | Four linked 2v2 contexts, Q/E/R/F/I complete, F/I cue agreement, defense expires, actual team-protection drawings on all four. |
+| Iron Man | Two linked contexts, Q/E/R/F/I, device/line release and warning; actual registered effect drawings. |
+| Doctor Strange | Two linked contexts, Q/E/R/F/I, eligible and ineligible I close branches checked, no late capture; actual effect drawings. |
+| Harry Potter | Two linked contexts, Q/E/R/F/I; remote Newton's four-key projectile gate, R/I capture, strong/weak echo, no late target; actual effect drawings. |
+| Dumbledore | Four linked 2v2 contexts, Q/E/R/F/I with different-peer support; phoenix persistence/owner KO clean-up, actual effect drawings on four peers. |
+| Luffy | Two linked contexts vs Iron Man, Q/E/R/F/I with physical input, F anchor recast and I cue / opening lock preserved. |
+
+Direct reverse matchup Gilgamesh vs Kobe also passed, with all five values unchanged at 8/10/4/18/35. Initial Iron Man/Strange wrapper attempts passed into teardown but failed their bare-page assertions because the wrapper incorrectly added the roster flag to every page. Corrected only the test runner, then both entire cases passed. All logs retained, use ironman-b.log / strange-b.log for passing reruns.

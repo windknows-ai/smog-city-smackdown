@@ -26,6 +26,12 @@ const keeps=(old,next)=>assert.deepEqual(next.slice(0,old.length),old);
  }
  fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,JSON.stringify(sets,null,2));
  const base=sets['shared-normal'],pub=sets.hq,six=sets.six;
+ assert.deepEqual([base.fighters.length,base.cls.length,base.effect.length,base.cast.length],[51,51,266,222]);
+ assert.deepEqual([six.fighters.length,six.cls.length,six.effect.length,six.cast.length],[57,57,276,246]);
+ assert.deepEqual(sets.eight.fighters.slice(57),['gilgamesh','kobe']);
+ assert.deepEqual(sets.eight.cls.slice(57),['gilgamesh','kobe']);
+ assert.deepEqual(sets.eight.effect.slice(276),['nw-gil-treasury','nw-kobe-shot']);
+ assert.deepEqual(sets.eight.cast.slice(246),['nwGilQ','nwGilE','nwGilR','nwGilF','nwKobeQ','nwKobeE','nwKobeR','nwKobeF']);
  for(const a of ['fighters','effect','cast','cls']){
    assert.deepEqual(pub[a],base[a]); assert.deepEqual(sets['eight-off'][a],base[a]); assert.deepEqual(sets['eight-six'][a],six[a]); assert.deepEqual(sets['eight-nonlocal'][a],base[a]); keeps(six[a],sets.eight[a]);
    if(a==='fighters'||a==='cls')assert.deepEqual(six[a].filter(k=>base[a].includes(k)),base[a]);else keeps(base[a],six[a]);
