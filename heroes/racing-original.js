@@ -1,6 +1,6 @@
 const NW_RACING=(()=> {
 'use strict';
-const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-ten','private-twelve','private-fourteen','private-sixteen','private-eighteen','private-twenty'].includes(new URLSearchParams(location.search).get('newKits'));
+const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-ten','private-twelve','private-fourteen','private-sixteen','private-eighteen','private-twenty','private-twenty-one'].includes(new URLSearchParams(location.search).get('newKits'));
 const own=p=>active&&(p?.cls==='hamilton'||p?.cls==='verstappen');
 let registerFx=()=>{};
 if(!active)return {active,own,registerFx};

@@ -137,7 +137,7 @@ function drawPvpSkillName(cue){
   const hero=classOf(p), ult=cue.slot==='ult', title=L(ult?hero.ult:hero.sk[3]?.[1]);
   if(!title)return;
   if((p.cls==='rock'&&ROCK?.plaque(ctx,title,cue))||(p.cls==='arnold'&&ARNOLD?.plaque(ctx,title,cue)))return;
-  if((NW_RACING.own(p)||NW_FOOTBALL.own(p)||NW_HOMELANDER.own(p))&&CINE_PROFILE[p.cls]?.paintTitle?.(p,title,cue))return;
+  if((NW_RACING.own(p)||NW_FOOTBALL.own(p)||NW_HOMELANDER.own(p)||NW_ZHUGE.own(p))&&CINE_PROFILE[p.cls]?.paintTitle?.(p,title,cue))return;
   MOVE_TITLE_ART.paint(ctx,p.cls,title,cue,{training:!!G.training,players:G.players.length,zh:LANG==='zh'});
 }
 

@@ -1,8 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),Module=require('node:module'),crypto=require('node:crypto');
-const [script,kit,out]=process.argv.slice(2),src=path.resolve(script),root=path.resolve(process.env.NW_TEST_HTTP_ROOT||path.resolve(__dirname,'..')),URL0='http://127.0.0.1:53967',ns=crypto.randomBytes(5).toString('hex');
+const [script,kit,out]=process.argv.slice(2),src=path.resolve(script),root=path.resolve(process.env.NW_TEST_HTTP_ROOT||path.resolve(__dirname,'..')),URL0='http://127.0.0.1:'+(process.env.NW_LOCAL_TEST_PORT||53967),ns=crypto.randomBytes(5).toString('hex');
 const mime={'.html':'text/html','.js':'text/javascript','.webp':'image/webp','.png':'image/png','.css':'text/css','.json':'application/json'};
-assert.ok(['private-six','private-eight','private-ten','private-twelve','private-fourteen','private-sixteen','private-eighteen','private-twenty','racing-source','football-source'].includes(kit)); fs.mkdirSync(out,{recursive:true});
+assert.ok(['private-six','private-eight','private-ten','private-twelve','private-fourteen','private-sixteen','private-eighteen','private-twenty','private-twenty-one','racing-source','football-source'].includes(kit)); fs.mkdirSync(out,{recursive:true});
 process.env.NW_TEST_KIT=kit;
 process.env.NW_LUFFY_URL=URL0+'/?newKits='+kit;
 process.env.CAP_VISUAL=process.env.DD_VISUAL=process.env.HARRY_VISUAL=process.env.IRON_VISUAL=process.env.STRANGE_VISUAL='1';
@@ -15,21 +15,23 @@ async function page(p){
  p.on('request',async r=>{
    if(r.url().startsWith('data:'))return r.continue();
    if(!(r.url().startsWith(URL0+'/')||r.url().startsWith(URL0.replace('127.0.0.1','candidate.invalid')+'/'))){console.log('BLOCK non-local HTTP '+r.url());return r.abort();}
+   if(process.env.NW_LOCAL_RELAY&&r.url().startsWith(URL0+'/'))return r.continue();
    const n=new URL(r.url()).pathname,f=path.resolve(root,'.'+decodeURIComponent(n==='/'?'/index.html':n));
    if(!f.startsWith(root+path.sep))return r.abort();
    try{return await r.respond({status:200,contentType:mime[path.extname(f)]||'application/octet-stream',body:await fs.promises.readFile(f)});}
    catch{if(!r.isInterceptResolutionHandled())return r.respond({status:404,body:''});}
  });
- await p.evaluateOnNewDocument((kit,ns)=>{
+ await p.evaluateOnNewDocument((kit,ns,relay)=>{
+   if(relay&&window.RTCPeerConnection){const PC=window.RTCPeerConnection;window.RTCPeerConnection=class extends PC{constructor(opts){super({...opts,iceServers:[]});}};}
    const Native=window.WebSocket;
    window.WebSocket=class extends Native {
       constructor(addr,...args){
-        const u=new URL(addr,location.href),rule=kit==='private-twenty'?/^\/room\/ssm-nw20-[a-z0-9]{4}$/i:kit==='private-eighteen'?/^\/room\/ssm-nw18-[a-z0-9]{4}$/i:kit==='private-sixteen'?/^\/room\/ssm-nw16-[a-z0-9]{4}$/i:kit==='football-source'?/^\/room\/ssm-football23-[a-z0-9]{4}$/i:kit==='private-fourteen'?/^\/room\/ssm-nw14-[a-z0-9]{4}$/i:kit==='private-twelve'?/^\/room\/ssm-nw12-[a-z0-9]{4}$/i:kit==='racing-source'?/^\/room\/ssm-racing23-[a-z0-9]{4}$/i:kit==='private-ten'?/^\/room\/ssm-nw10-[a-z0-9]{4}$/i:kit==='private-eight'?/^\/room\/ssm-nw8-[a-z0-9]{4}$/i:/^\/room\/ssm-nw6-[a-z0-9]{4}$/i;
+        const u=new URL(addr,location.href),rule=kit==='private-twenty-one'?/^\/room\/ssm-nw21-[a-z0-9]{4}$/i:kit==='private-twenty'?/^\/room\/ssm-nw20-[a-z0-9]{4}$/i:kit==='private-eighteen'?/^\/room\/ssm-nw18-[a-z0-9]{4}$/i:kit==='private-sixteen'?/^\/room\/ssm-nw16-[a-z0-9]{4}$/i:kit==='football-source'?/^\/room\/ssm-football23-[a-z0-9]{4}$/i:kit==='private-fourteen'?/^\/room\/ssm-nw14-[a-z0-9]{4}$/i:kit==='private-twelve'?/^\/room\/ssm-nw12-[a-z0-9]{4}$/i:kit==='racing-source'?/^\/room\/ssm-racing23-[a-z0-9]{4}$/i:kit==='private-ten'?/^\/room\/ssm-nw10-[a-z0-9]{4}$/i:kit==='private-eight'?/^\/room\/ssm-nw8-[a-z0-9]{4}$/i:/^\/room\/ssm-nw6-[a-z0-9]{4}$/i;
         if(u.protocol!=='wss:'||u.hostname!=='smog-city-relay.smogcity.workers.dev'||!rule.test(u.pathname))throw Error('Unexpected relay path '+u.pathname);
-        u.pathname+='-'+ns;super(u.href,...args);
+        u.pathname+='-'+ns;super(relay?relay+u.pathname+u.search:u.href,...args);
       }
    };
- },kit,ns);
+ },kit,ns,process.env.NW_LOCAL_RELAY);
 }
 pp.launch=async (...args)=>{
  const b=await launch(...args),cc=b.createBrowserContext.bind(b),bp=b.newPage.bind(b);
@@ -118,6 +120,10 @@ if(src.endsWith('football-linked.cjs')){
 if(src.endsWith('football-training.cjs')){
  process.argv[2]=URL0+'/';
  if(kit==='private-fourteen')js=js.replace("page.evaluate(()=>CLASS_ORDER.filter(k=>k!=='neymar'&&k!=='haaland'))","page.evaluate(base=>CLASS_ORDER.filter(k=>base.includes(k)),baseline)");
+}
+if(kit==='private-twenty-one'&&(src.endsWith('zhuge-linked.cjs')||src.endsWith('zhuge-linked-pve.cjs'))){
+ process.argv[2]=URL0+'/';
+ process.env.ZG_SHOTS=out;
 }
 if(src.endsWith('homelander-linked.cjs')||src.endsWith('homelander-linked-pve.cjs')||src.endsWith('homelander-training.cjs'))process.argv[2]=URL0+'/';
 if(src.endsWith('fists-txt-online.js')&&['private-sixteen','private-eighteen'].includes(kit)){
