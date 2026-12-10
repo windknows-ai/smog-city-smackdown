@@ -12,6 +12,8 @@ Baseline is the exact public runtime at 2d1526c (includes 1a73bee PvP F defender
 
 The existing owner check ends the stop on the tick after actual caster exit, not a fixed historic frame. Shortening pure recovery therefore releases opposing input earlier too; it still spans the committed body, without changing active F hit timing. No new stop, time scaling, range bypass, or F policy is added. Keeping historic defender duration after caster unlock would require a separate timer or another mechanic and is not part of this candidate.
 
+Local WebRTC A/B (live native input and only a loopback signaling shim): Tesla F in both host and guest roles closed at +56→+36 and defenders moved on +57→+37. Four independent 2v2 clients verified ally movement, both opposing fighters held through the committed ray, identical in-range ray result at +30 (650→634 HP), out-of-range fighter remained at 650 HP, and the opening committed Y snapshot remained 400.25. Use tools/pvp-f-cast-stop-linked.cjs, default candidate +36; set F_TESLA_CAST_END=56 on the pinned baseline, with local relay as documented in docs/pvp-f-cast-stop.md.
+
 ## Evidence
 
 - tools/f-recovery-ab.cjs compares two real Chromium runtimes with deterministic training inputs: all 51 legacy characters in PvP rank I and in PvE I/II/III, 204 casts. 191 reduced, 9 with zero separable tail, 4 Jobs unchanged. Matrix asserts amount using the last active frame, entry, F cue duration, energy, cooldown, same damage callbacks and nominal effects under scripted geometry. The Guan Yu separate position-dependent crossing cue is not forced to happen on an identical frame in this generic target fixture; movement changes can move when a creature reaches the gate.

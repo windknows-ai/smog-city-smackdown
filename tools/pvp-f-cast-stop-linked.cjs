@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict'), fs=require('node:fs/promises'),path=require('node:path'),pp=require('puppeteer-core');
 const origin='http://127.0.0.1:45192', relay='ws://127.0.0.1:45193';
 const root=process.cwd();
+const teslaCastEnd=Number(process.env.F_TESLA_CAST_END || 36), releaseAt=teslaCastEnd+1;
 (async()=>{
  const server=require('node:http').createServer(async(req,res)=>{
        const u=new URL(req.url,origin);
@@ -74,7 +75,7 @@ const root=process.cwd();
      await h.page.waitForFunction(()=>frameProof.rows.some(r=>r.t>=69),{timeout:10000});
      await defender.keyboard.up('w');
      const result=await h.page.evaluate(()=>frameProof);
-     const committed=result.rows.find(r=>r.t===0),complete=result.rows.find(r=>r.t===56),released=result.rows.find(r=>r.t===57);
+     const committed=result.rows.find(r=>r.t===0),complete=result.rows.find(r=>r.t===teslaCastEnd),released=result.rows.find(r=>r.t===releaseAt);
      assert.ok(committed.y<result.y,'existing native direction retained on accepted commit tick');
      assert.equal(complete.y,committed.y);
      assert.equal(complete.st,'idle');
@@ -83,7 +84,7 @@ const root=process.cwd();
      await g.page.waitForFunction((i,maxY)=>G.players[i].hp>=649.9&&G.players[i].y<maxY,{timeout:8000},di,committed.y-18);
      const snap=await g.page.evaluate(i=>({y:G.players[i].y,hp:G.players[i].hp,dc:dcProof}),di);
      const directHost=await h.page.evaluate(()=>dcProof);
-     cases.push({fromGuest,end:56,movementFrom:57,hostSent:directHost.sends,guest:snap});
+     cases.push({fromGuest,end:teslaCastEnd,movementFrom:releaseAt,hostSent:directHost.sends,guest:snap});
      await g.context.close();await h.context.close();
    }
    // A real four-client 2v2, with a teammate moving and a second opposing fighter beyond the initial footprint.
@@ -130,15 +131,15 @@ const root=process.cwd();
    await th.waitForFunction(()=>teamProof.rows.some(r=>r.t===65),{timeout:10000});
    for(const i of [0,1,3])await team[i].page.keyboard.up('w');
    const teamResult=await th.evaluate(()=>teamProof);
-   const f0=teamResult.rows.find(r=>r.t===0),f11=teamResult.rows.find(r=>r.t===11),f30=teamResult.rows.find(r=>r.t===30),f56=teamResult.rows.find(r=>r.t===56),f57=teamResult.rows.find(r=>r.t===57);
-   assert.deepEqual(f0.held,[1,3]);assert.deepEqual(f11.held,[1,3]);assert.deepEqual(f57.held,[]);
-   assert.equal(f11.y[1],f0.y[1]);assert.equal(f11.y[3],f0.y[3]);assert.equal(f56.y[3],f0.y[3]);
+   const f0=teamResult.rows.find(r=>r.t===0),f11=teamResult.rows.find(r=>r.t===11),f30=teamResult.rows.find(r=>r.t===30),lastHeld=teamResult.rows.find(r=>r.t===teslaCastEnd),firstFree=teamResult.rows.find(r=>r.t===releaseAt);
+   assert.deepEqual(f0.held,[1,3]);assert.deepEqual(f11.held,[1,3]);assert.deepEqual(firstFree.held,[]);
+   assert.equal(f11.y[1],f0.y[1]);assert.equal(f11.y[3],f0.y[3]);assert.equal(lastHeld.y[3],f0.y[3]);
    assert.ok(f11.y[0]<teamStart.y[0]-12,'teammate moves independently');
    assert.deepEqual([f30.hp[0],f30.hp[2],f30.hp[3]],[650,650,650]);assert.ok(f30.hp[1]<650,'native ray damages only the in-range opponent');
-   assert.ok(f57.y[3]<f56.y[3]);
+   assert.ok(firstFree.y[3]<lastHeld.y[3]);
    await Promise.all(team.map(({page})=>page.waitForFunction(()=>G.players[0].hp===650&&G.players[1].hp<650&&G.players[3].hp===650,{timeout:7000})));
    assert.equal(teamResult.resumeReads[0],f0.y[1],'same accepted tick leaves earlier native movement intact');
-   const teamEvidence={f0,f11,f30,f56,f57,observedAndPublishedCommitY:f0.y[1]};
+   const teamEvidence={f0,f11,f30,lastHeld,firstFree,observedAndPublishedCommitY:f0.y[1]};
    await Promise.all(team.map(({context})=>context.close()));
    assert.deepEqual(errors,[]);
    console.log(JSON.stringify({cases,teamEvidence},null,2));
