@@ -245,6 +245,7 @@ function thing(im,x,y,w,maxH=Infinity){
 function toScreen(x,y){const r=c.getBoundingClientRect();return [r.left+(x-cam.x)*cam.scale/cam.dpr,r.top+(y-cam.y)*cam.scale/cam.dpr];}
 function plates(){
  const L=artHQ.labels||{};ctx.save();ctx.setTransform(1,0,0,1,0,0);
+ if(!modal.hidden||!menu.hidden){ctx.fillStyle='rgba(3,10,12,.5)';ctx.fillRect(0,0,c.width,c.height);ctx.restore();return;}
  const k=cam.dpr,fs=Math.round(Math.max(11,Math.min(14,cam.scale/cam.dpr*17))*k);
  ctx.font='700 '+fs+'px "Segoe UI",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
  for(const st of stations.filter(interactiveStation)){
