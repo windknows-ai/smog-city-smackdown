@@ -10,7 +10,7 @@ process.env.NW_LINKED_SHOTS=out;process.env.RALLY_SHOTS=out;process.env.FB_SHOTS
 const pp=require('puppeteer-core'),launch=pp.launch.bind(pp);
 async function page(p){
  const nav=p.goto.bind(p);
- p.goto=async (_old,...args)=>{return nav((new URL(_old,URL0).hostname==='candidate.invalid'?URL0.replace('127.0.0.1','candidate.invalid'):URL0)+(/[?&](?:newKits|debut)=/.test(String(_old))?(kit==='racing-source'?'/?debut=racing':kit==='football-source'?'/?debut=football':'/?newKits='+kit):'/'),...args);};
+ p.goto=async (_old,...args)=>{return nav((new URL(_old,URL0).hostname==='candidate.invalid'?URL0.replace('127.0.0.1','candidate.invalid'):URL0)+(/[?&](?:newKits|debut)=/.test(String(_old))?(kit==='racing-source'?'/?debut=racing':kit==='football-source'?'/?debut=football':'/?newKits='+kit+(process.env.THOR_VISUAL_DRAFT==='1'?'&thorArtDraft=1':'')):'/'),...args);};
  await p.setRequestInterception(true);
  p.on('request',async r=>{
    if(r.url().startsWith('data:'))return r.continue();

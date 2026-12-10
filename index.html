@@ -11151,6 +11151,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
   if(ghost) ctx.globalAlpha = ghost*0.35;
   else if(p.inv>0 && p.state!=='dash' && p.state!=='ult' &&!(p.cls==='brucelee'&&BRUCE_ART.counterActive(p)) && !(p.cls==='buffett'&&p.state==='cast'&&p.cast==='bfdip') && !(p.cls==='biden'&&p.state==='cast'&&p.cast==='bdtrain') && !(p.cls==='earhart'&&p.state==='cast'&&['msnut','msdribble'].includes(p.cast)) && (p.inv>>2)%2) ctx.globalAlpha = 0.45;
+  if(!ghost&&NW_THOR.bodyDraft(p,ctx,h)){ctx.restore();return;}
   const sy = ghost ? 1 : (p.sy || 1), sx = clamp(2 - sy, 0.78, 1.25);
   let rot = 0, dx = 0, sk = 0, bob = 0, br = 1;
   const moving = Math.hypot(p.vx||0, p.vy||0) > 0.4;
