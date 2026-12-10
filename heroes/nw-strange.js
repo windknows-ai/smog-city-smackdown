@@ -1,7 +1,7 @@
 /* Loopback-only candidate from the new roster brief; no borrowed character art. */
 const NW_STRANGE=(()=>{
  'use strict';
- const ID='doctorstrange', active=typeof location!=='undefined'&&['127.0.0.1','localhost'].includes(location.hostname)&&['doctorstrange','captain-iron-strange','private-four','private-five'].includes(new URLSearchParams(location.search).get('newKits'));
+ const ID='doctorstrange', active=typeof location!=='undefined'&&['127.0.0.1','localhost'].includes(location.hostname)&&['doctorstrange','captain-iron-strange','private-four','private-five','private-six'].includes(new URLSearchParams(location.search).get('newKits'));
  const dist=(a,b)=>Math.hypot(a.x-b.x,1.5*(a.y-b.y));
  const inside=(a,b,r,z=38)=>dist(a,b)<=r&&Math.abs((a.z||0)-(b.z||0))<=z;
  const pt=p=>({x:p.x,y:p.y,z:p.z||0});

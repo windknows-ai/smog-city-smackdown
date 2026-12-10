@@ -1,7 +1,7 @@
 /* Loopback-only original-51 candidate from the later roster brief. */
 const NW_DUMBLE=(()=>{
  'use strict';
- const ID='dumbledore', active=['localhost','127.0.0.1'].includes(location.hostname)&&[ID,'private-five'].includes(new URLSearchParams(location.search).get('newKits'));
+ const ID='dumbledore', active=['localhost','127.0.0.1'].includes(location.hostname)&&[ID,'private-five','private-six'].includes(new URLSearchParams(location.search).get('newKits'));
  if(active)(globalThis.SMOG_DEBUT||=[]).push({roster:[{id:ID,name:'DUMBLEDORE',zh:'邓布利多',roleIndex:0,arch:'healer',hp:105,dmg:1,armor:1,col:'#ffc483',
   title:'LEAVE A WAY HOME',field:'Phoenix Retreat',bio:'Prepare places to retreat, protect and rally the squad.',el:'energy',look:{body:'#56354d',trim:'#e8af75',legs:'#332537'}}],install(){}});
  const slots={q:'ddFeather',e:'ddHearth',r:'ddCover',f:'ddFlyby'};
