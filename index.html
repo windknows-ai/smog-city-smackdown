@@ -727,7 +727,7 @@ function shotStep(pr){
   if(G.frame % 2 === 0) G.parts.push({type:'spark', x:pr.x - pr.vx, y:pr.y - pr.z + rand(-3, 3), vx:-pr.vx*0.1, vy:rand(-0.5, 0.5), life:10, max:10, color:pr.col, w:2});
   for(const e of foes(pr.by)){
     if(e.dead || e.state === 'held') continue;
-    if(Math.abs(pr.x-e.x) < e.T.w*0.5 + pr.r && Math.abs(pr.y-e.y) < 34 && Math.abs(e.z + e.T.h*0.5 - pr.z) < e.T.h*0.6 + 16){
+    if(Math.abs(pr.x-e.x) < e.T.w*0.5 + pr.r && Math.abs(pr.y-e.y) < (G.pvp ? 34 : PVE_HIT.shot) && Math.abs(e.z + e.T.h*0.5 - pr.z) < e.T.h*0.6 + 16){
       if(pr.pierce){ const l = pr.hitE.get(e); if(l !== undefined) continue; pr.hitE.set(e, G.frame); }
       const keep = ME; ME = pr.by || ME;
       hitEnemy(e, Object.assign({}, pr.atk, {by:pr.by || null}), Math.sign(pr.vx) || 1);
@@ -3280,16 +3280,19 @@ function qteEnd(p, perfect, miss){
   const keep = ME; ME = p; startUlt(T); ME = keep;
 }
 
+// PvE (Solo, campaign, co-op) uses a more forgiving basic-attack box: deeper lane, body overlap counts,
+// a little more reach, and ranged heroes' early lights also connect up close. PvP keeps its tuned box.
+const PVE_HIT = {depth:46, reach:1.15, back:18, shot:50, area:1.3};
 function doHitbox(a){
-  const p = ME, cz = p.z + 38, R = a.range * (sigOf(p).reachK || 1) * (hasPerk('reach', p) ? 1.25 : 1) * (styleOf(p)==='kick' ? 1.1 : styleOf(p)==='fist' ? 0.9 : 1);
-  const ranged = isShooter(p) && a.id!=='SL' && a.id!=='DA' && a.id!=='AS';
+  const pve = !G.pvp, p = ME, cz = p.z + 38, R = a.range * (sigOf(p).reachK || 1) * (hasPerk('reach', p) ? 1.25 : 1) * (styleOf(p)==='kick' ? 1.1 : styleOf(p)==='fist' ? 0.9 : 1) * (pve ? PVE_HIT.reach : 1);
+  const ranged = !pve && isShooter(p) && a.id!=='SL' && a.id!=='DA' && a.id!=='AS';
   for(const e of (ranged ? [] : foes(p))){
     if(e.dead || e.state==='held') continue;
     const last = p.hitMap.get(e);
     if(last !== undefined && !(a.multi && G.frame-last >= 6)) continue;
     const dx = (e.x-p.x)*p.face;
-    if(dx < -e.T.w*0.3 || dx > R + e.T.w*0.5) continue;
-    if(Math.abs(e.y-p.y) > 26 + (e.T.boss?22:0)) continue;
+    if(dx < -e.T.w*(pve ? 0.5 : 0.3) - (pve ? PVE_HIT.back : 0) || dx > R + e.T.w*0.5) continue;
+    if(Math.abs(e.y-p.y) > (pve ? PVE_HIT.depth : 26) + (e.T.boss?22:0)) continue;
     if(Math.abs(e.z+e.T.h*0.5 - cz) > a.zr + e.T.h*0.3) continue;
     p.hitMap.set(e, G.frame); p.hitConfirm = true;
     hitEnemy(e, a, p.face);
@@ -5500,7 +5503,7 @@ function hkHit(p, e, a, dir){
 }
 // hit every foe inside an ellipse; returns the number hit
 function hkArea(p, x, y, r, a, filter, ry){
-  let n = 0; ry = ry || r*0.45;
+  let n = 0; ry = (ry || r*0.45) * (G.pvp ? 1 : PVE_HIT.area);
   if(p?.isP && r>=45 && TICKOBJ?.kind!=='ptable-cell')
     noteSkillGuide(0,x,y,r+(G.pvp?PT.w*.4:0),ry,0);
   for(const e of foes(p).slice()){

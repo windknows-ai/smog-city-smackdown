@@ -187,9 +187,8 @@ function gates(ctx,S,v){
  }
 }
 function drawItem(ctx,it,x,y,size,opacity=1){if(!drawIco(it,x,y,size,0,null,opacity))sprite(ctx,it==='gear'?'cell':'crate',x,y+5,size,opacity*.88);}
-function paint(ctx,S,labels){
- const v=view(S),world=worldCache(S.map);
- for(const r of S.map.floorRects){
+function floorLive(ctx,map,v){
+ for(const r of map.floorRects){
   if(!see(r,v))continue;const n=theme[r.theme]?.[0]??'floor';rect(ctx,r.x,r.y,r.w,r.h,floorPattern(ctx,n));
   if(r.theme){const [x,y]=center(r),col=theme[r.theme][1];ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();
    lamp(ctx,x-r.w*.23,y-r.h*.18,Math.min(r.w,r.h)*.65,col);
@@ -197,6 +196,31 @@ function paint(ctx,S,labels){
    ctx.restore();
   }
  }
+}
+// The floor (tiled texture + two radial light pools per room) never changes once a map exists, but repainting it
+// covered ~5 screens of pixels every frame, which dropped big windows to 15-30 fps. Paint it once into 512 world-px
+// chunks at the current pixel scale and blit the visible ones. Chunks overlap by PAD so no seam shows.
+const CHUNK=512,PAD=2,MAX_CHUNKS=24,chunkCache=new WeakMap();
+function floorChunks(ctx,map,v){
+ const k=ctx.getTransform().a;
+ if(!(k>0)||!map.floorRects.every(r=>tex[theme[r.theme]?.[0]??'floor']))return false;   // textures still loading: paint live
+ let c=chunkCache.get(map);if(!c||Math.abs(c.k-k)>1e-3){c={k,m:new Map()};chunkCache.set(map,c);}
+ for(let cy=Math.floor(v.y/CHUNK)*CHUNK;cy<v.b;cy+=CHUNK)for(let cx=Math.floor(v.x/CHUNK)*CHUNK;cx<v.r;cx+=CHUNK){
+  const id=cx+','+cy;let e=c.m.get(id);
+  if(e)c.m.delete(id);
+  else{const box={x:cx-PAD,y:cy-PAD,w:CHUNK+PAD*2,h:CHUNK+PAD*2};
+   if(!map.floorRects.some(r=>see(r,{x:box.x,y:box.y,r:box.x+box.w,b:box.y+box.h}))){e={empty:true};}
+   else{const cv=document.createElement('canvas');cv.width=Math.ceil(box.w*k);cv.height=Math.ceil(box.h*k);const g=cv.getContext('2d');
+    g.setTransform(k,0,0,k,-box.x*k,-box.y*k);floorLive(g,map,{x:box.x,y:box.y,r:box.x+box.w,b:box.y+box.h});e={cv,box};}
+   while(c.m.size>=MAX_CHUNKS)c.m.delete(c.m.keys().next().value);}
+  c.m.set(id,e);
+  if(!e.empty)ctx.drawImage(e.cv,e.box.x,e.box.y,e.box.w,e.box.h);
+ }
+ return true;
+}
+function paint(ctx,S,labels){
+ const v=view(S),world=worldCache(S.map);
+ if(!floorChunks(ctx,S.map,v))floorLive(ctx,S.map,v);
  for(const o of world){if(o.y<v.y||o.y>v.b||o.x<v.x||o.x>v.r)continue;if(o.side!=='south')wallFace(ctx,o);}
  gates(ctx,S,v);
  for(const r of S.map.rooms){

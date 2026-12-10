@@ -121,3 +121,5 @@
 | 大厅 v4：一个大房间、四周摆功能物件（Codex 美术 12 张） | lobby/hq-v4.js, lobby/art/v4 | ✅ 已上线 dpl_EVQQpQFBaY2yj1MQ7KzUQioyivah（release 736b7b2）；?hqArt=v3 可切回旧大厅 |
 | 合并 New18 基线 067e96b 到战役分支（69 名英雄），gainMeter 第 4 参数改为 fixed/combat 显式模式 | index.html | ✅ 本地 feat/claude-pve-69 e43ddf2，未上线 |
 | 精英房 4 只精英按波次平摊（同屏 ≤2） | dungeon-world/runtime.js spawnWave | ✅ 本地，房间合同测试通过；**1-1 精英房仍偏难**（特斯拉满血阵亡），待用户定方案 |
+| PvE 判定放大（重叠打不到） | index.html doHitbox / shotStep / hkArea（PVE_HIT） | ✅ 本地，reach.cjs 网格实测 |
+| 地牢地面分块缓存（帧率） | dungeon-world/scene.js floorChunks | ✅ 本地，fps2.cjs 2560×1440 平均 370+ 帧 |
