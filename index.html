@@ -371,6 +371,7 @@ function sfxX(n, pow){
     case 'revive':     pad([523,659,784], 0.9, 0.32, 'sine', 0, 0.7); tone('triangle',1046,1568,0.45,0.1,0.2,0.6); break;
   }
 }
+const gretaHeavyBasic=a=>!!a&&['H','HC','AS'].includes(a.id);
 function sfx(n,pow=1){
   if(NET.role==='host' && G && G.state!=='title') fxRec(['s',n,pow]);
   if(!AC) return;
@@ -385,6 +386,11 @@ function sfx(n,pow=1){
   PV = VARY.has(n) ? 1 + (Math.random()-0.5)*0.12 : 1;
   sfxX(n, pow);
   switch(n){
+    case 'greta-sign-flick': noise(.06,.16,2300,1.2,'highpass'); tone('triangle',210,152,.055,.12); break;
+    case 'greta-sign-swing': noise(.14,.27,930,1.2,'bandpass'); tone('triangle',140,77,.11,.16); break;
+    case 'greta-sign-tap': noise(.045,.34,1530,.95); tone('triangle',233,105,.07,.26); break;
+    case 'greta-sign-thump': noise(.11,.47,620,1.1); tone('sine',110,43,.14,.35); break;
+    case 'greta-sign-guard': noise(.05,.31,2600,1.5); tone('triangle',310,205,.08,.24); break;
     case 'hit':    noise(0.09,0.5*pow,1800,0.8); noise(0.03,0.35*pow,5000,1,'highpass'); tone('sine',170,45,0.12,0.6*pow); break;
     case 'heavy':  noise(0.18,0.7,900,0.6); noise(0.05,0.4,4500,1,'highpass'); tone('sine',120,30,0.25,0.9,0,0.15); tone('square',90,40,0.15,0.12); break;
     case 'swing':  noise(0.07,0.12,3800,1.5,'highpass'); break;
@@ -1540,7 +1546,7 @@ function hitPvP(q, a, dir){
   gainMeter(q, dmg*0.45, true, true);                              // getting hit charges your ultimate too
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
   const big = a.dmg >= 10;
-  sfx(blocked ? 'clang' : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big ? 'heavy' : 'hit');
+  sfx(by?.cls==='greta'&&ATK[a.id] ? (blocked?'greta-sign-guard':gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : blocked ? 'clang' : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big ? 'heavy' : 'hit');
   sparks(q.x, q.y-q.z-44, dir, big ? 14 : 7, big);
   if(blocked){ popText(q.x, q.y-q.z-104, 'BLOCK', '#ffb36b', 15, 24); q.vx = dir*2; if(q.hp<=0) pvpKO(q, by, dir); return; }
   if(q.held && q.held.isP){ const h = q.held; h.state='hurt'; h.t=0; h.stun=24; }
@@ -2374,7 +2380,7 @@ function hitEnemy(e, a, dir){
   G.score += Math.round(dmg*10*(1+G.combo*0.1));
   const big = a.dmg >= 10;
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
-  sfx(a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big?'heavy':'hit');
+  sfx(by?.cls==='greta'&&ATK[a.id] ? (gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big?'heavy':'hit');
   sparks(e.x, e.y-e.z-T.h*0.5, dir, big?16:8, big);
   if(by && by.cls && THEME[by.cls] && !a.ult && !a.toss && G.frame - (by.mpopT||-99) > 5){ by.mpopT = G.frame; motifBurst(e.x, e.y-e.z-T.h*0.55, big ? 3 : 1, THEME[by.cls]); }
   popText(e.x+rand(-10,10), e.y-e.z-T.h-6, Math.round(dmg)+'', big?'#ffd84a':(by && nP()>1 ? by.col.tag : '#ffffff'), big?24:17, 35, -1.6);
@@ -3871,7 +3877,7 @@ function updatePlayerBody(p){
       }
       if(p.t===a.a0){
         fireBasic(p, a);
-        p.vx += p.face*(a.lunge||0); sfx(a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
+        p.vx += p.face*(a.lunge||0); sfx(p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
         if(a.slide) p.vx = p.face*10;
         if(a.id==='AS'){ p.vz = -13; p.vx = p.face*4; }
       }
@@ -11337,6 +11343,16 @@ function drawPortrait(cls, x, y, sc){
   const fake = {x:0, y:0, z:0, face:1, state:'idle', sy:1, lean:0, spinA:0, vx:0, vy:0, cyc:0, anim:G.frame, kneeT:0, meter:0, col:PCOL[0], inv:0, cls, running:false, t:0, ghosts:[], guard:0, barrier:0};
   ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); drawPlayer(fake); ctx.restore();
 }
+const GRETA_BASIC_SPRITES=[['light-wind',.517,1.12],['light-hit',.366,.91],['heavy-wind',.554,1.19],['heavy-hit',.304,.88]].map(([key,pivot,height])=>{
+  const im=new Image();
+  im.decoding='async';im.src='spr/greta-'+key+'.webp';
+  return {im,pivot,height};
+});
+function gretaBasicFrame(p,ghost=false){
+  if(ghost||p.cls!=='greta'||p.state!=='atk'||!p.atk||p.t>p.atk.a1+5)return null;
+  const row=GRETA_BASIC_SPRITES[(gretaHeavyBasic(p.atk)?2:0)+(p.t>=p.atk.a0?1:0)];
+  return row.im.complete&&row.im.naturalWidth?row:null;
+}
 function drawPlayer(p, ghost, locked=false){
   if(p.isP) warmCombatFighter(p.cls); // HUD/roster portrait puppets need only their idle image.
   if(!ghost&&((p.cls==='earhart'&&typeof EAR_ART!=='undefined'&&EAR_ART.loaded())||(p.cls==='wright'&&typeof WR_ART!=='undefined'&&WR_ART.loaded()))){
@@ -11636,6 +11652,8 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     else if(p.cast==='debutWuStaff'){rot=fr===1?-.055:.095;}
     else rot = fr===1 ? -0.03 : 0.03;
   }
+  const gretaBasic=gretaBasicFrame(p,ghost);
+  if(gretaBasic){rot=0;dx=0;sk=0;bob=0;br=1;}
   const cfPose=!ghost&&p.cls==='confucius'?confBodyCue(p):null;
   if(cfPose&&cfPose[1]>0)rot=0;
   // walk frame (fractional: blends into the next frame)
@@ -11662,6 +11680,10 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const bodyS = () => { ctx.save(); ctx.scale(fl, 1); ctx.translate(0, bob); ctx.scale(1, br); sprite(im, -ax, -h, w, h); ctx.restore(); };
   const bodyK = f => { const M = KM[f], im2 = KF[f], h2 = SPR_H*M[1], w2 = im2.width*h2/im2.height; sprite(im2, -M[0]*w2, -h2 + M[2]*SPR_H, w2, h2); };
   const bodyBase = () => {
+    if(gretaBasic){
+      const q=gretaBasic, h2=SPR_H*q.height, w2=h2*q.im.naturalWidth/q.im.naturalHeight;
+      sprite(q.im,-w2*q.pivot,-h2,w2,h2);return;
+    }
     if(!ghost&&p.cls==='musk'&&MUSK_ART.pose(ctx,p,bob))return;
     if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
     if(!ghost&&p.cls==='darwin'&&DARWIN_ART.pose(ctx,p,bob))return;
@@ -11675,9 +11697,9 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(cfPose[1]<1){ctx.save();ctx.globalAlpha*=1-cfPose[1];bodyBase();ctx.restore();}
     drawConfBody(cfPose);
   };
-  if(xf&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
+  if(!gretaBasic&&xf&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
-  if(fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
+  if(!gretaBasic&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
     ctx.save(); ctx.shadowColor='#ff515e'; ctx.shadowBlur=7*RS; body(); ctx.restore();
   } else body();
@@ -11685,7 +11707,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   else if(!ghost && (p.awT > 0 || p.state === 'ult')){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.12 + 0.08*Math.sin(G.frame*0.3); body(); }
   ctx.restore();
   // attack trails: textured slash for weapons, impact bursts for fists and kicks
-  if(!ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
+  if(!gretaBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
     const a = p.atk, sty = styleOf(p), big = a.id==='HC' ? 1.35 : 1, al = p.t <= a.a1 ? 0.95 : 0.4;
     ctx.save(); ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
     if(!sty){
