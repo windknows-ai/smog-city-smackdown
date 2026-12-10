@@ -13350,6 +13350,8 @@ function render(){
     vfxRangeRect(p.face>0?p.x:0,p.face>0?W:p.x,p.y-band,p.y+band,'#cbed78',.42);
   }
   drawZones();
+  const beastPreview=localBeam&&G.players.find(p=>p.cls==='mrbeast'&&p.idx===battleCue.player&&p.uid===battleCue.uid);
+  if(beastPreview)MB_BATTLE_ART.previewFloor(beastPreview,battleCue,ctx);
   for(const p of G.players){
     if(p.cls==='edison')ED_ART.ultRange(p);
     if(p.cls==='jackma')JM_ART.ultBounds(p);
