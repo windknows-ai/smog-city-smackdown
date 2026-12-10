@@ -212,11 +212,11 @@ const RANGER_VIS=(()=>{
     const sun=g.createRadialGradient(sunX,sunY,2,sunX,sunY,132);
     sun.addColorStop(0,CREAM);sun.addColorStop(.40,'#ffe39e');sun.addColorStop(1,'rgba(255,230,133,0)');
     g.save();g.globalAlpha*=.5+rise*.41;ellipse(g,sun,sunX,sunY,140,132);g.restore();
-    // A city forest's cross section: branch routes light below ground before actual trunks open above.
-    for(let i=0;i<11;i++){
-      const x=i*88+4,height=32+(i*79%118);
-      box(g,i%2?'#354544':'#475752',x,269-height,54,height+58);
-      for(let j=0;j<4;j++)box(g,'rgba(245,217,122,.32)',x+13+j*9,280-height,3,28);
+    // Reuse the original painted canopy behind the separately animated foreground trees.
+    if(fxOk('forest-fx-wide')){
+      const grove=FXI['forest-fx-wide'], h=W*grove.naturalHeight/grove.naturalWidth;
+      g.save();g.globalAlpha*=.42+rise*.12;g.imageSmoothingQuality='high';
+      g.drawImage(grove,0,328-h,W,h);g.restore();
     }
     fill(g,'#252f21',[0,331,960,322,960,540,0,540]);stroke(g,'#97bd6a',2.2,[0,331,300,329,600,327,960,322]);
     const trees=[116,237,365,516,681,859];
