@@ -14691,7 +14691,7 @@ function applySnap(s){
     for(const m of G.mols) push(m);
   }
   cineReceive(s.cf,s.ce);
-  new18UltCueReceive(s.ni);
+  new18UltCueReceive(s.ni,s.f);
   // replay effect events we haven't seen yet
   const evs = arr(s.X);
   let maxSeq = NET.seen;

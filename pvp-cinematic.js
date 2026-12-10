@@ -370,17 +370,19 @@ function new18UltCuePack(){
   if(!c||G.pvp?.st!=='fight'||G.frame-c.frame>=NEW18_ULT_CUE_FRAMES)return undefined;
   return [c.player,c.uid,c.frame];
 }
-function new18UltCueReceive(row){
+function new18UltCueReceive(row,hostFrame){
   G.new18UltCue=null;
   if(!Array.isArray(row)||row.length!==3||G.pvp?.st!=='fight')return;
   const [player,uid,frame]=row;
-  if(![player,uid,frame].every(Number.isInteger)||frame>G.frame||G.frame-frame>=NEW18_ULT_CUE_FRAMES)return;
-  if(G.players.some(p=>p.idx===player&&p.uid===uid&&NEW18_IDS.has(p.cls)))G.new18UltCue={player,uid,frame};
+  if(![player,uid,frame,hostFrame].every(Number.isInteger)||frame>hostFrame||hostFrame-frame>=NEW18_ULT_CUE_FRAMES)return;
+  if(G.players.some(p=>p.idx===player&&p.uid===uid&&NEW18_IDS.has(p.cls)))G.new18UltCue={player,uid,frame,hostFrame,received:performance.now()};
 }
 function new18UltCueView(){
   const c=G.new18UltCue;
-  if(!c||G.state!=='play'||G.pvp?.st!=='fight'||G.frame<c.frame||G.frame-c.frame>=NEW18_ULT_CUE_FRAMES)return null;
+  if(!c||G.state!=='play'||G.pvp?.st!=='fight')return null;
+  const age=NET.role==='guest' ? c.hostFrame-c.frame+Math.max(0,(performance.now()-c.received)*.06) : G.frame-c.frame;
+  if(!Number.isFinite(age)||age<0||age>=NEW18_ULT_CUE_FRAMES)return null;
   if(!G.players.some(p=>p.uid===c.uid&&p.idx===c.player&&live(p)))return null;
-  return {...c,slot:'ult',skill:'ult',progress:(G.frame-c.frame)/NEW18_ULT_CUE_FRAMES,reducedMotion:CINE_MOTION.matches,scoped:true,shake:false};
+  return {...c,slot:'ult',skill:'ult',progress:age/NEW18_ULT_CUE_FRAMES,reducedMotion:CINE_MOTION.matches,scoped:true,shake:false};
 }
 
