@@ -171,6 +171,12 @@ oppenheimer|signal|drop|#e9b786|CHAIN REACTION|链式反应|M16 12a4 4 0 1 1-.1 
     else c.rect(0,-3,w,Math.max(10,h*(.33+.67*entry))+6);
     c.clip();
    }
+   // Saitama's private kit supplies a painted plate; preserve all existing title paths.
+   if(hero==='saitama'&&d.paintPlate?.(c,w,h)){
+    c.textAlign='center';c.textBaseline='middle';c.font=textFont;
+    c.fillStyle=text;c.lineWidth=2.5;c.strokeStyle='#290b08';c.strokeText(title,w/2,h/2,w-46);c.fillText(title,w/2,h/2,w-46);
+    return {x,y,w,h,frame:d.frame,motion:d.motion,path:d.path,fade,natural,max:w-46,entry,dx,dy};
+   }
    const plate=frame(d.frame,w,h),g=c.createLinearGradient(0,0,w,h);
    g.addColorStop(0,light);g.addColorStop(.41,dark);g.addColorStop(1,light);
    c.shadowColor='#000a';c.shadowOffsetY=2;c.shadowBlur=ult?9:6;c.fillStyle=g;c.fill(plate);c.shadowColor='transparent';c.shadowBlur=0;c.shadowOffsetY=0;

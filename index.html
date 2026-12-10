@@ -15,6 +15,10 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <div id="wrap"><canvas id="c" width="960" height="540"></canvas></div>
 <script src="move-title-art.js"></script>
 <script src="pvp-cinematic.js"></script>
+<script src="heroes/nw-ironman.js"></script>
+<script src="heroes/nw-strange.js"></script>
+<script src="heroes/nw-harry.js"></script>
+<script src="heroes/nw-dumbledore.js"></script>
 <script src="heroes/f-local-art.js"></script>
 <script src="heroes/imperial.js"></script>
 <script src="heroes/lubu-redesign.js"></script>
@@ -36,6 +40,26 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/myth.js"></script>
 <script src="heroes/wukong-cinematic.js"></script>
 <script src="heroes/sport.js"></script>
+<script src="heroes/nw-captain.js"></script>
+<script src="heroes/nw-luffy.js"></script>
+<script src="heroes/nw-gil.js"></script>
+<script src="heroes/nw-kobe.js"></script>
+<script src="heroes/candidate-combat-adapter.js"></script>
+<script src="heroes/racing-original.js"></script>
+<script src="heroes/nw-rally-common.js"></script>
+<script src="heroes/nw-rally-vfx.js"></script>
+<script src="heroes/nw-rally-lin.js"></script>
+<script src="heroes/nw-rally-lee.js"></script>
+<script src="heroes/football-original.js"></script>
+<script src="heroes/homelander-original.js"></script>
+<script src="heroes/fists-original-style.js"></script>
+<script src="heroes/rock.js"></script>
+<script src="heroes/arnold.js"></script>
+<script src="heroes/nw-light.js"></script>
+<script src="heroes/nw-lao.js"></script>
+<script src="heroes/zhuge-original.js"></script>
+<script src="heroes/nw-thor.js"></script>
+<script src="heroes/tyson-mechanics-only.js"></script>
 <script src="heroes/newton-cinema.js"></script>
 <script src="heroes/ronaldo-cinematic.js"></script>
 <script src="heroes/jensen-art.js"></script>
@@ -237,7 +261,7 @@ function pollPads(){
 }
 function clearDevPresses(){ for(const n in DEV){ const d = DEV[n]; for(const k in d.pressed) delete d.pressed[k]; d.runReq = 0; d.any = false; } }
 let ME = null;   // the player whose turn it is to act (set by updatePlayer)
-const take = k => { const b = ME.buf; if(b[k] > 0){ b[k] = 0; return true; } return false; };
+const take = k => { const b = ME.buf; if(b[k] > 0){ b[k] = 0; return !NW_HARRY.forbidBasic(ME,k); } return false; };
 
 /* ---------------- AUDIO ---------------- */
 let AC = null, noiseBuf = null, master = null, verbIn = null, PV = 1;
@@ -579,7 +603,7 @@ function sigReset(p){ p.decoded = null; p.spd = 0; p.paddyStrike = 0; p.pinDash 
   p.actT = -999; p.actBuf = false; p.barrelUntil = 0; p.reflN = 0; p.reflT = 0; p.reflLv = 0; p.paletteSrc=null; p.tileSrc=null; p.jetRecovery=null; p.falconRecovery=null; p.jetX=p.jetY=p.falX=p.falY=undefined; }
 function sigChg(p, k){ const n = (sigOf(p).chg || {})[k] || 0; if(n){ p.chg = p.chg || {}; if(p.chg[k] === undefined) p.chg[k] = n; } return n; }
 function sigDmg(by, e, a, blocked){
-  const S = sigOf(by); let m = 1;
+  const S = sigOf(by); let m = NW_CAP.boost(by,a,blocked)*CANDIDATE_RALLY.passDamage(by,a,blocked)*NW_LAO.boost(by,a,blocked);
   if(S.dmg) m *= S.dmg(by, e, a);
   if(S.dmgEvery && !a.sig && ((by.sigN|0) + 1) % S.every === 0) m *= S.dmgEvery;
   if(by.odT > 0) m *= 1.25;
@@ -588,6 +612,8 @@ function sigDmg(by, e, a, blocked){
   return m;
 }
 function sigHit(by, e, a, d, blocked){
+  if(!G.pvp&&by) NW_LAO.boosted(by,a,d,blocked);
+  CANDIDATE_RALLY.passContact(by,a,d,blocked);
   if(a.sig) return;
   if(by.paddyStrike > G.frame && d > 0 && !blocked) by.paddyStrike = 0;
   const S = sigOf(by);
@@ -596,7 +622,7 @@ function sigHit(by, e, a, d, blocked){
   if(S.every && S.proc && by.sigN % S.every === 0) S.proc(by, e);
 }
 function sigKill(by, e){ const S = sigOf(by); if(S.kill) S.kill(by, e); }
-function sigHurt(p, d, by, attack){ const S = sigOf(p); if(S.hurt) d = S.hurt(p, d, by, attack); if(inPaddy(p)) d *= 0.85; if(p.awT > 0) d *= 0.7; return d; }
+function sigHurt(p, d, by, attack){ const S = sigOf(p); if(S.hurt) d = S.hurt(p, d, by, attack); if(NW_RACING.active&&p.rcRadioTo>G.frame)d*=0.85; if(inPaddy(p)) d *= 0.85; if(p.awT > 0) d *= 0.7; return NW_DUMBLE.defense(p,d); }
 function sigTick(p){
   const S = sigOf(p);
   if(S.tick && p.hp > 0) S.tick(p);
@@ -640,6 +666,7 @@ const SHOTS = ['ball','rocket','cash','coin','spark','parcel','msg','scoop','app
 const DEBUT = globalThis.SMOG_DEBUT || [];
 const DEBUT_ROSTER = DEBUT.flatMap(group=>group.roster);
 const DEBUT_BY_ID = Object.fromEntries(DEBUT_ROSTER.map(c=>[c.id,c]));
+const NEW23_IDS=new Set(["captain","ironman","doctorstrange","harrypotter","dumbledore","luffy","gilgamesh","kobe","hamilton","verstappen","lindan","leechongwei","neymar","haaland","homelander","saitama","rock","arnold","lightyagami","laojun","zhugeliang","thor","tyson"]);
 const DEBUT_ROLES=['SUPPORT','Pure DPS','CONTROL','Pure Tank'];
 for(const {zh,roleIndex,look,...c} of DEBUT_ROSTER){
   const visual={body:c.col,trim:'#263248',legs:'#283244',hair:'#31252d',hairStyle:'short',chest:'coat',weapon:'blade',shaft:'#343644',skin:'#eebd94',boot:'#242530',eye:'#302e44',...look};
@@ -704,6 +731,8 @@ function shotStep(pr){
     }
   }
 }
+// Candidate IDs must not renumber the published class-index wire table.
+if(DEBUT_ROSTER.some(c=>NEW23_IDS.has(c.id))) ROSTER.sort((a,b)=>Number(NEW23_IDS.has(a.id))-Number(NEW23_IDS.has(b.id)));
 const CLASSES = {};
 for(const c of ROSTER) CLASSES[c.id] = Object.assign({}, c, {
   sk: c.sk.map(([id, nm, ds]) => [id, nm, SKB[id][0], SKB[id][1], ds]), desc: c.title, perks: c.passive[2], stars: ARCH_STARS[c.arch] || 2,
@@ -1350,7 +1379,7 @@ function gainMeter(p, v, raw, combat=false){
   if(S.share && v > 0 && !raw) for(const q of allies(p)) if(q !== p && q.hp > 0) q.meter = Math.min(MAXM, q.meter + v*S.share);
 }
 function ultCost(t, p=ME, versus=!!G.pvp){
-  const cost = Math.round((versus ? 1 : t)*sigUnit(p)*(p && hasPerk('grid', p) ? 0.8 : 1));
+  const cost = Math.round((versus ? 1 : t)*(NW_CAP.own(p)&&!versus?155:sigUnit(p))*(p && hasPerk('grid', p) ? 0.8 : 1));
   return cost + (versus ? PVP_ULT_SURCHARGE : 0);
 }
 function waveList(){ return (G && G.waves) || WAVES; }
@@ -1388,14 +1417,14 @@ const pside = p => G.pvp && G.pvp.teams ? p.idx%2 : p.idx;   // 2v2: P1+P3 vs P2
 const sameSide = (a, b) => a===b || (!!G.pvp && G.pvp.teams && !!a && !!b && a.idx%2===b.idx%2);
 function sideName(sd){ return G.pvp && G.pvp.teams ? (sd ? 'TEAM BLUE' : 'TEAM GREEN') : `P${sd+1}`; }
 function pvpHittable(q, skipDodge=false){
-  if(q.hp<=0 || q.inv>0 || q.brk || ['ult','qte','held'].includes(q.state)) return false;
+  if(q.hp<=0 || q.inv>0 || q.brk || ['qte','held'].includes(q.state) || (q.state==='ult'&&!NW_HOMELANDER.own(q))) return false;
   if(!skipDodge && q.state==='dash' && q.t<=13) return false;    // Dash frames only; other forms of protection still apply.
   if(q.state==='down' && q.z<=2) return false;                  // no hitting fighters lying on the ground
   if(q.state==='cast' && q.cast==='charge' && q.t>=4 && q.t<=24) return false;
   return true;
 }
 // who my attacks can hit: monsters in co-op, the other side's fighters in PvP
-function sourceIgnoresDodge(src){return src?.slot==='beam'||src?.slot==='ult';}
+function sourceIgnoresDodge(src){return !NEW23_IDS.has(src?.p?.cls)&&(src?.slot==='beam'||src?.slot==='ult');}
 function foes(by){
   if(!G.pvp)return G.enemies;
   const attackIgnoresDodge=SRC?.p===by&&sourceIgnoresDodge(SRC);
@@ -1407,7 +1436,7 @@ function allies(p){ return G.pvp ? G.players.filter(q => sameSide(q, p)) : G.pla
 const emptyPvpStats = () => ({dmg:0, ko:0, combo:0, taken:0, casts:[0,0,0,0,0]});
 function pst(p){ return G.pvp.stats[p.idx] || (G.pvp.stats[p.idx] = emptyPvpStats()); }
 function pvpHealth(p){
-  return Math.max(0, p.hp) + Math.max(0, p.barrier||0) + Math.max(0, p.tileHp||0);
+  return Math.max(0, p.hp) + Math.max(0, p.barrier||0) + Math.max(0, p.tileHp||0) + NW_THOR.reserve(p);
 }
 function recordPvpDamage(target, before, by=null){
   const amount = before - pvpHealth(target);
@@ -1450,6 +1479,7 @@ function useVaccine(p){
   return true;
 }
 function coverDamage(p, dmg){
+  dmg=NW_LUFFY.cushion(p,dmg);
   if(!(dmg > 0 && p.coverT > G.frame)) return dmg;
   p.coverT = 0;
   shieldHitFx(p);
@@ -1468,11 +1498,14 @@ function pvpPreHurt(q, dmg, dir, el, by){
   finally { REACTING.delete(q); TICKOBJ = tick; THEME_P = theme; }
 }
 function hitPvP(q, a, dir){
+  return NW_LUFFY.projectile(q,()=>hitPvPNow(q,a,dir));
+}
+function hitPvPNow(q, a, dir){
   const by = a.by !== undefined ? a.by : ME;
   if(by===q || (by && sameSide(by, q)) || q.hp<=0) return;
   const src = SRC && SRC.p === by ? SRC : null;
   if(src?.cancelledStage||(src?.anchors&&!src.anchors.has(q.uid)))return;
-  if(!a.keepHeld && !a.toss && !pvpHittable(q,sourceIgnoresDodge(src))) return;
+  if(!a.keepHeld && !a.toss && !pvpHittable(q,sourceIgnoresDodge(src)||NW_THOR.skip(src)||NW_LIGHT.skip(src)||NW_LAO.skip(src)||NW_LUFFY.skip(src)||NW_GIL.skip(src)||NW_KOBE.skip(src)||CANDIDATE_RALLY.canSkip(src)||((NW_RACING.own(by)||NW_FOOTBALL.own(by)||NW_HOMELANDER.own(by)||NW_SAITAMA.own(by)||NW_ZHUGE.own(by)||NW_TYSON.own(by))&&AUTHORS_COMBAT.sourceAllows(src,by,q,a))||NW_CAP.bypass(by,a)||NW_IRON.bypass(by,a)||NW_STRANGE.bypass(by,a)||NW_HARRY.bypass(by,a)||NW_DUMBLE.bypass(by,a))) return;
   const used = src ? src.used.get(q) || 0 : 0;
   const utility = by && PVP_DPS_UTILITY[by.cls];
   const damageOnly = utility && src && src.slot !== 'ult' && src.slot !== utility;
@@ -1492,7 +1525,7 @@ function hitPvP(q, a, dir){
   const before = pvpHealth(q);
   if(!a.keepHeld){
     const hp = q.hp;
-    const result = pvpPreHurt(q, Math.min(dmg * (taunted ? 1.5 : 1) * ultK, left), dir, a.el || elOf(by), by);
+    const result = pvpPreHurt(q, Math.min(dmg * (taunted ? 1.5 : 1) * ultK, left)*NW_LIGHT.weakK(by), dir, a.el || elOf(by), by);
     if(result){
       let lost = hp - q.hp;   // some defences apply their own damage without the normal hit reaction
       if(result === 'hit' && lost > 0){
@@ -1501,6 +1534,7 @@ function hitPvP(q, a, dir){
         if(src) src.used.set(q, used + lost);
       }
       recordPvpDamage(q, before, by);
+      NW_CAP.consume(by,a,before-pvpHealth(q),blocked); NW_LAO.boosted(by,a,before-pvpHealth(q),blocked);
       return;
     }
   }
@@ -1509,8 +1543,8 @@ function hitPvP(q, a, dir){
   if(taunted){   // caught taunting: the taunt ends and the hit lands ×1.5
     dmg *= 1.5; popText(q.x, q.y-q.z-132, 'PUNISHED ×1.5', '#ff5a5a', 20, 44);
   }
-  if(src){ dmg = Math.min(dmg * ultK, left); src.used.set(q, used + dmg); }
-  dmg = coverDamage(q, dmg);
+  if(src){ dmg = Math.min(dmg * ultK,left,NW_HOMELANDER.own(by)&&a.ult&&Number.isFinite(a.hlChannelLimit)?a.hlChannelLimit:Infinity); src.used.set(q, used + dmg); }
+  dmg = NW_CAP.defend(q,coverDamage(q,dmg*NW_LIGHT.weakK(by)),dir);
   // One local defensive charge. The attack has already used its normal cast budget.
   const screen=q.cls==='greta'?q.greHold:null;
   if(screen?.by===q&&screen.b===1&&!screen.dead&&screen.t<screen.life&&G.hk.includes(screen)&&dmg>0&&
@@ -1519,10 +1553,12 @@ function hitPvP(q, a, dir){
     GRETA_VIS.fx(q,3,q.x+q.face*35,q.y,19,{z:46,a:q.face});sfx('gr-deflect');
   }
   if(q.barrier>0){ const ab = Math.min(q.barrier, dmg); q.barrier -= ab; dmg -= ab;
-    if(ab>0) shieldHitFx(q, dir); }
+    if(ab>0){shieldHitFx(q,dir);NW_CAP.shieldAbsorbed(q,ab);} }
+  dmg=NW_THOR.absorb(q,dmg);
   if(trainingTargetInvincible(q)) G.training.damage += dmg;
   else q.hp -= dmg;
   recordPvpDamage(q, before, by);
+  NW_CAP.consume(by,a,before-pvpHealth(q),blocked); NW_LAO.boosted(by,a,before-pvpHealth(q),blocked);
   noteSkillContact(by,q,a,dmg);
   q.hurtF = G.frame;
   if(q.cls==='confucius'&&dmg>.05&&q.renT>G.frame)confWardImpact(q,dir);
@@ -1920,7 +1956,7 @@ const WIDE_PAINT = ['periodic-table-wide','market-chart-wide','economic-moat-wid
   'palette-red','palette-blue','palette-yellow','adaptation-ward','newton-reflection','einstein-photon','noble-gas-trail',
   'reagent-energy','reagent-flow','reagent-nature','reagent-steel','reagent-smog','mystery-blast','mystery-freeze','mystery-health',
   'greta-barricade','lincoln-counter','newton-prism','picasso-masterpiece',
-  'mozart-note-field','turing-code-column','mendeleev-reaction','churchill-rampart','wu-nimbus','wu-staff','wu-basalt','wu-hair-cast','wu-double-rush','wu-heaven-raise','wu-heaven-slam',...DEBUT_ROSTER.map(({id})=>'debut-'+id)];
+  'mozart-note-field','turing-code-column','mendeleev-reaction','churchill-rampart','wu-nimbus','wu-staff','wu-basalt','wu-hair-cast','wu-double-rush','wu-heaven-raise','wu-heaven-slam',...DEBUT_ROSTER.filter(({id})=>!NW_LUFFY.own({cls:id})&&!NW_GIL.own({cls:id})&&!NW_KOBE.own({cls:id})&&!NW_RACING.own({cls:id})&&!CANDIDATE_RALLY.idOf({cls:id})&&!NW_FOOTBALL.own({cls:id})&&!NW_HOMELANDER.own({cls:id})&&!NW_SAITAMA.own({cls:id})&&!['rock','arnold','lightyagami','laojun','zhugeliang','thor','tyson'].includes(id)).map(({id})=>'debut-'+id)];
 WIDE_PAINT.push(...['cart','slip','sash','seat','tablet','gate','bell','poses'].map(k=>'confucius-'+k));
 for(const key of WIDE_PAINT){ const im = new Image(); im.src='fx/'+key+'.webp'; FXI[key]=im; }
 function drawWidePaint(key, x, y, maxW, maxH, opacity=1, angle=0, facing=1){
@@ -2165,7 +2201,7 @@ function updateMols(){
     }
     m.x += m.vx; m.y += m.vy; m.x = clamp(m.x, 10, W-10);
     if(p.hp>0 && d < (m.suck?26:34)){
-      m.dead = true; G.captured[m.kind]++; if(G.run && ++RUN.gas % 10 === 0) RUN.cr++; const gv = (hasPerk('credit', p)?4:2) + (hasPerk('magnet', p)?1:0); gainMeter(p, gv); G.score += 60; sfx('absorb');
+      m.dead = true; G.captured[m.kind]++; NW_LAO.purified(p); if(G.run && ++RUN.gas % 10 === 0) RUN.cr++; const gv = (hasPerk('credit', p)?4:2) + (hasPerk('magnet', p)?1:0); gainMeter(p, gv); G.score += 60; sfx('absorb');
       for(const q of G.players) if(q!==p && q.hp>0) gainMeter(q, gv*0.6);   // the whole squad shares captured gas
       if(hasPerk('photo', p)){ restoreHp(p, 2*HEAL_K); for(const k in p.cds) if(p.cds[k] > 0) p.cds[k] = Math.max(0, p.cds[k] - 24); }
       popText(m.x, m.y-10, '+'+GASES[m.kind].label, '#8ff5ff', 14, 30);
@@ -2303,7 +2339,7 @@ function spawn(type, add=false){
 function releaseToken(e){ if(e.token){ e.token = false; G.tokens = Math.max(0, G.tokens-1); } }
 // how many monsters may attack at once; the squad faces more of them every wave
 function tokCap(b){ return Math.max(1, b + dif().tok + (G.waves ? nP() + Math.floor((dIdx()+2)/3) : 0)); }
-function eDmg(e, base){ let k = (e.dmgK || 1)*(e.tariffT > G.frame ? 0.85 : 1)*(e.berserkOn ? 1.25 : 1);
+function eDmg(e, base){ let k = NW_LIGHT.weakK(e)*(e.dmgK || 1)*(e.tariffT > G.frame ? 0.85 : 1)*(e.berserkOn ? 1.25 : 1);
   if(hasAf(e, 'vamp') && e.hp > 0 && !e.dead) restoreHp(e, e.maxHp*0.04); if(G.run) k *= 1.1*runDmgK(); else if(G.waves) k *= 1.25 + 0.15*(nP()-1) + 0.1*dIdx(); return base*k*dif().dmg; }
 function startWindup(e, move){
   e.state = 'windup'; e.t = 0; e.move = move || null;
@@ -2353,7 +2389,8 @@ function hitEnemy(e, a, dir){
   if(!a.reflected && by) mult *= sigDmg(by, e, a);
   if(!a.reflected && by && by.isP) mult *= elHit(by, e, a);
   if(!a.reflected && by && hasPerk('sun', by) && !a.ult && Math.random() < 0.15){ mult *= 2; popText(e.x, e.y-e.z-T.h-34, 'CRIT!', '#ffb347', 18, 30); }
-  const dmg = a.dmg * mult;
+  const dmg = NW_HOMELANDER.own(by)&&a.ult&&Number.isFinite(a.hlChannelLimit)?Math.min(a.dmg*mult,a.hlChannelLimit):a.dmg*mult;
+  NW_CAP.consume(by,a,dmg,false);
   if((G.tstop > 0 || G.esDelay) && !a.tsRel){ e.tsD = (e.tsD||0) + dmg; e.flash = 7; if(by) sigHit(by, e, a, dmg); G.combo++; G.comboT = 120; popText(e.x + rand(-10, 10), e.y-e.z-T.h-10, Math.round(dmg) + '', '#ffd84a', 14, 200, 0); return; }
   const protectedTarget = trainingTargetInvincible(e);
   if(protectedTarget) G.training.damage += dmg;
@@ -2466,10 +2503,13 @@ function enemyHitCheck(e){
 }
 function dropCarry(p){ if(p.carry){ p.carry.carried = null; p.carry.vz = 1; p.carry = null; } }
 const PHYSICAL_COUNTER_SOURCES=new Set(['newton','lincoln','brucelee','turing']);
-function hurtPlayer(p, dmg, dir, knock, el, from=G.hurtBy){
+function hurtPlayer(p,dmg,dir,knock,el,from=G.hurtBy){
+  return NW_LUFFY.projectile(p,()=>hurtPlayerNow(p,dmg,dir,knock,el,from));
+}
+function hurtPlayerNow(p, dmg, dir, knock, el, from){
   p.lastEl = el || 'none';
   if(el) dmg *= elMul(el, elOf(p));
-  if(p.state==='ult' || p.state==='qte' || p.state==='down' || p.hp<=0) return 'miss';
+  if((p.state==='ult'&&!NW_HOMELANDER.own(p)) || p.state==='qte' || p.state==='down' || p.hp<=0) return 'miss';
   if(p.state==='dash' && p.t<=13){ if(p.t<=11 && G.slow<=0) perfectDodge(p); return 'dodge'; }
   if(p.inv>0) return 'miss';
   if(parryOn(p)){ parryHit(p); return 'miss'; }
@@ -2484,15 +2524,20 @@ function hurtPlayer(p, dmg, dir, knock, el, from=G.hurtBy){
   }
   if(p.state==='cast' && p.cast==='charge' && p.t>=4 && p.t<=24) return 'miss';
   dmg *= p.armorK || 1; p.hurtF = G.frame;
-  dmg = sigHurt(p, dmg, p.cls==='picasso'?from:undefined);
+  dmg = sigHurt(p, dmg, p.cls==='picasso'?from:(p.cls==='rock'||p.cls==='arnold')?(from||{x:p.x-dir}):NW_TYSON.own(p)?from:undefined);
   if(G.run) dmg *= 1 - Math.min(0.45, gearV(p, 'mask'));
   if(hasPerk('bark', p)) dmg *= 0.75;
   if(p.guard>0) dmg *= 0.3;
-  dmg = coverDamage(p, dmg);
+  dmg = NW_CAP.defend(p,coverDamage(p,dmg),dir);
   if(p.barrier>0){
     const ab = Math.min(p.barrier, dmg); p.barrier -= ab; dmg -= ab;
-    if(ab>0) shieldHitFx(p, dir);
+    if(ab>0){shieldHitFx(p,dir);NW_CAP.shieldAbsorbed(p,ab);}
     if(dmg <= 0.01){ if(G.pvp) recordPvpDamage(p, before); p.inv = 20; sfx('clang'); if(!wuStoneState(p,true)){popText(p.x, p.y-p.z-100, 'POLLEN SHIELD', '#e0ff6a', 15, 30); ring(p.x, p.y-p.z-42, 30, 3, 14, '#e0ff6a');} return 'hit'; }
+  }
+  if(dmg>0&&NW_THOR.own(p)){
+    const d=NW_THOR.absorb(p,dmg);
+    if(d<dmg && d<=.01){if(G.pvp)recordPvpDamage(p,before);shieldHitFx(p,dir);return 'hit';}
+    dmg=d;
   }
   if(p.cls==='confucius'&&dmg>.05&&p.renT>G.frame)confWardImpact(p,dir);
   if(p.guard>0){
@@ -2935,6 +2980,7 @@ function updateEnemy(e){
         if(T.boss) bossMove(e, p);
         if(T.boss && e.move==='sweep'){ G.shake=8; sfx('heavy'); }
         if(e.type==='brute'){ G.shake = Math.max(G.shake,4); dust(e.x,e.y,4); }
+        NW_LIGHT.enemy(e);
         if(MSP[e.move]) monFire(e, p);
       }
       break;
@@ -3033,6 +3079,7 @@ function startDash(mx){
   p.state='dash'; p.t=0; p.dashDir = mx || p.face; p.face = p.dashDir;
   p.dashY = p.inp.held.up?-1:p.inp.held.down?1:0; p.sy = 0.85; sfx('swing');
   { const S = sigOf(p); if(S.dash) S.dash(p); }
+  NW_LIGHT.violated(p,'dash');
   return true;
 }
 function doJump(mx){ const p=ME; p.state='jump'; p.t=0; p.vz=11*(sigOf(p).jump||1); p.vx = p.vx*0.8 + mx*1.5; p.airAtks=0; p.jumps=1; p.sy=1.28; sfx('jump'); dust(p.x,p.y,4); }
@@ -3040,28 +3087,34 @@ function landPlayer(){ const p=ME; if(p.landFx){ const f = p.landFx; p.landFx = 
 /* ---- ultimates: 100 energy = tier 1; QTE combos reach tier 2–5 ---- */
 function startUlt(tier){
   const p = ME; tier = G.pvp ? 1 : clamp(tier||1, 1, 5);
-  const cost = ultCost(tier, p);
+  const cost = NW_LUFFY.price(p,ultCost(tier, p));
   if(G.pvp && p.meter<cost) return;
-  if(G.pvp) pst(p).casts[SLOTS.length]++;
+  if(G.pvp&&!NW_LUFFY.own(p)) pst(p).casts[SLOTS.length]++;
   p.state='ult'; p.t=0; p.ultTok = mkSrc(p, 'ult'); p.ultTier = tier; p.meter = Math.max(0, p.meter - cost);
+  NW_LUFFY.begin(p); NW_GIL.begin(p); NW_KOBE.begin(p); CANDIDATE_RALLY.begin(p);
   const einstein=G.pvp&&p.cls==='einstein', cue=G.ultStageCue;
   const einsteinThaw=einstein&&cue?.caster===p&&cue.uid===p.uid&&cue.round===G.pvp.round&&G.frame===cue.frame+1;
   if(einstein&&!einsteinThaw) p.ultTok.anchors=captureUltStage(p).anchors;
-  else if(G.pvp)beginUltStage(p);
-  p.ultCool = G.training?.noCooldown ? 0 : 360;
+  else if(G.pvp&&!NEW23_IDS.has(p.cls))beginUltStage(p);
+  if(!NW_LUFFY.own(p))p.ultCool = G.training?.noCooldown ? 0 : 360;
   sfx(p.cls==='shakespeare'?'sk-curtain-rise':p.cls==='brucelee'?'bl-duel':p.cls==='naiwa'?'fg-pull-cork':'ult_' + archOf(p)); p.ultBeams = null; p.running = false; p.qte = null;
-  if(G.pvp){
+  if(G.pvp&&!NW_LUFFY.own(p)&&!NW_GIL.own(p)&&!NW_KOBE.own(p)&&!NW_RACING.own(p)&&!CANDIDATE_RALLY.idOf(p)&&!NW_FOOTBALL.own(p)&&!NW_HOMELANDER.own(p)&&!NW_SAITAMA.own(p)&&!NW_ZHUGE.own(p)&&!NW_TYSON.own(p)){
     const staged=einstein||!!p.ultTok?.stage;
     if(p.cls!=='jobs')popText(W/2,160,LANG==='zh'?`P${p.idx+1} 大招${staged?'':'：离开攻击范围！'}`:
       `P${p.idx+1} ULTIMATE${staged?'':': MOVE OUT OF RANGE!'}`,p.col.tag,24,50);sfx('warn');
   }
   if(p.held){ p.held.state='hurt'; p.held.t=0; p.held.stun=10; p.held=null; }
   dropCarry(p);
+  NW_CAP.onStart(p);
+  NW_IRON.start(p);
+  NW_STRANGE.start(p);
+  NW_HARRY.start(p);
+  NW_DUMBLE.start(p);
   ultTierFx(p, tier);
   heroFxPulse(p, true);
   if(einsteinThaw)releaseEinsteinPvp(p);
 }
-function ultDur(p){ return p.ultTok?.stage?.profile.recoveryAt ?? (78 + ((p.ultTier||1)-1)*14); }
+function ultDur(p){ if(CANDIDATE_RALLY.idOf(p))return p.cls==='leechongwei'?19:34; if(NW_LUFFY.own(p))return 32; if(NW_GIL.own(p)||NW_KOBE.own(p))return 35; return p.ultTok?.stage?.profile.recoveryAt ?? (78 + ((p.ultTier||1)-1)*14); }
 function ultHitAll(p, a, filter){
   if(p?.isP&&!filter&&TICKOBJ?.kind!=='jupiter')noteSkillGuide(3,p.x,p.y,AUTO_TARGET_RANGE,AUTO_TARGET_RANGE/1.6,0,19);
   for(const e of autoFoes(p)){
@@ -3077,10 +3130,11 @@ function ultTick(){ return srcRun(G.pvp ? ME.ultTok : null, ultTick0); }
 function ultImpactFlash(strength=.18){ return CINE_MOTION.matches?0:Math.min(.23,strength); }
 function ultTick0(){
   const p = ME, T = p.ultTier || 1, c = archOf(p);
+  if(NW_HOMELANDER.own(p)&&HULT[p.cls]?.ownTimeline){HULT[p.cls].tick(p,T);return;}
   const fireAt=p.ultTok?.stage?.profile.fireAt??42,fire = !p.ultTok?.opening?.profile.settle && p.t===fireAt, volley = p.t>fireAt && (p.t-fireAt)%14===0 && (p.t-fireAt)/14 < T;
-  if(fire&&!(G.pvp&&p.cls==='einstein')){
-    const recordOnly=p.cls==='einstein'&&!G.pvp;
-    if(!recordOnly){G.proj = G.proj.filter(pr => pr.owner!=='enemy');G.hitstop=14;}
+  if(fire&&!(G.pvp&&p.cls==='einstein')&&!CANDIDATE_RALLY.idOf(p)){
+    const recordOnly=['einstein','rock','arnold'].includes(p.cls)&&!G.pvp;
+    if(!recordOnly&&!NW_CAP.own(p)&&!NW_IRON.own(p)&&!NW_STRANGE.own(p)&&!NW_HARRY.own(p)&&!NW_DUMBLE.own(p)){G.proj = G.proj.filter(pr => pr.owner!=='enemy');G.hitstop=14;}
     G.flash = ultImpactFlash(recordOnly?.14:HULT[p.cls]?.impactFlash?.()); G.shake = 18 + T*3; sfx('ultfire', T*0.3);
   }
   if(HULT[p.cls]){
@@ -3153,7 +3207,10 @@ function ultTick0(){
   if(p.t>=ultDur(p)){
    if(p.cls==='trump'||p.cls==='gates')detachUltPoseTail(p);
    if(p.ultTok?.stage?.profile.ronaldoUltTail)p.ultTok.stage.recovered=true;
-   p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; p.inv = 30; p.ultBeams = null; }
+    p.state = p.z>0 ? 'jump' : 'idle'; p.t=0;
+    if(!G.pvp || !HULT[p.cls]?.noPvpExitInvGrant) p.inv = 30;
+    p.ultBeams = null;
+  }
 }
 // QTE combo: type the keys shown above your head. Each key past the second adds a tier (×2…×5).
 function startQte(p, T){
@@ -3325,13 +3382,23 @@ function trySkills(){
       for(const e of G.enemies) if(!e.dead && Math.abs(e.x-p.x)<420 && Math.random()<0.75){ e.tgt = p; e.tauntT = 200; }
       return; }
     if(G.run && !(runSk(p)[k] > 0)){ popText(p.x, p.y-p.z-110, 'LOCKED · BUY AT THE SHOP', '#ffe08a', 15, 40); sfx('warn'); continue; }
+    if(k==='beam'&&(!NW_LIGHT.canF(p)||!NW_LAO.readyF(p)))continue;
     const slot = SLOTS.indexOf(k), s = C.sk[slot], id = s[0], cost = s[3] || 0;
     if(pinned(p) && (HK[id]?.move || SKTYPE[id]==='MOVE')) continue;
     if(GROUND_ONLY.has(id) && p.z>0){ popText(p.x, p.y-p.z-110, 'GROUND ONLY', '#ffe08a', 15, 30); sfx('warn'); continue; }
     if(cineRecalls(p,k,HK[id],G.frame)){ p.recall = null; const pending = srcRun(p.srcTok && p.srcTok.cast === id ? p.srcTok : null, () => HK[id].recall(p, hkLv(p, id))); p.cds[k] = Math.round(p.cds[k]*(HK[id].rk ?? 0.6)); if(!HK[id].rk) popText(p.x, p.y-p.z-130, 'RECOVERED!', '#c8d8ff', 18, 40); sfx('perk'); if(!(id==='mkjet' && pending)){p.state='cast'; p.cast='recall'; p.fRecall=k==='beam'; p.t=0;} return; }
+    if(NW_FOOTBALL.own(p)&&!AUTHORS_COMBAT.canSkill(p,k))continue;
+    if(k==='beam'&&!NW_GIL.canF(p)){popText(p.x,p.y-p.z-110,'PLANT A WEAPON FIRST','#ffe4a8',13,28);continue;}
+    if(NW_HARRY.continueCast(p,k))return;
     const chM = sigChg(p, k);
     if(!noCooldown && (chM ? p.chg[k]<=0 : p.cds[k]>0)){ popText(p.x, p.y-p.z-110, 'RECHARGING…', '#ffe08a', 15, 30); sfx('warn'); continue; }
     if(cost && p.meter < cost){ popText(p.x, p.y-p.z-110, `NEED ${cost} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); continue; }
+    if(NW_IRON.needsDevice(p,k)){NW_IRON.noDevice(p);continue;}
+    NW_IRON.captureF(p,k);
+    if(NW_STRANGE.requiresPair(p,k)){NW_STRANGE.warn(p);continue;}
+    NW_STRANGE.capture(p,k);
+    if(NW_DUMBLE.noPoint(p,k)){NW_DUMBLE.warn(p);continue;}
+    NW_DUMBLE.capture(p,k);
     if(G.pvp) pst(p).casts[slot]++;
     p.meter -= cost;
     const lv = hkSlotLv(p, k);
@@ -3341,17 +3408,19 @@ function trySkills(){
     if(!noCooldown){
       if(chM){ p.chg[k]--; if(p.cds[k]<=0){ p.cds[k] = cd; p.cdMax[k] = cd; } } else { p.cds[k] = cd; p.cdMax[k] = cd; }
     }
+    NW_CAP.captureF(p,id);
     p.state='cast'; p.cast=id; p.t=0; p.running=false; p.castF = G.frame; sfx('sk_' + id); p.srcTok = mkSrc(p, k); if(p.srcTok){ p.srcTok.cast = id; p.srcTok.f = G.frame; }
-    beginPvpFStop(p,k);
+    if(!NEW23_IDS.has(p.cls))beginPvpFStop(p,k);
+    if(k==='beam')NW_LIGHT.violated(p,'beam');
     heroFxPulse(p);
     p.recall = HK[id] && HK[id].recall ? {k, t:G.frame} : null;
     if(p.recall){
       const delivery=id==='jmparcel', muskRecover=p.cls==='musk';
       const rear=p.x-p.face*92, rearClear=rear>=72&&rear<=W-72;
       const hintX=muskRecover?(rearClear?rear:clamp(p.x+p.face*92,72,W-72)):(delivery?clamp(p.x+p.face*61,62,W-62):p.x);
-      const hintY=p.y-p.z-(muskRecover?(rearClear?94:-34):delivery?104:142);
+      const hintY=p.y-p.z-(muskRecover?(rearClear?94:-34):delivery?104:id==='nwLuffyF'?114:142);
       popText(hintX,hintY,
-        HK[id].rk?'PRESS AGAIN TO TELEPORT':'PRESS AGAIN TO RECOVER','#c8d8ff',12,50);
+        id==='nwLuffyF'?'F: STAMP · HOLD FORWARD TO PULL':id==='nwLeeF'?'REACH THE MARK, THEN F':HK[id].rk?'PRESS AGAIN TO TELEPORT':'PRESS AGAIN TO RECOVER','#c8d8ff',12,50);
     }
     return;
   }
@@ -3373,6 +3442,19 @@ function fRecoveryEnd(p, c, end){
     case 'jbcut': return end;  // original exit may deliver a second cap-shared strike
     case 'btline': case 'msdribble': return end;  // drive/chain already exit on their final beat
   }
+  return active<end ? active+Math.floor((end-active)/4) : end;
+}
+// Verified private-kit post-release timings. Legacy recovery is unchanged.
+const NW_F_RECOVERY = new Set(['captain','ironman','doctorstrange','harrypotter','dumbledore','luffy']);
+function privateFRecoveryEnd(p,c,end){
+  if(classOf(p).sk[3][0]!==c) return end;
+  // Zhuge may pivot during windup; only a confirmed release starts recovery shortening.
+  if(NW_ZHUGE.own(p)&&c==='zgFire'){
+    const at=p.zg?.fReleaseT;
+    if(!Number.isInteger(at)||p.zg.fire||p.zg.fReleaseCast!==p.castF)return end;
+    return at<end ? at+Math.floor((end-at)/4) : end;
+  }
+  const active=c==='nwThorF'&&NW_THOR.own(p)?5:c==='txShift'&&NW_TYSON.own(p)?8:c==='nwLightF'&&NW_LIGHT.own(p)?5:c==='nwLaoF'&&NW_LAO.own(p)?4:c==='rkDrop'&&p.cls==='rock'?12:c==='arLift'&&p.cls==='arnold'?13:NW_HOMELANDER.own(p)?14:NW_SAITAMA.own(p)?5:NW_FOOTBALL.own(p)?(c==='fbFeint'?11:4):CANDIDATE_RALLY.idOf(p)?(c==='nwLinF'?5:4):NW_RACING.own(p)?(c==='rcLock'?19:7):NW_KOBE.own(p)?15:NW_GIL.own(p)?5:NW_F_RECOVERY.has(p.cls)?HK[c]?.at:Infinity; // Verstappen steers through 19; Kobe fires after the brake
   return active<end ? active+Math.floor((end-active)/4) : end;
 }
 function castTick(p){ const S = p.srcTok; return srcRun(S && S.cast === p.cast && S.f === p.castF ? S : null, () => castTick0(p)); }
@@ -3412,7 +3494,7 @@ function castTick0(p){
     case 'cage': if(t===8) doCage(); break;
     case 'sink': if(t===10) doSink(); break;
   }
-  if(p.state==='cast' && p.t>=fRecoveryEnd(p,c,c==='taunt' && G.pvp ? 102 : CAST_DUR[c]||24)){ p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; sigOf(p).afterCast?.(p, c); }
+  if(p.state==='cast' && p.t>=(!NEW23_IDS.has(p.cls)?fRecoveryEnd:privateFRecoveryEnd)(p,c,c==='taunt' && G.pvp ? 102 : CAST_DUR[c]||24)){ p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; sigOf(p).afterCast?.(p, c); }
 }
 const HEAL_K = 0.5;
 function restoreHp(target, amount, cap=target.maxHp){
@@ -3790,6 +3872,8 @@ function updatePlayerBody(p){
     p.x = Number.isFinite(p.okX) ? p.okX : W/2; p.y = Number.isFinite(p.okY) ? p.okY : (GT+GB)/2; p.z = 0; p.vx = 0; p.vy = 0; p.vz = 0;
   } else { p.okX = p.x; p.okY = p.y; }
   ME = p;
+  if(NW_IRON.lock(p))return;
+  if(NW_STRANGE.lock(p))return;
   const pinX = p.x, pinY = p.y;
   const limitedMovement = G.pvp || G.training;
   if(p.z<=0 && p.vz<=0) p.extraJumpChain = false;
@@ -3817,12 +3901,18 @@ function updatePlayerBody(p){
   if(p.guard>0) p.guard--;
   if(p.barrierT>0 && --p.barrierT<=0) p.barrier = 0;
   if(hasPerk('solar', p) && p.hp>0 && G.frame%60===0) gainMeter(p, 2, true);
+  CANDIDATE_RALLY.prepInput(p);
+  NW_LUFFY.tend(p); NW_LUFFY.input(p); NW_KOBE.input(p); NW_LIGHT.input(p); NW_LAO.input(p); NW_THOR.input(p);
+  if(p.hp>0&&p.buf.ult>0&&ultCmdState(p)&&NW_CAP.releaseInput(p))take('ult');
   if(p.hp>0 && p.state==='qte') qteTick(p);
   else if(p.hp>0 && p.buf.ult>0 && ultCmdState(p)&&!activeUltStage()){
     take('ult');
-    if(G.run && !RUN.ult){ popText(p.x, p.y-p.z-110, 'ULT LOCKED · BEAT 1-5', '#ffe08a', 15, 40); sfx('warn'); }
-    else if(p.meter < ultCost(1, p)){ popText(p.x, p.y-p.z-110, `NEED ${ultCost(1, p)} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); }
-    else if(G.pvp) startUlt(1);
+    if(NW_HARRY.continueCast(p,'ult')){}
+    else if(NW_STRANGE.recast(p))NW_STRANGE.reclose(p);
+    else if(G.run && !RUN.ult){ popText(p.x, p.y-p.z-110, 'ULT LOCKED · BEAT 1-5', '#ffe08a', 15, 40); sfx('warn'); }
+    else if(NW_IRON.needsDevice(p,'ult'))NW_IRON.noDevice(p);
+    else if(p.meter < NW_LUFFY.price(p,ultCost(1,p))){ popText(p.x, p.y-p.z-110, `NEED ${NW_LUFFY.price(p,ultCost(1,p))} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); }
+    else if(G.pvp||NW_LUFFY.own(p)||NW_GIL.own(p)||NW_KOBE.own(p)||NW_RACING.own(p)||CANDIDATE_RALLY.idOf(p)||NW_HOMELANDER.own(p)||NW_SAITAMA.own(p)||NW_ZHUGE.own(p)||NW_TYSON.own(p)) startUlt(1);
     else {
       const T = Math.min(5, Math.floor(p.meter/ultCost(1, p) + 1e-6));
       if(T>=2) startQte(p, T);
@@ -4000,6 +4090,10 @@ function updateScarf(p){
 
 /* ---------------- PROJECTILES ---------------- */
 function updateProj(pr){
+  if(NW_HARRY.intercept(pr))return;
+  return NW_LUFFY.fly(pr,()=>updateProjNow(pr));
+}
+function updateProjNow(pr){
   pr.x += pr.vx; pr.life--;
   if(pr.ret && pr.life===pr.ret) pr.vx = -pr.vx;
   if(pr.kind==='smog' && G.frame%3===0) G.parts.push({type:'smoke',x:pr.x,y:pr.y-pr.z,vx:-pr.vx*0.1,vy:-0.4,life:18,max:18,r:7,color:pr.owner==='player'?'rgba(120,255,200,':'rgba(70,66,60,'});
@@ -5223,7 +5317,7 @@ const pvpNamedBasicDamageK = (cls,attack) => PVP_NAMED_BASIC_K[cls]?.[attack?.re
 const pvpMaxCastDamage = (cls,slot) => cls==='davinci' && slot==='vac' ? 8 : PVP_CAP[slot]*pvpRoleDamage({cls});
 function mkSrc(p, slot){
   if(G.pvp) return {p, slot, cap:pvpMaxCastDamage(p.cls,slot), used:new Map()};
-  return p.cls==='jensen' || p.cls==='edison' ? {p, slot} : null;
+  return p.cls==='jensen' || p.cls==='edison' || NW_CAP.own(p) || NW_CAP.hasBonus(p) ? {p, slot} : null;
 }
 function srcPush(arr, ...xs){ if(SRC) for(const x of xs) if(x && typeof x === 'object' && !x._src) x._src = SRC; return arr.push(...xs); }
 function srcRun(src, fn){ const keep = SRC; SRC = src || null; try { return fn(); } finally { SRC = keep; } }
@@ -9851,8 +9945,9 @@ hkKind('mystery-reveal', o => {
   drawWidePaint(MYSTERY_ART[k],o.x,o.y-(k===2?48+o.t*.6:40),k===2?76:208,k===2?77:128,f);
 }, true);
 hkKind('fossil-ward',o=>DARWIN_ART.fossilWard(ctx,o),true);
+CANDIDATE_RALLY.install();
 for(const group of DEBUT){
-  group.install();
+  group.install?.();
   for(const [en,zh] of group.zhPairs||[]) if(en&&zh){ I18N.s[en]=zh; I18N_LC.set(en.toLowerCase(),zh); }
   Object.assign(PVP_SKILL_COPY,group.copy||{});
   Object.assign(PVP_ULT_COPY,group.ultCopy||{});
@@ -10174,6 +10269,11 @@ for(const c of DEBUT_ROSTER){
 }
 // Append only: the effect index is part of the host/guest snapshot protocol.
 hkKind('confucius-act',drawConfuciusAct,true);
+NW_CAP.register();
+NW_IRON.register();
+NW_STRANGE.register();
+NW_HARRY.register();
+NW_DUMBLE.register();
 for(const [id, K] of HKQ) hkHeroNow(id, K);
 for(const [id, t] of Object.entries({"tesla":["Every 3rd hit chains lightning: keep the combo going.","Plant the Coil, then walk so the arc sweeps through the crowd.","Charge the Death Ray when foes line up in your lane."],"curie":["Every hit adds radiation; Radium Burst cashes it all in.","Drop a Polonium Flask where foes are walking.","Irradiated foes infect their neighbours when they die."],"musk":["After any skill, press it again within 3 s to recover it.","Recover the Falcon Rocket: the booster lands on the same spot.","Heat Tiles soak a hit, then explode: raise them, then dive in."],"leijun":["The SU7 crosses the whole lane: line foes up first.","Fast Charge resets your slowest skill.","The ecosystem fights for you: drop it, then keep moving."],"brucelee":["Perfect-dodge for three +50% hits.","Jeet Kune Do: block right as the hit comes, then counter.","One-Inch Punch goes through a whole line."],"darwin":["The same element can't hurt you the same way forever.","Finch Flock heals you for part of its damage.","Survival of the Fittest weeds out every weak foe at once."]})) if(CLASSES[id]) CLASSES[id].tips = t;
 function gatherInputs(acceptEdges=true){
@@ -10508,8 +10608,10 @@ function simStep(M){
     if(p.tauntBuff>0) p.tauntBuff--;
   }
   preparePvpFStopFrame();
-  for(const p of G.players){ THEME_P = p.state==='ult' || p.state==='cast' ? p : null; updatePlayer(p); }
+  for(const p of G.players){ if((NW_RACING.active||NW_FOOTBALL.active||NW_HOMELANDER.active||NW_SAITAMA.active||NW_ZHUGE.active||NW_TYSON.active)&&AUTHORS_COMBAT.freeze(p))continue; if(NW_LUFFY.freeze(p)||NW_GIL.freeze(p)||NW_KOBE.freeze(p)||CANDIDATE_RALLY.freeze(p)||NW_LIGHT.freeze(p)||NW_THOR.freeze(p)){for(const k in p.buf)p.buf[k]=0;continue;} THEME_P = p.state==='ult' || p.state==='cast' ? p : null; updatePlayer(p); NW_LIGHT.after(p); NW_THOR.after(p); }
   G.pvpFStopFrame=null;
+  NW_LIGHT.launch();
+  NW_THOR.launch();
   THEME_P = null;
   ME = G.players[0];
   const ts = G.slow>0 ? 0.3 : 1; if(G.slow>0) G.slow--;
@@ -10553,6 +10655,8 @@ function simStep(M){
   if(G.comboPop>0) G.comboPop--;
 
   if(G.banner>0) G.banner--;
+  if(G.pvp&&NW_IRON.active)for(const p of G.players)NW_IRON.lock(p);
+  if(G.pvp&&NW_STRANGE.active) for(const p of G.players) NW_STRANGE.lock(p);
   const alive = G.enemies.length;
   if(G.training) trainingTick();
   else if(G.pvp) pvpTick();
@@ -11471,6 +11575,21 @@ function loadWalk(){
 const SPRM = {"biden":[[0.499,1,0],[0.539,0.98,0],[0.339,0.884,0]],"brucelee":[[0.474,1,0],[0.504,0.974,0],[0.488,0.988,0]],"carney":[[0.412,1,0],[0.512,1,0],[0.362,0.95,0]],"confucius":[[0.486,1,0],[0.466,1.119,0],[0.319,0.89,0]],"curie":[[0.481,1,0],[0.523,0.96,0],[0.33,0.923,0]],"mozart":[[0.501,1,0],[0.526,1.079,0],[0.333,0.897,0]],"darwin":[[0.418,1,0],[0.452,1.119,-0.003],[0.33,0.931,-0.003]],"davinci":[[0.45,1,0],[0.392,0.932,0],[0.313,0.872,0]],"einstein":[[0.412,1,0],[0.456,1.026,0],[0.32,0.93,0]],"greta":[[0.408,1,0],[0.499,1.325,0],[0.432,0.812,0.001]],"leijun":[[0.462,1,0],[0.453,1.045,0],[0.334,0.933,-0.001]],"mrbeast":[[0.406,1,0],[0.514,0.982,-0.002],[0.341,0.936,-0.002]],"musk":[[0.384,1,0],[0.357,0.951,0.002],[0.306,0.908,0.002]],"newton":[[0.468,1,0],[0.549,1.09,-0.002],[0.341,0.863,-0.002]],"picasso":[[0.428,1,0],[0.493,0.982,0.004],[0.299,0.888,0.004]],"ponyma":[[0.499,1,0],[0.519,1.165,0],[0.347,0.921,0]],"ranger":[[0.45,1,0],[0.478,1.071,0],[0.319,0.897,0]],"ronaldo":[[0.476,1,0],[0.723,0.998,-0.002],[0.368,0.998,-0.002]],"shakespeare":[[0.437,1,0],[0.556,1.122,0],[0.31,0.897,0]],"tesla":[[0.439,1,0],[0.499,1.177,-0.002],[0.319,0.91,-0.002]],"trump":[[0.41,1,0],[0.457,1.424,0],[0.485,0.868,0]],"jackma":[[0.423,1,0],[0.548,0.996,0.002],[0.356,0.929,0]],"bolt":[[0.499,1,0],[0.409,0.782,0.002],[0.375,0.847,0]],"churchill":[[0.499,1,0],[0.493,0.992,0],[0.452,0.985,0]],"edison":[[0.469,1,0],[0.499,1.22,0],[0.296,0.895,-0.003]],"gates":[[0.463,1,0],[0.499,1.082,0],[0.423,0.968,-0.007]],"jensen":[[0.478,1,0],[0.547,1.014,0],[0.401,0.964,0]],"jobs":[[0.499,1,0],[0.478,0.978,0],[0.455,0.899,0]],"lincoln":[[0.438,1,0],[0.542,0.994,0],[0.368,0.954,0]],"mendeleev":[[0.533,1,0],[0.511,1.29,0],[0.303,0.846,-0.003]],"turing":[[0.407,1,0],[0.432,1.291,0],[0.293,0.912,0]],"vangogh":[[0.451,1,0],[0.492,0.975,0.003],[0.326,0.918,0.003]],"yuan":[[0.379,1,0],[0.492,1.013,0.002],[0.328,0.93,0.007]],"washington":[[0.43,1,0],[0.463,0.997,0],[0.335,0.952,0]],"earhart":[[0.5,1,0],[0.531,0.951,0],[0.292,0.924,0.008]],"buffett":[[0.476,1,0],[0.49,1,0],[0.405,0.982,0]],"naiwa":[[0.499,1,0],[0.499,0.997,0],[0.439,0.992,0]]}, SPRK = {};
 // Each painted frame carries its own horizontal pivot, relative height and baseline offset.
 const DEBUT_SPRITE_META = {
+  ...(NW_ZHUGE.active?{zhugeliang:[[.515,1,-.01],[.515,.99,-.01],[.525,1,-.01],[.515,.99,-.01],[.548,1,-.01],[.51,1,-.01],[.47,1,-.01]]}:{}),
+  ...(NW_LIGHT.active?{lightyagami:[[.508,1,.009375],[.427,1,.009375],[.350,1,.009375],[.439,1,.009375],[.494,1,.009375],[.519,1,.009375],[.433,1,.009375]]}:{}),
+  ...(NW_LAO.active?{laojun:[[.54,1,.00625],[.521,1,.00625],[.58,1,.00625],[.52,1,.00625],[.569,1,.00625],[.533,1,.00625],[.554,1,.00625]]}:{}),
+  ...(ROCK?{rock:[[.52,1,0],[.52,.97,0],[.51,1.01,0],[.5,.98,0],[.52,1,0],[.48,.97,0],[.48,.96,0]]}:{}),
+  ...(ARNOLD?{arnold:[[.51,1,0],[.55,.98,0],[.51,1.01,0],[.51,.98,0],[.50,1,0],[.47,.97,0],[.49,.91,0]]}:{}),
+  ...(DEBUT_BY_ID.saitama?{saitama:[[0.652,1,0.009375],[0.587,1,0.009375],[0.693,1,0.009375],[0.504,1,0.009375],[0.56,1,0.009375],[0.645,1,0.009375],[0.509,1,0.009375]]}:{}),
+  ...(DEBUT_BY_ID.neymar?{neymar:[[0.491, 1, -0.0094], [0.706, 1, -0.0094], [0.294, 1, -0.0094], [0.571, 1, -0.0094], [0.452, 1, -0.0094], [0.39, 1, -0.0094], [0.611, 1, -0.0094]]}:{}),
+  ...(DEBUT_BY_ID.haaland?{haaland:[[0.538, 1, -0.0094], [0.625, 1, -0.0094], [0.39, 1, -0.0094], [0.712, 1, -0.0094], [0.407, 1, -0.0094], [0.764, 1, -0.0094], [0.472, 1, -0.0094]]}:{}),
+  ...(CANDIDATE_RALLY.active?{lindan:[[.521,1,.009375],[.488,1,.009375],[.206,1,.009375],[.573,1,.009375],[.194,1,.009375],[.540,1,.009375],[.431,1,.009375]],
+    leechongwei:[[.459,1,.009375],[.505,1,.009375],[.345,1,.009375],[.408,1,.009375],[.206,1,.009375],[.440,1,.009375],[.423,1,.009375]]}:{}),
+  ...(DEBUT_BY_ID.hamilton?{hamilton:[[0.424, 1, -0.0094], [0.413, 1, -0.0094], [0.392, 1, -0.0094], [0.413, 1, -0.0094], [0.364, 1, -0.0094], [0.301, 1, -0.0094], [0.356, 1, -0.0094]]}:{}),
+  ...(DEBUT_BY_ID.verstappen?{verstappen:[[0.555, 1, -0.0094], [0.839, 1, -0.0094], [0.169, 1, -0.0094], [0.583, 1, -0.0094], [0.199, 1, -0.0094], [0.327, 1, -0.0094], [0.467, 1, -0.0094]]}:{}),
+  ...(NW_LUFFY.active?{luffy:[[.515,1,.009375],[.737,1,.009375],[.171,1,.009375],[.529,1,.009375],[.172,1,.009375],[.485,1,.009375],[.412,1,.009375]]}:{}),
+  ...(NW_GIL.active?{gilgamesh:[[.511,1,.009375],[.756,1,.009375],[.554,1,.009375],[.533,1,.009375],[.609,1,.009375],[.572,1,.009375],[.474,1,.009375]]}:{}),
+  ...(NW_KOBE.active?{kobe:[[.45,1,.009375],[.823,1,.009375],[.166,1,.009375],[.554,1,.009375],[.201,1,.009375],[.399,1,.009375],[.208,1,.009375]]}:{}),
   mbappe: [[0.517,1,0],[0.504,1.028,0],[0.302,1,0],[0.674,1.037,0],[0.394,1.04,0],[0.698,1.043,0],[0.484,1.037,0]],
   qin: [[0.432,1,0],[0.444,0.984,0],[0.42,0.997,0],[0.465,1.006,0],[0.445,1.022,0],[0.51,1.037,0],[0.45,1.012,0]],
   guanyu: [[0.452,1,0],[0.461,1.003,0],[0.403,1.012,0],[0.454,1,0],[0.42,1.025,0],[0.512,1.096,0],[0.44,0.966,0]],
@@ -11493,6 +11612,7 @@ for(const [id, [stance, walk0, walk1, walk2, walk3, windup, strike]] of Object.e
 }
 for(const {id} of ROSTER){
   lazyArt(SPR,id,"spr/"+id+".webp");
+  if(id==='thor'||id==='tyson')continue;
   SPRK[id]=[];
   for(const [frame,suffix] of [[1,"_w"],[2,"_h"]]) lazyArt(SPRK[id],frame,"spr/"+id+suffix+".webp");
 }
@@ -11506,7 +11626,7 @@ function warmCombatFighter(id){
 const warmedCombatFighters = new Set();
 loadWalk();
 const SPR_H = 122, HIP = 0.54;
-const sprOf = p => (p && SPR[p.cls]) || null;
+const sprOf = p => !p ? null : (NW_THOR.own(p) ? NW_THOR.stance(p,SPR[p.cls]) : SPR[p.cls]) || null;
 function wuAuthoredWardPaint(p){
   if(wuStoneState(p))return true;
   // Fracture starts two ticks before the original stone ward clears. Do not
@@ -11553,6 +11673,7 @@ function wuStoneMote(x,y,s,rot,alpha){
 }
 
 function drawSpritePlayer(p, ghost, im, locked=false){
+  if(!ghost&&((p.cls==='rock'&&ROCK?.ready())||(p.cls==='arnold'&&ARNOLD?.ready()))&&p.uid!=null&&pvpCinematicView()?.uid===p.uid)return;
   if(!ghost&&p.cls==='ronaldo'&&drawRonaldoSkillPlayer(p,locked))return;
   const wuWard=ghost?null:wuStoneState(p);
   const st = ghost ? 'ghost' : p.state, C = classOf(p);
@@ -11562,6 +11683,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
   if(ghost) ctx.globalAlpha = ghost*0.35;
   else if(p.inv>0 && p.state!=='dash' && p.state!=='ult' &&!(p.cls==='brucelee'&&BRUCE_ART.counterActive(p)) && !(p.cls==='buffett'&&p.state==='cast'&&p.cast==='bfdip') && !(p.cls==='biden'&&p.state==='cast'&&p.cast==='bdtrain') && !(p.cls==='earhart'&&p.state==='cast'&&['msnut','msdribble'].includes(p.cast)) && (p.inv>>2)%2) ctx.globalAlpha = 0.45;
+  if(!ghost&&NW_THOR.bodyDraft(p,ctx,h)){ctx.restore();return;}
   const sy = ghost ? 1 : (p.sy || 1), sx = clamp(2 - sy, 0.78, 1.25);
   let rot = 0, dx = 0, sk = 0, bob = 0, br = 1;
   const moving = Math.hypot(p.vx||0, p.vy||0) > 0.4;
@@ -11636,10 +11758,12 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const bodyS = () => { ctx.save(); ctx.scale(fl, 1); ctx.translate(0, bob); ctx.scale(1, br); sprite(im, -ax, -h, w, h); ctx.restore(); };
   const bodyK = f => { const M = KM[f], im2 = KF[f], h2 = SPR_H*M[1], w2 = im2.width*h2/im2.height; sprite(im2, -M[0]*w2, -h2 + M[2]*SPR_H, w2, h2); };
   const bodyBase = () => {
+    if(!ghost&&(NW_LIGHT.body(p,pvpCinematicView())||NW_LAO.body(p,pvpCinematicView())))return;
+    if(!ghost&&(CANDIDATE_RALLY.body(p,pvpCinematicView())||NW_LUFFY.body(p,pvpCinematicView())||NW_GIL.body(p,pvpCinematicView())||NW_KOBE.body(p,pvpCinematicView())))return;
     if(!ghost&&p.cls==='musk'&&MUSK_ART.pose(ctx,p,bob))return;
     if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
     if(!ghost&&p.cls==='darwin'&&DARWIN_ART.pose(ctx,p,bob))return;
-    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||p.cls==='lincoln'||p.cls==='davinci'||p.cls==='bolt'||p.cls==='brucelee'||p.cls==='naiwa')&&HERO_ACT_POSE[p.cls]?.(p))return;
+    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||p.cls==='lincoln'||p.cls==='davinci'||p.cls==='bolt'||p.cls==='brucelee'||p.cls==='naiwa'||((NW_RACING.own(p)||NW_FOOTBALL.own(p)||NW_HOMELANDER.own(p)||NW_SAITAMA.own(p)||NW_ZHUGE.own(p))&&sigOf(p).fieldPose?.(p)))&&HERO_ACT_POSE[p.cls]?.(p))return;
     if(fr){ bodyK(fr); return; }
     if(wf >= 0){ const j = wf|0, t = wf - j; bodyW(j, 1); if(t > 0.55) bodyW((j + 1) % 4, (t - 0.55)/0.45); return; }
     bodyS();
@@ -11684,7 +11808,7 @@ function drawAura(p){
   }
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
   else if(p.odT > 0){ fxDraw('flare', p.x, y0 - 46, 110, 110, G.frame*0.04, C.col, 0.35 + 0.15*Math.sin(G.frame*0.4)); }
-  if(p.state==='ult' && p.cls!=='trump' && p.cls!=='bolt' && p.cls!=='jackma' && p.cls!=='biden' && p.cls!=='turing' && p.cls!=='mozart' && p.cls!=='edison' && p.cls!=='greta' && p.cls!=='tesla' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
+  if(p.state==='ult' && !NW_LUFFY.own(p) && !NW_GIL.own(p) && !NW_KOBE.own(p) && !NW_RACING.own(p) && !CANDIDATE_RALLY.idOf(p) && !NW_FOOTBALL.own(p) && !NW_HOMELANDER.own(p) && !NW_ZHUGE.own(p) && p.cls!=='trump' && p.cls!=='bolt' && p.cls!=='jackma' && p.cls!=='biden' && p.cls!=='turing' && p.cls!=='mozart' && p.cls!=='edison' && p.cls!=='greta' && p.cls!=='tesla' && (p.cls!=='leijun'||typeof LEI_ART==='undefined') && p.cls!=='confucius' && p.cls!=='buffett' && p.cls!=='earhart' && (p.cls!=='mbappe'||typeof MB_CINE==='undefined')){ fxDraw('flare', p.x, y0 - 48, 150 + p.t*2, 150 + p.t*2, p.t*0.03, '#ffd84a', Math.max(0, 0.7 - p.t/90)); }
 }
 function drawChargeArt(p){
   const combo = p.state==='qte', q = p.qte, tick = combo ? G.frame : p.t;
@@ -11748,7 +11872,7 @@ function statusFxMask(e){
     e.nsT>f || e.palT>f || e.tankT>f || e.renT>f || (e.state==='cast' && e.cast==='ljcharge' && e.chLv>=3) || inPaddy(e));
   const immune = trainingTargetInvincible(e) || (e.isP && (e.inv>0 || (e.immT>0 && e.immAll) || e.parryT>0 ||
     e.escT>f || e.poseT>f ||
-    e.state==='ult' || e.state==='qte' || (e.state==='dash' && e.t<=13) || parryOn(e)));
+    (e.state==='ult'&&!NW_HOMELANDER.own(e)) || e.state==='qte' || (e.state==='dash' && e.t<=13) || parryOn(e)));
   return (ice ? S.ice : 0) | (!ice && (pinned(e) || e.rooted>0) ? S.root : 0) |
     (!ice && stunned ? S.stun : 0) | (shield ? S.shield : 0) | (reduced ? S.reduce : 0) |
     (immune ? S.immune : 0) | (apron ? S.apron : 0) |
@@ -11767,7 +11891,7 @@ function drawStatusFx(e){
   if(!mask) return;
   const h = e.isP && sprOf(e) ? 120 : fh(e), w = Math.max(18, fw(e)*0.56);
   const x = e.x, y = e.y-e.z, phase = G.frame*0.12, pulse = 0.5 + Math.sin(phase)*0.5;
-  if(mask & S.root) paintFx('status-control', 0, x, y-8, w*2.75, 33, 0.92, Math.sin(phase)*0.025);
+  if(mask & S.root&&!NW_LIGHT.ownsRoot(e)) paintFx('status-control', 0, x, y-8, w*2.75, 33, 0.92, Math.sin(phase)*0.025);
   if(mask & S.ice) paintFx('status-control', 1, x, y-h*0.43, w*2.85, h*1.02, 0.64+pulse*0.12);
   if(mask & S.stun) paintFx('status-control', 2, x+Math.sin(phase)*6, y-h-5, w*2.08, 24, 0.96, Math.cos(phase)*0.15);
   const palette = (mask >> PAL_SHIFT)&7, adaptation=(mask >> ADAPT_SHIFT)&7, reflections=(mask >> REFLECT_SHIFT)&7;
@@ -11787,7 +11911,8 @@ function drawStatusFx(e){
   }
   if(mask & S.immune && adaptation!==ADAPT_FORMS.length && !(e.cls==='leijun'&&typeof LEI_ART!=='undefined'&&LEI_ART.mount(e))){
     const riding=e.cls==='confucius'&&e.state==='cast'&&e.cast==='cfcart'&&confCart(e), conducting=e.cls==='confucius'&&e.state==='ult';
-    if(riding)drawIco('spark',x-43*e.face,y-18,16+4*pulse,phase,e.face,.67);
+    if(NW_LUFFY.immune(e)||NW_GIL.immune(e)){}
+    else if(riding)drawIco('spark',x-43*e.face,y-18,16+4*pulse,phase,e.face,.67);
     else if(conducting)drawWidePaint('confucius-bell',x-51*e.face,y-h*.94,19,23,.66+pulse*.17,.16*pulse*e.face);
     else if(e.cls==='buffett'&&typeof BF_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&e.cast==='bfdip'))BF_ART.immune(e,pulse);
     else if(e.cls==='earhart'&&typeof EAR_ART!=='undefined'&&(e.state==='ult'||e.state==='cast'&&['msnut','msdribble'].includes(e.cast)))EAR_ART.immune(e,pulse);
@@ -11826,7 +11951,7 @@ function drawCutins(){
     if(p.cls==='buffett'&&typeof BF_ART!=='undefined')continue;
     if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())continue;
     if(p.cls==='jobs'||p.cls==='turing'||p.cls==='edison'||p.cls==='jackma'||(p.cls==='churchill'&&globalThis.CC_CIVIC?.ready())||(p.cls==='curie'&&globalThis.CURIE_ART?.ready())||(p.cls==='ponyma'&&globalThis.PONY_NET?.ready()))continue;
-    if(p.state!=='ult' || p.t > 38 || p.cls==='jensen' || p.cls==='musk' || (p.cls==='davinci'&&typeof DV_BATTLE!=='undefined') || p.cls==='einstein' || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
+    if(CANDIDATE_RALLY.idOf(p)||NW_LUFFY.own(p)||NW_GIL.own(p)||NW_KOBE.own(p)||p.state!=='ult' || p.t > 38 || p.cls==='jensen' || p.cls==='musk' || (p.cls==='davinci'&&typeof DV_BATTLE!=='undefined') || p.cls==='einstein' || (p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined') || p.cls==='darwin' || (p.cls==='leijun'&&typeof LEI_ART!=='undefined') || (p.cls==='mbappe'&&typeof MB_CINE!=='undefined') || (p.cls==='confucius'&&typeof CONF_CINE!=='undefined')) continue;
     const k = p.t, inn = clamp(k/7, 0, 1), out = clamp((38-k)/8, 0, 1), al = Math.min(inn, out), C = classOf(p);
     const cy = 262 + (p.idx%2 ? 120 : 0), dx = (1 - inn)*260 - k*0.6;
     ctx.save(); ctx.globalAlpha = al;
@@ -12277,7 +12402,7 @@ function drawPanel(p, x, y){
     ctx.fillStyle = p.col.tag; ctx.beginPath(); ctx.roundRect(x-6, y+4, 3.5, 64, 2); ctx.fill(); }
   ctx.font='900 13px '+UIF+''; ctx.textAlign='left'; ctx.fillStyle=p.col.tag; ctx.fillText(`P${p.idx+1}${me?' · YOU':''}`, x, y+10);
   const pw = ctx.measureText(`P${p.idx+1}${me?' · YOU':''}`).width;
-  ctx.font='900 11px '+UIF+''; ctx.fillStyle=C.col; ctx.fillText(shortName(p.cls), x+pw+8, y+10);
+  ctx.font='900 11px '+UIF+''; ctx.fillStyle=C.col; ctx.fillText(NW_LAO.own(p)&&LANG==='zh'?L(C.name):shortName(p.cls), x+pw+8, y+10);
   ctx.font='600 10px '+UIF+''; ctx.fillStyle='rgba(255,255,255,0.6)'; ctx.textAlign='right'; ctx.fillText(`E ${Math.floor(p.meter)}`, x+210, y+10);
   if(p.hp<=0 && G.pvp) bar(x, y+16, 210, 12, 0, '#ff4a3a', '#ffb03a', 'K.O.');
   else if(p.hp<=0) bar(x, y+16, 210, 12, p.out ? 0 : p.revive/REV_NEED, '#7dff9b', '#e0ff6a', p.out ? 'OUT — back after this wave' : `DOWN — revive within ${bleedLeft(p)}s`);
@@ -13303,6 +13428,9 @@ function drawQte(p){
 function hsh(i){ const s = Math.sin(i*127.1 + 311.7)*43758.5453; return s - Math.floor(s); }
 function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
 function drawUltFx(p, lead=true){
+  if(p.cls==='rock'||p.cls==='arnold')return;
+  if(NW_HOMELANDER.own(p)&&HULT[p.cls]?.ownTimeline)return;
+  if(CANDIDATE_RALLY.idOf(p)||NW_LUFFY.own(p)||NW_GIL.own(p)||NW_KOBE.own(p))return;
   if(p.cls==='brucelee'||p.cls==='naiwa')return; // Rooftop lighting is below bodies; exact contact is above them.
   if(p.cls==='oppenheimer'&&OP_ART.ready())return;
   if(p.cls==='jensen'){JH_ART.nativeU(ctx,p);return;}
@@ -13380,6 +13508,7 @@ function render(){
   ctx.save();
   UIR = []; TIP = null;
   const battleCue=pvpCinematicView(), localBeam=battleCue?.slot==='beam';
+
   const skStage=battleCue?.slot==='ult'&&G.players.some(p=>p.idx===battleCue.player&&p.uid===battleCue.uid&&p.cls==='shakespeare');
   if(G.shake>0 && SET.shake && !localBeam) ctx.translate(rand(-1,1)*G.shake, rand(-1,1)*G.shake);
   drawBackground();
@@ -13401,6 +13530,7 @@ function render(){
   drawHazards(false);
   drawTruckWarn();
   const inGame = !['title','lobby','joincode','guestwait','classpick','heroes','settings','splash','dex','vault','guide'].includes(G.state);
+  if(inGame){ROCK?.floor(ctx,battleCue);ARNOLD?.floor(ctx,battleCue);}
   const blStage=battleCue?.slot==='ult'&&G.players.find(p=>p.idx===battleCue.player&&p.uid===battleCue.uid&&p.cls==='brucelee');
   const fgStage=battleCue?.slot==='ult'&&G.players.find(p=>p.idx===battleCue.player&&p.uid===battleCue.uid&&p.cls==='naiwa');
   if(inGame&&(skStage||blStage||fgStage))drawPvpCinematic(false,battleCue); // Backdrops remain behind bodies and health.
@@ -13451,7 +13581,7 @@ function render(){
   for(const m of G.mols) drawMol(m);
   if(inGame){
     let lead = null;
-    for(const p of G.players) if(p.state==='ult' && (!lead || (p.ultTier||1) > (lead.ultTier||1))) lead = p;
+    for(const p of G.players) if(p.state==='ult' && !NW_LUFFY.own(p) && !NW_GIL.own(p) && !NW_KOBE.own(p) && !CANDIDATE_RALLY.idOf(p) && (!lead || (p.ultTier||1) > (lead.ultTier||1))) lead = p;
     for(const p of G.players) if(p.state==='ult') drawUltFx(p, p===lead);
   }
   const g = clamp((G.aq-AQ_START)/(100-AQ_START),0,1);
@@ -13474,7 +13604,10 @@ function render(){
   if(inGame && !G.pvp && !localBeam) drawCutins();
   if(inGame && !localBeam && !skStage && !blStage && !fgStage) drawPvpCinematic(false,battleCue);
   if(inGame && G.state==='play') drawHUD();
-  if(inGame && battleCue) drawPvpSkillName(battleCue);
+  if(inGame&&!RALLY_ART.title(battleCue)&&battleCue){
+    const p=G.players.find(p=>p.uid===battleCue.uid);
+    if(!NW_LUFFY.title(p,battleCue)&&!NW_GIL.title(p,battleCue)&&!NW_KOBE.title(p,battleCue)&&!NW_LIGHT.title(p,battleCue)&&!NW_LAO.title(p,battleCue))drawPvpSkillName(battleCue);
+  }
   drawOverlay();
   drawTip();
   // pointer cursor + a soft tick when the mouse moves onto something clickable
@@ -14047,7 +14180,7 @@ hkKind('md-catalyst',o=>MEND_ART.catalyst(ctx,o),true);
 hkKind('md-reaction',o=>MEND_ART.reaction(ctx,o));
 hkKind('md-reaction-hit',o=>MEND_ART.hit(ctx,o),true);
 const ETK = Object.keys(ET), PRK = ['can','tire','barrel'], GSK = ['CO2','CH4','NO2'], CST = ['gale','root','vac','beam','taunt','slam','guard','charge','crush','bloom','garden','pollen','regrow','sunbeam','turbine','orb','photon','freeze','cyclone','cage','sink','blink','kunai','smoke','clone','turret','shock','drone','emp'], SKK = ['gale','root','vac','beam'];
-for(const c of DEBUT_ROSTER) for(const [id] of CLASSES[c.id].sk) if(!CST.includes(id)) CST.push(id);
+for(const c of DEBUT_ROSTER) if(!NEW23_IDS.has(c.id)) for(const [id] of CLASSES[c.id].sk) if(!CST.includes(id)) CST.push(id);
 // Append legacy Ronaldo poses without renumbering any previously published cast ID.
 CST.push('crstep','crknuckle','crsiu','crbicycle');
 // Append only: stable indices for all legacy/debut casts; Confucius uses its own guest pose timelines.
@@ -14155,7 +14288,7 @@ async function netHost(){
   const code = genCode();
   MODE = 'host'; syncPVP(); newGame('lobby'); LOBBY.sub = 'room'; LOBBY.row = 0; MYLINE = []; SEL.i = 0; NET.role = 'host'; NET.code = code; NET.status = 'Opening room…';
   try {
-    const r = await ROOM.join('ssm-' + code.toLowerCase());
+    const r = await ROOM.join((NW_THOR.active&&NW_TYSON.active?'ssm-nw23-':NW_ZHUGE.active?'ssm-nw21-':NW_LIGHT.active&&NW_LAO.active?'ssm-nw20-':ROCK&&ARNOLD?'ssm-nw18-':NW_HOMELANDER.active&&NW_SAITAMA.active?'ssm-nw16-':NW_FOOTBALL.active?'ssm-nw14-':CANDIDATE_RALLY.active?'ssm-nw12-':NW_RACING.active?'ssm-nw10-':NW_GIL.active&&NW_KOBE.active?'ssm-nw8-':NW_LUFFY.integrated?'ssm-nw6-':NW_LUFFY.active?'ssm-luffy23-':'ssm-') + code.toLowerCase());
     if(NET.role!=='host' || NET.code!==code){ r.leave().catch(()=>{}); return; }
     NET.room = r; NET.status = '';
     NET.unsubs.push(r.onPeers(ch => hostPeers(ch.peers, ch.left), err => { NET.status = 'Room connection lost (' + str(err && err.code, 30) + ')'; }));
@@ -14350,7 +14483,7 @@ async function netJoin(code){
   LOBBY.sub = 'room'; MYLINE = []; SEL.i = 0;
   NET.role = 'guest'; NET.code = code; NET.status = 'Connecting…'; NET.waitT0 = performance.now();
   try {
-    const r = await (ROOM.joinGuest ? ROOM.joinGuest('ssm-' + code.toLowerCase()) : ROOM.join('ssm-' + code.toLowerCase()));
+    const r = await (ROOM.joinGuest ? ROOM.joinGuest((NW_THOR.active&&NW_TYSON.active?'ssm-nw23-':NW_ZHUGE.active?'ssm-nw21-':NW_LIGHT.active&&NW_LAO.active?'ssm-nw20-':ROCK&&ARNOLD?'ssm-nw18-':NW_HOMELANDER.active&&NW_SAITAMA.active?'ssm-nw16-':NW_FOOTBALL.active?'ssm-nw14-':CANDIDATE_RALLY.active?'ssm-nw12-':NW_RACING.active?'ssm-nw10-':NW_GIL.active&&NW_KOBE.active?'ssm-nw8-':NW_LUFFY.integrated?'ssm-nw6-':NW_LUFFY.active?'ssm-luffy23-':'ssm-') + code.toLowerCase()) : ROOM.join((NW_THOR.active&&NW_TYSON.active?'ssm-nw23-':NW_ZHUGE.active?'ssm-nw21-':NW_LIGHT.active&&NW_LAO.active?'ssm-nw20-':ROCK&&ARNOLD?'ssm-nw18-':NW_HOMELANDER.active&&NW_SAITAMA.active?'ssm-nw16-':NW_FOOTBALL.active?'ssm-nw14-':CANDIDATE_RALLY.active?'ssm-nw12-':NW_RACING.active?'ssm-nw10-':NW_GIL.active&&NW_KOBE.active?'ssm-nw8-':NW_LUFFY.integrated?'ssm-nw6-':NW_LUFFY.active?'ssm-luffy23-':'ssm-') + code.toLowerCase()));
     if(NET.role!=='guest' || NET.code!==code){ r.leave().catch(()=>{}); return; }
     NET.room = r; NET.status = 'Looking for the host…'; NET.joinedT = performance.now();
     NET.unsubs.push(r.onPeers(ch => guestPeers(ch.peers, ch.left), err => { NET.status = 'Room connection lost (' + str(err && err.code, 30) + ')'; }));
@@ -14881,6 +15014,12 @@ document.addEventListener('DOMContentLoaded',()=>{
 },{once:true});
 </script>
 <script src="roster-picker.js"></script>
+<script>
+// Pair preview wires append experimental IDs only after the canonical DOM registrations.
+document.addEventListener('DOMContentLoaded',()=>{for(const [kit,char] of [[NW_CAP,'captain'],[NW_IRON,'ironman'],[NW_STRANGE,'doctorstrange'],[NW_HARRY,'harrypotter'],[NW_DUMBLE,'dumbledore'],[NW_LUFFY,'luffy'],[NW_GIL,'gilgamesh'],[NW_KOBE,'kobe']])if(kit.active){kit.registerFx();for(const [id] of CLASSES[char].sk)if(!CST.includes(id))CST.push(id);}if(NW_RACING.active){NW_RACING.registerFx();for(const role of ['hamilton','verstappen'])for(const [id] of CLASSES[role].sk)if(!CST.includes(id))CST.push(id);}if(CANDIDATE_RALLY.active){CANDIDATE_RALLY.registerFx();for(const role of ['lindan','leechongwei'])for(const [id] of CLASSES[role].sk)if(!CST.includes(id))CST.push(id);}if(NW_FOOTBALL.active){NW_FOOTBALL.registerFx();for(const role of ['neymar','haaland'])for(const [id] of CLASSES[role].sk)if(!CST.includes(id))CST.push(id);}for(const [kit,role] of [[NW_HOMELANDER,'homelander'],[NW_SAITAMA,'saitama']])if(kit.active){kit.registerFx();for(const [id] of CLASSES[role].sk)if(!CST.includes(id))CST.push(id);}},{once:true});
+document.addEventListener('DOMContentLoaded',()=>{ROCK?.wire();ARNOLD?.wire();},{once:true});
+document.addEventListener('DOMContentLoaded',()=>{for(const [kit,id] of [[NW_LIGHT,'lightyagami'],[NW_LAO,'laojun'],[NW_ZHUGE,'zhugeliang'],[NW_THOR,'thor'],[NW_TYSON,'tyson']])if(kit.active){kit.registerFx();for(const [k] of CLASSES[id].sk)if(!CST.includes(k))CST.push(k);}},{once:true});
+</script>
 <script src="dungeon-world/map.js"></script>
 <script src="lobby/records.js"></script>
 <script src="lobby/architecture.js"></script>

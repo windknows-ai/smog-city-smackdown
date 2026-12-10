@@ -1,0 +1,11 @@
+# Five pending fighter mechanics on one isolated preview
+
+Parents: cf01fe7 and 6f33e4c. Dumbledore is appended after all four previously combined kits. On loopback, `?newKits=private-five` opens the five pending candidates; every local practice-room peer must use that same route. Default and non-loopback pages keep 51. This is not a release, not a one-tree merge of the other 18, and not a final-art gate.
+
+Preserves the canonical 266 effect IDs and legacy cast IDs; all four previously integrated candidates remain ordered before the Dumbledore cast and effect IDs. Dumbledore's guard, prepared-hearth gating, fixed entry/exit and allied-only retreat stay as on its isolated source. Original Dumbledore effect images came from ffce2b1; no new image substituted for dedicated character art. A4 source is inherited unchanged from the four-fighter candidate, with the identical approved patch from 588a117.
+
+Test with the common Chrome/Puppeteer flags, CAP_ORIGIN on a loopback static server, and NW_TEST_KIT=private-five. Dumbledore native 2v2 linked now has four actual new-kit selections: Dumbledore host; Iron Man, Harry and Captain guests. The allied Harry dash and enemy exclusions are exercised, plus naturally expired and owner-KO cleanup. The deterministic training test stresses no-eligible-hearth cost/cinematic gating. Prior native suites can run via the same private flag.
+
+Initial combined verification: all three (registry, four-client Dumbledore and Dumbledore training) exited 0. The allied Harry client received 8.32 HP and 10 shield with a successful retreat to x154, enemies were not selected, retirement cleared both client-drawn portals on expiry and on staged owner KO. All 51 names and 266 legacy effect IDs stayed intact; 56 people are selectable only in the explicit five-fighter loopback preview.
+
+Full follow-up on 63cdba6 also exited 0 with the original unchanged A4 runner (51 x 2, native PvE impact, no held-J repeat, Musk and Tesla independently linked at A4) and all four inherited linked suites: Harry against Newton, Strange against Iron Man, Iron Man against Captain, and Captain's four-seat case. The local 2v2 frame shows the existing doors and combat bars but missing fighter bodies; do not distribute as visually playable.
