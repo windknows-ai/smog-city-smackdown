@@ -58,7 +58,8 @@ const CAMPAIGN_ALIVE_LIMIT=3;
 const campaignBodyCost=type=>type==='blob'?3:1; // parent and its two native split children
 function campaignWaves(base,n,r){
  const pool=base.flat(),primary=[],waves=[];let i=Math.floor(roomRoll(r)*pool.length);
- while(n>0){const type=pool[i++%pool.length],cost=campaignBodyCost(type);if(cost>n)continue;primary.push(type);n-=cost;}
+ const cheapest=Math.min(...pool.map(campaignBodyCost));let guard=pool.length*20;
+ while(n>=cheapest&&guard-->0){const type=pool[i++%pool.length],cost=campaignBodyCost(type);if(cost>n)continue;primary.push(type);n-=cost;}   // bounded: a pool of only blobs can never spin forever
  for(let j=0;j<primary.length;j+=CAMPAIGN_ALIVE_LIMIT)waves.push(primary.slice(j,j+CAMPAIGN_ALIVE_LIMIT));
  return waves;
 }
