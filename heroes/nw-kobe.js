@@ -140,7 +140,7 @@ const NW_KOBE=(()=>{
       :p.state==='ult'?(p.t<11?'i_gather':'i_release')
       :p.state==='cast'?(p.cast===keys[3]&&p.t>=15?'f_release':poseBySkill[p.cast]):null;
    const image=art[key];if(!key||!image?.naturalWidth)return false;
-   const [pivot,scale]={q:[.626,1.07],e:[.397,1.03],r:[.287,.85],f_brake:[.339,.86],f_release:[.275,1.12],i_gather:[.438,1.09],i_release:[.257,1.16]}[key];
+   const [pivot,scale]={q:[.626,1.07],e:[.397,1.03],r:[.287,.85],f_brake:[.339,.86],f_release:[.275,1.02],i_gather:[.438,1.09],i_release:[.257,1.16]}[key];
    const h=SPR_H*scale,w=h*image.naturalWidth/image.naturalHeight;
    ctx.drawImage(image,-w*pivot,-h*.990625,w,h);return true;
  }

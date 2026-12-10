@@ -63,7 +63,7 @@
      sk:keys.map((k,i)=>[k,names[i],seconds[i]*60/CD_K,i===3?50:0,descriptors[i],i===2?'DEFENSE':'DAMAGE',['Authored racket shot.','Stronger hit.','Stronger hit.']])
    });
    C.usePoses(id,[
-     ['q','spr/lindan_q.webp',.394,1.02],['e','spr/lindan_e.webp',.486,.75],['r','spr/lindan_r.webp',.535,.92],
+     ['q','spr/lindan_q.webp',.394,.92],['e','spr/lindan_e.webp',.486,.75],['r','spr/lindan_r.webp',.535,.86],
      ['f','spr/lindan_f.webp',.183,.94],['hit','spr/lindan_h.webp',.431],['itoss','spr/lindan_i_toss.webp',.491,1.16],
      ['istrike','spr/lindan_i_strike.webp',.595,.83]
    ],(p,cue)=>{

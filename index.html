@@ -11731,7 +11731,8 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   if(ghost) ctx.globalAlpha = ghost*0.35;
   else if(p.inv>0 && p.state!=='dash' && p.state!=='ult' &&!(p.cls==='brucelee'&&BRUCE_ART.counterActive(p)) && !(p.cls==='buffett'&&p.state==='cast'&&p.cast==='bfdip') && !(p.cls==='biden'&&p.state==='cast'&&p.cast==='bdtrain') && !(p.cls==='earhart'&&p.state==='cast'&&['msnut','msdribble'].includes(p.cast)) && (p.inv>>2)%2) ctx.globalAlpha = 0.45;
   if(!ghost&&(NW_THOR.bodyDraft(p,ctx,h)||NW_TYSON.reviewPose?.(p,ctx,h))){ctx.restore();return;}
-  const sy = ghost ? 1 : (p.sy || 1), sx = clamp(2 - sy, 0.78, 1.25);
+  const singleBody = NEW18_IDS.has(p.cls);
+  const sy = ghost || singleBody ? 1 : (p.sy || 1), sx = clamp(2 - sy, 0.78, 1.25);
   let rot = 0, dx = 0, sk = 0, bob = 0, br = 1;
   const moving = Math.hypot(p.vx||0, p.vy||0) > 0.4;
   if(st==='walk' || st==='ghost' || (st==='carry' && moving)){
@@ -11812,7 +11813,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(!ghost&&p.cls==='darwin'&&DARWIN_ART.pose(ctx,p,bob))return;
     if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||p.cls==='lincoln'||p.cls==='davinci'||p.cls==='bolt'||p.cls==='brucelee'||p.cls==='naiwa'||((NW_RACING.own(p)||NW_FOOTBALL.own(p)||NW_HOMELANDER.own(p)||NW_SAITAMA.own(p)||NW_ZHUGE.own(p))&&sigOf(p).fieldPose?.(p)))&&HERO_ACT_POSE[p.cls]?.(p))return;
     if(fr){ bodyK(fr); return; }
-    if(wf >= 0){ const j = wf|0, t = wf - j; bodyW(j, 1); if(t > 0.55) bodyW((j + 1) % 4, (t - 0.55)/0.45); return; }
+    if(wf >= 0){ const j = wf|0, t = wf - j; if(singleBody)bodyW(Math.round(wf)%4,1); else {bodyW(j,1);if(t>0.55)bodyW((j+1)%4,(t-0.55)/0.45);} return; }
     bodyS();
   };
   const body=()=>{
@@ -11820,9 +11821,9 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(cfPose[1]<1){ctx.save();ctx.globalAlpha*=1-cfPose[1];bodyBase();ctx.restore();}
     drawConfBody(cfPose);
   };
-  if(xf&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
+  if(!singleBody&&xf&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
-  if(fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1]){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
+  if(!singleBody && fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1]){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
     ctx.save(); ctx.shadowColor='#ff515e'; ctx.shadowBlur=7*RS; body(); ctx.restore();
   } else body();
@@ -11850,7 +11851,7 @@ function drawAura(p){
   const C = classOf(p), y0 = p.y - p.z;
   if(p.hp <= 0) return;
   // afterimages while dashing or sprinting
-  if(p.cls!=='bolt'&&(p.state==='dash' || (p.running && Math.abs(p.vx) > 5)) && FXQ >= 0.5){
+  if(!NEW18_IDS.has(p.cls)&&p.cls!=='bolt'&&(p.state==='dash' || (p.running && Math.abs(p.vx) > 5)) && FXQ >= 0.5){
     for(let k=1;k<=3;k++) drawPlayer(Object.assign({}, p, {x:p.x - p.vx*k*2.6, ghostCol:C.col, lean:p.lean}), (0.9 - k*0.25));
   }
   if(p.awT > 0){ const f = 0.75 + 0.25*Math.sin(G.frame*0.3); fxDraw('fire', p.x, y0 - 52, 120*f, 150, 0, C.col, 0.75); fxDraw('flare', p.x, y0 - 50, 130, 130, G.frame*0.02, C.col, 0.35); }
@@ -13589,7 +13590,7 @@ function render(){
   if(inGame) for(const p of G.players){
     shadow(p.x,p.y,p.z,34);
     const sprite = sprOf(p);
-    if(sprite&&(p.cls!=='bolt'||(p.state==='dash'&&!p.running))) for(const g of p.ghosts) ents.push({y:g.y-0.1, d:()=>drawSpritePlayer({...p,...g}, g.life/14, sprite)});
+    if(sprite&&!NEW18_IDS.has(p.cls)&&(p.cls!=='bolt'||(p.state==='dash'&&!p.running))) for(const g of p.ghosts) ents.push({y:g.y-0.1, d:()=>drawSpritePlayer({...p,...g}, g.life/14, sprite)});
     ents.push({y:p.y, d:()=>drawPlayer(p.cls==='naiwa'?NAIWA_ART.cueActor(p,battleCue):p.cls==='brucelee'?BRUCE_ART.cueActor(p,battleCue):skStage&&p.cls==='shakespeare'?SHAKESPEARE_STAGE.cueActor(p,battleCue):pvpLocalBeamActor(p,battleCue), 0, targets.has(p))});
   }
   for(const o of G.hk||[]){

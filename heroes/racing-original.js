@@ -82,7 +82,7 @@ function install(){
    (art[id]||={})[k]=i;return i;
  }
  const painted=i=>i?.complete&&i.naturalWidth;
- const racePoseMeta={"hamilton":{"q":[0.43,0.990625,1],"e":[0.439,0.990625,0.74],"r":[0.474,0.990625,1],"f":[0.528,0.990625,0.95],"i":[0.651,0.990625,0.95]},"verstappen":{"q":[0.405,0.990625,0.85],"e":[0.749,0.990625,0.86],"r":[0.525,0.990625,1],"f":[0.74,0.990625,0.84],"i":[0.771,0.990625,1]}};
+ const racePoseMeta={"hamilton":{"q":[0.43,0.990625,0.90],"e":[0.439,0.990625,0.57],"r":[0.474,0.990625,0.90],"f":[0.528,0.990625,0.88],"i":[0.651,0.990625,0.95]},"verstappen":{"q":[0.405,0.990625,0.85],"e":[0.749,0.990625,0.72],"r":[0.525,0.990625,0.9],"f":[0.74,0.990625,0.73],"i":[0.771,0.990625,1]}};
  const artGate={hamilton:['q','e','r','f','i','car','impact','pit','plaque','radio','finish','road','repair'],verstappen:['q','e','r','f','i','car','impact','plaque','shadow','brake','inside','reverse','apex']};
  for(const [id,keys] of Object.entries(artGate))for(const k of keys)media(id,k);
  function picture(p,k,x,y,w,h,fade=1,d=1){
