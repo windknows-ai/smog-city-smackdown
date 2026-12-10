@@ -4459,7 +4459,7 @@ function runStageClear(){
   G.state = 'rclear'; sfx('win'); INFO = false; G.texts = []; G.tipQ = [];
 }
 const routeRun = () => SOLO_ROUTE_SAMPLE && !!RUN && !RUN.co && typeof RUN.route==='string';
-const runCanSave = () => G.run && RUN && !RUN.co && !RUN.saved && RUN.stage !== 4 && !(routeRun() && RUN.route==='fight');
+const runCanSave = () => G.run && RUN && !RUN.co && !RUN.saved && RUN.stage !== 4 && !(routeRun() && RUN.route==='fight') && !window.DungeonWorld?.active();
 function chooseSoloRoute(i){
   const p=G.players[0];
   if(!routeRun() || G.state!=='rclear' || !p) return;
@@ -15110,6 +15110,7 @@ const soloPurificationReady=SOLO_PURIFICATION?Promise.all([loadPurificationScrip
  (SOLO_PURIFICATION_B01||SOLO_DUNGEON_CAMPAIGN)?loadPurificationScript('purification-b01'):null]):null;
 </script>
 <script src="dungeon-world/runtime.js"></script>
+<script src="lobby/hq-v3.js"></script>
 <script src="lobby/hub.js"></script>
 <script>
 window.InteractiveHeroLobby?.mount({

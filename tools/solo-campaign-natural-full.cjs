@@ -55,8 +55,11 @@ let map=null;
 const roomOf=(x,y)=>map.rooms.find(r=>inside(r,x,y));
 async function fight(){
  let s=await read(),n=0;const id=s.fighting;log('FIGHT',id,'hp',s.hp.toFixed(1),'/',s.maxHp.toFixed(0));
+ let lastState=s.state;
  while(s.fighting){
   if(s.hp<=0||s.state==='over')return s;
+  if(s.state!==lastState){log('STATE',lastState,'->',s.state,JSON.stringify({x:s.x,y:s.y,hp:s.hp,es:s.es.length,cur:s.current,fighting:s.fighting,g:await p.evaluate(()=>({st:G.state,stage:G.stage,wave:G.wave,between:G.between,win:G.winT}))}));lastState=s.state;}
+  if(s.state!=='play'&&s.state!=='pause'){await shot('state-'+s.state);throw Error('left play state: '+s.state);}
   if(++n>2600)throw Error('combat timeout '+id);
   const area=s.puriBoss?.area;
   if(area&&inside(area,s.x,s.y,8)){ // step out of a drawn warning rectangle
@@ -124,8 +127,8 @@ async function sweepDrops(roomId){
 }
 async function useShop(r){
  const counter=r.props.find(o=>o.kind==='counter');if(!counter)return;
- for(const ox of [-120,-60,0,60,120]){
-  try{await go(counter.x+ox,counter.y-70,14);}catch{continue;}
+ for(const ox of [-187,-95,95]){ // item slots drawn below the counter
+  try{await go(counter.x+ox,counter.y+72+30,12);}catch{continue;}
   const s=await read(),pop=s.popup;
   if(pop?.action==='buy'&&pop.price!=null&&s.credits>=pop.price){
    const heal=pop.icon==='aid';if(heal&&s.hp>s.maxHp*.7)continue;
@@ -144,14 +147,14 @@ async function playFloor(){
  if(map.seed!==s.seed)throw Error('map mismatch');
  const adj={};for(const c of map.corridors){(adj[c.a]??=[]).push(c.b);(adj[c.b]??=[]).push(c.a);}
  // DFS order, boss subtree last.
- const hasBoss={};const mark=(id,par)=>hasBoss[id]=id==='boss'||adj[id].filter(n=>n!==par).some(n=>mark(n,id));mark('start',null);
- const tour=[];const dfs=(id,par)=>{tour.push(id);for(const n of adj[id].filter(n=>n!==par).sort((a,c)=>hasBoss[a]-hasBoss[c])){dfs(n,id);if(!hasBoss[n])tour.push(id);}};dfs('start',null);
+ const hasBoss={};const mark=(id,par)=>{let any=id==='boss';for(const n of adj[id])if(n!==par)any=mark(n,id)||any;return hasBoss[id]=any;};mark('start',null);
+ const tour=[];const dfs=(id,par)=>{tour.push(id);for(const n of adj[id].filter(n=>n!==par).sort((a,c)=>(hasBoss[a]?1:0)-(hasBoss[c]?1:0))){dfs(n,id);if(!hasBoss[n])tour.push(id);}};dfs('start',null);
  log('FLOOR',s.campaignStage,'rooms',map.rooms.length,'tour',tour.join('>'));
  const rec={stage:s.campaignStage,rooms:map.rooms.length,start:{hp:+s.hp.toFixed(1),max:+s.maxHp.toFixed(0),cr:s.credits}};
  for(let i=1;i<tour.length;i++){
   s=await travel(tour[i-1],tour[i]);if(dead(s))return {...rec,dead:true,at:tour[i]};
   const r=map.rooms.find(q=>q.id===tour[i]);
-  if(!(i<tour.length-1&&tour.indexOf(tour[i])<i)){ // first visit
+  if(tour.indexOf(tour[i])===i){ // first visit
    if(r.type==='fight'||r.type==='elite')await sweepDrops(r.id);
    if(r.type==='chest')await openChest(r);
    if(r.type==='shop')await useShop(r);
@@ -180,7 +183,7 @@ try{
   if(rec.dead)break;
   if([1,5,6,10,11,15].includes(f))await shot('run1-after-'+rec.stage);
  }
- await wait(1500);
+ for(let k=0;k<60&&!(await p.$('.dng-overlay[data-campaign-settlement]'));k++)await wait(250);
  const outcome=await p.evaluate(()=>document.querySelector('.dng-overlay')?.dataset.campaignSettlement||null);
  result.outcome=outcome;log('OUTCOME',outcome);await shot('run1-settlement-'+outcome);
  // back to HQ, then a brand-new run from the portal
