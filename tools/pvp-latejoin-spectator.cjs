@@ -1,11 +1,12 @@
 'use strict';
 const assert=require('node:assert/strict'), pp=require('puppeteer-core'), {spawn}=require('node:child_process'), {once}=require('node:events'), {setTimeout:sleep}=require('node:timers/promises');
 const root=require('node:path').resolve(__dirname,'..');
-const relay='http://127.0.0.1:58141/', url='http://127.0.0.1:58142/';
+const relayPort=String(process.env.SMOG_PVP_RELAY_PORT||58141), httpPort=String(process.env.SMOG_PVP_HTTP_PORT||58142);
+const relay='http://127.0.0.1:'+relayPort+'/', url='http://127.0.0.1:'+httpPort+'/';
 const start=(file,args=[],env={})=>spawn(process.execPath,[file,...args],{cwd:root,env:{...process.env,...env},windowsHide:true,stdio:['ignore','pipe','inherit']});
 async function ready(c){await Promise.race([once(c.stdout,'data'),once(c,'exit').then(([n])=>{throw Error('server stopped '+n);}),sleep(6500).then(()=>{throw Error('server startup timeout');})]);}
 (async()=>{
-const children=[start('tools/cdn-local-relay.cjs',[],{PORT:'58141'}),(process.env.SMOG_PVP_PACKAGE ? start('tools/serve-versioned-cdn.cjs',[process.env.SMOG_PVP_PACKAGE],{PORT:'58142'}) : start('tools/qa-local-static.cjs',['58142']))];
+const children=[start('tools/cdn-local-relay.cjs',[],{PORT:relayPort}),(process.env.SMOG_PVP_PACKAGE ? start('tools/serve-versioned-cdn.cjs',[process.env.SMOG_PVP_PACKAGE],{PORT:httpPort}) : start('tools/qa-local-static.cjs',[httpPort]))];
 let browser; const errs=[];
 try{
 await Promise.all(children.map(ready));

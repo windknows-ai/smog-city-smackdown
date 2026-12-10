@@ -1,13 +1,14 @@
 const fs=require('fs'),path=require('path'),assert=require('node:assert/strict'),pp=require('puppeteer-core');
 const [prod,bridge]=process.argv.slice(2);
-const kit='?newKits=private-twenty-three-mechanics';
+const kit='?newKits=private-eighteen-release';
 const measure=async(b,root,url,expected)=>{
- const p=await b.newPage(),errors=[],missing=[];try{
+ const p=await b.newPage(),errors=[],missing=[],forbidden=[];try{
  await p.setRequestInterception(true);
  p.on('pageerror',e=>errors.push(String(e)));
  p.on('response',r=>{if(r.status()>=400)missing.push(new URL(r.url()).pathname);});
  p.on('request',async r=>{
   const u=new URL(r.url());
+  if(/art-review|(?:captain|ironman|doctorstrange|dumbledore|harrypotter)|nw-(?:strange|harry)/.test(u.pathname))forbidden.push(u.pathname);
   if(u.origin!==new URL(url).origin){if(!r.isInterceptResolutionHandled())await r.abort();return;}
   const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':decodeURIComponent(u.pathname)));
   if(!f.startsWith(root+path.sep)){await r.abort();return;}
@@ -22,7 +23,7 @@ const measure=async(b,root,url,expected)=>{
   function energy(){const p={meter:0};const old=G.pvp;G.pvp={};try{gainMeter(p,20,false,true);return p.meter;}finally{G.pvp=old;}}
   return {wire,energy:energy(),hq:!!globalThis.InteractiveHeroLobby&&[...document.scripts].some(s=>s.src.endsWith('/lobby/hq-v3.js')),title:G.state, stages:[typeof preparePvpFStopFrame,typeof captureUltStage],pvp:typeof netHost,solo:typeof SOLO_CLS};
  });
- assert.equal(s.wire.CLASS_ORDER.length,expected,url);assert.equal(s.title,'title',url);assert.equal(s.hq,true,url);assert.deepEqual(errors,[],url);
+ assert.equal(s.wire.CLASS_ORDER.length,expected,url);assert.equal(s.title,'title',url);assert.equal(s.hq,true,url);assert.deepEqual(errors,[],url);assert.deepEqual(forbidden,[],url+' must not request excluded roles or review drafts');
  return {...s,missing:[...new Set(missing.filter(m=>m!=='/favicon.ico'))].sort()};
  }finally{await p.close();}
 };
@@ -31,7 +32,13 @@ const measure=async(b,root,url,expected)=>{
  const current=await measure(b,bridge,'http://127.0.0.1:53967/',51);
  const publicProbe=await measure(b,bridge,'http://localhost.invalid:53967/'+kit,51);
  const wrongPort=await measure(b,bridge,'http://127.0.0.1:53968/'+kit,51);
- const candidate=await measure(b,bridge,'http://127.0.0.1:53967/'+kit,74);
+ const candidate=await measure(b,bridge,'http://127.0.0.1:53967/'+kit+'&thorArtDraft=1&thorStepDraft=1',69);
+ const archived=await measure(b,bridge,'http://127.0.0.1:53967/?newKits=private-twenty-three-mechanics',51);
+ assert.deepEqual(archived,old,'Archived roster query must be off');
+ const excluded=['captain','ironman','doctorstrange','harrypotter','dumbledore'];
+ assert.ok(excluded.every(id=>!candidate.wire.CLASS_ORDER.includes(id)));
+ assert.deepEqual(candidate.wire.CLASS_ORDER.slice(51).sort(), ['arnold','gilgamesh','haaland','hamilton','homelander','kobe','laojun','leechongwei','lightyagami','lindan','luffy','neymar','rock','saitama','thor','tyson','verstappen','zhugeliang']);
+ assert.deepEqual(candidate.missing,[],'No broken URLs including opt-in draft flags');
  assert.deepEqual(current,old,'Default bridge must match production');
  assert.deepEqual(publicProbe,old,'Gate must reject hostile hostname');
  assert.deepEqual(wrongPort,old,'Gate must reject wrong loopback port');

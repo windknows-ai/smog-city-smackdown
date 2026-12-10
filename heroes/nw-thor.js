@@ -1,6 +1,6 @@
 'use strict';
 const NW_THOR=(()=>{
- const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).get('newKits')==='private-twenty-three-mechanics';
+ const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).get('newKits')==='private-eighteen-release';
  const id='thor',keys=['nwThorQ','nwThorE','nwThorR','nwThorF'];
  const names=['Mjolnir','Step to the Hammer','Hammer Guard','Storm Return','Thunder-Forged Armor'];
  const desc=['Throw the hammer; it stays at its landing spot. Tap Q again while it is planted to recall it.',
@@ -26,32 +26,6 @@ const NW_THOR=(()=>{
    const im=new Image();im.decoding='async';im.src=path;art[key]=im;
  }
  const ready=im=>!!im?.naturalWidth;
- const poseDraft=active&&new URLSearchParams(location.search).get('thorArtDraft')==='1';
- const stepDraft=poseDraft&&new URLSearchParams(location.search).get('thorStepDraft')==='1';
- if(poseDraft)for(const [key,name] of [['heavyContact','thor-h-contact-review-v1.png'],['heldGuard','thor-r-held-guard-review-v1.png']]){
-   const im=new Image();im.decoding='async';im.src='art-review/new23/thor/'+name;art[key]=im;
- }
- if(stepDraft){
-   const im=new Image();im.decoding='async';im.src='art-review/new23/thor/thor-step-v1.png';art.step=im;
- }
- // Raw authored foot baseline y1002 and body/ground pivot x714. Draw the pose itself,
- // not a second lunge transform. Hammer tip x1464 corresponds to ~93 world units.
- function bodyDraft(p,g,h){
-   if(!poseDraft||!own(p)||p.z>3||G.hk?.some(o=>airAway(o,p)))return false;
-   if(stepDraft&&p.state==='walk'&&(p.z||0)===0&&!p.running&&Math.sin(p.cyc||0)>0.55&&ready(art.step)){
-     const i=art.step,s=h/1091;
-     g.drawImage(i,-704*s,-1105*s,i.naturalWidth*s,i.naturalHeight*s);
-     return true;
-   }
-   const heldGuard=p.state==='cast'&&p.cast===keys[2]&&p.t>=HK[keys[2]].at&&p.t<=HK[keys[2]].at+9;
-   const contact=p.state==='atk'&&p.atk?.id==='HC'&&p.t>=p.atk.a0&&p.t<=p.atk.a1;
-   if(!heldGuard&&!contact)return false;
-   const i=heldGuard?art.heldGuard:art.heavyContact;
-   if(!ready(i))return false;
-   const x=heldGuard?691:714,foot=heldGuard?1150:1002,s=h/(foot-16);
-   g.drawImage(i,-x*s,-foot*s,i.naturalWidth*s,i.naturalHeight*s);
-   return true;
- }
  const airAway=(o,p)=>o.kind==='nw-thor-hammer'&&o.by?.idx===p.idx&&o.by?.uid===p.uid&&!o.dead&&o.t<o.life&&(
    (o.r===flags.throw&&o.t<(o.py||18))||o.r===flags.planted||(o.r===flags.return&&o.t<(o.py||14)));
  const stance=(p,held)=>own(p)&&ready(art.away)&&G.hk?.some(o=>airAway(o,p))?art.away:held;
@@ -235,5 +209,5 @@ const NW_THOR=(()=>{
      ['Catch the hammer, then land a nearby hammer strike within two seconds for a 5 HP shield, once every eight seconds.','接回锤后两秒内用近身锤击命中，可获得 5 点护盾，每 8 秒一次。'],
      ...desc.map((d,i)=>[d,['投出锤子，停在落点；落地后再按 Q 回收。','向锤短跃，落地获得 6 点护盾；锤在手时只短跃一小段。','获得 12 点护盾。锤已落在场上时从锤所在位置攻击。','锤在手时向前轰击，锤已落地则沿回收线攻击。','消耗一次能量，获得 26 点独立护盾。只有这层盾实际吸收的伤害可蓄雷；再按 I、盾耗尽或到期时释放。'][i]]),...names.map((n,i)=>[n,zh[i]])]});
  }
- return {active,own,registerFx:()=>hkKind('nw-thor-hammer',world,true),validRecall,skip,input,launch,freeze,after,reserve,absorb,stance,bodyDraft};
+ return {active,own,registerFx:()=>hkKind('nw-thor-hammer',world,true),validRecall,skip,input,launch,freeze,after,reserve,absorb,stance};
 })();

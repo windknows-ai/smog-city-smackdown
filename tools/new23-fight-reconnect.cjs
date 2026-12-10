@@ -20,7 +20,7 @@ assert.ok(out&&range[role]);
     createDataChannel(...args){const dc=super.createDataChannel(...args);probeChannels.push(dc);return dc;}
    };
   });
-  await p.goto('http://127.0.0.1:53967/?newKits=private-twenty-three-mechanics');await p.keyboard.press('Enter');
+  await p.goto('http://127.0.0.1:53967/?newKits=private-eighteen-release');await p.keyboard.press('Enter');
  }
  const [h,g]=pages,w=(p,f,...a)=>p.waitForFunction(f,{timeout:18000,polling:40},...a),both=(f,...a)=>Promise.all(pages.map(p=>w(p,f,...a)));
  await h.evaluate(()=>netHost());await w(h,()=>NET.room&&NET.code);

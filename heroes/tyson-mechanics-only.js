@@ -1,7 +1,7 @@
 'use strict';
 // Mechanics-only reboot. The historical prototype art is deliberately not referenced.
 const NW_TYSON=(()=>{
- const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).get('newKits')==='private-twenty-three-mechanics';
+ const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).get('newKits')==='private-eighteen-release';
  const id='tyson',own=p=>active&&p?.cls===id;
  let registerFx=()=>{};
  if(!active)return {active,own,registerFx};

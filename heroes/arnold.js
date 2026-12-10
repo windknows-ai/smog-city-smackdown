@@ -1,6 +1,6 @@
 'use strict';
 const ARNOLD = (() => {
-  const enabled=['127.0.0.1','localhost'].includes(location.hostname)&&location.port==='53967'&&['private-eighteen','private-twenty','private-twenty-one','private-twenty-three-mechanics'].includes(new URLSearchParams(location.search).get('newKits'));
+  const enabled=['127.0.0.1','localhost'].includes(location.hostname)&&location.port==='53967'&&new URLSearchParams(location.search).get('newKits')==='private-eighteen-release';
   if(!enabled)return null;
   const artKeys='jab slip brace bag lift wind press stomp punch dolly cover iron gantry grit marquee buckle lights'.split(' ');
   const imgs=Object.fromEntries(artKeys.map(k=>{
