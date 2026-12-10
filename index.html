@@ -10429,10 +10429,11 @@ function trainingTick(){
 }
 
 let trainingArtWait=null;
-function startTrainingWithArt(hero,versus){
+function startTrainingWithArt(hero,versus,fromPreview=null){
+  const enter=()=>{startTraining(hero,versus);fromPreview?.();};
   // Keep private offline art review on the roster until the chosen fighter and
   // its queued effect images can render, rather than judging fallback imagery.
-  if(!DEBUT_ROSTER.length)return startTraining(hero,versus);
+  if(!DEBUT_ROSTER.length)return enter();
   if(trainingArtWait?.game===G&&trainingArtWait.hero===hero)return;
   trainingArtWait?.note.remove();
   const note=document.createElement('div'), session={hero,game:G,note};
@@ -10470,7 +10471,10 @@ function startTrainingWithArt(hero,versus){
     }
   }
 
-  if(versus)assets.push(sharedArt('spr/ronaldo.webp'));
+  // Rule toggles, resets and ally spawn must also be drawable immediately.
+  assets.push(sharedArt('spr/ronaldo.webp'),sharedArt('spr/ranger.webp'),sharedArt('mon/gob.webp'));
+  const entryState=G.state;
+  const canEnter=()=>G===token&&(fromPreview?G.state===entryState:G.state==='select'&&G.selMode==='training'&&CLASS_ORDER[SEL.i]===hero);
   warmCombatFighter(hero);
   let timer;
   const clear=()=>{if(trainingArtWait===session)trainingArtWait=null;};
@@ -10479,10 +10483,10 @@ function startTrainingWithArt(hero,versus){
     new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('timeout')),15000);})
   ]).then(()=>{
     note.remove();clear();
-    if(G===token&&G.state==='select'&&G.selMode==='training'&&CLASS_ORDER[SEL.i]===hero)startTraining(hero,versus);
+    if(canEnter())enter();
   },()=>{
     clear();
-    if(G!==token||G.state!=='select'||G.selMode!=='training'||CLASS_ORDER[SEL.i]!==hero){note.remove();return;}
+    if(!canEnter()){note.remove();return;}
     note.textContent=zh?'角色素材未加载完成，请刷新本地页面后重试。':'Fighter art could not load. Refresh this local preview and try again.';
     setTimeout(()=>note.remove(),5000);
   }).finally(()=>clearTimeout(timer));
@@ -14892,11 +14896,12 @@ const previewQuery=new URLSearchParams(location.search), previewHero=previewQuer
 if(previewHero)document.addEventListener('DOMContentLoaded',()=>{
   if(!Object.hasOwn(CINE_PROFILE,previewHero)||!CINE_ART[previewHero]||!CLASSES[previewHero])return;
   const previewVersus=previewQuery.get('mode')==='pvp';
-  startTraining(previewHero,previewVersus);
-  if(previewVersus){ G.training.unlimitedEnergy=true; G.players[0].meter=MAXM; }
-  G.training.collapsed=true;
-  const p=G.players[0],dummy=G.training.target;
-  p.x=300;dummy.x=477;dummy.y=p.y;
+  startTrainingWithArt(previewHero,previewVersus,()=>{
+    if(previewVersus){ G.training.unlimitedEnergy=true; G.players[0].meter=MAXM; }
+    G.training.collapsed=true;
+    const p=G.players[0],dummy=G.training.target;
+    p.x=300;dummy.x=477;dummy.y=p.y;
+  });
 },{once:true});
 window.__G = () => G;
 window.__NET = NET;
