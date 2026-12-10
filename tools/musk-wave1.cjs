@@ -9,10 +9,12 @@ assert.match(url,/^http:\/\/127\.0\.0\.1:\d+\/(?:\?.*)?$/);
  await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>0;let r=95029;Math.random=()=>((r=(Math.imul(r,1664525)+1013904223)>>>0)/4294967296);});
  await p.goto(url,{waitUntil:'domcontentloaded'});
  await p.waitForFunction(()=>typeof MUSK_ART!=='undefined'&&typeof CLASS_ORDER!=='undefined',{polling:50});
- await p.evaluate(async()=>{const names=['boost','return','ship','tile','relay','exhaust','stage','pose-jet','pose-launch','pose-tile','pose-link','pose-ult']; for(const n of names)fxOk('musk-auth-'+n);await Promise.allSettled(names.map(n=>FXI['musk-auth-'+n].decode()));const body=sprOf({cls:'musk'});await body?.decode();});
+ await p.evaluate(async()=>{const names=['boost','return','ship','tile','relay','exhaust','stage','pose-jet','pose-launch','pose-tile','pose-link','pose-ult']; for(const n of names)fxOk('musk-auth-'+n);await Promise.allSettled(names.map(n=>FXI['musk-auth-'+n].decode()));warmCombatFighter('musk');});
+ await p.waitForFunction(()=>!!SPR.musk?.naturalWidth,{timeout:14000,polling:50});
  const data=await p.evaluate(()=>{
  const results=[],find=(k)=>G.hk.find(o=>o.kind===k);
  const allFX=['fx/musk-auth-','spr/musk','fx/starship','fx/status-'];
+ const poseName={gale:'jet',root:'launch',vac:'tile',beam:'link',ult:'ult'};
  const setup=(pvp,test,lv=1)=>{
    toTitle();startTraining('musk',pvp);Object.assign(G.training,{collapsed:true,level:lv,noCooldown:false,unlimitedEnergy:false,invincible:false,sparring:false});
    const a=G.players[0],e=G.training.target,y=(GT+GB)/2;
@@ -28,12 +30,12 @@ assert.match(url,/^http:\/\/127\.0\.0\.1:\d+\/(?:\?.*)?$/);
   const [a,e]=setup(pvp,k),meta=lines(),paid=a.meter,shots=new Set(),poseFrames=[],sounds=[],cues=[],events=[],draw=ctx.drawImage, sound=sfx, oldHp=e.hp;
   const input=(slot)=>{a.buf[slot]=6;};
   const trace=(t)=>{
-   if(t<220&&(k==='beam'||t%3===0)){ try{render();if(k==='beam'&&t<32)drawPlayer(a);}catch(e){throw Error('render '+k+' '+pvp+': '+e.message);} }
+   if(t<220&&(k==='beam'||t%3===0)){ try{render();if(k==='beam'&&a.state==='cast'&&a.cast==='mklink')drawPlayer(a);}catch(e){throw Error('render '+k+' '+pvp+': '+e.message);} }
    if(t<1)return;
   };
-  ctx.drawImage=function(i,...args){const u=i?.currentSrc||i?.src;if(k==='beam'&&i===FXI['musk-auth-pose-link'])poseFrames.push([G.frame,a.state,a.t]);if(u&&allFX.some(x=>u.includes(x))){shots.add(new URL(u).pathname);}return draw.call(this,i,...args);};
+  ctx.drawImage=function(i,...args){const u=i?.currentSrc||i?.src;if(i===FXI['musk-auth-pose-'+poseName[k]])poseFrames.push([G.frame,a.state,a.t]);if(u&&allFX.some(x=>u.includes(x))){shots.add(new URL(u).pathname);}return draw.call(this,i,...args);};
   sfx=function(id,...rest){if(typeof id==='string')sounds.push([G.frame,id]);return sound(id,...rest);};
-  let fTimeline=[],manualRec=false,previous=e.hp,first=null,contactState=null,maxControl=0,after=null,spellFrame=null,recall=null,ccUntil=0,lastCine=null,release=null,casterLaunch=null;
+  let fTimeline=[],recallActual=null,hud=null,manualRec=false,previous=e.hp,first=null,contactState=null,maxControl=0,after=null,spellFrame=null,recall=null,ccUntil=0,lastCine=null,release=null,casterLaunch=null;
   try{
    input(k);
    for(let t=0;t<420;t++){
@@ -44,8 +46,15 @@ assert.match(url,/^http:\/\/127\.0\.0\.1:\d+\/(?:\?.*)?$/);
 
     }
     if(k==='vac'&&manualRec&&a.tileHp>0&&!recall&&a.state==='idle'){recall=[G.frame,a.cds[k]];input(k);}
-    if((k==='gale'||k==='root'||k==='beam')&&a.recall?.k===k&&!recall&&t>12&&(k!=='beam'||(first!==null&&!pvpCinematicView()))){recall=[G.frame,a.cds[k]];input(k);}
+    if((k==='gale'||k==='root'||k==='beam')&&a.recall?.k===k&&!recall&&t>12&&(k!=='root'||a.state==='idle')&&(k!=='beam'||(first!==null&&!pvpCinematicView()))){recall=[G.frame,a.cds[k]];input(k);}
     step();
+    if(recall&&!recallActual&&a.cds[k]<recall[1]*.65){
+      const item=skillBar(a).find(b=>b[0]===k),labels=[],fill=ctx.fillText;
+      ctx.fillText=function(v,...args){labels.push(String(v));return fill.call(this,v,...args);};
+      try{drawSkillRow(a,10,10,49,4,true);}finally{ctx.fillText=fill;}
+      recallActual={frame:G.frame,before:recall[1],after:a.cds[k],ratio:a.cds[k]/recall[1]};
+      hud={labels,cooldownFraction:item?skillFrac(a,item):null};
+    }
     if(k==='beam'&&t<35)fTimeline.push([G.frame,a.state,a.cast,a.t,FXI['musk-auth-pose-link']?.naturalWidth]);
     const cin=pvpCinematicView();
     if(cin&&(!lastCine||lastCine.slot!==cin.slot)){lastCine={slot:cin.slot,id:cin.id,frame:G.frame,duration:cin.duration};cues.push(lastCine);}
@@ -57,7 +66,7 @@ assert.match(url,/^http:\/\/127\.0\.0\.1:\d+\/(?:\?.*)?$/);
     trace(t);
    }
   } finally{ctx.drawImage=draw;sfx=sound;}
-  results.push({pvp,slot:k,skills:meta.skills,hp:meta.hp,body:meta.body,cues,spellFrame,first,after,ccUntil,contactState,damage:oldHp-e.hp,events,poseFrames,fTimeline,shots:[...shots],sounds:[...new Set(sounds.map(x=>x[1]))],launch:casterLaunch,recall,end:{x:a.x,y:a.y,st:a.state,energy:a.meter,cd:a.cds[k],tile:a.tileHp},paid});
+  results.push({pvp,slot:k,skills:meta.skills,hp:meta.hp,body:meta.body,cues,spellFrame,first,after,ccUntil,contactState,damage:oldHp-e.hp,events,poseFrames,fTimeline,shots:[...shots],sounds:[...new Set(sounds.map(x=>x[1]))],launch:casterLaunch,recall,recallActual,hud,passive:sigOf(a).name,end:{x:a.x,y:a.y,st:a.state,energy:a.meter,cd:a.cds[k],tile:a.tileHp},paid});
  }
  return results;
  });

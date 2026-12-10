@@ -9,7 +9,7 @@ Canonical items #1–14, #16, #17 apply. #15 human accept/repeated physical-devi
 - I Starship: opening eligibility, original crowd-weighted primary landing, weak hit on other eligible opponents, bespoke scene. Distinguish outside target, protection, late entry, PvE no global cinematic lock and slow motion; preserve original separate source.
 - #16 source shape: no advertised crowd-control specialist move in Musk's five. Q/E/R knockdowns where allowed and F's generic hit flinch are not a role-owned control guarantee. I enemy knockdown/stagger differs by mode. Keep ordinary reaction vs real bind split; do not add a new control mechanic to hit a checkbox without explicit identified requirement.
 - #3 verify the painted craft/tiles/character and procedural guide/light separation; not automatic pass just because art files exist.
-- #6 requires dedicated stance and gait actually attributable to Musk, distinct from generic wobble or indexed pose. #7/#8 classify A4 and heavy actual hit/branch outcomes. #14 trace sound event and emitted WebAudio signal; do not claim subjective player listening.
+- #6 requires dedicated stance and gait actually attributable to Musk, distinct from generic wobble or indexed pose. #6/#8 classify A4 and heavy actual hit/branch outcomes; #7 tests Reusable Rockets vs its actual cooldown/recall behavior. #14 trace sound event and emitted WebAudio signal; do not claim subjective player listening.
 
 ## Loopback observations on exact 526f319
 
@@ -17,14 +17,14 @@ Canonical items #1–14, #16, #17 apply. #15 human accept/repeated physical-devi
 | --- | --- | --- |
 | #1 five skills | Native mechanism sampled | Q landing / recovery, E booster / recovery, R self absorption / manual burst, F native sweep / return, I Starship; tested both modes and did not rely on ally. |
 | #2 F / I | Native clock and lock sampled | F local cinematic, PvP F damage tick +32; I full bespoke cinema, two opening eligibility cases and protection/late/outside checks, landing +118 and recovery +18. PvE I landing approximately +151 with no PvP cue. |
-| #3 authored art | Partial | Authored boost/exhaust/return/tiles/ship/stage actually painted; F body pose timing investigated separately. Functional scan guide is rendered as a precise boundary, not a substitute for authored vehicle art. |
+| #3 authored art | Native sampled | Authored body poses and boost/exhaust/return/tiles/ship/stage painted. Functional scan guide is aligned to gameplay and does not substitute for the authored vehicle. Whole-game style acceptance is not an automated claim. |
 | #4 body/proportion | Native sampled | 228 × 320 source, nominal SPR_H=122, physics 40 × 88 in either mode. Same art/foot anchor in both. |
 | #5 reach/mobility | Partial | Native Q flight/triple-jump unchanged, E lane trim implemented, F street sweep and I edge/late lock tested; no claim of complete XYZ boundary coverage for all five. |
-| #6 stance/gait | Native sampled | Authored Musk idle and distinct k0/k1/k2/k3 gait bitmaps actually painted in both modes. |
-| #7 basic/heavy | Native sampled | A1–A3 do not launch; A4 launches exactly one rocket (10.164 PvE / 6.0984 PvP on unprotected fixture); charged heavy fires once (18.48 / 11.088). Original light plink geometry unchanged. |
+| #6 dedicated basic and heavy | Native sampled | Authored Musk idle and distinct k0/k1/k2/k3 gait painted in both modes. A1–A3 do not launch; A4 launches one rocket (10.164 PvE / 6.0984 PvP on fixture); charged heavy launch (18.48 / 11.088). Normal A4 and charged heavy source/animation preserved. |
+| #7 passive actual value | Native recall sampled | Reusable Rockets repeat press during live Q/E/R/F window arms or releases the relevant action from the original launch. Separate HUD and exact cooldown factor provenance below. |
 | #8 hit-confirm/punish | Baseline defect found | Clean A4 rocket damages target but does not set native confirm, so PvP ground recovery treats it as a whiff. Candidate scoped to live same-cast rocket and actual unguarded, unshielded HP settlement. |
 | #9 cost and budget | Native sampled | F 49 rejected, 50 deducted; PvP F sweep/return holds cap 20 on target; sampled I costs 80 PvE /100 PvP and 48.30/28.98 damage on equivalent targets. No full build-balance claim. |
-| #10 action timing | Partial | Native cast and damage timing captured; F caster pose check distinct from the live sweep/return. No complete visual recovery proof. |
+| #10 action timing | Native sampled | All five native body pose branches rendered in each mode. F is painted t=0-12, emits sweep at t=10, and returns to regular pose after its shortened body. No visual change. |
 | #11 actual reach vs guidance | Partial | I opening-center/range edge/outside/late tests passed. F sweep guide width parameter matches 26-unit halfwidth in source; no complete physical-device visual-and-hit result. |
 | #12 visual layering | Partial | Observed authored stage and ship layers and recorded exact draw sources; no visual acceptance for every pose matchup. |
 | #13 role identity | Source/native evidence | Reusable booster recoveries, launch/recall, tiles shield/burst, specialist street scan and crowd-priority ship were separately exercised. |
@@ -37,4 +37,6 @@ Reproduction (loopback, no hosted automation): start two instances of tools/qa-l
 ## Candidate same-cast hit confirmation
 
 - 24/24 native cases passed across A4 and charged heavy on exact baseline and candidate (PvP and PvE), with the same shot count, firing frame, target damage and first damage frame. At the fixture's first contact, A4 and charged heavy clean hits confirm at frame 6. Baseline PvP recovery ends at frame 30/38 in the ordinary whiff landing at t=-12; clean candidate exits directly to idle at the same frame. Block chip, shield, perfect-dodge invulnerability, marked reflection, older projectile hitting during a later action, and miss do not confirm.
-- F rendered frame check: cast t=0 through 12 in the PvE trace, linked cue in PvP training, and the F relay art/sweep present; decoded F pose bitmap was not drawn in observed frames. Existing F pose-only assertion also fails both modes on exact baseline. Keep art routing separate from the confirmed projectile recovery fix. Do not call this full final acceptance.
+- Corrected F render oracle waits for lazy body sprite and samples live native action frames. Q / E / R / F / I authored body bitmap rendered in both modes. F actually paints through t=0–12, with 26/74 draw calls including repeat draws and preserved live relay/sweep. Old specialist sampled only at already-finished t=13; the first expanded harness had not waited for the lazy base body. No visual runtime change. Do not call this full final acceptance.
+
+- Passive HUD and real evidence: displayed Reusable Rockets in both modes and painted the live cooldown clocks on the same skill row. Native reductions Q 378 to 226, R 600 to 359 (PvE) / 610 to 365 (PvP), F 592 to 355 with real recall/return; E independent pending repeat and original landing confirmed by the established fixture, but the quick HUD trace's early E button was not accepted, so do not count its natural cooldown decay as a recovery.
