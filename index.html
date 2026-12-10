@@ -2377,7 +2377,7 @@ function hitEnemy(e, a, dir){
   else e.hp -= dmg;
   noteSkillContact(by,e,a,dmg);
   e.flash = 7; e.squash = 8;
-  if(a.pin && dmg > 0) pinE(e, a.pin);
+  if(a.pin && dmg > 0) pinE(e, a.pin, undefined, a.pinEnemyFrames);
   if(by) sigHit(by, e, a, dmg);
   if(!(e.shield>0)) e.face = -dir;
   releaseToken(e);
@@ -7390,9 +7390,10 @@ HERO_SFX['cn-fall']=()=>{arp([587,440,392,261],.072,.24,.17,'triangle',0,.41);no
 HERO_SFX['cn-boom']=()=>{arp([261,329,392,523,659],.054,.25,.17,'sine',0,.46);noise(.18,.11,2070,1.6,'bandpass',.13,.14,3900);};
 const cnHealth=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0);
 const cnFx=(p,r,x,y,life,meta={})=>hkFx({kind:'carbon',by:p,x,y,z:p.z,r,a:p.face,life,pvpRound:G.pvp?.round,...meta});
-const CN_CYCLE_DESC='Recession briefly roots foes and makes them take more damage. Boom resets cooldowns. In PvP, Boom follows Carney and can only damage opening foes still in its warned area.';
-I18N.s[CN_CYCLE_DESC]='衰退短暂禁锢敌人并提高其受到的伤害。复苏重置冷却。PvP 中复苏范围随卡尼移动，仅命中仍在预警范围内的开招目标。';
+const CN_CYCLE_DESC='Recession roots eligible foes for 1.5 s (boss resistance applies) and makes them take more damage. Boom resets cooldowns. In PvP, Boom follows Carney and can only damage opening foes still in its warned area.';
+I18N.s[CN_CYCLE_DESC]='衰退阶段禁锢符合条件的敌人 1.5 秒（首领仍保留原抗性），并使其受到更多伤害。复苏重置技能冷却。PvP 中复苏范围随卡尼移动，只能命中仍在预警范围内的开招目标。';
 I18N_LC.set(CN_CYCLE_DESC.toLowerCase(),I18N.s[CN_CYCLE_DESC]);
+for(const [en,zh] of [['Mark a zone ahead: its first eligible hit per foe roots for 1.5 s; bosses keep their normal resistance','标记前方区域。每个敌人的首次有效命中可禁锢 1.5 秒；首领保留原抗性。'],['after a short warning, a 2 s zone hits each foe once for 10 and roots eligible normal foes for 1.5 s','短暂预警后形成持续 2 秒的区域，每名敌人最多受到一次 10 点基础伤害；符合条件的普通敌人禁锢 1.5 秒。']]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
 hkHero('carney', {ult:'BUSINESS CYCLE', ud:CN_CYCLE_DESC,
   sk:[
     ['cnflight','Capital Flight',360,0,'Swap places with a foe','MOVE',
@@ -7401,8 +7402,8 @@ hkHero('carney', {ult:'BUSINESS CYCLE', ud:CN_CYCLE_DESC,
       ['bounces between up to 5 foes, 8 damage each','6 bounces, 9 damage','8 bounces']],
     ['cnreserve','Reserves',540,30,'Turn 30 energy into a shield that grows with interest','SHIELD',
       ['a 20 shield that grows to 40 over 5 s','grows to 55','grows twice as fast']],
-    ['cntax','Carbon Price',480,50,'Mark a zone ahead: its first hit on each foe deals damage and briefly roots','ZONE',
-      ['after a short warning, a 2 s zone hits each foe once for 10 and briefly roots','lasts 2.5 s, deals 12 damage','a wider zone']]],
+    ['cntax','Carbon Price',480,50,'Mark a zone ahead: its first eligible hit per foe roots for 1.5 s; bosses keep their normal resistance','ZONE',
+      ['after a short warning, a 2 s zone hits each foe once for 10 and roots eligible normal foes for 1.5 s','lasts 2.5 s, deals 12 damage','a wider zone']]],
   tips:['Bank energy: it earns interest. Bank credits too: they earn 8% a stage.','Place Carbon Price where foes need to cross.','Capital Flight pulls a back-line shooter into your combo.']});
 HK.cnflight = {at:4, dur:16, fn:(p, lv) => { const t = hkNear(p, p.x, p.y, lv >= 2 ? 520 : 400); if(!t){ hkPop(p, 'NO TARGET', '#ffe08a'); return; }
   const ox = p.x, oy = p.y, seed=Math.floor(Math.random()*99); // reuses the previous zap's cosmetic seed
@@ -7424,7 +7425,7 @@ HK.cnreserve = {at:4, dur:14, fn:(p, lv) => { const cap = lv >= 2 ? 55 : 40; p.b
     if(q.barrier>o.b)sfx('cn-rate');o.b=q.barrier;
   }});
   sfx('cn-fund');hkPop(p, 'RESERVES · +INTEREST', '#9df0ff'); }};
-const CARBON_WARN = 18, CARBON_DEPTH = 1.8, CARNEY_PVP_ROOT_FRAMES = 90;
+const CARBON_WARN = 18, CARBON_DEPTH = 1.8, CARNEY_ROOT_FRAMES = 90;
 HK.cntax = {at:10, dur:22, fn:(p, lv) => {
   const r = lv >= 3 ? 145 : 110, dmg = G.pvp ? 16 : lv >= 2 ? 12 : 10, hit = new Set();
   hkFx({kind:'carbon', by:p, x:clamp(p.x + p.face*150, 30, W-30), y:p.y, r,
@@ -7438,7 +7439,7 @@ HK.cntax = {at:10, dur:22, fn:(p, lv) => {
         if(hit.has(e)) continue;
         hit.add(e);
         const hp=cnHealth(e),pin=e.pinUntil;
-        hkHit(o.by, e, {dmg, kb:0, stun:6, chip:true, pin:o, pinFighterFrames:CARNEY_PVP_ROOT_FRAMES, el:'flow', noMeter:true});
+        hkHit(o.by, e, {dmg, kb:0, stun:6, chip:true, pin:o, pinFighterFrames:CARNEY_ROOT_FRAMES, pinEnemyFrames:CARNEY_ROOT_FRAMES, el:'flow', noMeter:true});
         if(cnHealth(e)<hp||e.pinUntil>pin)(pts||=[]).push([e.x,e.y]);
       }
       if(pts){o.pts=pts.slice(0,12);o.b=o.t;}
@@ -7471,7 +7472,7 @@ HULT.carney = {pvpStage:{...pvpPulseStage(42,78),carneyOpening:true},tick:(p, T,
     if(stage)for(const q of G.players)if(stage.anchors.has(q.uid))lockUltStagePose(q);
     for(const e of autoFoes(p,origin.x,origin.y)){
       if(stage&&!present(e))continue;
-      pts.push([e.x,e.y]);pinE(e,null,CARNEY_PVP_ROOT_FRAMES,42);mark(e,'recT',180);
+      pts.push([e.x,e.y]);pinE(e,null,CARNEY_ROOT_FRAMES,CARNEY_ROOT_FRAMES);mark(e,'recT',180);
     }
     cnFx(p,-23,origin.x,origin.y,32,{pts:pts.slice(0,12)});sfx('cn-fall');popText(W/2,220,'RECESSION','#9df0ff',30,70);
   }
