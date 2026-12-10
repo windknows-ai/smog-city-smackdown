@@ -53,7 +53,7 @@ async function enterFromHQ(tag){
  let s=await hq();if(!s?.visible)throw Error('HQ not visible');
  log('HQ',tag,JSON.stringify(s));await shot(tag+'-hq');
  // Around the command table (744,445 r91): west lane, then north to the portal.
- const path=s.v3?[[822,Math.min(s.y,760)],[620,740],[620,330],[660,300],[822,265]] // v3: west lane round the desk and holo table
+ const path=s.v3?[[822,Math.min(s.y,760)],[700,700],[600,660],[600,330],[660,300],[822,265]] // v3: west lane round the desk and holo table
   :[[600,s.y],[600,250],[740,232]];
  for(const [x,y] of path){if((await hq()).near==='solo')break;try{await hqWalk(x,y);}catch(e){if((await hq()).near!=='solo')throw e;}}
  s=await hq();if(s.near!=='solo')throw Error('portal prompt missing '+JSON.stringify(s));

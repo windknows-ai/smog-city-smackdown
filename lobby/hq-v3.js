@@ -7,15 +7,16 @@ const R=(x,y,w,h)=>({x,y,w,h});
 // Walkable floor (feet). Rooms open onto the central atrium.
 const floorRects=[
  R(560,236,530,70),            // north landing under the portal stairs
- R(545,290,560,485),           // atrium
- R(600,250,450,520),
- R(700,740,250,190),           // entrance hall to the double doors
- R(70,410,500,85),             // hero hall (west, upper)
- R(110,630,470,142),           // relic gallery (west, lower)
- R(1080,405,500,85),           // monster archive (east, upper)
- R(1060,620,500,152),          // training floor (east, lower)
- R(205,158,345,90),R(420,225,150,80), // seed lab + its stair down to the landing
- R(1150,188,440,80),R(1080,225,140,80)  // arena landing + its stair
+ R(545,290,560,400),           // atrium (stops above the two entrance planters)
+ R(600,250,450,440),
+ R(660,690,325,85),            // atrium's lower middle, between the planters
+ R(772,740,106,190),           // entrance hall, between the two open door leaves
+ R(70,425,500,70),             // hero hall (west, upper); not onto the statue plinths
+ R(110,630,470,128),           // relic gallery (west, lower); stops short of the front wall
+ R(1080,428,500,62),           // monster archive (east, upper); not onto the shelf bases
+ R(1060,620,500,136),          // training floor (east, lower); stops short of the front wall
+ R(205,170,345,78),R(420,225,150,80), // seed lab + its stair down to the landing
+ R(1150,200,440,68),R(1080,225,140,80)  // arena landing + its stair
 ];
 // Interactive stations: x,y = feet point the prompt measures from; r = blocking radius.
 const stations={
@@ -53,6 +54,8 @@ const props=[
  {id:'bench',c:[1175,680,130,90],foot:752},
  {id:'rack',c:[1140,560,110,90],foot:640},
  {id:'lab',c:[200,92,345,150],foot:236},
+ {id:'archdesk',c:[1335,380,125,100],foot:478},
+ {id:'archterm',c:[1440,380,130,95],foot:472},
  {id:'tanks',c:[392,48,135,150],foot:190},
  {id:'arenadoor',c:[1290,60,220,150],foot:200},
  {id:'portal',c:[720,0,205,190],foot:200,portal:true}
@@ -113,7 +116,7 @@ function cover(ctx,box,y){
 }
 // Furniture footprint: the bottom band of every prop silhouette is solid, so feet cannot enter furniture
 // while walking behind or in front of it stays free.
-const BAND=24,FOOTPRINT=['sofa','desk','cases','relictable','statues','dummy','targets','bag','bench','rack','lab','tanks'];
+const BAND=24,FOOTPRINT=['sofa','desk','cases','relictable','statues','dummy','targets','bag','bench','rack','lab','tanks','archdesk','archterm'];
 function blocked(x,y,r=0){
  if(!occ)return false;const {W,H,foot,solid}=occ;
  for(const dx of [-r*.7,0,r*.7]){const px=Math.round(x+dx),py=Math.round(y);if(px<0||py<0||px>=W||py>=H)continue;const i=py*W+px,f=foot[i];if(f&&solid[i]&&f-py<=BAND)return true;}
