@@ -7,3 +7,5 @@
 .dng-campaign-picker .dngHeroes button{min-width:0;padding:5px;white-space:normal;font-size:12px;line-height:1.2}
 .dng-campaign-picker .dngHeroes img{width:100%;height:auto;aspect-ratio:5 / 4}
 .dng-campaign-picker .dngHeroes button:focus-visible{outline:2px solid #c4f3d4;outline-offset:1px}
+
+.dng-overlay article>button{margin:4px 5px}

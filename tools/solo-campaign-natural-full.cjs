@@ -160,7 +160,18 @@ async function playFloor(){
  const tour=[];const dfs=(id,par)=>{tour.push(id);for(const n of adj[id].filter(n=>n!==par).sort((a,c)=>(hasBoss[a]?1:0)-(hasBoss[c]?1:0))){dfs(n,id);if(!hasBoss[n])tour.push(id);}};dfs('start',null);
  log('FLOOR',s.campaignStage,'rooms',map.rooms.length,'tour',tour.join('>'));
  const rec={stage:s.campaignStage,rooms:map.rooms.length,start:{hp:+s.hp.toFixed(1),max:+s.maxHp.toFixed(0),cr:s.credits}};
+ const route=(a,b)=>{const prev={[a]:null},q=[a];while(q.length){const x=q.shift();if(x===b)break;for(const n of adj[x])if(!(n in prev)){prev[n]=x;q.push(n);}}const out=[];for(let x=b;x!=null;x=prev[x])out.unshift(x);return out;};
+ const shopRoom=map.rooms.find(q=>q.type==='shop');
  for(let i=1;i<tour.length;i++){
+  if(tour[i]==='boss'&&shopRoom){ // low before the boss: walk back to the shop for a health kit, like a player would
+   const t=await read();
+   if(t.hp<t.maxHp*.6&&t.credits>=30){
+    const there=route(tour[i-1],shopRoom.id);log('DETOUR to shop',there.join('>'),'hp',t.hp.toFixed(1),'cr',t.credits);
+    for(let k=1;k<there.length;k++){s=await travel(there[k-1],there[k]);if(dead(s))return {...rec,dead:true,at:there[k]};}
+    await useShop(shopRoom);
+    const back=there.slice().reverse();for(let k=1;k<back.length;k++){s=await travel(back[k-1],back[k]);if(dead(s))return {...rec,dead:true,at:back[k]};}
+   }
+  }
   s=await travel(tour[i-1],tour[i]);if(dead(s))return {...rec,dead:true,at:tour[i]};
   const r=map.rooms.find(q=>q.id===tour[i]);
   if(tour.indexOf(tour[i])===i){ // first visit
