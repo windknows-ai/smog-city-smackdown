@@ -1,0 +1,788 @@
+/* Isolated Solo floor: native actors, native skills, independent map and run state. */
+(function(){
+'use strict';
+const A=window.DungeonMap, V=window.DungeonScene;
+const PLAYER_RADIUS=11;
+const RANKS=['gale','root','vac','beam'];
+const growthOwner='local', growthKeys={Q:'gale',E:'root',R:'vac',F:'beam'}, growthSlots=Object.keys(growthKeys);
+// No approved reward schedule yet. Loopback-only developer fixtures are not
+// available on preview/production hosts, even if a query parameter is supplied.
+const growthFixture=new URLSearchParams(location.search).get('soloDungeonGrowth')==='1' &&
+ ['localhost','127.0.0.1','[::1]'].includes(location.hostname)?window.__DUNGEON_GROWTH_FIXTURE_RULES__:null;
+let growthSerial=0;
+const encounters={
+ 'fight-a':[['gob','bot'],['gob','blob']],
+ 'fight-b':[['bot','brute'],['gob','gob']],
+ 'fight-c':[['gob','bomber','bot']],
+ elite:[['bot','gob'],['brute','bot']],
+ boss:[['golem']]
+};
+if(window.HqFieldRecords&&!SOLO_DUNGEON)window.HqDungeonCatalog=()=>[...new Set(Object.values(encounters).flat(2))].map(id=>({id,name:ET[id].name}));
+if(!SOLO_DUNGEON)return;
+const records=window.HqFieldRecords;
+const labels={start:'检修入口','fight-a':'废气回收间','fight-b':'净化泵房','fight-c':'污染实验室',shop:'维修商店',chest:'封存仓库',elite:'高压反应室',boss:'污染核心',exit:'升降梯'};
+// Fixed composition for geometry validation, not a release spawn/reward table.
+const puriComposition={fight:3,elite:1,shop:1,chest:1};
+const puriTypes={fight:encounters['fight-a'],elite:encounters.elite,boss:encounters.boss};
+const puriNames={fight:'净化作业间',elite:'高压反应室'};
+function makePreview(seed){
+ const F=window.DungeonBiomeFloor;
+ const run=F.makeRun(seed,[['C1-T01'],['C2-T01'],['C3-T01']]);
+ const options={composition:puriComposition};
+ if(!SOLO_PURIFICATION_B01)return F.make(run,1,1,options);
+ // Fixed B01 sandbox: do not alter the chapter lottery or the Stage 1 geometry preview.
+ const [c,...rest]=run.chapters;
+ return F.make({...run,chapters:[{...c,boss:'C1-T01-B01'},...rest]},1,5,options);
+}
+// Bounded first-release routing. Existing native monster packs, no new
+// economy/power curve. Keep their balance configuration identical to the
+// existing dungeon sample; map chapter/stage are not legacy RUN multipliers.
+const campaignCatalog=[['C1-T01'],['C2-T01'],['C3-T01']];
+const campaignRooms=[
+ {fight:encounters['fight-a'],elite:encounters.elite,minis:['gob','blob','bot','brute'],boss:'puri-siphon-body'},
+ {fight:encounters['fight-c'],elite:encounters.elite,minis:['bot','gob','blob','brute'],boss:'baron'},
+ {fight:encounters['fight-b'],elite:encounters.elite,minis:['brute','bot','gob','blob'],boss:'golem'}
+];
+function campaignFloor(seed,floor){
+ const chapter=1+Math.floor((floor-1)/5),stage=1+(floor-1)%5;
+ return window.DungeonBiomeFloor.make(window.DungeonBiomeFloor.makeRun(seed,campaignCatalog),chapter,stage,{composition:puriComposition});
+}
+function campaignEncounter(r){
+ const {chapter,stage}=S.map,pack=campaignRooms[chapter-1];
+ if(r.type==='boss')return stage===5?[[pack.boss]]:[['mini:'+pack.minis[stage-1]]];
+ return pack[r.type];
+}
+function pressureFloor(){
+ return SOLO_DUNGEON_CAMPAIGN?S.map.chapter===1&&S.map.stage===5:SOLO_PURIFICATION_B01;
+}
+function campaignStage(){
+ return S.done?'3-6':S.map.chapter+'-'+S.map.stage;
+}
+function campaignEquipment(p){
+ return SOLO_DUNGEON_CAMPAIGN&&active()&&!G.pvp&&G.players[0]===p?S.campaignEquipment??null:null;
+}
+function syncCampaignEquipmentHp(p){
+ const kit=campaignEquipment(p);if(!kit)return 0;
+ const hpWithoutKit=p.maxHp-kit.hpApplied,extra=Math.max(0,kit.hpFloor-hpWithoutKit);
+ p.maxHp=hpWithoutKit+extra;p.hp=Math.min(p.hp,p.maxHp);kit.hpApplied=extra;return extra;
+}
+function grantCampaignEquipment(p){
+ if(!SOLO_DUNGEON_CAMPAIGN||S.floor!==15||S.campaignEquipment)return;
+ const role=classOf(p),baseHp=role.hp+(role.perks.includes('hedge')?25:0);
+ const damageFloor=2.3,hpFloor=Math.ceil(baseHp*2.5);
+ const damageBefore=runEquipmentDamage(p);
+ S.campaignEquipment={damageFloor,hpFloor,hpApplied:0};
+ const hp=syncCampaignEquipmentHp(p);
+ const name=LANG==='zh'?'终关保障装备':'Final-floor guaranteed equipment';
+ receive('gear',name,hp,0,'hp');
+ receive('gear',LANG==='zh'?'终关伤害保障':'Final-floor damage guarantee',Math.max(0,Math.round((damageFloor-damageBefore)*100)),0,'damage-percent');
+ say(name);cue('open');emit('upgrade',p.x,p.y,{good:'gear'});
+}
+const puriArt={};
+const puriArtReady=(SOLO_PURIFICATION_B01||SOLO_DUNGEON_CAMPAIGN)?Promise.all(['body','valve-left','valve-right'].map(async part=>{
+ const img=new Image();img.src='dungeon-world/art/purification-enemies/c1-t01-b01-'+part+'.webp';
+ await img.decode();puriArt[part]=img;
+})):null;
+// Candidate only: reuse the native melee actor in ordinary rooms while the
+// authored mud-lane behavior remains a design item. Feet are registered
+// across the three differently cropped original art poses.
+const scraperPoses={};
+if(SOLO_PURIFICATION)for(const [key,anchorX,footY] of [['idle',88,205],['windup',150,243],['active',131,229]]){
+ const im=new Image();im.decoding='async';
+ im.src='dungeon-world/art/purification-enemies/c1-t01-n01-'+key+'.webp';
+ scraperPoses[key]={im,anchorX,footY,k:.26};
+}
+function purificationPose(o){
+ if(!active()||!SOLO_PURIFICATION||S.map.theme!=='C1-T01'||o.type!=='gob'||room(o._dungeonRoom)?.type!=='fight')return null;
+ const k=o.dead?'idle':o.state==='attack'?'active':o.state==='windup'?'windup':'idle';
+ const pose=scraperPoses[k];return pose?.im.naturalWidth?pose:null;
+}
+let S=null, overlay=null, shell=null;
+function active(){return !!(S&&typeof G!=='undefined'&&G===S.game);}
+function growthActive(){return !!(active()&&S.progression&&MODE==='solo'&&G.run&&!G.pvp&&!G.training&&!NET.role&&!RUN?.co&&G.players.length===1);}
+function startGrowth(p){
+ if(!growthFixture||!window.DungeonProgression||MODE!=='solo'||!G.run||G.pvp||G.training||NET.role||RUN?.co||G.players.length!==1)return;
+ const hero=p.cls,configured=growthFixture.upgrades?.[hero]??{}, skills=runSk(p),upgrades={};
+ const cls=classOf(p);
+ for(const [slot,key] of Object.entries(growthKeys)){
+  const def=configured[slot],i=SLOTS.indexOf(key),sk=cls.sk[i];
+  // Native ordinary ranks cap at III; use their actual entries, not a second multiplier.
+  upgrades[slot]={max:3,cost:typeof def?.cost==='function'?def.cost:()=>0,
+   preview:lv=>({cooldownSeconds:skillCdFrames(sk,hero,lv,p,pvePolicy())/60,energy:sk[3]||0,description:Lx(skillLevels(hero,i)[lv-1],0)})};
+ }
+ const maxHpRule=growthFixture.stats?.maxHp;
+ const pilot=window.DungeonHeroAugmentSample;
+ if(growthFixture.heroAugmentSample&&pilot){
+  const roomId=o=>G.players.includes(o)?at(o)?.id:o?._dungeonRoom;
+  try{
+   S.growthPilot=pilot.createPilot({tuning:growthFixture.heroAugmentSample,active:growthActive,clock:()=>S.clock,room:roomId,foes,
+    selected:by=>by===G.players[0]?S.progression.snapshot(growthOwner).augmentations:null,
+    clearLine:(a,b)=>!blockShot(a.x,a.y,b.x,b.y),resolve:resolveAugment});
+  }catch(_){S.growthPilot=null;}
+ }
+ const augmentations=S.growthPilot?{...(growthFixture.augmentations??{}),...pilot.options}:growthFixture.augmentations;
+ const rules={...growthFixture,augmentations,stats:maxHpRule?{maxHp:maxHpRule}:{},upgrades:{[hero]:upgrades}};
+ S.growthId='solo-growth-'+(++growthSerial);S.growthNative={applied:0,nextExpire:Infinity};S.growthDeferred=new Map();S.growthAugmentations=rules.augmentations;
+ S.progression=DungeonProgression.createRun({id:S.growthId,mode:'solo-roguelike',rules,
+  players:[{id:growthOwner,hero,skills:Object.fromEntries(growthSlots.map(k=>[k,skills[growthKeys[k]]])),stats:{maxHp:p.maxHp}}]});
+}
+function augmentContact(by,target,source,attack,loss){
+ if(S?.growthPilot&&growthActive()&&by===G.players[0])S.growthPilot.contact({by,target,source,loss,attack});
+}
+function resolveAugment(d){
+ const {by,target,type}=d;
+ if(type==='guard'){
+  if(by.barrier>0)return;
+  by.barrier=d.amount;by.barrierT=d.duration;shieldHitFx(by);
+ }else if(type==='refund'){
+  const k=growthKeys[d.slot];if(!k||!(by.cds[k]>0))return;
+  by.cds[k]=Math.max(0,by.cds[k]-d.amount);
+ }else if(type==='slow'){
+  if(target.hp<=0||target.slowZ>=d.amount)return;
+  target.slowZ=d.amount;
+ }else{
+  const hp=target.hp;
+  hkHit(by,target,{dmg:d.amount,noMeter:true,keepHeld:true,hs:1,shake:1,kb:0,dungeonAugment:true,react:true,el:type==='arc'?'energy':'steel'});
+  if(target.hp>=hp)return;
+  if(type==='arc')tsPath(by,2,[[d.source.x,d.source.y-30],[target.x,target.y-(target.z||0)-40]],17);
+  else hkFx({kind:'wuStaffHit',by,x:target.x,y:target.y-(target.z||0)-fh(target)*.5,a:by.face,life:12});
+ }
+ emit('skill-augmentation',target.x,target.y,{id:d.id,amount:d.amount});
+}
+function growthSnapshot(){
+ if(!growthActive())return null;
+ const data=S.progression.snapshot(growthOwner);
+ if(!data)return null;
+ const p=G.players[0],hp=data.stats.maxHp;
+ if(hp)data.stats.maxHp={...hp,label:'最大生命',gear:p.maxHp-hp.final,final:p.maxHp};
+ const buffs=data.buffs.map(b=>b.stat==='maxHp'?{...b,name:'临时最大生命强化'}:b);
+ const augmentationDetails=Object.fromEntries(Object.keys(data.augmentations).flatMap(id=>{
+  const a=Object.hasOwn(S.growthAugmentations??{},id)&&S.growthAugmentations[id];
+  return a?[[id,{name:a.name,skill:a.skill,effect:a.effect,description:a.description,tier:a.tier}]]:[];
+ }));
+ return {...data,buffs,augmentationDetails,runId:S.growthId,deferred:[...S.growthDeferred.values()].map(x=>({...x}))};
+}
+function growthPreview(skill){
+ if(!growthActive())return null;
+ const p=G.players[0],value=S.progression.preview(growthOwner,skill);
+ if(skill==='I')return value&&{...value,available:false,current:{cooldownSeconds:PVE_CD_EXTRA/60,energy:ultCost(1,p),description:'大招的能量档位不是技能等级；尚未接入可分配的独立成长效果。'}};
+ return value;
+}
+function refreshGrowthStats(p){
+ if(!growthActive())return;
+ const values=S.progression.snapshot(growthOwner);if(!values)return;
+ const n=S.growthNative,d=values.stats.maxHp;
+ n.nextExpire=values.buffs.reduce((f,b)=>b.stat==='maxHp'?Math.min(f,S.clock+b.remaining):f,Infinity);
+ if(d){
+  // Preserve existing vest/native max-HP contributions separately. Repeating a
+  // receipt, rendering, and floor transitions do not compound the grant.
+  const extra=d.final-d.base,base=p.maxHp-n.applied;
+  if(extra!==n.applied){p.maxHp=Math.max(1,base+extra);n.applied=p.maxHp-base;syncCampaignEquipmentHp(p);p.hp=Math.min(p.hp,p.maxHp);}
+ }
+}
+function growthDispatch(cmd){
+ if(!growthActive()||!cmd)return {status:'inactive'};
+ const p=G.players[0],key=growthKeys[cmd.skill];
+ if(cmd.type==='upgrade'){
+  if(!growthSlots.includes(cmd.skill))return {status:'unavailable-skill'};
+  const lv=runSk(p)[key];S.progression.syncSkillLevel(growthOwner,cmd.skill,lv);
+  if(lv!==S.progression.snapshot(growthOwner).skills[cmd.skill])return {status:'native-level-mismatch'};
+ }
+ const pending=cmd.type==='cancel'?S.progression.snapshot(growthOwner).pending.find(x=>x.rewardId===cmd.rewardId):null;
+ const result=S.progression.dispatch(growthOwner,cmd);
+ if(result.replayed)return result;
+ if(result.status==='cancelled'&&pending)S.growthDeferred.set(cmd.rewardId,pending);
+ if(result.status==='replacement-required'||result.status==='selection-required'||result.status==='applied'||result.status==='declined')S.growthDeferred.delete(cmd.rewardId);
+ if(result.status==='applied'){
+  if(key&&cmd.type==='upgrade')runSk(p)[key]=result.level;
+  refreshGrowthStats(p);
+  if(result.amount)receive('bless','技能点 +'+result.amount,1);
+  if(result.delta)receive('bless','最大生命 '+(result.delta>0?'+':'')+result.delta,1);
+  if(result.relic)receive('gear',result.relic.name,1,Number(result.relic.tier)||0);
+  if(result.augmentation)receive('bless',result.augmentation.name,1);
+ }
+ return result;
+}
+function queueGrowthReward(d){
+ if(!growthActive()||!d||!Number.isFinite(d.x??G.players[0].x)||!Number.isFinite(d.y??G.players[0].y))return false;
+ const p=G.players[0],x=d.x??p.x,y=d.y??p.y;
+ if(!A.isFloor(S.map,x,y)||S.progression.issue({...d,owner:growthOwner}).status!=='issued')return false;
+ // Reuse the existing reward arc and pickup animation; stop before grants until
+ // the magnet intersects the player. Fixture art is not new relic art.
+ scatter(x,y,d.id,1,'reward');return true;
+}
+function scope(){W=S.map.w;GT=0;GB=S.map.h;}
+function unscope(){W=960;GT=335;GB=505;}
+const center=r=>[r.x+r.w/2,r.y+r.h/2];
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function at(o){return A.roomAt(S.map,o.x,o.y);}
+function room(id){return S.map.rooms.find(r=>r.id===id);}
+function enemies(){return G.enemies.filter(x=>x.hp>0&&!x.dead&&!x.remove);}
+function obstructions(){return S.props.filter(p=>!p.broken&&p.kind!=='portal');}
+function entryDoors(){return S.map.corridors.flatMap(c=>c.doors);}
+function locked(){const pending=[];for(const [d,m] of S.gates??[]){if(m.open&&m.from>.35&&S.clock-m.f<8)pending.push(d);}return pending.length?S.closed.concat(pending):S.closed;}
+function bodyOK(x,y,r){return A.canStand(S.map,x,y,r,locked(),obstructions());}
+// Every dungeon body shares this planar solver, regardless of native animation height.
+function solver(r,bounds){
+ const doors=locked(),props=obstructions();
+ return (x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&
+  (!bounds||x>=bounds.x+r&&y>=bounds.y+r&&x<=bounds.x+bounds.w-r&&y<=bounds.y+bounds.h-r)&&A.canStand(S.map,x,y,r,doors,props);
+}
+function recover(allow,anchors){
+ for(const q of anchors)if(q&&allow(...q))return q;
+ for(const q of anchors){
+  if(!q||!q.every(Number.isFinite))continue;
+  for(let d=12;d<=384;d+=12)for(let i=0;i<16;i++){
+   const a=i*Math.PI/8,x=q[0]+d*Math.cos(a),y=q[1]+d*Math.sin(a);
+   if(allow(x,y))return [x,y];
+  }
+ }
+ return null;
+}
+function slide(o,prev,r,bounds,anchor,watchEntry=false){
+ const tx=o.x,ty=o.y,allow=solver(r,bounds);
+ let origin=prev&&allow(...prev)?prev:null;
+ if(!origin)origin=recover(allow,[S.legal.get(o),anchor,bounds&&center(bounds),!bounds&&center(room('start'))]);
+ if(!origin)return false;
+ let [x,y]=origin;
+ const d=Math.hypot(tx-x,ty-y);
+ if(Number.isFinite(d)&&d>0){
+  // Cap malformed displacements, but preserve their direction. Six units is smaller
+  // than the thinnest blocker and the minimum body diameter.
+  const k=Math.min(1,(S.map.w+S.map.h)/d),n=Math.ceil(d*k/6),dx=(tx-x)*k/n,dy=(ty-y)*k/n;
+  for(let j=0;j<n;j++){
+   let moved=false;
+   if(allow(x+dx,y+dy)){x+=dx;y+=dy;moved=true;}
+   else{
+    if(dx&&allow(x+dx,y)){x+=dx;moved=true;}
+    if(dy&&allow(x,y+dy)){y+=dy;moved=true;}
+   }
+   if(!moved)break;
+   // Arm an encounter at the first legal interior sample, not just the final
+   // endpoint. The rest of this displacement cannot use the old open-door state.
+   if(watchEntry&&enterAt(x,y))break;
+  }
+ }
+ if(!Number.isFinite(o.z)){o.z=0;if('vz' in o)o.vz=0;}
+ if('vx' in o&&(!Number.isFinite(o.vx)||!Number.isFinite(tx)||Math.abs(tx-x)>.1))o.vx=0;
+ if('vy' in o&&(!Number.isFinite(o.vy)||!Number.isFinite(ty)||Math.abs(ty-y)>.1))o.vy=0;
+ o.x=x;o.y=y;S.legal.set(o,[x,y]);return true;
+}
+function bound(p,prev){
+ const ok=slide(p,prev,PLAYER_RADIUS,room(S.fighting),null,true);
+ if(ok&&p.state==='dash'&&p.t>0&&!(p.t%2)&&prev){
+  const dx=p.x-prev[0],dy=p.y-prev[1],n=Math.hypot(dx,dy);
+  if(n>1){
+   // Use actual movement, so an oblique wall slide never throws trails through the wall.
+   const x=dx/n,y=dy/n;
+   for(const k of [-1,0,1])G.parts.push({type:'spark',x:p.x-x*9-y*k*7,y:p.y-p.z-8-y*9+x*k*7,
+    vx:-x*(2.8+Math.abs(k)*.5),vy:-y*(2.8+Math.abs(k)*.5),life:9,max:9,w:1.4,color:'rgba(173,238,211,.8)'});
+  }
+ }
+ return ok;
+}
+function direction(x,y,dead=0){
+ const n=Math.hypot(x,y);return Number.isFinite(n)&&n>dead?[x/n,y/n]:null;
+}
+function dashInput(p){
+ const held=p.inp.held,keys=DEV.solo.held;
+ // gatherInputs may also include the pad's legacy axis-to-arrow conversion;
+ // distinguish physical keyboard directions before choosing true analog axes.
+ const digital=direction((keys.right?1:0)-(keys.left?1:0),(keys.down?1:0)-(keys.up?1:0));
+ let padVector=null, buttonVector=null;
+ const pads=navigator.getGamepads?.()??[];
+ for(let i=0;i<Math.min(4,pads.length);i++){
+  const gp=pads[i];if(!gp?.connected)continue;
+  const buttons=gp.buttons,pushed=(k)=>!!(buttons?.[k]?.pressed||buttons?.[k]?.value>.5);
+  if(DEV['pad'+i]?.pressed.dash)p.buf.dash=9;
+  padVector=direction(gp.axes[0]||0,gp.axes[1]||0,.20);
+  buttonVector=direction(+pushed(15)-pushed(14),+pushed(13)-pushed(12));
+  break; // Single local Solo player, first connected gamepad.
+ }
+ const analog=S.stick??buttonVector??padVector;
+ if(analog&&!digital){
+  const [x,y]=analog;
+  held.left=x<-.25;held.right=x>.25;
+  held.up=y<-.25;held.down=y>.25;
+ }
+ const chosen=digital??analog;
+ if(chosen)p._dngLastMove=chosen;
+}
+function startDash(p){
+ const [x,y]=p._dngLastMove??[p.face||1,0];
+ p.dashDir=x;p.dashY=y;
+ if(Math.abs(x)>.075)p.face=Math.sign(x);
+}
+function dashVelocity(p,speed){p.vx=p.dashDir*speed;p.vy=p.dashY*speed;}
+function move(p,x,y){
+ const prior=[p.x,p.y];p.x=x;p.y=y;
+ return p.isP?bound(p,prior):enemyBound(p,prior);
+}
+function enemyBound(e,prev,steer=false){
+ const r=room(e._dungeonRoom||S.fighting);if(!r)return;
+ // Boss and valve art share an anchored chassis; never steer the added sub-targets.
+ if(e._puriAnchor&&!e.dead){[e.x,e.y]=e._puriAnchor;e.z=e.vx=e.vy=e.vz=0;return;}
+ const fresh=!S.legal.has(e),rad=Math.min(16,(e.T.w||24)*.35);
+ if(!e._dungeonRoom)e._dungeonRoom=r.id;
+ if(fresh&&!solver(rad,r)(e.x,e.y)){
+  // Native boss/add creation often requests the original arena edge.
+  const allow=solver(rad,r),hint=[clamp(e.x,r.x+32,r.x+r.w-32),clamp(e.y,r.y+32,r.y+r.h-32)];
+  const spot=recover(allow,[hint,center(r)]);if(!spot){e.remove=true;return;}
+  [e.x,e.y]=spot;prev=spot;
+ }
+ slide(e,prev||S.legal.get(e)||[e.x,e.y],rad,r);
+ if(steer&&prev&&!e.dead&&e.state==='move'&&Math.hypot(e.x-prev[0],e.y-prev[1])<.2){
+  const p=G.players[0],a=Math.atan2(p.y-e.y,p.x-e.x),order=(e.id%2)?[1,-1]:[-1,1];
+  for(const side of order){const t=a+side*1.13,x=e.x+Math.cos(t)*2.0,y=e.y+Math.sin(t)*2.0;
+   if(solver(rad,r)(x,y)){e.x=x;e.y=y;S.legal.set(e,[x,y]);break;}
+  }
+ }
+}
+function settle(){
+ const changed=o=>{const q=S.legal.get(o);return !q||q[0]!==o.x||q[1]!==o.y||!Number.isFinite(o.z);};
+ for(const p of G.players)if(changed(p))bound(p,S.legal.get(p));
+ for(const e of G.enemies)if(changed(e))enemyBound(e);
+}
+// Keep actual world actors in bounds; purely visual effects still use their authored offsets.
+const HK_BODIES=new Set(['decoy','robovac','mifan','speaker','train','car','coil','tower','tank','tree','sapling','pal']);
+function effect(o,x,y){
+ if(!o.by||!HK_BODIES.has(o.kind))return;
+ const anchor=[o.by.x,o.by.y],prior=S.legal.get(o)||anchor;
+ if(x!==undefined){o.x=x;o.y=y;}
+ slide(o,prior,8,null,anchor);
+}
+function deployable(o){
+ if(o.kind!==5||!o.by)return;
+ const anchor=[o.by.x,o.by.y];
+ slide(o,S.legal.get(o)||anchor,8,null,anchor);
+}
+function sprintLane(p){
+ const r=at(p);return r?[r.x+14,r.x+r.w-14]:[p.x-140,p.x+140];
+}
+function foes(by){
+ const p=G.players.includes(by)?by:G.players[0],r=p&&at(p);
+ return r?G.enemies.filter(e=>e._dungeonRoom===r.id):[];
+}
+function clipProjectile(pr){
+ const r=pr.kind==='clone'?7:2;
+ if(!Number.isFinite(pr.x)||!Number.isFinite(pr.y)||!Number.isFinite(pr.vx))return true;
+ const from=pr.by||pr.from;
+ if(!S.projectiles.has(pr)){
+  S.projectiles.add(pr);
+  if(from&&blockShot(from.x,from.y,pr.x,pr.y,r))return true;
+ }
+ return blockShot(pr.x,pr.y,pr.x+pr.vx,pr.y,r);
+}
+function blockShot(x,y,tx,ty,r=2){
+ if(![x,y,tx,ty].every(Number.isFinite))return true;
+ const allow=solver(r,null);
+ const d=Math.hypot(tx-x,ty-y);if(d>Math.hypot(S.map.w,S.map.h))return true;
+ const steps=Math.max(1,Math.ceil(d/7));
+ for(let n=1;n<=steps;n++){const a=x+(tx-x)*n/steps,b=y+(ty-y)*n/steps;if(!allow(a,b))return true;}
+ return false;
+}
+function blockHit(e,a){const p=a?.by||ME;if(!p||!G.players.includes(p)||!e._dungeonRoom)return false;return at(p)?.id!==e._dungeonRoom;}
+function emit(kind,x,y,more={}){S.events.push({kind,x,y,f:S.clock,...more});if(S.events.length>64)S.events.shift();}
+function cue(kind){if(!AC)return; if(kind==='lock'){tone('triangle',125,56,.16,.13);noise(.16,.15,600,1,'lowpass');} else if(kind==='open'){tone('triangle',80,178,.16,.11);tone('sine',388,453,.12,.10,0,.09);} else if(kind==='coin'){tone('triangle',790,1170,.08,.14);tone('sine',1180,1600,.09,.08,0,.042);} else if(kind==='land'){tone('triangle',520,315,.05,.07);} else if(kind==='chest'){tone('triangle',166,95,.12,.11);tone('triangle',450,560,.13,.10,0,.08);} else if(kind==='portal'){tone('sine',111,470,.38,.13);noise(.4,.08,720,1,'bandpass');}}
+function scatter(x,y,v,n=1,kind='coin'){
+ for(let i=0;i<n;i++){if(S.drops.length>=72 && kind==='coin'){const existing=S.drops.find(d=>d.kind==='coin'&&Math.hypot(d.x-x,d.y-y)<180);if(existing){existing.v+=v;continue;}}const a=-Math.PI/2+(i-(n-1)/2)*.69+.18*(S.clock%3-1),mag=1.6+.5*(i%3);S.drops.push({x,y,z:18+(i%2)*9,v,kind,vx:Math.cos(a)*mag,vy:Math.sin(a)*mag+2.0,vz:5.9+i%3*.55,rot:0,spin:i*.4,size:kind==='coin'?20:31,mode:'air',bounces:0,f:S.clock});}
+}
+const pickupLife=245, pickupRepeat=60, pickupLimit=5;
+function receive(kind,name,amount,tier=0,stat=null,source){
+ if(!(amount>0))return;
+ records?.receipt(kind,name,amount,tier,stat,source);
+ const list=S.pickups??(S.pickups=[]),now=S.clock;
+ const i=list.findIndex(r=>r.kind===kind&&r.name===name&&r.tier===tier&&now-r.last<=pickupRepeat);
+ if(i>=0){
+  const [r]=list.splice(i,1);
+  r.amount+=amount;r.count++;r.last=now;list.unshift(r);
+ } else list.unshift({kind,name,amount,tier,count:1,start:now,last:now,stat});
+ if(list.length>pickupLimit)list.length=pickupLimit;
+}
+function settleDrop(d,p){
+ if(d.kind==='reward'){
+  const id='pickup:'+d.v;
+  const r=growthDispatch({id,type:'claim',rewardId:d.v});
+  if(!r.replayed&&(r.status==='replacement-required'||r.status==='selection-required'))
+   queueMicrotask(()=>{if(growthActive())window.SoloCharacterPanel?.open?.();});
+  if(r.status!=='applied'&&r.status!=='replacement-required'&&r.status!=='selection-required'){d.mode='done';return;}
+ } else if(d.kind==='energy'){
+  const before=p.meter;p.meter=Math.min(MAXM,p.meter+d.v);
+  receive('energy','能量芯',p.meter-before);
+ } else if(d.kind==='gear'){
+  const own=gearOf(p),was=gearV(p,'vest');
+  if((own.vest||0)<d.v){
+   own.vest=d.v;const before=p.maxHp; p.maxHp+=Math.round(gearV(p,'vest')-was);syncCampaignEquipmentHp(p);const hp=p.maxHp-before;
+   receive('gear','太阳能护甲 '+GR[d.v],hp,d.v,'hp');
+  }
+  say('装备拾取 · '+GEAR.vest.n+' '+GR[d.v]);sfx('perk');emit('upgrade',p.x,p.y,{good:'gear'});
+ } else {
+  const before=RUN.cr;RUN.cr+=d.v;
+  receive('coin','金币',RUN.cr-before);
+ }
+ d.mode='done';cue('coin');emit('pickup',p.x,p.y,{good:d.kind});
+}
+function dropStep(p){for(const d of S.drops){
+ if(d.mode==='air'){
+  const nx=d.x+d.vx,ny=d.y+d.vy;if(A.isFloor(S.map,nx,ny)){d.x=nx;d.y=ny;}else{d.vx*=-.55;d.vy*=-.55;}
+  d.z+=d.vz;d.vz-=.55;d.rot+=.16;d.spin+=.27;
+  if(d.z<=0){d.z=0;d.bounces++;if(d.bounces===1){d.vz=Math.max(1.15,-d.vz*.36);d.vx*=.38;d.vy*=.38;cue('land');}else{d.mode='floor';d.rot=0;d.f=S.clock;}}
+ }else if(d.mode==='floor'){
+  d.spin+=.074;if(S.clock-d.f>8&&distance(d,p)<86){d.mode='magnet';d.f=S.clock;d.ox=d.x;d.oy=d.y;}
+ }else if(d.mode==='magnet'){
+  const q=Math.min(1,(S.clock-d.f)/14),h=q*q;d.x=d.ox+(p.x-d.ox)*h;d.y=d.oy+(p.y-d.oy)*h;d.z=28*Math.sin(q*Math.PI);d.spin+=.41;
+  if(q>=1)settleDrop(d,p);
+ }}S.drops=S.drops.filter(d=>d.mode!=='done');}
+function loot(e,v){const r=room(e._dungeonRoom||S.fighting)||at(e);if(!r)return false;const x=clamp(e.x,r.x+18,r.x+r.w-18),y=clamp(e.y,r.y+18,r.y+r.h-18);scatter(x,y,v);return true;}
+function onDeath(e){
+ if(S.puri&&['left','right'].includes(e._puriPart)){
+  const {body,cycle}=S.puri;
+  const n=cycle.breakValve(e._puriPart,S.clock);e.remove=true;
+  sparks(e.x,e.y-40,1,14,false);sfx('clang');say('阀门破裂 · 机体过热');
+  if(n&&!body.dead){body.hp=Math.max(0,body.hp-n);body.flash=14;if(body.hp<=0)kill(body,1,{kb:8,by:G.players[0]});}
+  return;
+ }
+ if(e._puriPart==='body'&&S.puri)for(const valve of [S.puri.left,S.puri.right]){valve.dead=true;valve.remove=true;}
+ if(e._dungeonRoom)records?.enemy(e.type,'kills');
+ e._worldDeathF=S.clock;emit('death',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss){S.bossEndF=S.clock;sfx('boom',.8);}}
+function seedSelected(){const q=new URLSearchParams(location.search).get('seed');return q&&/^\d+$/.test(q)?Number(q):q||Math.floor(Math.random()*4294967295);}
+function resetFloor(seed,carry){
+ const p=G.players[0];S.map=SOLO_DUNGEON_CAMPAIGN?campaignFloor(seed,S.floor):SOLO_PURIFICATION?makePreview(seed):A.make(seed);
+ const byRoom=r=>SOLO_DUNGEON_CAMPAIGN?campaignEncounter(r):puriTypes[r.type];
+ S.encounters=SOLO_PURIFICATION?Object.fromEntries(S.map.rooms.map(r=>[r.id,byRoom(r)]).filter(([,wave])=>wave)):encounters;
+ S.labels=SOLO_PURIFICATION?Object.fromEntries(S.map.rooms.map(r=>[r.id,puriNames[r.type]?puriNames[r.type]+' '+r.id.split('-').at(-1):labels[r.type]])):labels;
+ S.rooms=Object.fromEntries(S.map.rooms.map(r=>[r.id,{visited:r.id==='start',clear:false}]));
+ S.props=S.map.rooms.flatMap(r=>r.props.map(o=>({...o,id:r.id+':'+o.kind+':'+o.x,room:r.id,hp:o.kind==='crate'?2:Infinity})));
+ S.legal=new WeakMap();S.projectiles=new WeakSet();S.drops=[];S.pickups=[];S.events=[];S.gates=null;S.puri=null;S.waves=[];S.spawnAt=0;S.clearAt=0;S.fighting=null;S.done=false;S.interact=false;S.shopItems=null;S.bossEndF=null;S.portalReadyF=null;S.transition=carry?{start:S.clock,kind:'enter'}:null;
+ G.enemies=[];G.boss=null;G.queue=[];G.proj=[];G.roots=[];G.hk=[];G.zones=[];G.bhz=[];G.parts=[];G.texts=[];G.props=[];G.mols=[];G.pickups=[];G.winT=0;G.between=0;G.tstop=0;G.banner=0;G.aq=G.aqFloor=100;G.truckT=9999999;
+ const [x,y]=center(room('start'));Object.assign(p,{x,y,z:0,vx:0,vy:0,vz:0,state:'idle',t:0,face:1});if(carry){RUN.ult=true;G.state='play';}
+ S.legal.set(p,[x,y]);S.cam={x:x-480,y:y-270,at:performance.now()};refreshDoors();say(carry?'进入下一层试跑':'沿走廊探索；小地图只记走过的房间');
+ if(carry)grantCampaignEquipment(p);
+}
+function begin(hero){
+ window.SoloCharacterPanel?.close(false);
+ S?.progression?.end();
+ initAudio();MODE='solo';PVP=null;RUNON=true;LEVEL=0;SOLO_CLS=hero;
+ RUN={v:1,hero,world:0,stage:0,loop:0,cr:0,gas:0,sk:Object.fromEntries(RANKS.map(k=>[k,1])),ult:false,perks:[],hp:1,meter:125,seed:93711,rr:0,diff:DIFF};
+ newGame('play');
+ G.wave=0;G.waves=[{name:'DUNGEON',spawns:[],max:1,d:0}];if(overlay){overlay.remove();overlay=null;}if(shell){shell.remove();shell=null;}
+ S={game:G,map:null,floor:1,seed:seedSelected(),current:'start',msg:'',until:0,clock:0};
+ startGrowth(G.players[0]);
+ resetFloor(S.seed,false);mount();
+}
+function exit(){window.SoloCharacterPanel?.close(false);S?.progression?.end();if(shell)shell.remove();shell=null;if(overlay)overlay.remove();overlay=null;S=null;unscope();}
+function refreshDoors(){
+ S.closed=entryDoors().filter(d=>d.room===S.fighting||d.room==='exit'&&!S.rooms.boss.clear);
+ const set=new Set(S.closed);if(!S.gates)S.gates=new Map();
+ const updated=new Map();let opened=false,closed=false;
+ for(const d of entryDoors()){
+  const old=S.gates.get(d),open=!set.has(d),changed=!!old&&old.open!==open;
+  if(changed){emit('gate',d.x+d.w/2,d.y+d.h/2,{open});if(open)opened=true;else closed=true;}
+  updated.set(d,{open,amt:old?.amt??(open?0:1),f:changed?S.clock:(old?.f??S.clock),from:changed?old.amt:(old?.from??(open?0:1))});
+ }
+ S.gates=updated;if(opened)cue('open');if(closed)cue('lock');
+}
+function say(msg){S.msg=msg;S.until=G.frame+125;}
+function spawnPressureBoss(r){
+ const [x,y]=center(r);
+ const make=(kind,x,y,hp,w,h)=>{
+  const core=kind==='body',e=mkEnemy(core?'golem':'bot');
+  Object.assign(e,{x,y,z:0,hp,maxHp:hp,shield:0,trainingDummy:true,_puriPart:kind,
+   _dungeonRoom:r.id,_worldSpawnF:S.clock,face:1,type:'puri-siphon-'+kind,
+   T:{...e.T,w,h,fly:false,poise:99}});
+  G.enemies.push(e);enemyBound(e,[x,y]);e._puriAnchor=[e.x,e.y];return e;
+ };
+ const body=make('body',x,y+38,502,86,150);
+ body._puriName='虹吸总站 · 双铜阀';G.boss=body;
+ const left=make('left',x-73,y+49,28,40,38),right=make('right',x+86,y+49,28,40,38);
+ S.puri={body,left,right,cycle:window.DungeonPurificationB01.create(r,body,S.clock),phase:null};
+ emit('boss',body.x,body.y,{boss:true});sfx('roar');
+}
+function stepPressureBoss(p){
+ const b=S.puri;if(!b||b.body.dead)return;
+ const {body,cycle}=b;const phase=b.phase=cycle.tick(S.clock,body.hp/body.maxHp);
+ if(phase.start===S.clock){
+  const messages={intro:'左阀排压 · 右阀虹吸',push:'左侧排压 · 离开浅水区',pull:'右侧虹吸 · 离开浅水区',sweep:'机颈横扫 · 离开警示带',vent:'排汽泄压 · 输出窗口'};
+  say(messages[phase.kind]);if(phase.area)sfx('warn');
+ }
+ if(phase.fire&&window.DungeonPurificationB01.inside(phase.area,p.x,p.y)&&at(p)?.id===body._dungeonRoom){
+  const dir=(phase.kind==='push'?-1:Math.sign(body.x-p.x))||1;
+  const result=hurtPlayer(p,18,dir,false,'smog',body);
+  if(result==='hit'&&phase.kind!=='sweep')move(p,p.x+dir*92,p.y+(phase.kind==='pull'?Math.sign(body.y-p.y)*38:0));
+  sfx('boom');
+ }
+}
+function drawPressureBoss(o){
+ if(o._puriPart!=='body')return;
+ const x=o.x-202*.82,y=o.y-(o.z||0)-415*.82,d=.82;
+ const draw=(part,dx,dy)=>{
+  const art=puriArt[part];ctx.drawImage(art,x+dx*d,y+dy*d,art.naturalWidth*d,art.naturalHeight*d);
+ };
+ draw('body',0,0);
+ if(!S.puri.left.dead)draw('valve-left',55,101);
+ if(!S.puri.right.dead)draw('valve-right',274,108);
+}
+function drawPressureWarning(){
+ const b=S.puri,p=b?.phase;
+ if(!p?.area||b.body.dead)return;
+ const a=p.area,active=S.clock>=p.activeAt;
+ ctx.save();ctx.fillStyle=active?'rgba(240,145,72,.25)':'rgba(218,139,57,.12)';ctx.strokeStyle=active?'#f7a253':'#e4bd74';
+ ctx.lineWidth=active?3:2;ctx.setLineDash(active?[]:[10,7]);ctx.fillRect(a.x,a.y,a.w,a.h);ctx.strokeRect(a.x,a.y,a.w,a.h);ctx.restore();
+}
+function pressureSnapshot(){
+ const b=S.puri;if(!b)return null;
+ return {hp:b.body.hp,valves:{left:Math.max(0,b.left.hp),right:Math.max(0,b.right.hp)},kind:b.phase?.kind,area:b.phase?.area,phase2:!!b.phase?.phase2};
+}
+function spawnWave(){
+ const r=room(S.fighting);const wave=S.waves.shift()||[];
+ if(pressureFloor()&&r.type==='boss'){spawnPressureBoss(r);S.spawnAt=0;return;}
+ const [cx,cy]=center(r);
+ wave.forEach((type,j)=>{const e=spawn(type);let q={x:cx+(j%2?-1:1)*(105+j*42),y:cy+(j%3-1)*95};
+  if(distance(G.players[0],q)<128||!bodyOK(q.x,q.y,17))q={x:cx-95+j*95,y:cy+110};
+  Object.assign(e,{x:clamp(q.x,r.x+34,r.x+r.w-34),y:clamp(q.y,r.y+32,r.y+r.h-32),_dungeonRoom:r.id,_worldSpawnF:S.clock,cd:Math.max(e.cd,35),elite:r.type==='elite'||e.elite});
+  enemyBound(e,[e.x,e.y]);records?.enemy(e.type,'seen');emit('spawn',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss)emit('boss',e.x,e.y,{boss:true});
+ });
+ S.spawnAt=0;
+}
+function trigger(r){S.fighting=r.id;S.waves=S.encounters[r.id].map(a=>a.slice());RUN.ult=RUN.ult||r.type==='boss';refreshDoors();say(r.type==='boss'?'污染核心启动 · I 已解锁':'入口封闭 · 清理房内敌人');sfx('warn');S.spawnAt=G.frame+22;}
+function enterAt(x,y){
+ const r=A.roomAt(S.map,x,y);
+ if(!r)return false;
+ S.rooms[r.id].visited=true;
+ if(S.fighting||S.rooms[r.id].clear||!S.encounters[r.id])return false;
+ // Lock only once the entire player is inside and clear of every closing
+ // doorway. A blanket wall inset leaves a passable strip around the room.
+ const radius=PLAYER_RADIUS;
+ if(x<r.x+radius||x>r.x+r.w-radius||y<r.y+radius||y>r.y+r.h-radius)return false;
+ const doors=entryDoors().filter(d=>d.room===r.id);
+ if(!A.canStand(S.map,x,y,radius,doors))return false;
+ S.current=r.id;trigger(r);return true;
+}
+function input(){const p=G.players[0];if(!p)return;p.buf.jump=0;delete p.inp.held.jump;
+ if(S.transition?.kind==='exit'){p.inp.held={};for(const k in p.buf)p.buf[k]=0;}
+ else dashInput(p);
+ if(p.buf.light>0||p.buf.heavy>0){
+  const obj=S.props.find(o=>o.kind==='crate'&&!o.broken&&distance(p,o)<60&&Math.sign(o.x-p.x)===p.face);
+  if(obj&&G.frame-(obj.last||-999)>24){obj.last=G.frame;obj.hitF=S.clock;obj.hp-=p.buf.heavy>0?2:1;if(obj.hp<=0){obj.broken=true;obj.brokenF=S.clock;scatter(obj.x,obj.y,2);emit('crate',obj.x,obj.y);sfx('break');}}
+ }
+}
+function takeShop(i,p){
+ const item=S.shopItems[i];if(item.sold||RUN.cr<item.price){say('余额不足或商品已售出');return;}
+ if(item.k==='heal'&&p.hp>=p.maxHp||item.k==='energy'&&p.meter>=MAXM){say('当前已满');return;}
+ const before={hp:p.hp,en:p.meter,level:item.slot?runSk(p)[item.slot]|0:0,gear:item.g?gearOf(p)[item.g]|0:0,perks:new Set(RUN.perks)};
+ shopBuy(i,p);
+ if(item.sold){
+  if(item.k==='heal')receive('heal','急救包',p.hp-before.hp,0,null,'shop');
+  else if(item.k==='energy')receive('energy','能量芯',p.meter-before.en,0,null,'shop');
+  else if(item.k==='scroll'){
+   const j=SLOTS.indexOf(item.slot),lv=runSk(p)[item.slot]|0;
+   if(growthActive())S.progression.syncSkillLevel(growthOwner,growthSlots[j],lv);
+   receive('scroll',KEYLAB.solo[j]+' · '+L(classOf(p).sk[j][1])+' '+ROMAN[lv],Math.max(0,lv-before.level),lv,null,'shop');
+  } else if(item.k==='gear'){
+   const lvl=gearOf(p)[item.g]|0;
+   if(lvl>before.gear)receive('gear',GEAR[item.g].n+' '+GR[lvl],item.g==='vest'?p.hp-before.hp:GEAR[item.g].v*GTM[lvl],lvl,item.g==='vest'?'hp':null,'shop');
+  }
+  for(const perk of RUN.perks)if(!before.perks.has(perk))receive('bless',PERKS.find(x=>x.id===perk)?.name??'祝福',1,0,null,'shop');
+ }
+ const counter=S.props.find(o=>o.kind==='counter');const dx=[-95,95,-187][i]||0;
+ if(item.sold){emit(item.k==='scroll'?'upgrade':'shop',counter.x+dx,counter.y+72,{toX:p.x,toY:p.y,good:item.k,price:item.price});if(item.k==='scroll'){emit('upgrade',p.x,p.y,{toX:p.x,toY:p.y,good:item.k});say('技能强化 '+KEYLAB.solo[SLOTS.indexOf(item.slot)]);}else say(item.k==='heal'?'已使用急救包':'已使用能量电芯');}
+}
+function shopStand(r,p){
+ if(!S.shopItems){const all=shopItems(p);S.shopItems=all.filter(it=>it.k==='heal'||it.k==='energy');const scroll=all.find(it=>it.k==='scroll'&&it.lv>0);if(scroll)S.shopItems.push(scroll);G.shop={items:S.shopItems,sel:0};}
+ const counter=S.props.find(o=>o.room===r.id&&o.kind==='counter');
+ return S.shopItems.map((it,i)=>({x:counter.x+[-95,95,-187][i],y:counter.y+72,it,i}));}
+const INTERACT_RANGE=86;
+const popupNumber=n=>String(Math.round(n*10)/10);
+function shopPopup(it,p){
+ const missing=Math.max(0,it.price-RUN.cr),base={price:it.price,missing,action:'buy'};
+ if(it.k==='heal'){
+  const heal=Math.max(0,Math.min(p.maxHp-p.hp,p.maxHp*.35*HEAL_BOOST));
+  return {...base,name:'急救包',category:'消耗品 · 标准',icon:'aid',effect:'恢复 45.5% 最大生命 · 本次 +'+popupNumber(heal)+' HP',duration:'立即生效 · 每件限购 1 次',blocked:heal<=0?'生命已满':null};
+ }
+ if(it.k==='energy'){
+  const en=Math.max(0,Math.min(60,MAXM-p.meter));
+  return {...base,name:'能量芯',category:'消耗品 · 标准',icon:'cell',effect:'恢复 60 能量 · 本次 +'+popupNumber(en),duration:'立即生效 · 每件限购 1 次',blocked:en<=0?'能量已满':null};
+ }
+ if(it.k==='scroll'){
+  const i=SLOTS.indexOf(it.slot),lv=runSk(p)[it.slot]|0,next=Math.min(3,lv+1);
+  return {...base,name:L(classOf(p).sk[i][1])+' 强化卷轴',category:'技能强化 · '+KEYLAB.solo[i]+' · '+ROMAN[lv]+' → '+ROMAN[next],icon:'scroll',
+   effect:'基础伤害倍率 '+(100+30*Math.max(0,lv-1))+'% → '+(100+30*Math.max(0,next-1))+'%',duration:'技能冷却 '+fmtCd(skillCdFrames(classOf(p).sk[i],p.cls,lv,p,true))+' → '+fmtCd(skillCdFrames(classOf(p).sk[i],p.cls,next,p,true))+' · 本局有效',
+   blocked:lv>=3?'技能已满级':null};
+ }
+ if(it.k==='gear'&&GEAR[it.g]){
+  const gear=GEAR[it.g],lv=gearOf(p)[it.g]|0;
+  return {...base,name:gear.n+' '+GR[it.t],category:'装备 · '+GR[it.t]+' 阶',icon:'gear',
+   effect:gear.d(gear.v*GTM[it.t]),duration:'本局有效 · 覆盖低阶同款，不叠加',blocked:lv>=it.t?'已拥有同阶或更高装备':null};
+ }
+ return {...base,name:'补给',category:'商店',icon:'cell',effect:'',duration:'每件限购 1 次'};
+}
+function interactables(r,p){
+ if(!r||S.transition)return [];
+ const objects=[];
+ if(r.type==='shop')for(const o of shopStand(r,p))if(!o.it.sold){
+  const popup=shopPopup(o.it,p);
+  objects.push({...o,id:'shop:'+o.i,popup,name:popup.name+' · '+o.it.price+' CR',do:()=>takeShop(o.i,p)});
+ }
+ if(r.type==='chest'&&!S.rooms[r.id].clear){
+  const o=S.props.find(o=>o.room===r.id&&o.kind==='chest');
+  if(o&&o.openF==null)objects.push({...o,name:'开启补给宝箱',popup:{name:'补给宝箱',category:'房间互动 · 宝箱',icon:'chest',effect:'打开后掉落补给。',duration:'只能开启一次 · 内容开启后揭晓',action:'open'},
+   do(){o.openF=S.clock;emit('chest',o.x,o.y);cue('chest');say('正在开启补给宝箱');}});
+ }
+ if(r.type===(SOLO_PURIFICATION?'boss':'exit')&&S.rooms.boss.clear){
+  const o=S.props.find(o=>o.room===r.id&&o.kind==='portal');
+  if(o)objects.push({...o,name:'净化传送门 → 通关',popup:{name:'净化传送门',category:'房间互动 · 出口',icon:'portal',effect:'离开本层并结算探索。',duration:'离开后无法返回本层',action:'travel'},
+   do(){S.transition={start:S.clock,kind:'exit'};emit('portal',o.x,o.y);cue('portal');}});
+ }
+ for(const o of S.props)if(o.room===r.id&&o.kind==='crate'&&!o.broken&&distance(o,p)<80){
+  objects.push({...o,name:'可破坏木箱',popup:{name:'可破坏木箱',category:'环境互动 · 障碍物',icon:'crate',effect:'用近身轻击或重击打碎。',duration:'内含物品未知',action:'break'}});
+ }
+ for(const d of S.drops)if(d.kind==='gear'&&d.mode==='floor'&&A.roomAt(S.map,d.x,d.y)?.id===r.id&&distance(d,p)<125){
+  const lv=gearOf(p).vest|0,tier=GR[d.v],bonus=Math.round(Math.max(0,GEAR.vest.v*GTM[d.v]-gearV(p,'vest')));
+  // Preview only; actual magnetic pickup retains its original 86px rule.
+  objects.push({...d,id:'gear:'+d.f+':'+d.x,name:GEAR.vest.n+' '+tier,
+   popup:{name:'太阳能护甲 '+tier,category:'掉落装备 · '+tier+' 阶',icon:'gear',effect:bonus?'最大生命与当前生命 +'+bonus:'已拥有同阶或更高护甲',duration:'本局有效 · 覆盖低阶同款，不叠加',action:'approach'},range:125});
+ }
+ return objects;
+}
+function nearestPopup(r,p){
+ let best=null,bestD=Infinity;
+ for(const o of interactables(r,p)){
+  const d=distance(o,p);
+  if(d<(o.range??INTERACT_RANGE)&&d<bestD){best=o;bestD=d;}
+ }
+ return best;
+}
+function finish(){
+ if(S.done)return;
+ if(SOLO_DUNGEON_CAMPAIGN&&S.floor<15){
+  ++S.floor;S.current='start';G.tokens=0;resetFloor(S.seed,true);cue('portal');return;
+ }
+ S.done=true;G.state='pause';showEnd();
+}
+function tick(){
+ const p=G.players[0];if(!p||p.hp<=0||G.state!=='play')return;
+ S.clock++;S.pickups=S.pickups.filter(r=>S.clock-r.last<pickupLife);S.events=S.events.filter(e=>S.clock-e.f<145);
+ if(growthActive()){S.progression.advance(S.clock);S.growthPilot?.tick();if(S.clock>=S.growthNative.nextExpire)refreshGrowthStats(p);}
+ if(S.transition){const age=S.clock-S.transition.start;if(S.transition.kind==='exit'){const o=S.props.find(v=>v.kind==='portal');if(o&&age>=5&&age<=31){move(p,p.x+(o.x-p.x)*.075,p.y+(o.y+23-p.y)*.075);}if(age>=40){finish();return;}}if(S.transition.kind==='enter'&&age>=36)S.transition=null;}
+ for(const o of S.props)if(o.kind==='chest'&&o.openF!=null&&!o.dropped&&S.clock-o.openF>=23){o.dropped=true;S.rooms[o.room].clear=true;scatter(o.x,o.y+23,5,4);scatter(o.x+16,o.y+17,28,1,'energy');sfx('perk');say('宝箱开启 · 拾取奖励');}
+ const r=at(p);S.current=r?.id??'corridor';
+ if(r)enterAt(p.x,p.y);
+ if(S.fighting){
+  const target=room(S.fighting);
+  if(S.spawnAt&&G.frame>=S.spawnAt)spawnWave();
+  stepPressureBoss(p);
+  if(!S.spawnAt&&!G.enemies.some(e=>!e.remove)){
+   if(S.waves.length){say('下一波来袭');S.spawnAt=G.frame+35;}
+   else if(target.type==='boss'&&S.bossEndF!=null&&S.clock-S.bossEndF<44){/* leave room sealed while the native death + collapse settles */}
+   else{S.rooms[target.id].clear=true;S.fighting=null;const [x,y]=center(target);scatter(x,y,10);if(target.type==='elite'&&!(gearOf(p).vest>=1))scatter(x+28,y,1,1,'gear');if(target.type==='boss'){const po=S.props.find(o=>o.kind==='portal');S.portalReadyF=S.clock;emit('portal',po.x,po.y,{birth:true});scatter(x+23,y+13,4,3);scatter(x-15,y+10,50,1,'energy');cue('portal');}G.boss=null;G.bhz=[];sfx('clear');say(target.type==='boss'?'核心已清除 · 升降梯开放':'净化完成 · 门已开启');refreshDoors();}
+  }
+ }
+ dropStep(p);
+ S.prompt=nearestPopup(r,p);
+ if(S.interact){S.interact=false;const o=S.prompt;o?.do?.();if(o?.do)S.prompt=nearestPopup(r,p);}
+}
+function snapshot(){const p=G.players[0];return active()?{x:p.x,y:p.y,z:p.z,hero:p.cls,floor:S.floor,current:S.current,seed:S.map.seed,...(SOLO_PURIFICATION?{biome:S.map.theme,plannedBossId:S.map.bossId,...(pressureFloor()?{puriBoss:pressureSnapshot()}:{}),...(SOLO_DUNGEON_CAMPAIGN?{campaignStage:campaignStage(),campaignChapter:S.map.chapter,campaignCombatStage:S.map.stage,campaignBoss:campaignEncounter({type:'boss'})[0][0]}:{})}:{}),w:S.map.w,h:S.map.h,visited:Object.keys(S.rooms).filter(k=>S.rooms[k].visited),cleared:Object.keys(S.rooms).filter(k=>S.rooms[k].clear),fighting:S.fighting,doors:S.closed.length,cam:{x:S.cam.x,y:S.cam.y},credits:RUN.cr,pickupFeed:S.pickups.map(x=>({...x})),ult:RUN.ult,done:S.done,enemy:enemies().length,cd:{...p.cds},prompt:S.prompt?.name??'',popup:S.prompt?.popup?{...S.prompt.popup}:null,state:G.state,clock:S.clock,drop:S.drops.map(({x,y,z,mode,kind})=>({x,y,z,mode,kind})),closed:S.closed.map(d=>({...d})),chest:S.props.filter(o=>o.kind==='chest').map(o=>({x:o.x,y:o.y,openF:o.openF,dropped:!!o.dropped})),transition:S.transition?{...S.transition}:null,scale:scale(p)}:null;}
+function scale(o){return o.isP ? .616 : o.T?.boss||o.mini ? .90 : .88;}
+// Visual-only world transform, around the painted contact/attachment point.
+// Reach-bearing art may retain one axis; collider coordinates are never transformed.
+function skillArtScale(owner,x,y,draw,axis='both'){
+ if(!active()||!owner?.isP||!Number.isFinite(x)||!Number.isFinite(y))return draw();
+ const s=scale(owner);
+ ctx.save();ctx.translate(x,y);ctx.scale(axis==='height'?1:s,axis==='width'?1:s);ctx.translate(-x,-y);
+ try{return draw();}finally{ctx.restore();}
+}
+function actor(o,draw,ghost=false){
+ const x=o.x,y=o.y-(o.z||0),sz=scale(o),f=S.clock-(o._worldSpawnF??-1000),dead=S.clock-(o._worldDeathF??-1000);
+ ctx.save();ctx.translate(x,y);ctx.scale(sz,sz);ctx.translate(-x,-y);
+ if(o.T&&!ghost){
+  const mech=['bot','drone','golem','titan','gridlock','shaman'].includes(o.type),total=o.T.boss?36:22;
+  if(f>=0&&f<total){
+   const a=Math.min(1,(f+2)/total),ease=a*a*(3-2*a),wide=o.T.boss?150:80;ctx.globalAlpha*=Math.min(1,a*2.4);
+   ctx.translate(x,y);
+   if(mech){const lift=Math.sin(Math.PI*a)*(o.T.boss?14:9);ctx.translate(0,-lift);const hh=(o.T.boss?236:124)*ease;ctx.beginPath();ctx.rect(-wide,-hh,wide*2,hh+23);ctx.clip();}
+   else{const spring=Math.sin(Math.PI*a);ctx.scale(1+.16*spring,.42+.58*ease+.14*spring);}
+   ctx.translate(-x,-y);
+  }
+ }
+ if(o.T&&o.dead&&dead>=0){const max=o.T.boss?80:44;ctx.globalAlpha*=1-Math.min(.78,Math.max(0,(dead-12)/max));}
+ try{o._puriPart?drawPressureBoss(o):draw();}finally{ctx.restore();}
+}
+function paint(){
+ scope();const p=G.players[0],now=performance.now(),dt=Math.min(.05,(now-S.cam.at)/1000),alpha=1-Math.exp(-dt*10);S.cam.at=now;
+ S.cam.x+=(clamp(p.x-480,0,S.map.w-960)-S.cam.x)*alpha;S.cam.y+=(clamp(p.y-280,0,S.map.h-540)-S.cam.y)*alpha;
+ ctx.fillStyle='#0a1116';ctx.fillRect(-26,-26,1012,592);ctx.translate(-S.cam.x,-S.cam.y);
+ V.paint(ctx,S,S.labels);drawPressureWarning();
+}
+function unpaint(){unscope();}
+function depth(ents){V.depth(ctx,S,ents);}
+function hud(){
+ const p=G.players[0];V.hud(ctx,S,S.labels,p);
+ if(!matchMedia('(pointer:coarse)').matches){
+  drawSkillRow(p,353,491,38,5,true);
+  for(const [i,k] of RANKS.entries()){const cost=classOf(p).sk[i][3]||0;txt(cost+' EN',372+43*i,536,8,700,'#c4dfd5','center');}
+ }
+ if(shell&&G.frame%7===0){
+  for(const [i,k] of RANKS.entries()){const btn=shell.querySelector('[data-action='+k+']');if(btn){const n=p.cds[k]||0;btn.dataset.sub=n>0?(n/60).toFixed(1)+'s':(classOf(p).sk[i][3]||0)+' EN';}}
+  const ult=shell.querySelector('[data-action=ult]');if(ult)ult.dataset.sub=!RUN.ult?'锁定':p.pveUltCD>0?(p.pveUltCD/60).toFixed(1)+'s':ultCost(1,p)+' EN';
+ }
+ if(G.state==='over'&&!overlay)showEnd(true);
+}
+function showEnd(failed=false){
+ if(failed)S.progression?.end();
+ overlay=document.createElement('section');overlay.className='dng-overlay';overlay.innerHTML='<article><small>METRO UNDERWORLD</small><h2>'+ (failed?'撤离失败':SOLO_DUNGEON_CAMPAIGN?'3-6 · 净化结算':'本层净化完成')+'</h2><p>探索 '+Object.values(S.rooms).filter(r=>r.visited).length+' / '+S.map.rooms.length+' 间 · '+RUN.cr+' CR</p><button id="dngAgain">重新开始</button>'+(failed||SOLO_PURIFICATION?'':'<button id="dngNext">乘升降梯 · 下一层试跑</button>')+'</article>';
+ document.body.append(overlay);overlay.querySelector('#dngAgain').onclick=()=>begin(G.players[0].cls);
+ if(SOLO_DUNGEON_CAMPAIGN){
+  overlay.dataset.campaignSettlement=failed?'failed':'complete';
+  overlay.querySelector('small').textContent=failed?campaignStage():'SOLO DUNGEON';
+  overlay.querySelector('p').textContent=(failed?S.floor-1:S.floor)+' / 15 层净化完成 · '+RUN.cr+' CR';
+  const back=document.createElement('button');back.id='dngCampaignBack';back.textContent=window.returnToInteractiveLobby?(LANG==='zh'?'返回英雄基地':'Return to HQ'):'返回选人';
+  overlay.querySelector('article').append(back);back.onclick=()=>window.returnToInteractiveLobby?.()??location.reload();
+ }
+ if(!failed&&!SOLO_PURIFICATION)overlay.querySelector('#dngNext').onclick=()=>{overlay.remove();overlay=null;S.floor++;S.seed=(S.map.seed+9973)>>>0;S.current='start';resetFloor(S.seed,true);cue('portal');};
+}
+function mount(){
+ shell=document.createElement('aside');shell.id='dngControls';shell.innerHTML='<button id="dngReset">重开</button><div class="dng-mobile"><div id="dngStick"><i></i></div><div id="dngActions"></div></div>';
+ document.body.append(shell);window.SoloCharacterPanel?.mount(shell,growthActive()?{snapshot:growthSnapshot,preview:growthPreview,dispatch:growthDispatch}:undefined);shell.querySelector('#dngReset').onclick=()=>begin(G.players[0].cls);
+ for(const [key,act] of [['J','light'],['K','heavy'],['L','dash'],['交互',null],['Q','gale'],['E','root'],['R','vac'],['F','beam'],['I','ult']]){
+  const b=document.createElement('button');b.textContent=key;b.dataset.action=act||'interact';shell.querySelector('#dngActions').append(b);
+  b.onpointerdown=e=>{e.preventDefault();if(!act){S.interact=true;return;}b.setPointerCapture(e.pointerId);devPress(DEV.solo,act);};b.onpointerup=b.onpointercancel=()=>{if(act)devRelease(DEV.solo,act);};
+ }
+ const stick=shell.querySelector('#dngStick'),dot=stick.firstChild;let id=null;
+ function joy(e){
+  if(e.pointerId!==id)return;
+  const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width*.5,y=e.clientY-r.top-r.height*.5;
+  const n=Math.max(r.width*.35,Math.hypot(x,y));
+  dot.style.transform='translate('+x/n*14+'px,'+y/n*14+'px)';
+  S.stick=direction(x,y,r.width*.11);
+ }
+ function release(e){if(e.pointerId!==id)return;id=null;if(S)S.stick=null;dot.style.transform='';}
+ stick.onpointerdown=e=>{id=e.pointerId;stick.setPointerCapture(id);joy(e);};
+ stick.onpointermove=joy;stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=release;
+}
+function boot(){
+ const css=document.createElement('link');css.rel='stylesheet';css.href='dungeon-world/ui.css';document.head.append(css);
+ overlay=document.createElement('section');overlay.className='dng-overlay';
+ const zh=LANG==='zh',campaign=SOLO_DUNGEON_CAMPAIGN;
+ if(campaign)overlay.classList.add('dng-campaign-picker');
+ const title=campaign?(zh?'选择出战英雄':'Choose your fighter'):'地下净化站';
+ const desc=campaign?(zh?'单人净化行动 · 三章十五关':'Solo Purification · 3 chapters, 15 stages')
+  :SOLO_PURIFICATION_B01?'双铜阀 Boss 专项预览 · 非 Boss 房仍使用原版敌人。':SOLO_PURIFICATION?'单层地图验证 · 临时使用原版敌人。':'沿连续走廊探索。保留原版招式，无普通跳跃。';
+ overlay.innerHTML='<article><small>SMOG CITY SMACKDOWN / SOLO</small><h2></h2><p></p><div class="dngHeroes"></div><p id="dngLoading">准备场景素材…</p></article>';
+ overlay.querySelector('h2').textContent=title;overlay.querySelector('p').textContent=desc;
+ const list=overlay.querySelector('.dngHeroes'),choices=[];
+ list.setAttribute('aria-label',zh?'可选英雄':'Available fighters');
+ for(const id of campaign?CLASS_ORDER:['wukong','tesla']){
+  const b=document.createElement('button'),im=document.createElement('img'),label=document.createElement('span');
+  b.type='button';b.dataset.dungeonHero=id;b.disabled=true;b.onclick=()=>begin(id);
+  im.src='art/'+id+'.webp';im.alt='';im.draggable=false;if(campaign)im.loading='lazy';
+  label.textContent=campaign?L(CLASSES[id].name):id==='wukong'?'孙悟空':'特斯拉';
+  b.append(im,label);list.append(b);choices.push(b);
+ }
+ document.body.append(overlay);
+ Promise.all([V.ready,soloPurificationReady,puriArtReady]).then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
+}
+addEventListener('keydown',e=>{if(active()&&!e.repeat&&e.code==='Key'+V.interactKey)S.interact=true;});
+window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,purificationPose,growthSnapshot,augmentContact,campaignEquipment:p=>{const kit=campaignEquipment(p);return kit?{...kit}:null;}});
+if(growthFixture)window.__DUNGEON_GROWTH_TEST__=Object.freeze({queue:queueGrowthReward,dispatch:growthDispatch,preview:growthPreview,augmentationEvents:()=>growthActive()?S.events.filter(x=>x.kind==='skill-augmentation').map(x=>({...x})):[]});
+document.addEventListener('DOMContentLoaded',boot,{once:true});
+})();

@@ -1,0 +1,53 @@
+'use strict';
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const pp=require(process.env.SOLO_PUPPETEER||'puppeteer-core');
+const map=require('../dungeon-world/map');
+const seed=2,url=process.argv[2]||'http://127.0.0.1:54397/?soloDungeon=1&seed='+seed;
+const room=id=>map.make(seed).rooms.find(r=>r.id===id);
+const prop=(id,kind)=>room(id).props.find(o=>o.kind===kind);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{
+ const browser=await pp.launch({executablePath:process.env.CHROME_BIN||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+ try{
+  const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400&&r.url().includes('/dungeon-world/'))errors.push(r.status()+' '+r.url());});
+  await page.setViewport({width:1152,height:720});await page.goto(url);
+  await page.waitForSelector('[data-dungeon-hero=wukong]:enabled');await page.click('[data-dungeon-hero=wukong]:enabled');
+  const state=()=>page.evaluate(()=>DungeonWorld.snapshot());
+  await page.evaluate(()=>{window.__interactInk={labels:[],widths:[]};const fill=ctx.fillText.bind(ctx),rr=ctx.roundRect.bind(ctx),unit=ctx.getTransform().a;ctx.fillText=(t,...xs)=>{if(/ G(?:$| )/.test(t))__interactInk.labels.push(t);return fill(t,...xs);};ctx.roundRect=(x,y,w,h,r)=>{if(w>=170&&h>=50)__interactInk.widths.push([w*ctx.getTransform().a/(unit||1),h*ctx.getTransform().d/(unit||1)]);return rr(x,y,w,h,r);};});
+  await page.waitForFunction(()=>__interactInk.labels.some(t=>t.includes("WASD")), {timeout:2500});
+  const place=async(x,y)=>{await page.evaluate(({x,y})=>{const p=G.players[0];Object.assign(p,{x,y,vx:0,vy:0});DungeonWorld.bound(p,[x,y]);},{x,y});await sleep(130);};
+  const shop=prop('shop','counter');
+  const visit=async(i)=>{await place(shop.x+[-95,95,-187][i],shop.y+91);return (await state()).popup;};
+  let m=await visit(0);assert.equal(m.icon,'aid');assert.equal(m.missing,m.price);assert.match(m.effect,/45.5%/);assert.equal(m.blocked,'生命已满');
+  await page.keyboard.press('g');assert.equal((await state()).credits,0);
+  await page.evaluate(()=>{const p=G.players[0];p.hp=20;RUN.cr=100;p.meter=0;});
+  await sleep(130);m=(await state()).popup;assert.equal(m.missing,0);assert.equal(m.blocked,null);
+  if(process.env.SOLO_POPUP_SCREENSHOTS)await page.screenshot({path:path.join(process.env.SOLO_POPUP_SCREENSHOTS,'merchant-healthy.png')});
+  await page.evaluate(()=>{const fn=restoreHp;restoreHp=(p,a,c,src)=>{const before=p.hp,max=p.maxHp,delta=fn(p,a,c,src);window.__popupHeal={before,delta,max};return delta;};});
+
+  await page.keyboard.press('x');await sleep(130);assert.equal((await state()).credits,100,'old X must not buy');
+  await page.waitForFunction(()=>__interactInk.labels.some(t=>!t.includes('WASD'))&&__interactInk.widths.some(([w,h])=>Math.abs(w-175)<1&&Math.abs(h-56)<1),{timeout:2500});
+  await page.keyboard.press('g');await sleep(130);const got=await page.evaluate(()=>({hp:G.players[0].hp,cr:RUN.cr,items:G.shop.items}));
+  assert.equal(got.cr,100-m.price);const e=await page.evaluate(()=>window.__popupHeal);assert.ok(Math.abs(e.delta-Math.min(e.max-e.before,e.max*.455))<.01);assert.equal(got.items[0].sold,true);assert.equal(got.items[1].sold,undefined);assert.equal((await state()).popup,null);
+  m=await visit(1);assert.equal(m.icon,'cell');assert.match(m.effect,/60/);let before=await page.evaluate(()=>G.players[0].meter);
+  await page.keyboard.press('g');await sleep(130);let after=await page.evaluate(()=>G.players[0].meter);assert.ok(after-before>=59.5&&after-before<62);
+  m=await visit(2);assert.equal(m.icon,'scroll');assert.match(m.category,/I → II/);assert.match(m.effect,/100% → 130%/);assert.match(m.duration,/\ds → .*\ds/);
+  const chest=prop('chest','chest');await place(chest.x,chest.y+65);m=(await state()).popup;
+  assert.equal(m.icon,'chest');assert.equal(m.price,undefined);assert.match(m.duration,/开启后揭晓/);assert.doesNotMatch(m.effect,/金币|装备|能量|\d/);
+  await page.evaluate(()=>{window.__popupLabels=[];const old=ctx.fillText.bind(ctx);ctx.fillText=(text,x,y,...args)=>{if(text==='补给宝箱')window.__popupLabels.push({x,y,a:ctx.globalAlpha});return old(text,x,y,...args);};});
+  await sleep(100);assert.ok((await page.evaluate(()=>window.__popupLabels)).some(z=>z.a>.95));
+  await page.evaluate(()=>window.__popupLabels.length=0);
+  await page.keyboard.press('g');await sleep(220);
+  assert.equal((await state()).popup,null);assert.ok((await page.evaluate(()=>window.__popupLabels)).some(z=>z.a>0&&z.a<.95));
+  assert.ok((await state()).chest[0].openF!=null);
+  const mobile=await browser.newPage();mobile.on('pageerror',e=>errors.push(e.message));
+  await mobile.setViewport({width:747,height:390,isMobile:true,hasTouch:true});await mobile.goto(url);await mobile.waitForSelector('[data-dungeon-hero=wukong]:enabled');await mobile.tap('[data-dungeon-hero=wukong]:enabled');
+  await mobile.evaluate(({x,y})=>{Object.assign(G.players[0],{x,y:y+65,vx:0,vy:0});DungeonWorld.bound(G.players[0],[x,y+65]);window.__touchHint=[];const old=ctx.fillText.bind(ctx);ctx.fillText=(text,x,y,...a)=>{if(text==='交互')window.__touchHint.push({x,y});return old(text,x,y,...a);};},chest);
+  await mobile.waitForFunction(()=>DungeonWorld.snapshot().popup?.icon==='chest'&&window.__touchHint.length);
+  if(process.env.SOLO_POPUP_SCREENSHOTS)await mobile.screenshot({path:path.join(process.env.SOLO_POPUP_SCREENSHOTS,'chest-touch.png')});
+  await mobile.tap('#dngActions [data-action=interact]');await mobile.waitForFunction(()=>DungeonWorld.snapshot().chest[0].openF!=null);
+  assert.deepEqual(errors,[]);
+  console.log('PASS shop blocked/affordability, exact recovery/cost, same nearest purchase, sold lifecycle, scroll stats, no-spoiler chest and fade, landscape touch action.');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

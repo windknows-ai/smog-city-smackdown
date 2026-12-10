@@ -86,7 +86,7 @@ function showModal(which){
   scope.textContent=zh?'种子仓的余额和强化适用于经典冒险。':'The Seed Vault balance and upgrades apply to classic runs.';
   modal.append(amount,scope);
  }
- const opts=which==='archive'||which==='relics'?[]:which==='solo'?[['solo','lobbySolo',()=>launch('solo')],
+ const opts=which==='archive'||which==='relics'?[]:which==='solo'?[['linked','lobbyConnected',()=>openDungeon()],['solo','lobbySolo',()=>launch('solo')],
   ['host','lobbyCohost',()=>launch('coHost')],['coopJoin','lobbyJoin',()=>launch('join')],['settings','lobbySettings',()=>launch('settings')]]:
  which==='vault'?[['vault','lobbyVault',()=>launch('vault')]]:which==='settings'?[['settings','lobbySettings',()=>launch('settings')],['guide','lobbyGuide',()=>launch('guide')]]:
  which==='pvp'?[['pvpHost','lobbyHost',()=>launch('pvpHost')],['pvpTeam','lobbyTeam',()=>launch('pvpTeamHost')],['pvpJoin','lobbyJoin',()=>launch('join')]]:[];
@@ -118,6 +118,8 @@ function donePortal(){
  u.searchParams.delete('interactiveLobby');
  u.searchParams.set('soloDungeon','1');
  u.searchParams.set('fromInteractiveLobby','1');
+ u.searchParams.set('soloDungeonPurification','1');
+ u.searchParams.set('soloDungeonCampaign','1');
  location.assign(u);
 }
 function resetInputs(){stepDistance=0;stepSurface='';held.clear();joy=null;joystick=null;dash=0;walking=false;if(control)control.firstElementChild.style.transform='';}

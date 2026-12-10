@@ -43,3 +43,4 @@
 #lobby-return-confirm p{margin:0 0 12px;line-height:1.45}
 #lobby-return-confirm button{margin:3px 7px 0 0;padding:7px 10px;border:1px solid #62978c;border-radius:5px;background:#18383a;color:#e6f8f2;cursor:pointer}
 body:has(.dng-overlay) #lobby-return-from-preview{z-index:2147000001}
+body:has(.dng-overlay[data-campaign-settlement]) #lobby-return-from-preview{display:none}
