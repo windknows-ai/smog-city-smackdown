@@ -66,6 +66,7 @@ const SOLO_DUNGEON = new URLSearchParams(location.search).get('soloDungeon')==='
 const SOLO_PURIFICATION = SOLO_DUNGEON && new URLSearchParams(location.search).get('soloDungeonPurification')==='1' &&
  ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 const SOLO_PURIFICATION_B01 = SOLO_PURIFICATION && new URLSearchParams(location.search).get('soloDungeonPurificationBoss')==='1';
+const SOLO_DUNGEON_CAMPAIGN = SOLO_PURIFICATION && new URLSearchParams(location.search).get('soloDungeonCampaign')==='1';
 const soloRouteKey = key => SOLO_PURIFICATION ? key + '_purification_sample' : SOLO_DUNGEON ? key + '_dungeon_sample' : SOLO_CONNECTED ? key + '_connected_sample' : SOLO_ROOM_SAMPLE ? key + '_district_sample' : SOLO_ROUTE_SAMPLE ? key + '_street_sample' : key;
 try{ for(const key of ((SOLO_ROUTE_SAMPLE || SOLO_CONNECTED || SOLO_DUNGEON) ? [] : ['ssm_run','ssm_run_best','ssm_solo','ssm_meta'])){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
@@ -14629,7 +14630,7 @@ const loadPurificationScript=name=>new Promise((resolve,reject)=>{
  const s=document.createElement('script');s.src='dungeon-world/'+name+'.js';s.onload=resolve;s.onerror=reject;document.head.append(s);
 });
 const soloPurificationReady=SOLO_PURIFICATION?Promise.all([loadPurificationScript('biome-floor'),
- SOLO_PURIFICATION_B01?loadPurificationScript('purification-b01'):null]):null;
+ (SOLO_PURIFICATION_B01||SOLO_DUNGEON_CAMPAIGN)?loadPurificationScript('purification-b01'):null]):null;
 </script>
 <script src="dungeon-world/runtime.js"></script>
 </body>

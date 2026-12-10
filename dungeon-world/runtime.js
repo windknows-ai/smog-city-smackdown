@@ -31,8 +31,32 @@ function makePreview(seed){
  const [c,...rest]=run.chapters;
  return F.make({...run,chapters:[{...c,boss:'C1-T01-B01'},...rest]},1,5,options);
 }
+// Bounded first-release routing. Existing native monster packs, no new
+// economy/power curve. Keep their balance configuration identical to the
+// existing dungeon sample; map chapter/stage are not legacy RUN multipliers.
+const campaignCatalog=[['C1-T01'],['C2-T01'],['C3-T01']];
+const campaignRooms=[
+ {fight:encounters['fight-a'],elite:encounters.elite,minis:['gob','blob','bot','brute'],boss:'puri-siphon-body'},
+ {fight:encounters['fight-c'],elite:encounters.elite,minis:['bot','gob','blob','brute'],boss:'baron'},
+ {fight:encounters['fight-b'],elite:encounters.elite,minis:['brute','bot','gob','blob'],boss:'golem'}
+];
+function campaignFloor(seed,floor){
+ const chapter=1+Math.floor((floor-1)/5),stage=1+(floor-1)%5;
+ return window.DungeonBiomeFloor.make(window.DungeonBiomeFloor.makeRun(seed,campaignCatalog),chapter,stage,{composition:puriComposition});
+}
+function campaignEncounter(r){
+ const {chapter,stage}=S.map,pack=campaignRooms[chapter-1];
+ if(r.type==='boss')return stage===5?[[pack.boss]]:[['mini:'+pack.minis[stage-1]]];
+ return pack[r.type];
+}
+function pressureFloor(){
+ return SOLO_DUNGEON_CAMPAIGN?S.map.chapter===1&&S.map.stage===5:SOLO_PURIFICATION_B01;
+}
+function campaignStage(){
+ return S.done?'3-6':S.map.chapter+'-'+S.map.stage;
+}
 const puriArt={};
-const puriArtReady=SOLO_PURIFICATION_B01?Promise.all(['body','valve-left','valve-right'].map(async part=>{
+const puriArtReady=(SOLO_PURIFICATION_B01||SOLO_DUNGEON_CAMPAIGN)?Promise.all(['body','valve-left','valve-right'].map(async part=>{
  const img=new Image();img.src='dungeon-world/art/purification-enemies/c1-t01-b01-'+part+'.webp';
  await img.decode();puriArt[part]=img;
 })):null;
@@ -398,8 +422,9 @@ function onDeath(e){
  e._worldDeathF=S.clock;emit('death',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss){S.bossEndF=S.clock;sfx('boom',.8);}}
 function seedSelected(){const q=new URLSearchParams(location.search).get('seed');return q&&/^\d+$/.test(q)?Number(q):q||Math.floor(Math.random()*4294967295);}
 function resetFloor(seed,carry){
- const p=G.players[0];S.map=SOLO_PURIFICATION?makePreview(seed):A.make(seed);
- S.encounters=SOLO_PURIFICATION?Object.fromEntries(S.map.rooms.filter(r=>puriTypes[r.type]).map(r=>[r.id,puriTypes[r.type]])):encounters;
+ const p=G.players[0];S.map=SOLO_DUNGEON_CAMPAIGN?campaignFloor(seed,S.floor):SOLO_PURIFICATION?makePreview(seed):A.make(seed);
+ const byRoom=r=>SOLO_DUNGEON_CAMPAIGN?campaignEncounter(r):puriTypes[r.type];
+ S.encounters=SOLO_PURIFICATION?Object.fromEntries(S.map.rooms.map(r=>[r.id,byRoom(r)]).filter(([,wave])=>wave)):encounters;
  S.labels=SOLO_PURIFICATION?Object.fromEntries(S.map.rooms.map(r=>[r.id,puriNames[r.type]?puriNames[r.type]+' '+r.id.split('-').at(-1):labels[r.type]])):labels;
  S.rooms=Object.fromEntries(S.map.rooms.map(r=>[r.id,{visited:r.id==='start',clear:false}]));
  S.props=S.map.rooms.flatMap(r=>r.props.map(o=>({...o,id:r.id+':'+o.kind+':'+o.x,room:r.id,hp:o.kind==='crate'?2:Infinity})));
@@ -484,7 +509,7 @@ function pressureSnapshot(){
 }
 function spawnWave(){
  const r=room(S.fighting);const wave=S.waves.shift()||[];
- if(SOLO_PURIFICATION_B01&&r.type==='boss'){spawnPressureBoss(r);S.spawnAt=0;return;}
+ if(pressureFloor()&&r.type==='boss'){spawnPressureBoss(r);S.spawnAt=0;return;}
  const [cx,cy]=center(r);
  wave.forEach((type,j)=>{const e=spawn(type);let q={x:cx+(j%2?-1:1)*(105+j*42),y:cy+(j%3-1)*95};
   if(distance(G.players[0],q)<128||!bodyOK(q.x,q.y,17))q={x:cx-95+j*95,y:cy+110};
@@ -598,7 +623,13 @@ function nearestPopup(r,p){
  }
  return best;
 }
-function finish(){if(S.done)return;S.done=true;G.state='pause';showEnd();}
+function finish(){
+ if(S.done)return;
+ if(SOLO_DUNGEON_CAMPAIGN&&S.floor<15){
+  ++S.floor;S.current='start';G.tokens=0;resetFloor(S.seed,true);cue('portal');return;
+ }
+ S.done=true;G.state='pause';showEnd();
+}
 function tick(){
  const p=G.players[0];if(!p||p.hp<=0||G.state!=='play')return;
  S.clock++;S.pickups=S.pickups.filter(r=>S.clock-r.last<pickupLife);S.events=S.events.filter(e=>S.clock-e.f<145);
@@ -621,7 +652,7 @@ function tick(){
  S.prompt=nearestPopup(r,p);
  if(S.interact){S.interact=false;const o=S.prompt;o?.do?.();if(o?.do)S.prompt=nearestPopup(r,p);}
 }
-function snapshot(){const p=G.players[0];return active()?{x:p.x,y:p.y,z:p.z,hero:p.cls,floor:S.floor,current:S.current,seed:S.map.seed,...(SOLO_PURIFICATION?{biome:S.map.theme,plannedBossId:S.map.bossId,...(SOLO_PURIFICATION_B01?{puriBoss:pressureSnapshot()}: {})}:{}),w:S.map.w,h:S.map.h,visited:Object.keys(S.rooms).filter(k=>S.rooms[k].visited),cleared:Object.keys(S.rooms).filter(k=>S.rooms[k].clear),fighting:S.fighting,doors:S.closed.length,cam:{x:S.cam.x,y:S.cam.y},credits:RUN.cr,pickupFeed:S.pickups.map(x=>({...x})),ult:RUN.ult,done:S.done,enemy:enemies().length,cd:{...p.cds},prompt:S.prompt?.name??'',popup:S.prompt?.popup?{...S.prompt.popup}:null,state:G.state,clock:S.clock,drop:S.drops.map(({x,y,z,mode,kind})=>({x,y,z,mode,kind})),closed:S.closed.map(d=>({...d})),chest:S.props.filter(o=>o.kind==='chest').map(o=>({x:o.x,y:o.y,openF:o.openF,dropped:!!o.dropped})),transition:S.transition?{...S.transition}:null,scale:scale(p)}:null;}
+function snapshot(){const p=G.players[0];return active()?{x:p.x,y:p.y,z:p.z,hero:p.cls,floor:S.floor,current:S.current,seed:S.map.seed,...(SOLO_PURIFICATION?{biome:S.map.theme,plannedBossId:S.map.bossId,...(pressureFloor()?{puriBoss:pressureSnapshot()}:{}),...(SOLO_DUNGEON_CAMPAIGN?{campaignStage:campaignStage(),campaignChapter:S.map.chapter,campaignCombatStage:S.map.stage,campaignBoss:campaignEncounter({type:'boss'})[0][0]}:{})}:{}),w:S.map.w,h:S.map.h,visited:Object.keys(S.rooms).filter(k=>S.rooms[k].visited),cleared:Object.keys(S.rooms).filter(k=>S.rooms[k].clear),fighting:S.fighting,doors:S.closed.length,cam:{x:S.cam.x,y:S.cam.y},credits:RUN.cr,pickupFeed:S.pickups.map(x=>({...x})),ult:RUN.ult,done:S.done,enemy:enemies().length,cd:{...p.cds},prompt:S.prompt?.name??'',popup:S.prompt?.popup?{...S.prompt.popup}:null,state:G.state,clock:S.clock,drop:S.drops.map(({x,y,z,mode,kind})=>({x,y,z,mode,kind})),closed:S.closed.map(d=>({...d})),chest:S.props.filter(o=>o.kind==='chest').map(o=>({x:o.x,y:o.y,openF:o.openF,dropped:!!o.dropped})),transition:S.transition?{...S.transition}:null,scale:scale(p)}:null;}
 function scale(o){return o.isP ? .616 : o.T?.boss||o.mini ? .90 : .88;}
 // Visual-only world transform, around the painted contact/attachment point.
 // Reach-bearing art may retain one axis; collider coordinates are never transformed.
@@ -669,8 +700,15 @@ function hud(){
 }
 function showEnd(failed=false){
  if(failed)S.progression?.end();
- overlay=document.createElement('section');overlay.className='dng-overlay';overlay.innerHTML='<article><small>METRO UNDERWORLD</small><h2>'+ (failed?'撤离失败':'本层净化完成')+'</h2><p>探索 '+Object.values(S.rooms).filter(r=>r.visited).length+' / '+S.map.rooms.length+' 间 · '+RUN.cr+' CR</p><button id="dngAgain">重新开始</button>'+(failed||SOLO_PURIFICATION?'':'<button id="dngNext">乘升降梯 · 下一层试跑</button>')+'</article>';
+ overlay=document.createElement('section');overlay.className='dng-overlay';overlay.innerHTML='<article><small>METRO UNDERWORLD</small><h2>'+ (failed?'撤离失败':SOLO_DUNGEON_CAMPAIGN?'3-6 · 净化结算':'本层净化完成')+'</h2><p>探索 '+Object.values(S.rooms).filter(r=>r.visited).length+' / '+S.map.rooms.length+' 间 · '+RUN.cr+' CR</p><button id="dngAgain">重新开始</button>'+(failed||SOLO_PURIFICATION?'':'<button id="dngNext">乘升降梯 · 下一层试跑</button>')+'</article>';
  document.body.append(overlay);overlay.querySelector('#dngAgain').onclick=()=>begin(G.players[0].cls);
+ if(SOLO_DUNGEON_CAMPAIGN){
+  overlay.dataset.campaignSettlement=failed?'failed':'complete';
+  overlay.querySelector('small').textContent=failed?campaignStage():'SOLO DUNGEON';
+  overlay.querySelector('p').textContent=(failed?S.floor-1:S.floor)+' / 15 层净化完成 · '+RUN.cr+' CR';
+  const back=document.createElement('button');back.id='dngCampaignBack';back.textContent='返回选人';
+  overlay.querySelector('article').append(back);back.onclick=()=>location.reload();
+ }
  if(!failed&&!SOLO_PURIFICATION)overlay.querySelector('#dngNext').onclick=()=>{overlay.remove();overlay=null;S.floor++;S.seed=(S.map.seed+9973)>>>0;S.current='start';resetFloor(S.seed,true);cue('portal');};
 }
 function mount(){
