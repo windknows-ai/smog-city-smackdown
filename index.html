@@ -3028,7 +3028,7 @@ function ultTick(){ return srcRun(G.pvp ? ME.ultTok : null, ultTick0); }
 function ultImpactFlash(strength=.18){ return CINE_MOTION.matches?0:Math.min(.23,strength); }
 function ultTick0(){
   const p = ME, T = p.ultTier || 1, c = archOf(p);
-  const fireAt=p.ultTok?.stage?.profile.fireAt??42,fire = p.t===fireAt, volley = p.t>fireAt && (p.t-fireAt)%14===0 && (p.t-fireAt)/14 < T;
+  const fireAt=p.ultTok?.stage?.profile.fireAt??42,fire = !p.ultTok?.opening?.profile.settle && p.t===fireAt, volley = p.t>fireAt && (p.t-fireAt)%14===0 && (p.t-fireAt)/14 < T;
   if(fire&&!(G.pvp&&p.cls==='einstein')){
     const recordOnly=p.cls==='einstein'&&!G.pvp;
     if(!recordOnly){G.proj = G.proj.filter(pr => pr.owner!=='enemy');G.hitstop=14;}

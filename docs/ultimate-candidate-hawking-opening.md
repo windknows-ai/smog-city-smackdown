@@ -1,4 +1,12 @@
-# Hawking I: opening aim and eligibility
+# Hawking I: approved single collapse on PvP thaw
+
+Supersedes the opening-only candidate described below following the user-approved timing change. Isolated candidate; no deployment or final whole-project acceptance.
+
+- Keep the authoritative opening direction, exact ellipse and opening eligibility. In PvP, resolve the one existing collapse, damage/source cap, protection and matching original impact artwork together when combat resumes. The stateful damage and impact first occur on the first resumed simulation frame (cinematic frame +1, cast +0).
+- No newly eligible target, added pose hold, second damage, or second generic +42 impact pause. Native non-flinch behavior and +78 caster recovery retained. No PvP lingering pursuit or late pull after the collapse. PvE keeps three-second pull and +221 collapse; measured 51.84 in the same fixture, no cinematic.
+- Verified: Q/E/R/F/I rendered and resolved on two linked browser profiles. Additional native and PvP cases cover exact range, late entrants, a legal target walking on release, late guest aim and independent invulnerability. Host-authoritative timing sampled per actual hit; both clients drew the same committed footprint and agreed on HP.
+
+## Historical candidate, superseded
 
 Candidate from 2e25380. No deployment or complete role/policy acceptance.
 

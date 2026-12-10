@@ -24,17 +24,17 @@
       hawrad:[6,7,10,23,114,116],ultimate:[8,9,42,66,117,119]};
     HERO_ACT_POSE.hawking=p=>{
       const f=cast[p.state==='ult'?'ultimate':p.cast];if(!f||p.t>=f[3])return false;
-      const active=p.t>=f[2];
+      const active=(G.pvp&&p.state==='ult')||p.t>=f[2];
       return art(ctx,'acts',f[active?1:0],0,0,f[active?5:4]);
     };
-    const copy='Hold Up or Down as the cast starts to choose its lane. The marked horizon pulls grounded opponents inward and bursts after three seconds.';
-    const zh='起手时按住上或下选择前方纵深；不按则放在中间。标记的视界会向内牵引地面敌人，三秒后爆发。';
+    const copy='Hold Up or Down to choose a lane. In PvP, the field strikes opening targets once when the cinematic ends. In PvE it pulls grounded enemies for three seconds before collapsing.';
+    const zh='按住上或下选择纵深。PvP中开招时锁定范围内目标，演出结束时只结算一次。PvE中先牵引地面敌人三秒再塌缩。';
     const k=HKQ.find(([id])=>id==='hawking')?.[1];
     if(k){
       k.ud=copy;I18N.s[copy]=zh;I18N_LC.set(copy.toLowerCase(),zh);
-      k.tips=['Use the lens to briefly hold a target in place, then set up a well or a two-wave field.','In PvP the lane and eligible targets are set when you press Ultimate. Leave the marked field before it collapses to avoid the blast.'];
+      k.tips=['Use the lens to briefly hold a target in place, then set up a well or a two-wave field.','In PvP the lane and targets lock when you press Ultimate, and the field collapses when the cinematic ends. In PvE it still pulls for three seconds before collapsing.'];
       I18N.s[k.tips[0]]='用透镜短暂定住目标，再布置引力井或两段辐射。';
-      I18N.s[k.tips[1]]='PvP：按下大招时就锁定纵深和范围内的目标。塌缩之前走出标记区域，可以躲开爆发。';
+      I18N.s[k.tips[1]]='PvP：按下大招时锁定纵深及范围内目标，演出结束即塌缩。PvE：仍先牵引三秒再塌缩。';
       const S=k.sig;
       S.authoredCastPulse=(p,u)=>ready()&&(u||!!cast[p.cast]);
       S.ownsShieldPaint=ward;
@@ -98,7 +98,7 @@
         return;
       }
       if(z===mode.horizon||z===mode.lens||z===mode.well||bands.includes(z)){
-        const n=beat[z],age=t-n,ahead=age<0;
+        const n=z===mode.horizon&&o.b===1?0:beat[z],age=t-n,ahead=age<0;
         const r=hitR(o),ry=depth(o),u=ease((age+18)/18),fade=(1-ease(Math.max(0,age)/14))*a;
         if(bands.includes(z)){
           const i=bands.indexOf(z);
@@ -138,7 +138,7 @@
     };
     HKD['new-well'].foreground=o=>{
       if(!has('props'))return;
-      const {x,y,z,t,by}=o,d=direction(o),a=artFade(o,3,12),age=t-(beat[z]||0),ahead=age<0;
+      const {x,y,z,t,by}=o,d=direction(o),a=artFade(o,z===mode.horizon&&o.b===1?1:3,12),age=t-(z===mode.horizon&&o.b===1?0:(beat[z]||0)),ahead=age<0;
       const lead=ease((age+18)/18),tail=(1-ease(Math.max(0,age)/15))*a;
       if(z===mode.lens){
         const width=23+22*(1-lead);
@@ -226,32 +226,42 @@
       }
       sfx('haw-panel');
     };
-    const horizonRadius=230;
+    const horizonRadius=230,collapseHits=T=>({dmg:54+11*(T-1),el:'energy',kb:6,stun:17,ult:true,noMeter:true});
     const opening={commitOnly:true,lockFrames:0,
       openingOrigin:p=>({x:targetX(p),y:targetY(p,aimOffset(p)),face:p.face}),
-      contains:(o,q)=>((q.x-o.x)/(horizonRadius+fw(q)*.4))**2+((q.y-o.y)/(horizonRadius*.54))**2<=1
+      contains:(o,q)=>((q.x-o.x)/(horizonRadius+fw(q)*.4))**2+((q.y-o.y)/(horizonRadius*.54))**2<=1,
+      settle(p,stage){
+        const {x,y,face}=stage.origin,r=horizonRadius;
+        view(mode.horizon,p,x,y,{r,a:face,b:1,life:26});
+        noteSkillGuide(0,x,y,r+PT.w*.4,r*.54,0);
+        for(const q of foes(p))if(live(q)&&stage.anchors.has(q.uid)){
+          // The old static field hit did not flinch. Keep that and the original source cap/defenses.
+          const anchor=stage.anchors.get(q.uid);
+          hkHit(p,q,{...collapseHits(p.ultTier||1),chip:true},anchor.x>=x?1:-1);
+        }
+        sfx('haw-collapse');
+      }
     };
     HULT.hawking={pvpStage:opening,tick:(p,T,fire)=>{
-      const commit=G.pvp?p.ultTok?.opening:null;
+      if(G.pvp&&p.ultTok?.opening)return;
       if(p.t===1){
         const shift=aimOffset(p);
         p.hawLane=shift;
-        view(mode.aim,p,commit?.origin.x??targetX(p),commit?.origin.y??targetY(p,shift),{r:horizonRadius,life:43,a:commit?.origin.face??p.face,tick:o=>{
+        view(mode.aim,p,targetX(p),targetY(p,shift),{r:horizonRadius,life:43,a:p.face,tick:o=>{
           if(!live(p)||p.state!=='ult'||p.t>=42){o.dead=true;return;}
-          if(!commit){o.x=targetX(p);o.y=targetY(p,shift);o.a=p.face;}
+          o.x=targetX(p);o.y=targetY(p,shift);o.a=p.face;
         }});
         sfx('haw-aim');
       }
       if(!fire)return;
-      const x=commit?.origin.x??targetX(p),y=commit?.origin.y??targetY(p,p.hawLane??0),r=horizonRadius;
+      const x=targetX(p),y=targetY(p,p.hawLane??0),r=horizonRadius;
       p.hawLane=null;
-      const eligible=commit?q=>commit.anchors.has(q.uid):null;
-      view(mode.horizon,p,x,y,{r,a:commit?.origin.face??p.face,life:195,tick:o=>{
+      view(mode.horizon,p,x,y,{r,a:p.face,life:195,tick:o=>{
         if(!live(p))return;
-        if(o.t<180)for(const q of foes(p))if((!eligible||eligible(q))&&Math.hypot(q.x-x,(q.y-y)*1.85)<=r&&!pinned(q)&&q.z<18&&Math.abs(q.x-x)>12)
+        if(o.t<180)for(const q of foes(p))if(Math.hypot(q.x-x,(q.y-y)*1.85)<=r&&!pinned(q)&&q.z<18&&Math.abs(q.x-x)>12)
           q.vx=clamp(q.vx+(x-q.x)*.06*(G.pvp?.65:1),-3.6,3.6);
         if(o.t===180){
-          hkArea(p,x,y,r,{dmg:54+11*(T-1),el:'energy',kb:6,stun:17,ult:true,noMeter:true},eligible,r*.54);
+          hkArea(p,x,y,r,collapseHits(T),null,r*.54);
           sfx('haw-collapse');
         }
       }});

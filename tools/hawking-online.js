@@ -47,9 +47,9 @@ const assert=require('node:assert/strict'),pw=require('puppeteer-core');
    }
    let chosen;
    if(key==='ult'){
-    await both(()=>G.hk.some(o=>o.kind==='new-well'&&o.z===77&&o.by?.cls==='hawking'));
-    chosen=await h.evaluate(()=>{const o=G.hk.find(o=>o.z===77);return [o.y,G.players[1].y];});
-    assert(chosen[0]>chosen[1]+20,'held down did not mark a new authoritative lane');
+    await both(()=>G.hk.some(o=>o.kind==='new-well'&&o.z===76&&o.b===1&&o.by?.cls==='hawking'));
+    chosen=await h.evaluate(()=>{const o=G.hk.find(o=>o.z===76&&o.b===1);return [o.y,G.players[1].y];});
+    assert(chosen[0]>chosen[1]+20,'held down at opening did not commit a new authoritative lane');
     await g.evaluate(()=>{devRelease(DEV.solo,'down');devPress(DEV.solo,'up');});
     await both((expected)=>G.hk.some(o=>o.kind==='new-well'&&o.z===76&&o.by?.cls==='hawking'&&Math.abs(o.y-expected)<2&&o.r===230),chosen[0]);
     await g.evaluate(()=>devRelease(DEV.solo,'up'));
