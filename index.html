@@ -10446,7 +10446,19 @@ function startTrainingWithArt(hero,versus,fromPreview=null){
   const token=G, image=sharedArt('spr/'+hero+'.webp');
   const fx=typeof SmogFXAssets==='undefined'?null:SmogFXAssets;
   fx?.warm(hero);
-  const assets=[image,...(fx?.groups.get(hero)||[])];
+
+  // The package has an older `nw` prefix for Newton. Match authored names before
+  // that alias so their existing deferred Image objects are warmed for the
+  // selected New18 fighter, not first opened inside a live skill frame.
+  const ownedFX={gilgamesh:'nw-gil-',kobe:'nw-kobe-',luffy:'nw-luffy-',lightyagami:'nw-light-',laojun:'nw-lao-',lindan:'nw-rally-lin-',leechongwei:'nw-rally-lee-',saitama:'saitama-',thor:'thor-'};
+  const prefix=ownedFX[hero];
+  const fxArt=new Set(fx?.groups.get(hero)||[]);
+  if(prefix&&fx)for(const [src,im] of fx.keys){
+    if(src.split('/').at(-1).startsWith(prefix))fxArt.add(im);
+  }
+  const assets=[image,...fxArt];
+
+
 
   // The two authored review kits also create pose images outside the shared FX
   // queue. Decode only the exact sub-kit selected by the existing review flags.
