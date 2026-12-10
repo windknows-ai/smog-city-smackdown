@@ -10427,6 +10427,44 @@ function trainingTick(){
     G.overT = 0; G.slow = 0;
   }
 }
+
+let trainingArtWait=null;
+function startTrainingWithArt(hero,versus){
+  // Keep private offline art review on the roster until the chosen fighter and
+  // its queued effect images can render, rather than judging fallback imagery.
+  if(!DEBUT_ROSTER.length)return startTraining(hero,versus);
+  if(trainingArtWait?.game===G&&trainingArtWait.hero===hero)return;
+  trainingArtWait?.note.remove();
+  const note=document.createElement('div'), session={hero,game:G,note};
+  trainingArtWait=session;
+  note.setAttribute('role','status');
+  note.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);background:#111f26;color:#fff;padding:10px 14px;border-radius:8px;z-index:10000;pointer-events:none';
+  const zh=String(document.documentElement.lang).startsWith('zh');
+  note.textContent=zh?'正在加载角色与技能素材…':'Loading fighter and skill art…';
+  document.body.append(note);
+  const token=G, image=sharedArt('spr/'+hero+'.webp');
+  const fx=typeof SmogFXAssets==='undefined'?null:SmogFXAssets;
+  fx?.warm(hero);
+  const assets=[image,...(fx?.groups.get(hero)||[])];
+  if(versus)assets.push(sharedArt('spr/ronaldo.webp'));
+  warmCombatFighter(hero);
+  let timer;
+  const clear=()=>{if(trainingArtWait===session)trainingArtWait=null;};
+  Promise.race([
+    Promise.all(assets.map(im=>im.decode())),
+    new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('timeout')),15000);})
+  ]).then(()=>{
+    note.remove();clear();
+    if(G===token&&G.state==='select'&&G.selMode==='training'&&CLASS_ORDER[SEL.i]===hero)startTraining(hero,versus);
+  },()=>{
+    clear();
+    if(G!==token||G.state!=='select'||G.selMode!=='training'||CLASS_ORDER[SEL.i]!==hero){note.remove();return;}
+    note.textContent=zh?'角色素材未加载完成，请刷新本地页面后重试。':'Fighter art could not load. Refresh this local preview and try again.';
+    setTimeout(()=>note.remove(),5000);
+  }).finally(()=>clearTimeout(timer));
+}
+
+
 function selectStep(M){
   pickNav(M);
   const mode = G.selMode;
@@ -10434,7 +10472,7 @@ function selectStep(M){
     G.state = mode==='training' && G.training ? 'play' : 'title';
     sfx('swing'); return;
   }
-  if(mode==='training' && M.start){ startTraining(CLASS_ORDER[SEL.i], selectPreviewPvP(mode)); return; }
+  if(mode==='training' && M.start){ startTrainingWithArt(CLASS_ORDER[SEL.i], selectPreviewPvP(mode)); return; }
   if(mode==='solo'){
     if(M.cont){ const sv = runLoad(); if(sv){ RUN = sv; runEnter(); return; } }
     if(M.z1 || M.z2){ DIFF = (DIFF + (M.z2 ? 1 : -1) + DIFFS.length) % DIFFS.length; G.diff = DIFF; sfx('swing'); try { localStorage.setItem('ssm_diff', String(DIFF)); } catch(err){} }
