@@ -10,6 +10,7 @@ const server=http.createServer((q,res)=>{
  if(!f.startsWith(root+path.sep)||!fs.statSync(f,{throwIfNoEntry:false})?.isFile()){res.writeHead(404).end();return;}
  res.writeHead(200,{'Content-Type':mime[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(res);
 });
+const withHQ=process.argv.includes('--hq');
 const run=floor.makeRun(2,[['C1-T01'],['C2-T01'],['C3-T01']]);
 const composition={fight:3,elite:1,shop:1,chest:1};
 const mapAt=(c,s)=>floor.make(run,c,s,{composition});
@@ -21,7 +22,7 @@ const mapAt=(c,s)=>floor.make(run,c,s,{composition});
   const p=await b.newPage(),errs=[];
   await p.setViewport({width:1260,height:760});
   p.on('pageerror',e=>errs.push(e.message));p.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('/favicon.ico'))errs.push(r.status()+' '+r.url());});
-  await p.goto(base+'/?soloDungeon=1&soloDungeonPurification=1&soloDungeonCampaign=1&seed=2');
+  await p.goto(base+'/?soloDungeon=1&soloDungeonPurification=1&soloDungeonCampaign=1&seed=2'+(withHQ?'&fromInteractiveLobby=1&hqCampaignPreview=1':''));
   await p.click('[data-dungeon-hero=wukong]:enabled');
   const read=()=>p.evaluate(()=>DungeonWorld.snapshot());
   assert.equal((await read()).campaignStage,'1-1','new route must expose actual stage');
@@ -71,6 +72,17 @@ const mapAt=(c,s)=>floor.make(run,c,s,{composition});
   assert.equal(await p.$('#dngNext'),null);
   assert.match(await p.$eval('.dng-overlay h2',el=>el.textContent),/3-6/);
   await p.keyboard.press('g');assert.equal((await read()).campaignStage,'3-6');
+  if(withHQ){
+   if(process.env.CAMPAIGN_HQ_SHOT)await p.screenshot({path:process.env.CAMPAIGN_HQ_SHOT});
+   await Promise.all([p.waitForNavigation({waitUntil:'domcontentloaded'}),p.click('#dngCampaignBack')]);
+   assert.equal(new URL(p.url()).searchParams.get('interactiveLobby'),'1');
+   await p.waitForFunction(()=>['splash','title'].includes(G.state));
+   if(await p.evaluate(()=>G.state==='splash'))await p.keyboard.press('Enter');
+   await p.waitForSelector('#interactive-hero-lobby:not([hidden])');
+   assert.deepEqual(errs,[]);
+   console.log('PASS 15 native G transitions, fixture-assisted combat and 3-6 completion → HQ.',JSON.stringify(completed));
+   return;
+  }
   await p.click('#dngAgain');await wait(()=>DungeonWorld.snapshot().campaignStage==='1-1');
   assert.deepEqual((await carry()).slice(2),[0,1,0,false]);
   await p.evaluate(()=>{G.state='over';});
