@@ -11,7 +11,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  const pages=[],errs=[];
  for(let j=0;j<4;j++){
   const p=await(await b.createBrowserContext()).newPage();pages.push(p);p.on('pageerror',e=>errs.push(e.stack));
-  await p.evaluateOnNewDocument(()=>{window.ddDraws={};const orig=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(img,...args){if(img?.src?.includes('/fx/dd-')&&img.naturalWidth){const s=img.src.split('/').at(-1);window.ddDraws[s]=(window.ddDraws[s]||0)+1;}return orig.call(this,img,...args);};});
+  await p.evaluateOnNewDocument(()=>{window.ddDraws={};const orig=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(img,...args){if(img?.src?.includes('/fx/dd-')&&img.naturalWidth){const s=img.src.split('/').at(-1);window.ddDraws[s]=(window.ddDraws[s]||0)+1;if(s==="dd-hearth.webp"&&args[2]===91&&this.globalAlpha>.04)window.ddDraws.evac=(window.ddDraws.evac||0)+1;}return orig.call(this,img,...args);};});
   await p.goto(base+'?newKits=dumbledore');await p.keyboard.press('Enter');
  }
 
@@ -59,6 +59,28 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  result.I=await out();
  await h.evaluate(()=>{const p=G.players[2];p.x=343;p.extraDashUntil=0;p.dashUsed=0;});
  await press(a,'l');await new Promise(r=>setTimeout(r,370));assert.ok(await h.evaluate(()=>G.players[2].x>350&&G.players[2].x!==154),'second dash must not re-use the portal');
+ await all(()=>!G.hk.some(o=>o.kind==='dd-phoenix'&&o.px>=4));
+ const retire=[];
+ for(const knockOut of [false,true]){
+  await seed(580,343);await press(h,'i');
+  await all(()=>G.hk.filter(o=>o.kind==='dd-phoenix'&&o.px>=4).length===2);
+  const readDraw=()=>Promise.all(pages.map(p=>p.evaluate(()=>window.ddDraws.evac||0)));
+  const before=await readDraw();
+  await Promise.all(pages.map((p,j)=>w(p,n=>window.ddDraws.evac>n,before[j])));
+  if(process.env.DD_SCREEN&&knockOut){
+   await h.screenshot({path:process.env.DD_SCREEN+'-owner-before-ko.png'});
+   await a.screenshot({path:process.env.DD_SCREEN+'-ally-before-ko.png'});
+  }
+  if(knockOut)await h.evaluate(()=>{G.players[0].hp=0;});
+  await all(()=>!G.hk.some(o=>o.kind==='dd-phoenix'&&o.px>=4));
+  const end=await readDraw();
+  await press(a,'l');
+  await w(h,()=>G.players[2].x>350);
+  assert.ok((await out()).every(r=>r.ally===230&&r.shield===0&&r.ax!==154),'retired gates cannot move, heal or shield');
+  assert.deepEqual(await readDraw(),end,'retired gates still rendering');
+  if(process.env.DD_SCREEN&&knockOut)await a.screenshot({path:process.env.DD_SCREEN+'-ally-after-ko.png'});
+  retire.push({knockOut,newDraws:end.map((v,j)=>v-before[j])});
+ }
  for(const [slot,n] of Object.entries({Q:5.2,E:6.5,R:2.6,F:11.7})){
   assert.ok(Math.abs(300-result[slot][0].enemy-n)<.03,slot+' damage');
   assert.ok(result[slot].every(u=>Math.abs(u.enemy-result[slot][0].enemy)<.2),slot+' linked HP');
@@ -67,6 +89,6 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  if(process.env.DD_VISUAL){await all(()=>window.ddDraws['dd-firebird.webp']>0&&window.ddDraws['dd-hearth.webp']>0);}
  const bare=await b.newPage();await bare.goto(base);assert.equal(await bare.evaluate(()=>ROSTER.length===51&&!CLASSES.dumbledore),true);
  assert.deepEqual(errs,[]);
- console.log(JSON.stringify({...result,network:'4 linked Chrome contexts (2v2), support from host to a different peer'}));
+ console.log(JSON.stringify({...result,retire,network:'4 linked Chrome contexts (2v2), support from host to a different peer'}));
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());
