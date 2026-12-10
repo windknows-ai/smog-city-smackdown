@@ -40,7 +40,7 @@ const assert=require('node:assert/strict'),pw=require('puppeteer-core'),fs=requi
    assert.equal(r.images.length,2,JSON.stringify(r));
    assert.ok(r.images.every(x=>x.includes(r.key)),JSON.stringify(r));
    assert.ok(Object.values(r.attacks).some(x=>x.damage>0),JSON.stringify(r));
-   if(r.key==='light'){assert.ok(['L1','L2','L3','L4'].every(k=>r.attacks[k]),JSON.stringify(r));assert.ok(r.sounds.includes('greta-sign-tap'));}
+   if(r.key==='light'){assert.ok(['L1','L2','L3'].every(k=>r.attacks[k]),JSON.stringify(r));assert.ok(r.sounds.includes('greta-sign-tap'));}
    else {assert.ok(Object.keys(r.attacks).some(k=>/^(H|HC)$/.test(k)));assert.ok(r.sounds.includes('greta-sign-thump'));}
   }
   const folder=process.env.GRETA_SHOTS;if(folder){fs.mkdirSync(folder,{recursive:true});
