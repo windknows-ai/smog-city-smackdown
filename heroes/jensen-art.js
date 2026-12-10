@@ -123,13 +123,14 @@ function rays(g,o){
   const d=Math.sign(xx-x)||1,hit=!!((o.b|0)&(1<<(i-1))),c=hit?acid:teal;
   const start=i===1?-o.z:0,α=.69+.31*(i===1?1:0);
   const rail=grad(g,x,y,xx,yy,[[0,c+'46'],[.5,c+'c0'],[1,white+'d9']]);
-  // All segments already computed on a single hit frame. The small moving packets
-  // only illustrate that completed route, while the hardware corners show its topology.
-  line(g,'#25363278',5.4,x,y+start,xx,yy);
-  line(g,rail,1.95,x,y+start,xx,yy);
+  // Paint moving signal packets as the visual body of the trace; the fine
+  // translucent guide only connects the native, already-settled route.
+  g.save();g.globalAlpha*=.34;
+  line(g,rail,1.3,x,y+start,xx,yy);
+  g.restore();
   for(let j=0;j<2;j++){
    const t0=sat(u*(.87+j*.43)+j*.28),px=mix(x,xx,t0),py=mix(y+start,yy,t0);
-   art(g,'packet',px,py,47+15*j,15,α*(1-u),Math.atan2(yy-y-start,xx-x),1);
+   art(g,'packet',px,py,67+15*j,23+4*j,α*(1-u),Math.atan2(yy-y-start,xx-x),1);
   }
   if(hit)corner(g,xx,yy,12,10,acid+'bb',1.15);
   else art(g,'crystal',xx-d*4,yy,27,31,α,-.33*d,d);

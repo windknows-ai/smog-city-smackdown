@@ -103,22 +103,32 @@ const GATES_ART=(()=>{
    sfx('gt-install');
   }}
  };
- const ult={tick:(p,T,fire)=>{
+ const rebootPoints=p=>{const endpoints=windowPair(p);return endpoints.length===2?endpoints:[p];};
+ const rebootContains=(q,x,y)=>!(q.z>49)&&
+   Math.hypot((q.x-x)/(REBOOT_R+fw(q)*.4),(q.y-y)/REBOOT_Y)<=1;
+ const ult={pvpStage:{
+  gatesUltTail:true,fireAt:42,recoveryAt:78,lockFrames:95,
+  openingOrigin:(p,pose)=>({...pose,points:rebootPoints(p).map(q=>({x:q.x,y:q.y,b:q.b||0}))}),
+  contains:(origin,q)=>origin.points.some(o=>rebootContains(q,o.x,o.y))
+ },tick:(p,T,fire)=>{
   if(!fire)return;
-  const endpoints=windowPair(p),points=endpoints.length===2?endpoints:[p],hit=new WeakSet();
-  for(const q of points)emit(p,'reboot',q.x,q.y,{r:REBOOT_R,a:T,b:q.b||0,life:79,pvpRound:G.pvp?.round,tick:o=>{
+  const stage=SRC?.stage?.profile.gatesUltTail?SRC.stage:null;
+  const points=stage?.origin.points??rebootPoints(p),hit=new WeakSet();
+  points.forEach((q,i)=>emit(p,'reboot',q.x,q.y,{r:REBOOT_R,a:T,b:q.b||0,life:79,pvpRound:G.pvp?.round,tick:o=>{
    const owner=o.by;
    if(!live(owner)||owner.cls!=='gates'){o.dead=true;return;}
    if(o.t!==REBOOT_FIRE)return;
-   hkArea(owner,o.x,o.y,REBOOT_R,{dmg:32+10*(o.a-1),kb:5,stun:34,el:'nature',ult:true,noMeter:true},e=>{
-    if(hit.has(e)||e.z>49)return false;
-    if(Math.hypot((e.x-o.x)/(REBOOT_R+fw(e)*.4),(e.y-o.y)/REBOOT_Y)>1)return false;
+   const valid=!stage||ultPoseTail('gatesUltTail')===stage;
+   if(valid&&stage)for(const q of G.players)if(stage.anchors.has(q.uid))lockUltStagePose(q);
+   if(valid)hkArea(owner,o.x,o.y,REBOOT_R,{dmg:32+10*(o.a-1),kb:5,stun:34,el:'nature',ult:true,noMeter:true},e=>{
+    if(hit.has(e)||!rebootContains(e,o.x,o.y)||(stage&&e.netGone))return false;
     hit.add(e);
     if(!e.isP){e.shield=0;e.ward=0;if(e.elite){e.elite=false;e.dmgK=1;}if(e.affix)e.affix=[];}
     return true;
    },REBOOT_Y);
+   if(stage&&i===points.length-1&&G.gatesUltTail===stage)G.gatesUltTail=null;
    sfx('gt-reset');
-  }});
+  }}));
   sfx('gt-arm');
  }};
  function fit(g,k,x,y,w,h,a=1,face=1,r=0){
@@ -230,19 +240,24 @@ const GATES_ART=(()=>{
   ctx.restore();ctx.save();stage(ctx);
   ctx.globalAlpha*=a*(active?.80:.59);ctx.strokeStyle=active?amber:mint;ctx.lineWidth=1.3;ctx.setLineDash(active?[]:[10,6]);
   ctx.beginPath();ctx.ellipse(o.x,o.y,r,y,0,0,7);ctx.stroke();ctx.restore();
+  // The stationary cabinet and breakup remain readable without painting over fighters.
+  restartProp(o);
  }
- function restartFront(o){
+ function restartProp(o){
   const active=o.t>=REBOOT_FIRE,a=artFade(o,5,16),t=part(o.t,0,REBOOT_FIRE),x=o.x,y=o.y;
+  // Keep hardware and its breakup together beside a standalone self cast;
+  // paired-window hardware stays with its own spatial anchor.
+  const propX=o.b===0?x+(x>=160?-105:105):x;
   if(!active){
-   fit(ctx,'capsule',x,y-49,92+15*t,113+11*t,a,1,-.08+.085*t);
-   pushLine(ctx,[[x-17,y-39],[x+17,y-39]],'#173b31',4,a*.88);
-   pushLine(ctx,[[x-17,y-39],[x-17+34*t,y-39]],mint,2,a);
+   fit(ctx,'capsule',propX,y-49,92+15*t,113+11*t,a,1,-.08+.085*t);
+   pushLine(ctx,[[propX-17,y-39],[propX+17,y-39]],'#173b31',4,a*.88);
+   pushLine(ctx,[[propX-17,y-39],[propX-17+34*t,y-39]],mint,2,a);
    return;
   }
   const u=part(o.t,REBOOT_FIRE,o.life);
   for(let i=0;i<5;i++){
    const f=(i-2)*(.4+u),yy=y-15-50*Math.sin(Math.PI*u)+i%2*13;
-   fit(ctx,'shards',x+f*53,yy,110-29*u,101-33*u,a*(.9-i*.095),i%2?-1:1,f*.48);
+   fit(ctx,'shards',propX+f*53,yy,110-29*u,101-33*u,a*(.9-i*.095),i%2?-1:1,f*.48);
   }
  }
  function normalBody(g,p,idx,x,y,h,a=1,face=1){
@@ -336,7 +351,7 @@ const GATES_ART=(()=>{
   document.addEventListener('DOMContentLoaded',()=>{
    for(const [id] of CLASSES.gates.sk)if(!CST.includes(id))CST.push(id);
   },{once:true});
-  HKD.window.foreground=windowFront;HKD.reboot.foreground=restartFront;
+  HKD.window.foreground=windowFront;
   HERO_ACT_POSE.gates=pose;
   CINE_PROFILE.gates={beam:.88,ult:1.64};CINE_F_LOCAL.gates=localF;CINE_ART.gates=cinema;cinema.sound=cinemaSound;
   Object.assign(HERO_SFX,{

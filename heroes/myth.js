@@ -471,16 +471,31 @@
       }});
       sfx('nar-wind-throw');
     }};
-    HULT.naruto={authoredDraw:true,draw:(p,T,k)=>{
+    const narDenCovers=(p,q)=>((q.x-at(p,280))/(160+fw(q)*.4))**2+((q.y-p.y)/85)**2<=1;
+    const narRushCovers=(p,q)=>{const dx=(q.x-p.x)*p.face;return dx>-fw(q)*.5&&dx<Math.abs(at(p,280)-p.x)&&Math.abs(q.y-p.y)<43;};
+    HULT.naruto={pvpStage:{fireAt:9,recoveryAt:60,lockFrames:47,
+      contains:(p,q)=>narRushCovers(p,q)||narDenCovers(p,q)},authoredDraw:true,draw:(p,T,k)=>{
+      if(G.pvp&&HULT.naruto.pvpStage)k*=42/HULT.naruto.pvpStage.fireAt;
       if(k>=42)return;
       const u=clamp(k/42,0,1),d=p.face,x=at(p,32),y=p.y-p.z;
       narPaint('fox',x-d*23,y-72,122+u*71,102+u*24,.48+.39*u,-.04,d);
     },tick:(p,T,fire)=>{
       if(p.t===1)sfx('nar-den-ready');
-      if(!fire)return;const x=p.x,y=p.y,d=p.face,tx=at(p,280);
-      lane('narutoRush',p,x,y,d,Math.abs(tx-x),43,17,tier(T,25,5),colors.naruto,'energy',{attack:{ult:true,noMeter:true},sound:'nar-den-rake'});
+      if(!fire)return;const stage=p.ultTok?.stage,origin=stage?.origin||p,x=origin.x,y=origin.y,d=origin.face,tx=at(origin,280);
+      const rush=lane('narutoRush',p,x,y,d,Math.abs(tx-x),43,17,tier(T,25,5),colors.naruto,'energy',{attack:{ult:true,noMeter:true},sound:'nar-den-rake'});
       hkDash(p,tx,y);
-      narField(NAR.den,p,tx,y,160,85,34,tier(T,38,8),{ult:true,noMeter:true,knockdown:true,kb:9},'nar-den-split',{px:d,py:y});
+      const den=narField(NAR.den,p,tx,y,160,85,34,tier(T,38,8),{ult:true,noMeter:true,knockdown:true,kb:9},'nar-den-split',{px:d,py:y});
+      if(stage)for(const [cue,beat,last] of [[rush,17,false],[den,34,true]]){
+        const native=cue.tick;
+        cue.tick=o=>{
+          if(o.t!==beat||G.ultStage!==stage)return;native(o);
+          if(last){closeUltStage(p);return;}
+          for(const [uid,anchor] of stage.anchors){
+            const q=G.players.find(e=>e.uid===uid);
+            if(!q||!narDenCovers(origin,{...q,...anchor}))stage.anchors.delete(uid);
+          }
+        };
+      }
     }};
 
     // Only presentation is retimed: all five action, damage and control clocks are below.
@@ -712,7 +727,9 @@
       lane('gojoPurple',p,x,y,p.face,length,53,24,tier(l,40,8),'#c681ff','energy',{attack:{kb:7,knockdown:true},sound:'gojo-purple-cut'});
       sfx('gojo-purple-join');
     }};
-    HULT.gojo={authoredDraw:true,draw:(p,T,k)=>{
+    HULT.gojo={pvpStage:{fireAt:9,recoveryAt:61,lockFrames:49,
+      contains:(p,q)=>((q.x-at(p,78))/(255+fw(q)*.4))**2+((q.y-p.y)/155)**2<=1},authoredDraw:true,draw:(p,T,k)=>{
+      if(G.pvp&&HULT.gojo.pvpStage)k*=42/HULT.gojo.pvpStage.fireAt;
       if(k>=42)return;
       const q=clamp(k/42,0,1),x=at(p,78),y=p.y-p.z-76;
       gio('eclipse',x,y,26+68*q,26+68*q,.28+.57*q);
@@ -723,7 +740,10 @@
     },tick:(p,T,fire)=>{
       if(p.t===1)sfx('gojo-domain-seal');
       if(!fire)return;
-      gojoField('gojoVoid',p,at(p,78),p.y,255,155,36,tier(T,63,12),{ult:true,noMeter:true,stun:45,pin:{},kb:1},()=>sfx('gojo-domain-collapse'));
+      const stage=p.ultTok?.stage,origin=stage?.origin||p;
+      gojoField('gojoVoid',p,at(origin,78),origin.y,255,155,36,tier(T,63,12),{ult:true,noMeter:true,stun:45,pin:{},kb:1},()=>{
+        sfx('gojo-domain-collapse');if(stage&&G.ultStage===stage)closeUltStage(p);
+      });
       sfx('gojo-domain-open');
     }};
 
@@ -770,8 +790,12 @@
         sfx('wu-cross');
       }});sfx('wu-hair');
     }};
-    HULT.wukong={tick:(p,T,fire)=>{
-      if(!fire)return;const x=p.x,y=p.y,hit=new Set(),d=p.face||1;
+    HULT.wukong={pvpStage:{
+      fireAt:4,lockFrames:50,recoveryAt:56,
+      contains:(o,q)=>Math.abs(q.x-o.x)<360&&Math.abs(q.y-o.y)<64||
+        ((q.x-o.x)/(169+fw(q)*.4))**2+((q.y-o.y)/99)**2<=1
+    },tick:(p,T,fire)=>{
+      if(!fire)return;const {x,y,face}=p.ultTok?.stage?.origin||p,hit=new Set(),d=face||1;
       fx('wuHeavenSweep',p,x,y,360,d,19,64,39,{tick:o=>{
         if(o.t!==19)return;
         const a=attack(tier(T,40,8),'steel',{ult:true,noMeter:true});
@@ -781,6 +805,7 @@
       fx('wuHeavenCrater',p,x,y,169,99,44,0,68,{tick:o=>{
         if(o.t!==44)return;
         hkArea(p,x,y,o.r,attack(tier(T,34,8),'flow',{ult:true,noMeter:true,kb:9,knockdown:true}),undefined,o.a);
+        closeUltStage(p);
         sfx('wu-heaven-slam');
       }});sfx('wu-heaven-ready');
     }};
@@ -1026,15 +1051,32 @@
         zeusMark(p,x,y,105,73,18+16*i,tier(l,16,4)+k*3,10+i+3*k,undefined,'ze-branch',k+1,{px,py:y});px=x;
       }
     }};
-    HULT.zeus={authoredDraw:true,draw:(p,T,t)=>{
+    const zeusUltCovers=(p,q,i)=>((q.x-at(p,40+142*i))/(170+fw(q)*.4))**2+((q.y-p.y)/112)**2<=1;
+    HULT.zeus={pvpStage:{fireAt:9,recoveryAt:94,lockFrames:82,
+      contains:(p,q)=>[0,1,2].some(i=>zeusUltCovers(p,q,i))},authoredDraw:true,draw:(p,T,t)=>{
+      if(G.pvp&&HULT.zeus.pvpStage)t*=42/HULT.zeus.pvpStage.fireAt;
       if(t>=42)return;
       const u=clamp(t/42,0,1),x=at(p,78),y=p.y-p.z-169,d=p.face;
       zpaint('canopy',x,y,178+u*154,87+u*27,.33+.48*u,.025,d);
       if(u>.5)zarc(x+d*38,y+12,x+d*65,y+24,.71*u,'sheet');
     },tick:(p,T,fire)=>{
       if(p.t===1)sfx('ze-olympus-ready');
-      if(fire)for(let i=0;i<3;i++){
-        zeusMark(p,at(p,40+142*i),p.y,170,112,24+i*22,tier(T,34,8),30+i,{ult:true,noMeter:true,kb:5},'ze-front',i,{px:p.face,py:p.y});
+      if(!fire)return;
+      const stage=p.ultTok?.stage,origin=stage?.origin||p;
+      for(let i=0;i<3;i++){
+        const warm=24+i*22;
+        const bolt=zeusMark(p,at(origin,40+142*i),origin.y,170,112,warm,tier(T,34,8),30+i,{ult:true,noMeter:true,kb:5},'ze-front',i,{px:origin.face,py:origin.y});
+        if(!stage)continue;
+        const strike=bolt.tick;
+        bolt.tick=o=>{
+          if(o.t!==warm||G.ultStage!==stage)return;
+          strike(o);
+          for(const [uid,anchor] of stage.anchors){
+            const q=G.players.find(e=>e.uid===uid);
+            if(!q||![0,1,2].some(j=>j>i&&zeusUltCovers(origin,{...q,...anchor},j)))stage.anchors.delete(uid);
+          }
+          if(i===2)closeUltStage(p);
+        };
       }
     }};
 
@@ -1310,21 +1352,32 @@
         sfx('od-spear-fly');
       }});
     }};
-    HULT.odin={authoredDraw:true,draw:(p,T,t)=>{
+    const odinUltCovers=(p,q,i)=>((q.x-at(p,26+i*145))/(128+fw(q)*.4))**2+((q.y-p.y)/82)**2<=1;
+    HULT.odin={pvpStage:{fireAt:9,recoveryAt:82,lockFrames:70,
+      contains:(p,q)=>[0,1,2].some(i=>odinUltCovers(p,q,i))},authoredDraw:true,draw:(p,T,t)=>{
+      if(G.pvp&&HULT.odin.pvpStage)t*=42/HULT.odin.pvpStage.fireAt;
       if(t>=42)return;
       const u=clamp(t/42,0,1);
       opaint('roots',at(p,59),p.y-19,97+u*87,59+u*24,.27+u*.27,-.032,p.face||1);
     },tick:(p,T,fire)=>{
       if(p.t===1)sfx('od-tree-ready');
       if(!fire)return;
+      const stage=p.ultTok?.stage,origin=stage?.origin||p;
       for(let i=0;i<3;i++){
-        const x=at(p,26+145*i),y=p.y,warm=24+i*16;
+        const x=at(origin,26+145*i),y=origin.y,warm=24+i*16;
         fx('odinGlyph',p,x,y,128,82,warm,11+i,warm+20,{px:p.face,py:y,tick:o=>{
-          if(o.t!==warm)return;
+          if(o.t!==warm||(stage&&G.ultStage!==stage))return;
           const pins=foes(p).map(e=>[e,e.pinUntil||0]);
           hkArea(p,x,y,128,attack(tier(T,38,9),'nature',{ult:true,noMeter:true,pin:{},kb:2}),undefined,82);
           for(const [e,prior] of pins)if((e.pinUntil||0)>prior&&pinned(e))oEvent(p,47,e,16);
           sfx('od-tree-shift',i);
+          if(stage){
+            for(const [uid,anchor] of stage.anchors){
+              const q=G.players.find(e=>e.uid===uid);
+              if(!q||![0,1,2].some(j=>j>i&&odinUltCovers(origin,{...q,...anchor},j)))stage.anchors.delete(uid);
+            }
+            if(i===2)closeUltStage(p);
+          }
         }});
       }
     }};

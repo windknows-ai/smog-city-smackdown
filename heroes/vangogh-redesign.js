@@ -120,19 +120,30 @@ const VG_ART=(()=>{
    sfx('vg-stir');
   }}
  };
- const ult={tick:(p,T,fire)=>{
+ const ultRibbon=(origin,aim)=>{
+  const a=d(origin),r=Math.max(1,Math.min(AUTO_TARGET_RANGE,a>0?W-origin.x:origin.x));
+  return {x:origin.x,y:origin.y,a,r,z:aim*111};
+ };
+ const ult={pvpStage:{fireAt:42,recoveryAt:78,lockFrames:79,
+  openingOrigin:(p,pose)=>({...pose,ribbon:ultRibbon(pose,pilot(p))}),
+  contains:(origin,q)=>insideRibbon(origin.ribbon,q)
+ },tick:(p,T,fire)=>{
+  const stage=G.pvp?p.ultTok?.stage:null;
   if(p.t===1||!p.vgRibbon){
-   const face=d(p), reach=Math.max(1,Math.min(AUTO_TARGET_RANGE,face>0?W-p.x:p.x));
-   p.vgRibbon=fx(p,'night',p.x,p.y,{a:face,b:2,r:reach,z:pilot(p)*111,life:ultDur(p)+14});
+   const {x,y,a,r,z}=stage?.origin.ribbon||ultRibbon(p,pilot(p));
+   p.vgRibbon=fx(p,'night',x,y,{a,b:2,r,z,life:ultDur(p)+14});
   }
   const o=p.vgRibbon;
   if(fire){healP(p,p.maxHp*.4);sfx('vg-resolve');}
   if(p.t>20&&p.t%6===0){
    const e=autoPick(autoFoes(p,o.x,o.y).filter(e=>insideRibbon(o,e)));
-   if(!e)return;
-   hkHit(p,e,{dmg:5+2*(T-1),kb:2,stun:16,ult:true,noMeter:true,el:'nature',hs:1,shake:2});
-   fx(p,'night',e.x,e.y,{b:3,z:e.z||0,life:14,r:p.t%18});sfx('vg-star');
+   if(e){
+    hkHit(p,e,{dmg:5+2*(T-1),kb:2,stun:16,ult:true,noMeter:true,el:'nature',hs:1,shake:2});
+    fx(p,'night',e.x,e.y,{b:3,z:e.z||0,life:14,r:p.t%18});sfx('vg-star');
+   }
   }
+  // Final original stroke lands before the caster recovers on this same frame.
+  if(stage&&p.t===78)closeUltStage(p);
  }};
  function fit(g,k,x,y,w,h,a=1,face=1,rot=0){
   const im=images[k];
@@ -252,27 +263,33 @@ const VG_ART=(()=>{
  }
  function vortexX(p){return cl(p.x+d(p)*180,80,W-80);}
  function vortexGround(o){
-  const a=artFade(o,2,10);
-  if(o.b){footprint(ctx,o.x,o.y,120,1.8,a*.64,amber);return;}
+  const a=artFade(o,2,10),f=cl(o.t/o.life);
+  if(o.b){
+   footprint(ctx,o.x,o.y,120,1.8,a*.64,amber);
+   fit(ctx,'spiral',o.x,o.y-32,110+f*115,94+f*44,a*.86,1,f*1.3);
+   return;
+  }
   footprint(ctx,o.x,o.y,o.r,1.6,a*.60,azure);
   footprint(ctx,o.x,o.y,90,1.8,a*.64,o.t%15>=11?ivory:mint);
   if(o.life-o.t<=20)footprint(ctx,o.x,o.y,120,1.8,a*.75,amber);
   ctx.save();street(ctx);
   fit(ctx,'ribbon',o.x,o.y+7,o.r*1.80,100,a*.54,1,Math.sin(o.t*.035)*.09);
   ctx.restore();
+  // The main painted vortex stays fully painted, but is behind the victim
+  // so the attack never hides their pose, head, or important state reads.
+  const lift=16*Math.sin(Math.PI*f);
+  fit(ctx,'spiral',o.x,o.y-36-lift,147,115,a*.83,1,o.t*.031);
  }
  function vortexFront(o){
   const a=artFade(o,2,10),f=cl(o.t/o.life);
   if(o.b){
-   fit(ctx,'spiral',o.x,o.y-32,110+f*115,94+f*44,a*.86,1,f*1.3);
    for(let i=0;i<8;i++){
     const phi=(i*1.92+f*.65),dx=Math.cos(phi)*(11+f*92),dy=Math.sin(phi)*28*f;
     fit(ctx,'star',o.x+dx,o.y-23+dy-46*Math.sin(Math.PI*f),38-i,39-i,a*.68,1,phi*.24);
    }
    return;
   }
-  const lift=16*Math.sin(Math.PI*f);
-  fit(ctx,'spiral',o.x,o.y-36-lift,147,115,a*.83,1,o.t*.031);
+
   for(let i=0;i<4;i++){
    const phi=o.t*.075+i*1.57,spread=55+9*(i%2);
    fit(ctx,'star',o.x+Math.cos(phi)*spread,o.y-45+Math.sin(phi)*38,24,25,a*.62,1,phi*.24);

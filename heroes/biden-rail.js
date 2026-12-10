@@ -64,18 +64,20 @@ const BIDEN_ART=(()=>{
     const a=sat(o.t/4),d=o.a||1,w=far-near,h=bottom-top;
     if(a<=0)return;
     g.save();g.beginPath();g.rect(near,top,w,h);g.clip();
-    // Broad deposit underneath the painted wake makes the WHOLE effective strip legible.
+    // Leave the precise hit perimeter to the guide; the moving wake fades
+    // inside it instead of showing a cut-out block of scenery.
     const lead=o.x+d*w*.5,tail=o.x-d*w*.5;
     const ramp=g.createLinearGradient(tail,top,lead,top);
-    ramp.addColorStop(0,ult?'rgba(92,207,221,.21)':'rgba(87,165,209,.13)');
-    ramp.addColorStop(.47,ult?'rgba(65,112,156,.21)':'rgba(71,108,146,.16)');
-    ramp.addColorStop(.82,ult?'rgba(255,186,94,.47)':'rgba(232,193,115,.31)');
-    ramp.addColorStop(1,ult?'rgba(255,186,94,.24)':'rgba(232,193,115,.15)');
+    ramp.addColorStop(0,'transparent');
+    ramp.addColorStop(.06,ult?'rgba(92,207,221,.24)':'rgba(87,165,209,.16)');
+    ramp.addColorStop(.47,ult?'rgba(65,112,156,.18)':'rgba(71,108,146,.12)');
+    ramp.addColorStop(.94,ult?'rgba(255,186,94,.25)':'rgba(232,193,115,.16)');
+    ramp.addColorStop(1,'transparent');
     g.globalAlpha*=a;g.fillStyle=ramp;g.fillRect(near,top,w,h);
     const lanes=ult?3:2;
     for(let j=0;j<lanes;j++){
       const travel=Math.sin(o.t*.42+j*1.71);
-      paint(g,'wake',o.x+d*(j%2?11:-5)+d*travel*5,top+(j+.52)*h/lanes,w*.98,h/lanes*1.44,j%2?.68:.60,d);
+      paint(g,'wake',o.x+d*(j%2?11:-5)+d*travel*5,top+(j+.52)*h/lanes,w*.78,h/lanes*.92,j%2?.39:.33,d);
     }
     g.restore();
     vfxRangeRect(near,far,top,bottom,ult?'#ffe2a5':'#9ae5f7',a*(ult?.86:.59));

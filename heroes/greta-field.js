@@ -52,29 +52,37 @@ const GRETA_VIS=(()=>{
     if(alpha<=0||right-left<1||bottom-top<1)return;
     const w=right-left,h=bottom-top,x=(left+right)/2,y=(top+bottom)/2;
     g.save();g.beginPath();g.rect(left,top,w,h);g.clip();
-    const fog=g.createLinearGradient(left,top,right,bottom);
-    if(texture==='street'){
-      fog.addColorStop(0,'rgba(170,141,71,.09)');fog.addColorStop(.6,'rgba(196,145,69,.48)');fog.addColorStop(1,'rgba(95,183,169,.13)');
-    }else{
-      fog.addColorStop(0,'rgba(108,194,167,.09)');fog.addColorStop(.6,'rgba(108,194,167,.28)');fog.addColorStop(1,'rgba(255,192,83,.23)');
-    }
-    g.globalAlpha*=alpha;g.fillStyle=fog;g.fillRect(left,top,w,h);
+    // Feather supplementary ground color so the dotted perimeter remains the
+    // sole hard edge. The painted character/field art does not define the hitbox.
+    const fog=g.createLinearGradient(left,y,right,y),warm=texture==='street';
+    const middle=warm?'rgba(196,145,69,.24)':'rgba(108,194,167,.15)';
+    fog.addColorStop(0,'transparent');fog.addColorStop(.105,middle);
+    fog.addColorStop(.895,middle);fog.addColorStop(1,'transparent');
+    g.fillStyle=fog;g.globalAlpha*=alpha;g.fillRect(left,top,w,h);
     for(let i=0;i<3;i++){
-      image(g,texture,x+d*(i-1)*10,top+(i+.5)*h/3,w*1.05,h/3*1.4,i===1?.74:.57,d);
+      image(g,texture,x+d*(i-1)*w*.035,top+(i+.5)*h/3,w*.86,h/3*.92,i===1?.42:.30,d);
     }
+    g.restore();
+  }
+  function guide(g,left,right,top,bottom,color,alpha){
+    left=clamp(left,0,W);right=clamp(right,0,W);
+    top=clamp(top,GT,GB);bottom=clamp(bottom,GT,GB);
+    if(right-left<=.5||bottom-top<=.5||alpha<=0)return;
+    g.save();g.globalAlpha*=Math.min(1,alpha);g.strokeStyle=hexA(color,.82);
+    g.lineWidth=1.5;g.setLineDash([8,5]);g.strokeRect(left,top,right-left,bottom-top);
     g.restore();
   }
   function callCue(g,p,t){
     if(t>=8)return;
     const edge=clamp(p.x+p.face*E_X,0,W),l=Math.min(edge,p.x),r=Math.max(edge,p.x);
     const low=Math.max(GT,p.y-E_Y),high=Math.min(GB,p.y+E_Y),a=sat((t+1)/7);
-    if(high>low){bounds(g,l,low,r,high,'air',a*.56,p.face);vfxRangeRect(l,r,low,high,'#ffc686',a*.56);}
+    if(high>low){bounds(g,l,low,r,high,'air',a*.56,p.face);guide(g,l,r,low,high,'#ffc686',a*.56);}
   }
   function marchRange(g,p){
     const end=p.x+p.face*(44+(G.pvp?PT.w*.5:0)),l=Math.min(p.x,end),r=Math.max(p.x,end);
     const y=p.y,low=Math.max(GT,y-Q_Y),high=Math.min(GB,y+Q_Y);
     bounds(g,l,low,r,high,'street',.62,p.face);
-    vfxRangeRect(l,r,low,high,'#e7c77a',.48);
+    guide(g,l,r,low,high,'#e7c77a',.48);
   }
   function preCast(g,p){
     if(p.state!=='cast')return;
@@ -101,7 +109,7 @@ const GRETA_VIS=(()=>{
     }
     if(top){image(g,'screen',o.x+p.face*31,o.y-p.z-34,124,71,a*.89,p.face);return;}
     bounds(g,o.x-R_X,Math.max(GT,o.y-R_Y),o.x+R_X,Math.min(GB,o.y+R_Y),'air',a*.43,p.face);
-    vfxRangeRect(o.x-R_X,o.x+R_X,Math.max(GT,o.y-R_Y),Math.min(GB,o.y+R_Y),'#a7e8e2',a*.48);
+    guide(g,o.x-R_X,o.x+R_X,Math.max(GT,o.y-R_Y),Math.min(GB,o.y+R_Y),'#a7e8e2',a*.48);
   }
   function reflected(g,o){
     const d=Math.sign(o.a)||1;
@@ -111,7 +119,7 @@ const GRETA_VIS=(()=>{
     const d=o.a||1,a=sat((o.t+1)/5),left=o.x-F_X,right=o.x+F_X;
     if(!top){
       bounds(g,left,GT,right,GB,'street',a,d);
-      vfxRangeRect(left,right,GT,GB,'#ffe098',a*.70);
+      guide(g,left,right,GT,GB,'#ffe098',a*.70);
       return;
     }
     // Three staggered rows communicate the same FULL-depth sweeping frontage.

@@ -50,7 +50,7 @@ try{
    f.push(e.hp===900,!!get('ray'));
 
    [p,e,y]=reset(mode,1,465);p.meter=ultCost(1,p);startUlt();const u0=pose(p,'raise');
-   run(31);const u1=pose(p,'conduct');
+   run((mode&&HULT.tesla.pvpStage)?Math.ceil(HULT.tesla.pvpStage.fireAt*31/42):31);const u1=pose(p,'conduct');
    const sequence=[];const old=ctx.drawImage,oldPlayer=drawPlayer;
    drawPlayer=(q,...args)=>{if(q===p)sequence.push('body');return oldPlayer(q,...args);};
    ctx.drawImage=function(im,...a){if(im===FXI['ts-auth-case'])sequence.push('case');if(im===FXI['ts-auth-tower'])sequence.push('tower');return old.call(this,im,...a);};
@@ -61,9 +61,10 @@ try{
    p.x=923;G.hitstop=0;run(53);
    const sequence2=[];
    drawPlayer=(q,...args)=>{if(q===p)sequence2.push('body');return oldPlayer(q,...args);};
-   ctx.drawImage=function(im,...a){if(im===FXI['ts-auth-tower'])sequence2.push('tower');return old.call(this,im,...a);};
+   ctx.drawImage=function(im,...a){if(im===FXI['ts-auth-tower'])sequence2.push('tower');if(im===FXI['ts-auth-arc'])sequence2.push('arc');return old.call(this,im,...a);};
    try{G.flash=0;render();}finally{ctx.drawImage=old;drawPlayer=oldPlayer;}
-   const after=sequence2.lastIndexOf('tower')>sequence2.lastIndexOf('body')&&sequence2.includes('body');
+   const after=sequence2.includes('tower')&&sequence2.includes('body')&&sequence2.includes('arc')
+     &&sequence2.lastIndexOf('tower')<sequence2.indexOf('body')&&sequence2.lastIndexOf('arc')>sequence2.indexOf('body');
    stats.push({mode,q,e:ecase,r,f,u:[u0,u1,pre,after,hit,origin===280,tower?.x===origin,tower?.life===480,!G.cine]});
   }
   return stats;

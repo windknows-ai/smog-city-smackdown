@@ -1,6 +1,16 @@
 'use strict';
 const BF_ART=(()=>{
   const atlas=new Image();atlas.src='fx/buffett-poses.webp';
+  const props=new Image();props.src='fx/buffett-market-props.webp';
+  const PROP={moat:[20,225,614,364],desk:[651,167,584,458],down:[128,724,127,432],
+    up:[389,724,127,432],tape:[625,801,618,285]};
+  function prop(name,x,y,w,h,alpha=1,dir=1){
+    if(!props.complete||!props.naturalWidth||alpha<=0)return false;
+    const [sx,sy,sw,sh]=PROP[name];
+    const scale=Math.min(w/sw,h/sh),iw=sw*scale,ih=sh*scale;
+    ctx.save();ctx.translate(x,y);ctx.scale(dir,1);ctx.globalAlpha*=alpha;
+    ctx.imageSmoothingQuality='high';ctx.drawImage(props,sx,sy,sw,sh,-iw/2,-ih,iw,ih);ctx.restore();return true;
+  }
   const CELLS=[[4,51,248,169,.46,96],[260,21,248,229,.46,113],[519,5,241,262,.49,100],
     [52,277,152,262,.47,128],[260,301,248,214,.42,114],[557,277,165,262,.47,123]];
   const ACT={dip:1,bubble:2,gate:3,dividend:4,retained:5,stamp:6,loss:7,rebound:8};
@@ -65,25 +75,10 @@ const BF_ART=(()=>{
   function moat(o){
     const p=o.by;if(!p)return;
     const x=p.x,y=p.y,a=artFade(o,9,24),start=prog(o.t,0,12);
-    ctx.save();bound(x,y,170,85);ctx.globalAlpha*=a;
-    const g=ctx.createLinearGradient(x,y-84,x,y+84);g.addColorStop(0,'rgba(28,73,95,.48)');g.addColorStop(.47,'rgba(42,111,119,.04)');g.addColorStop(1,'rgba(49,147,156,.50)');
-    ctx.fillStyle=g;ctx.fillRect(x-170,y-85,340,170);
-    // Actual moat boundary, with flowing surface and physical sluices rather than a shield sphere.
-    for(let i=0;i<12;i++){
-      const f=i/12,yy=y-83+f*166,A=18+Math.abs(Math.sin(o.t*.075+i))*12;
-      ctx.beginPath();ctx.moveTo(x-166,yy);
-      for(let j=1;j<6;j++)ctx.quadraticCurveTo(x-170+j*60-A,yy+Math.sin(j+i+o.t*.08)*6,x-170+j*66,yy+2);
-      ctx.lineWidth=i%4===0?1.4:.78;ctx.strokeStyle=i%4===0?'rgba(174,239,236,.66)':'rgba(132,195,214,.33)';ctx.stroke();
-    }
+    ctx.save();ctx.beginPath();ctx.rect(0,GT,W,GB-GT);ctx.clip();
+    prop('moat',x,y+85,340,170,a*(.5+start*.43));
     ctx.restore();
-    const f=a*.84;
-    vfxRangeOval(x,y,170,85,'#94dce1',f);
-    ctx.save();ctx.globalAlpha*=a*.97;
-    gate(x-137,y+30,start,.88);gate(x+137,y+30,start,.88);
-    for(let i=0;i<5;i++){
-      const d=(i+1)/6,xx=x-103+d*206,yy=y+80-Math.sin(d*Math.PI)*8;
-      if(yy<=GB+10)poly([[xx-8,yy],[xx+8,yy],[xx+6,yy-3],[xx-6,yy-3]],'#597982','#a1b8b3');
-    }ctx.restore();
+    vfxRangeOval(x,y,170,85,'#94dce1',a*.62);
   }
   function marketLane(o,rebound){
     const d=o.a||1,left=d>0?o.x:0,right=d>0?W:o.x;
@@ -95,39 +90,19 @@ const BF_ART=(()=>{
     const n=Math.min(11,Math.max(1,Math.ceil(width/65))), gap=width/n;
     ctx.save();ctx.beginPath();ctx.rect(left,0,width,H);ctx.clip();ctx.globalAlpha*=alpha;
     for(let i=0;i<n;i++){
-      const frac=(i+.5)/n,x=d>0?left+(i+.5)*gap:right-(i+.5)*gap,h=Math.min(96,54+((i*37)%45));
-      const w=Math.min(34,gap*.64), foot=y+25*Math.sin(i*14),
-        hy=rebound?foot-walk*50:foot-(1-walk)*(48+frac*31),
-        rise=rebound?.92-(1-walk)*.62:1;
-      const g=ctx.createLinearGradient(x-w/2,0,x+w/2,0);
-      g.addColorStop(0,rebound?'#24554d':'#672d42');g.addColorStop(.60,rebound?'#5bad81':'#d26e71');g.addColorStop(1,rebound?'#123d42':'#592c45');
-      ctx.save();ctx.globalAlpha*=rise;oval(x,foot,Math.max(1,w*.6),3.6,'rgba(36,27,32,.41)');
-      poly([[x,hy-h-9],[x,hy+10]],null,colour,1.4,false);
-      round(x-w/2,hy-h*.79,w,h*.70,2.3,g,colour);
-      if(w>14){
-        for(let j=0;j<3;j++)poly([[x-w*.28,hy-h*(.23+j*.13)],[x+w*.3,hy-h*(.23+j*.13)]],null,rebound?'#9cd5b3':'#e5a1a6',.66,false);
-      }
-      if(!rebound&&walk>.68&&o.t<16)slip(x+d*11,foot-5-o.t*.8,.47,(i%2?1:-1)*walk,true,true);
-      ctx.restore();
+      const frac=(i+.5)/n,x=d>0?left+(i+.5)*gap:right-(i+.5)*gap,h=39+((i*37)%24);
+      const w=Math.min(h*.33,gap*.44), foot=y+32+(i%3)*6,
+        hy=rebound?foot-walk*24:foot-(1-walk)*(27+frac*23),
+        rise=rebound?.83-(1-walk)*.50:.92;
+      prop(rebound?'up':'down',x,hy,w,h,rise);
+      if(!rebound&&walk>.68&&o.t<16)prop('tape',x+d*11,foot-5-o.t*.8,32,14,.68,d);
     }
     ctx.restore();
   }
   function exchangeDesk(x,y,w,alpha,open,pulse){
-    if(alpha<=0)return;
-    ctx.save();ctx.translate(x,y);ctx.scale(w/167,w/167);ctx.globalAlpha*=alpha;
-    oval(0,3,82,11,'rgba(5,23,26,.48)');
-    const v=ctx.createLinearGradient(-76,0,75,0);v.addColorStop(0,'#2b5555');v.addColorStop(.55,'#375b50');v.addColorStop(1,'#1e4145');
-    round(-75,-31,151,32,5,v,'#a89465');
-    poly([[-80,-29],[-64,-38],[68,-38],[82,-29]],'#9e895e','#e6c98d');
-    poly([[-55,-36],[-55,-68],[55,-68],[55,-36]],'#363a32','#a69069');
-    const r=mx(41,15,open);
-    poly([[-59,-63],[-59,-95+r*.78],[59,-95+r*.78],[59,-63]],'#3a534a','#bc9d61');
-    for(let i=0;i<9;i++)poly([[-53+i*13,-94+r*.78],[-53+i*13,-65]],null,'#786b53',.68,false);
-    round(-26,-65,52,26,4,'#182e35','#b79c71');
-    const ty=-53-pulse*14;
-    slip(-7,ty,.73,-.19*pulse,true);slip(20,ty+1,.54,.22,true);
-    poly([[-56,-16],[55,-16]],null,'#bca171',1.6,false);
-    ctx.restore();
+    const h=w*.74;
+    prop('desk',x,y+12*(1-open),w,h,alpha*(.62+open*.38));
+    prop('tape',x+w*.26,y-h*.39-14*pulse,w*.54,w*.25,alpha*pulse*.83);
   }
   const bodyPad=(o,k=.4)=>G.pvp?PT.w*k:0;
   function market(o){
@@ -137,11 +112,7 @@ const BF_ART=(()=>{
     ctx.save();bound(o.x,y,r,MARKET_Y);
     const g=ctx.createLinearGradient(o.x,y-80,o.x,y+80);g.addColorStop(0,'rgba(44,85,73,.05)');g.addColorStop(1,'rgba(72,122,67,'+(.15+.12*p)+')');
     ctx.fillStyle=g;ctx.fillRect(o.x-r,y-85,r*2,170);
-    for(let i=0;i<9;i++){
-      const f=(i+1)/10, xx=o.x+(f-.5)*r*1.62, yy=y-22+(i%3)*21;
-      poly([[xx-9,yy],[xx+8,yy],[xx+10,yy+14],[xx-9,yy+12]],i%3?'rgba(196,181,123,.20)':'rgba(165,193,123,.27)');
-    }
-    ctx.restore();exchangeDesk(o.x,y-16,171,a,build,p);
+    ctx.restore();exchangeDesk(Math.max(72,Math.min(W-72,o.x-75*(o.by?.face||1))),y-28,132,a,build,p);
   }
   function dipVisual(o){
     const p=o.by;if(!p)return;const x=p.x,y=p.y,d=p.face||1,t=o.t/o.life;
@@ -258,7 +229,7 @@ const BF_ART=(()=>{
       if(i%3)slip(x,y,.79,still?0:.31+i*.8*pay,true);
       else coin(x,y,5+i%2,still?0:i+pay*21);
     }ctx.restore();
-    text(L('BERKSHIRE HATHAWAY'),480,46,31,'#f8e6b7');ctx.restore();
+    ctx.restore();
   }
   function sound(c){
     if(!AC||AC.state!=='running')return;

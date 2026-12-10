@@ -1,0 +1,10 @@
+# Einstein Ultimate — legacy timer is not a PvP opening position lock
+
+Isolated original-roster candidate. Characterization only. No runtime, shared code, balance, art or release changes.
+
+- Original tier I PvP Relativity starts its 180-tick countdown and lets the caster resume at combat frame 42. Damage settles at frame 221. The shared Ultimate stage has no anchors for this role. Native damage at ordinary range, far stage edge, and far edge while airborne is identical (20.2309632 in the fixture); this verifies native whole-arena coverage, not a newly invented radius. No artificial eligible outside or late entrant was manufactured in a normal closed 1v1 arena. Independent invincibility remains protected.
+- All 10 legacy PvP/PvE five-skill fixtures pass, plus canvas states and original real linked peer Q/E/R/F/I suite. The legacy online I assertion actually requires the defender to move from x530 to x>531 on real guest movement input while the timer is still above 100; both players then witness the original delayed release. That proves this is not the new position-lock rule, even if delayed damage itself is working. Einstein R remains 102 pinned combat frames (90 actionable after caster recovery).
+- PvE: native 180-tick hit recording and later replay, no PvP cue, no global time-stop flag, and opponents keep updating. The legacy hit-recording comparison remains green.
+- Existing stage locks are tied to the caster being in Ultimate state. Einstein's separate legacy countdown intentionally begins after the caster returns to idle and does not stop PvP player updates. Extending his cast state to frame 221 or replacing his delayed skill balance is not timing-preserving. No fix was attempted under the current authorization. Count remains 29/51.
+
+Reproduce: node tools/einstein-ult-original-characterization.js http://127.0.0.1:53171/ ; set EI_NET=1 for node tools/einstein-redesign.js http://127.0.0.1:53171/. Logs %TEMP%/smog-ult-einstein-characterization.log and %TEMP%/smog-ult-einstein-old.log.

@@ -528,14 +528,17 @@
       }});
       qinSound('qin-wood','wall');
     }};
-    HULT.qin={tick:(p,T,fire)=>{
+    const courtFootprint=(p,q)=>((q.x-ahead(p,145))/(186+fw(q)*.4))**2+((q.y-p.y)/71)**2<=1;
+    HULT.qin={pvpStage:{fireAt:9,recoveryAt:121,lockFrames:109,contains:courtFootprint},tick:(p,T,fire)=>{
       if(!fire)return;
+      const stage=p.ultTok?.stage,origin=stage?.origin||p;
       qinWard(p,G.pvp?12:17+3*T,173,QIN_WARD);
-      hkFx({kind:'qi-circle',by:p,x:ahead(p,145),y:p.y,r:202,b:71,a:p.face,life:130,tick:o=>{
+      hkFx({kind:'qi-circle',by:p,x:ahead(origin,145),y:origin.y,r:202,b:71,a:p.face,life:130,tick:o=>{
         const phase=QIN_COURT_BEATS.indexOf(o.t);
-        if(phase<0)return;
+        if(phase<0||(stage&&G.ultStage!==stage))return;
         hkArea(o.by,o.x,o.y,o.r-16,atk(19+T*3,{ult:true,noMeter:true,kb:2,stun:18}),null,o.b);
         qinSound(['qin-drum','qin-slice','qin-maul'][phase],['heavy','clang','boom'][phase]);
+        if(stage&&phase===QIN_COURT_BEATS.length-1)closeUltStage(p);
       }});
     }};
 
@@ -598,13 +601,34 @@
     HK.lbBreak={at:7,dur:20,fn:(p,l)=>{tempo(p);lane('lb-lane',p,l>=2?328:270,43,47,o=>{
       if(o.t===33){hkLine(o.by,o.x,o.y,o.a,o.r,o.b,atk(30+6*l,{kb:7,stun:23,hs:5}));sfx('break');}
     });}};
-    HULT.lubu={tick:(p,T,fire)=>{if(!fire)return;
-      for(const [dir,wind] of [[p.face,22],[-p.face,48]])hkFx({kind:'lb-lane',by:p,x:p.x,y:p.y,r:306,a:dir,b:63,life:66,tick:o=>{
-        if(o.t===wind){hkLine(o.by,o.x,o.y,o.a,o.r,o.b,atk(42+T*6,{ult:true,noMeter:true,kb:4}));sfx('heavy');}
+    const luBuUltCovers=(p,q,beat)=>{
+      const dx=q.x-p.x,dy=q.y-p.y;
+      if(beat===2)return (dx/(139+fw(q)*.4))**2+(dy/63)**2<=1;
+      const forward=dx*p.face*(beat===0?1:-1);
+      return forward>-fw(q)*.5&&forward<306&&Math.abs(dy)<63;
+    };
+    HULT.lubu={pvpStage:{fireAt:9,recoveryAt:97,lockFrames:85,
+      contains:(p,q)=>[0,1,2].some(i=>luBuUltCovers(p,q,i))},tick:(p,T,fire)=>{if(!fire)return;
+      const stage=p.ultTok?.stage,origin=stage?.origin||p;
+      // Retain only the unspent, native phases of each captured target.
+      const releaseAfter=beat=>{
+        if(!stage)return;
+        for(const [uid,anchor] of stage.anchors){
+          const q=G.players.find(e=>e.uid===uid);
+          if(!q||![0,1,2].some(i=>i>beat&&luBuUltCovers(origin,{...q,...anchor},i)))stage.anchors.delete(uid);
+        }
+        if(beat===2)closeUltStage(p);
+      };
+      for(const [dir,wind,beat] of [[origin.face,22,0],[-origin.face,48,1]])hkFx({kind:'lb-lane',by:p,x:origin.x,y:origin.y,r:306,a:dir,b:63,life:66,tick:o=>{
+        if(o.t===wind&&(!stage||G.ultStage===stage)){
+          hkLine(o.by,o.x,o.y,o.a,o.r,o.b,atk(42+T*6,{ult:true,noMeter:true,kb:4}));sfx('heavy');releaseAfter(beat);
+        }
       }});
-      zone('lb-circle',p,p.x,155,63,93,o=>{
-        if(o.t===71){hkArea(o.by,o.x,o.y,o.r-16,atk(28+T*4,{ult:true,noMeter:true,kb:5}),null,o.b);sfx('boom');}
-      });
+      hkFx({kind:'lb-circle',by:p,x:origin.x,y:origin.y,r:155,b:63,life:93,tick:o=>{
+        if(o.t===71&&(!stage||G.ultStage===stage)){
+          hkArea(o.by,o.x,o.y,o.r-16,atk(28+T*4,{ult:true,noMeter:true,kb:5}),null,o.b);sfx('boom');releaseAfter(2);
+        }
+      }});
     }};
 
     hkHero('guanyu',{

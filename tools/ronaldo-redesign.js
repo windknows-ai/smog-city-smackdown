@@ -155,6 +155,28 @@ async function checkRoom(browser,url){
   await guest.evaluate(()=>{MYLINE=['ronaldo'];sendLine();});
   await new Promise(r=>setTimeout(r,850));await host.evaluate(()=>startRoom());
   for(const p of [host,guest])await p.waitForFunction(()=>G.pvp?.st==='fight'&&G.players[0].cls==='odin'&&G.players[1].cls==='ronaldo',{timeout:15000});
+  const both=(fn,...args)=>Promise.all([host,guest].map(page=>page.waitForFunction(fn,{timeout:11000},...args)));
+  for(const [slot,ability,range] of [['gale','crstep',155],['root','crknuckle',90],['vac','crsiu',100]]){
+    await host.waitForFunction(()=>G.players[1].state==='idle'&&(!G.cine||!G.cine.slot),{timeout:11000});
+    await host.evaluate((slot,range)=>{
+      const [e,p]=G.players,y=(GT+GB)/2;G.hk=[];G.truck=null;
+      Object.assign(p,{x:335,y,z:0,face:1,meter:300,inv:0,state:'idle',vx:0,vy:0,vz:0});
+      Object.assign(e,{x:335+range,y,z:0,face:-1,inv:0,state:'idle',hp:650,maxHp:650,
+        brk:false,cbD:0,stun:0,hardStun:0,barrier:0,vx:0,vy:0,vz:0});
+      p.cds[slot]=0;
+    },slot,range);
+    await guest.evaluate(slot=>{devRelease(DEV.solo,slot);devPress(DEV.solo,slot);},slot);
+    if(slot==='gale')await both(()=>G.players[1].x>400&&G.players[1].cast==='crstep');
+    if(slot==='root')await both(()=>G.hk.some(o=>o.kind==='kball'&&o.by?.cls==='ronaldo'&&o.r===0));
+    if(slot==='vac')await both(()=>G.players[1].cast==='crsiu'&&G.players[1].z>5);
+    if(slot!=='gale'){
+      await both(()=>G.players[0].hp<650);
+      const hp=await host.evaluate(()=>Number(G.players[0].hp.toFixed(1)));
+      await guest.waitForFunction(hp=>G.players[0].hp===hp,{timeout:7000},hp);
+    }
+    console.log('online: Ronaldo '+ability+' actual cast/path and original outcome agreed');
+  }
+  await host.waitForFunction(()=>G.players[1].state==='idle',{timeout:11000});
   await host.evaluate(()=>{
     const [e,p]=G.players,y=(GT+GB)/2;
     Object.assign(p,{x:335,y,z:0,face:1,meter:300,inv:0,state:'idle'});

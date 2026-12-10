@@ -73,8 +73,9 @@ function tap(p,a){p.on('pageerror',e=>a.push(e.message));p.on('console',m=>{if(m
       const [p,e]=start(true,1,'ult',340,410);
       // Model the incomplete final leg left by a preceding use.
       p.u958={dir:1,n:1,hit:new Set()};p.buf.ult=5;
-      for(let i=0;i<34;i++)step();
-      ok(p.x===340&&e.hp===800,'previous lap leaked a pre-fire next-cast movement/hit');
+      const beforeFire=(HULT.bolt.pvpStage?.fireAt??35)-1;
+      for(let i=0;i<beforeFire;i++)step();
+      ok(p.x===340&&e.hp===800&&!p.u958,'previous lap leaked a pre-fire next-cast movement/hit');
     }
     CINE_PROFILE.bolt=profile;
     for(const pv of [true,false])for(const slot of ['beam','ult']){
@@ -151,6 +152,10 @@ async function net(b){
       const state=await h.evaluate(()=>[G.frame,G.pvp.time,G.players[0].hp,G.players[1].meter,pvpCinematicView().id]);
       await new Promise(r=>setTimeout(r,110));assert.deepEqual(await h.evaluate(()=>[G.frame,G.pvp.time,G.players[0].hp,G.players[1].meter,pvpCinematicView()?.id]),state);
       assert.equal(await g.evaluate(()=>pvpCinematicView()?.id),state[4]);
+      if(slot==='ult'&&process.argv.includes('--expect-anchor')){
+       await h.evaluate(()=>{devPress(DEV.solo,'right');devPress(DEV.solo,'dash');devPress(DEV.solo,'jump');});
+       for(const p of [h,g])await p.waitForFunction(()=>!pvpCinematicView()&&G.players[1].state==='ult'&&G.players[0].x===340&&G.players[0].z===0,{timeout:9000});
+      }
    }
    if(cast)await g.waitForFunction(s=>G.players[1].cast===s,{timeout:9500},cast).catch(async err=>{
      const state=await Promise.all([h,g].map(p=>p.evaluate(()=>{const a=G.players[1];return {role:NET.role,frame:G.frame,cast:a.cast,state:a.state,cds:a.cds,kit:classOf(a).sk.map(s=>[s[0],CST.indexOf(s[0])]),x:a.x,seen:G.hk.map(o=>[o.kind,o.r]),inputs:NET.inSeq[a.peer]};})));
@@ -164,8 +169,28 @@ async function net(b){
      for(const p of [h,g])await p.waitForFunction(()=>G.players[0].hp<640&&G.hk.some(o=>o.r===-47&&o.a===-1&&o.pts?.length),{timeout:11000});
      const health=await Promise.all([h,g].map(p=>p.evaluate(()=>G.players[0].hp)));
      assert.equal(Number(health[0].toFixed(1)),health[1],"guest HP uses one decimal in snapshots");assert.ok(Math.abs(health[0]-(667-28.1295))<.1,'online two-hit result '+health);
+     if(process.argv.includes('--expect-anchor')){
+      await h.waitForFunction(()=>!G.ultStage,{timeout:9000});
+      for(const p of [h,g])await p.waitForFunction(()=>G.players[0].x!==340,{timeout:9000});
+      await h.evaluate(()=>{for(const k of ['right','dash','jump'])devRelease(DEV.solo,k);});
+     }
    }
    await new Promise(r=>setTimeout(r,430));
+ }
+ if(process.argv.includes('--expect-anchor')){
+  await h.waitForFunction(()=>!G.ultStage&&G.frame>=(G.cineNext||0),{timeout:10000});
+  await h.evaluate(()=>{
+   const [e,p]=G.players,y=GT+19;
+   Object.assign(e,{x:340,y:y+91,z:0,face:-1,hp:667,maxHp:667,vx:0,vy:0,vz:0,inv:0,state:'idle',stun:0,hardStun:0,brk:false});
+   Object.assign(p,{x:350,y,z:0,face:1,inv:0,state:'idle',vx:0,vy:0,vz:0,ultCool:0,meter:ultCost(1,p)});
+  });
+  await g.evaluate(()=>{devRelease(DEV.solo,'ult');devPress(DEV.solo,'ult');});
+  for(const p of [h,g])await p.waitForFunction(()=>pvpCinematicView()?.slot==='ult',{timeout:8500});
+  await h.evaluate(()=>devPress(DEV.solo,'right'));
+  await h.waitForFunction(()=>!G.ultStage&&!pvpCinematicView()&&G.players[1].state!=='ult',{timeout:9000});
+  for(const p of [h,g])await p.waitForFunction(()=>G.players[0].hp===667&&G.players[0].x>348,{timeout:9000});
+  await h.evaluate(()=>devRelease(DEV.solo,'right'));
+  console.log('PASS real Bolt movement/jump/dash input during U, original two-leg damage in-range, unlocked at finish, and originally outside lane unaffected');
  }
  assert.deepEqual(errors,[]);console.log('PASS real host+guest running accumulation, five valid skills and same F/U pause events with live hits');
 }

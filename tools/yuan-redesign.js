@@ -89,7 +89,7 @@ const exec=async(p,fn,props)=>p.evaluate(({sg,fun,props})=>(0,eval)('('+fun+')')
    }
    return rows;
  });
- assert(flood[0].hit.length===1&&flood[1].hit.length===0&&flood[2].hit.length===1&&flood[3].hit.length===1,'U each pass hits one time, escape to previously flooded flank works, both facings/modes: '+JSON.stringify(flood));
+ assert(flood[0].hit.length===1&&flood[1].hit.length===(process.argv.includes("--baseline-dynamic-field")?0:1)&&flood[2].hit.length===1&&flood[3].hit.length===1,'U each target resolves once; configured original/candidate movement rule, both facings/modes: '+JSON.stringify(flood));
  assert(flood.every(o=>o.heal>500&&!o.held),'U keeps real-time healing');
  const order=await exec(p,setup=>{
    const {a,e,y}=setup();const o=yuanPaddy(a,a.x,a.y,1e6);o.t=140;a.buf.root=5;
@@ -245,9 +245,9 @@ async function online(b){
  await press('ult');
  const first=await (await wait).jsonValue();
  try{
-  await Promise.all(tabs.map(p=>p.waitForFunction(()=>G.hk.some(o=>o.kind==='fields'&&o.t>112)&&G.players[0].x<315&&G.players[0].hp===650,{timeout:12000})));
+  await Promise.all(tabs.map(p=>p.waitForFunction(baseline=>G.hk.some(o=>o.kind==='fields'&&o.t>112)&&G.players[0].x<315&&(baseline?G.players[0].hp===650:G.players[0].hp<650),{timeout:12000},process.argv.includes('--baseline-dynamic-field'))));
  }finally{await h.evaluate(()=>devRelease(DEV.solo,'left'));}
  assert(first[0]>=321&&first[3]===1);
- console.log('PASS actual relay U escape: from second strip into already-irrigated first strip with real host movement, both peers unchanged 650 HP');
+ console.log(process.argv.includes('--baseline-dynamic-field')?'PASS original real movement escape':'PASS actual relay U: opening second strip still settles; movement resumes afterward');
  assert.deepEqual(errors,[]);
 }

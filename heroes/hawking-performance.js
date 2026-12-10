@@ -121,6 +121,12 @@
         }
         if(z===mode.horizon){
           arc(x,y,r,ry,palette.horizon,ahead?a*(.38+.44*u):fade*.57);
+          if(ahead){
+            // A long-lived horizon should not cover an opponent's face and
+            // silhouette. The aperture keeps its center; fighters draw over it.
+            const rise=ease(t/36);
+            paint(6,x,y-30-17*rise,142+24*rise,fade*.91,d*(.08+.07*Math.sin(t*.107)),d,.79);
+          }
           for(const k of [-1,1]){
             const s=1-(t%31)/31;
             paint(3,x+k*r*(.15+.56*s),y+ry*.38,80,a*(.33+s*.37),k*-.19,-k,.39);
@@ -158,8 +164,7 @@
         }
       }else if(z===mode.horizon){
         if(ahead){
-          const rise=ease(t/36);
-          paint(6,x,y-30-17*rise,142+24*rise,tail*.91,d*(.08+.07*Math.sin(t*.107)),d,.79);
+
           if(lead>.02)paint(8,x+29*d,y-14,64+21*lead,tail*.65*lead,.08*d,d);
         }else{
           const u=ease(age/13);

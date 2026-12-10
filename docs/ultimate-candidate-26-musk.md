@@ -1,0 +1,11 @@
+# Ultimate candidate 26 — original Musk / Starship
+
+Isolated parent 066d381, no roster expansion, no production, no branch merge or push. Only the existing in-game Ultimate runtime changes.
+
+- Original red: opening position was not captured. An initially outside player entering while the ship travels was struck by the weaker landing shock for 11.466 HP. An initially valid outward-moving maximum-edge target escaped before touchdown.
+- Candidate captures exactly the original weighted 640 activation ellipse. The original center chooses the densest available crowd among opening-eligible fighters; native inside-260 main contact vs weaker peripheral landing remain. Original ship launch/flight assets, 110-frame flight and hit defenses unchanged. Outsiders don't get recaptured, or influence the landing position. The single final impact releases the position lock.
+- Native close and maximum edge receive 20.286 in the specific training matchup; 641/depth out, delayed entry and unrelated invulnerability stay unaffected. Impact at battle-relative frame 118, recovery 18 after. Native FFA evidence shows ship chooses x=660 when two initial enemies cluster there despite a closer singleton: HP 638.534 singleton, 629.714 each cluster member. This preserves weaker/stronger tiers rather than treating all launches alike.
+- Linked Chrome pair verified same cue ID, positional lock through move/jump/dash, and HP 615/615 for near and 640 cases. Outside is free to move and remains 650; both leave cast. No page errors.
+- Before/after PvE identical one 48.3 HP hit, battle-frame delta 151; no PvP cue or position lock. Original five-skill effects and presentation tested with existing musk-redesign harness; screenshots in %TEMP%/smog-ult26-shots.
+- Reproduction: node tools/musk-ult-lock.js http://127.0.0.1:53171/ --baseline or --online; node tools/musk-redesign.js against the same URL. Logs %TEMP%/smog-ult26-{red,original,pulse,art}.log.
+- Candidate Ultimate-only total: 26/51. The retained ship flight makes captured players wait about two battle seconds after the shared opening presentation. Human PvP pacing, real phone/physical WAN, and final integration aren't verified. Existing Altman and Naruto F open concerns are separate.

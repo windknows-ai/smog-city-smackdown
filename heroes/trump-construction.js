@@ -40,12 +40,15 @@ const TRUMP_VIS=(()=>{
    if(a<=0||r<=l||bot<=top)return;
    const w=r-l,h=bot-top,x=(l+r)/2,y=(top+bot)/2;
    g.save();g.beginPath();g.rect(l,top,w,h);g.clip();
-   const grade=g.createLinearGradient(l,top,r,bot);
+   // Keep the exact dashed footprint distinct from feathered painted debris.
+   const grade=g.createLinearGradient(l,top,r,top);
    const clr=blue?'rgba(109,168,187,':'rgba(235,165,70,';
-   grade.addColorStop(0,clr+'.13)');grade.addColorStop(.48,clr+'.46)');grade.addColorStop(1,clr+'.22)');
+   grade.addColorStop(0,'transparent');grade.addColorStop(.045,clr+'.23)');
+   grade.addColorStop(.48,clr+'.30)');grade.addColorStop(.955,clr+'.23)');
+   grade.addColorStop(1,'transparent');
    g.globalAlpha*=a;g.fillStyle=grade;g.fillRect(l,top,w,h);
    for(let i=0;i<3;i++){
-     paint(g,blue?'contract':'debris',x+d*(i-1)*11,top+(i+.53)*h/3,w*.96,h/3*1.48,i===1?.72:.48,d);
+     paint(g,blue?'contract':'debris',x+d*(i-1)*w*.035,top+(i+.53)*h/3,w*.82,h/3*.93,i===1?.48:.35,d);
    }
    g.restore();
  }
@@ -95,9 +98,12 @@ const TRUMP_VIS=(()=>{
      const t=Math.max(GT,o.y-U_WALL_Y),b=Math.min(GB,o.y+U_WALL_Y);
      ground(g,x-U_WALL_X,x+U_WALL_X,t,b,a*.38,1);
      vfxRangeRect(x-U_WALL_X,x+U_WALL_X,t,b,'#e2b876',a*.44);
+     tower(g,o,false);
    }
  }
- function tower(g,o){
+ function tower(g,o,foreground=true){
+   // The tower can fall in front; once it settles the fighters stay readable.
+   if(foreground!==(o.t<=40))return;
    const a=artFade(o,5,20),k=ease(Math.min(o.t,40)/40);
    const y=o.y-125-(1-k)*385;
    paint(g,'tower',o.x,y,154,263,a,1,0);

@@ -35,7 +35,8 @@
     const topY=414-95*read*m,shift=76*reply*m;
     g.translate(-shift,0);
     art(g,10,668,540,649-50*read,311-32*read,.91+.08*send,-.075+reply*.14*m);
-    paint(g,'acts',t<.63?8:9,244+43*send*m,529,420+52*reply,447,.998,0);
+    // Keep the face out of the left casting-title safe area during the zoom.
+    paint(g,'acts',t<.63?8:9,290+43*send*m+32*reply,529,420+52*reply,447,.998,0);
     art(g,0,407+14*send*m,485-28*send,168,181,.91*send,-.22+.10*send);
     for(let i=0;i<3;i++){
       const a1=span(t,.15+i*.067,.37+i*.067);

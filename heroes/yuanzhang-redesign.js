@@ -235,18 +235,25 @@
       const n=G.pvp?7:8+3*l,life=l>=3?200:150;
       quilt(p,p,n,life);quilt(p,team(p)[0],n,life);sfx('zy-cloth');
     }};
+    const MUSTER_R=230,MUSTER_Y=76,MUSTER_AHEAD=70;
     function camp(p,r,lv,ultimate=false){
-      const x=ahead(p,ultimate?70:103),ry=ultimate?76:58,life=ultimate?185:181;
-      emit('zy-camp',ultimate?modes.muster:modes.camp,p,{x,y:p.y,r,b:ry,life,a:p.face,tick:o=>{
+      const stage=ultimate&&G.pvp?p.ultTok?.stage:null,origin=stage?.origin||p;
+      const x=ahead(origin,ultimate?MUSTER_AHEAD:103),ry=ultimate?MUSTER_Y:58,life=ultimate?185:181;
+      emit('zy-camp',ultimate?modes.muster:modes.camp,p,{x,y:origin.y,r,b:ry,life,a:origin.face,tick:o=>{
         if(o.t>0&&o.t%30===0)for(const q of allies(o.by))
           if(inArea(o.x,o.y,q,o.r,o.b))heal(o.by,q,ultimate?(G.pvp?5:8):4,false);
         if((ultimate?beats.muster:beats.camp).includes(o.t)){
           hkArea(o.by,o.x,o.y,o.r-16,atk(ultimate?19+lv*3:11+lv*3,{ult:ultimate,noMeter:ultimate,hs:2}),null,o.b);
           sfx(ultimate?'zy-wheel':'zy-cart');
+          // Release pose on the first camp strike; subsequent strikes keep only opening eligibility.
+          if(stage&&o.t===beats.muster[0])closeUltStage(o.by);
         }
       }});
     }
     HK.zyCamp={at:11,dur:23,fn:(p,l)=>{camp(p,l>=2?185:153,l);sfx('zy-crate');}};
-    HULT.yuanzhang={tick:(p,T,fire)=>{if(fire){camp(p,230,T,true);sfx('zy-gong');}}};
+    HULT.yuanzhang={pvpStage:{fireAt:42,recoveryAt:78,lockFrames:75,contains:(o,q)=>{
+      const dx=(q.x-ahead(o,MUSTER_AHEAD))/(MUSTER_R-16+fw(q)*.4),dy=(q.y-o.y)/MUSTER_Y;
+      return dx*dx+dy*dy<=1;
+    }},tick:(p,T,fire)=>{if(fire){camp(p,MUSTER_R,T,true);sfx('zy-gong');}}};
   }});
 })();

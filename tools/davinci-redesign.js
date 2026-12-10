@@ -175,21 +175,22 @@ async function online(browser){
  await host.waitForFunction(()=>G.frame>=(G.cineNext||0),{timeout:8500});
  await prep('ult',503,299);
  const move=host.waitForFunction(()=>{
-   const o=G.hk.find(q=>q.kind==='supper'&&q.b===2&&q.r===0);
+   const o=G.hk.find(q=>q.kind==='supper'&&q.b===2&&q.r===1);
    if(!o)return false;
-   devRelease(DEV.solo,'up');devPress(DEV.solo,'up'); // Real local movement input, not a coordinate assignment.
-   return [o.x,o.y,o.t];
+   devPress(DEV.solo,'down');devPress(DEV.solo,'right');devPress(DEV.solo,'dash'); // Real local movement input, not a coordinate assignment.
+   return [o.x,o.y,o.t,G.players[0].hp];
  },{timeout:9000});
  const preview=guest.waitForFunction(()=>{
-   const o=G.hk.find(q=>q.kind==='supper'&&q.b===2&&q.r===0);
+   const o=G.hk.find(q=>q.kind==='supper'&&q.b===2&&q.r===1);
    return o?[o.x,o.y]:false;
  },{timeout:9000});
  await press('ult');
  const [at,gAt]=await Promise.all([move,preview].map(async h=>(await h).jsonValue()));
+ assert(at[3]<650,'opening first contact did not settle before the follow-up warning');
  assert(Math.abs(at[0]-gAt[0])<.051&&Math.abs(at[1]-gAt[1])<.051,'different fixed footprint on relay peers');
  try{
-   for(const p of tabs)await p.waitForFunction(([x,y])=>G.hk.some(o=>o.kind==='supper'&&o.b===3&&o.r===0&&o.t<8&&Math.abs(o.x-x)<.051&&Math.abs(o.y-y)<.051)&&G.players[0].hp===650,{timeout:7000},at);
- }finally{await host.evaluate(()=>devRelease(DEV.solo,'up'));}
- console.log('PASS live The Last Supper: real opponent input left fixed patch, both peers saw the same whiff and unchanged HP');
+   for(const p of tabs)await p.waitForFunction(([x,y,age,hp])=>G.hk.some(o=>o.kind==='supper'&&o.b===3&&o.r===1&&o.t<8&&Math.abs(o.x-x)<.051&&Math.abs(o.y-y)<.051)&&Math.abs(G.players[0].hp-hp)<.11,{timeout:7000},at);
+ }finally{await host.evaluate(()=>{for(const k of ['down','right','dash'])devRelease(DEV.solo,k);});}
+ console.log('PASS live The Last Supper: real opponent input left the second marked patch, both peers saw its whiff and no follow-up damage');
  assert.deepEqual(errors,[]);
 }

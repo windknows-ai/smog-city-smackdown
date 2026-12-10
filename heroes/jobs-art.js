@@ -147,6 +147,18 @@ function pending(g,o){
  const u=phase(o),a=fade(o,7,7),d=p.face||1,x=p.x-d*27,y=p.y-p.z-47;
  hinge(g,x,y,.24,a,u*.14,d);
  g.save();g.globalAlpha*=a;rect(g,x-15,y+8,30,3,'#303a4f');rect(g,x-15,y+8,30*u,3,ivory+'e1');g.restore();
+ if(o.r===1){
+  // A centered caster can cover the entire legal floor: keep the warning
+  // readable even when its truthful outside contour is off-screen.
+  const wx=sat(p.x,68,W-68),wy=sat(p.y+26,GT+18,GB-12);
+  g.save();g.globalAlpha*=sat((o.t+1)/4);g.textAlign='center';
+  g.font='700 12px system-ui,"Microsoft YaHei",sans-serif';
+  const warning=LANG==='en'?'SECOND REVEAL':'第二次发布';
+  g.lineWidth=3;g.strokeStyle='#161e2c';g.strokeText(warning,wx,wy);
+  g.fillStyle='#b7ecf7';g.fillText(warning,wx,wy);
+  rect(g,wx-36,wy+5,72,3,'#253243');rect(g,wx-36,wy+5,72*u,3,'#b7ecf7');
+  g.restore();
+ }
 }
 function product(g,o){
  const a=fade(o,1,15),u=phase(o),x=o.x,y=o.y-o.z-66,d=o.b||1;

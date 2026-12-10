@@ -1351,15 +1351,21 @@ const PVP_TIPS = ['Lineups: a K.O.\'d fighter is replaced by the next one, who i
 const pside = p => G.pvp && G.pvp.teams ? p.idx%2 : p.idx;   // 2v2: P1+P3 vs P2+P4
 const sameSide = (a, b) => a===b || (!!G.pvp && G.pvp.teams && !!a && !!b && a.idx%2===b.idx%2);
 function sideName(sd){ return G.pvp && G.pvp.teams ? (sd ? 'TEAM BLUE' : 'TEAM GREEN') : `P${sd+1}`; }
-function pvpHittable(q){
+function pvpHittable(q, skipDodge=false){
   if(q.hp<=0 || q.inv>0 || q.brk || ['ult','qte','held'].includes(q.state)) return false;
-  if(q.state==='dash' && q.t<=13) return false;                 // dashing = i-frames
+  if(!skipDodge && q.state==='dash' && q.t<=13) return false;    // Dash frames only; other forms of protection still apply.
   if(q.state==='down' && q.z<=2) return false;                  // no hitting fighters lying on the ground
   if(q.state==='cast' && q.cast==='charge' && q.t>=4 && q.t<=24) return false;
   return true;
 }
 // who my attacks can hit: monsters in co-op, the other side's fighters in PvP
-function foes(by){ return G.pvp ? G.players.filter(q => !(by && sameSide(q, by)) && pvpHittable(q)) : G.enemies; }
+function sourceIgnoresDodge(src){return src?.slot==='beam'||src?.slot==='ult';}
+function foes(by){
+  if(!G.pvp)return G.enemies;
+  const attackIgnoresDodge=SRC?.p===by&&sourceIgnoresDodge(SRC);
+  const anchors=SRC?.p===by&&SRC?.anchors;
+  return G.players.filter(q => !(by && sameSide(q, by)) && (!anchors||anchors.has(q.uid)) && pvpHittable(q,attackIgnoresDodge));
+}
 // who my heals and shields reach: the whole squad in co-op, only my side in PvP
 function allies(p){ return G.pvp ? G.players.filter(q => sameSide(q, p)) : G.players; }
 const emptyPvpStats = () => ({dmg:0, ko:0, combo:0, taken:0, casts:[0,0,0,0,0]});
@@ -1428,8 +1434,9 @@ function pvpPreHurt(q, dmg, dir, el, by){
 function hitPvP(q, a, dir){
   const by = a.by !== undefined ? a.by : ME;
   if(by===q || (by && sameSide(by, q)) || q.hp<=0) return;
-  if(!a.keepHeld && !a.toss && !pvpHittable(q)) return;
   const src = SRC && SRC.p === by ? SRC : null;
+  if(src?.cancelledStage||(src?.anchors&&!src.anchors.has(q.uid)))return;
+  if(!a.keepHeld && !a.toss && !pvpHittable(q,sourceIgnoresDodge(src))) return;
   const used = src ? src.used.get(q) || 0 : 0;
   const utility = by && PVP_DPS_UTILITY[by.cls];
   const damageOnly = utility && src && src.slot !== 'ult' && src.slot !== utility;
@@ -2032,6 +2039,7 @@ function skillZone(o, name, radius, depth=0.42, alpha=artFade(o)){
   skillArt(name, o.x, o.y, radius*2, radius*2*depth, alpha, 0, 1, 'projection');
 }
 function heroFxPulse(p, ult=false){
+  if(p.cls==='jobs'&&ult)return; // The authored product effects own this beat.
   if(p.cls==='bolt'&&(ult||['btblock','btbaton','btpose','btline'].includes(p.cast)))return;
   if(p.cls==='carney'&&(ult||['cnflight','cncoin','cnreserve','cntax'].includes(p.cast)))return;
   if(p.cls==='mrbeast'&&(ult||['mbcash','mbbox','mbtrees','mblast'].includes(p.cast)))return;
@@ -2987,15 +2995,20 @@ function startUlt(tier){
   if(G.pvp && p.meter<cost) return;
   if(G.pvp) pst(p).casts[SLOTS.length]++;
   p.state='ult'; p.t=0; p.ultTok = mkSrc(p, 'ult'); p.ultTier = tier; p.meter = Math.max(0, p.meter - cost);
+  if(G.pvp)beginUltStage(p);
   p.ultCool = G.training?.noCooldown ? 0 : 360;
   sfx(p.cls==='shakespeare'?'sk-curtain-rise':p.cls==='brucelee'?'bl-duel':p.cls==='naiwa'?'fg-pull-cork':'ult_' + archOf(p)); p.ultBeams = null; p.running = false; p.qte = null;
-  if(G.pvp){ popText(W/2, 160, `P${p.idx+1} ULTIMATE: DASH TO DODGE!`, p.col.tag, 24, 50); sfx('warn'); }
+  if(G.pvp){
+    const staged=!!p.ultTok?.stage;
+    if(p.cls!=='jobs')popText(W/2,160,LANG==='zh'?`P${p.idx+1} 大招${staged?'':'：离开攻击范围！'}`:
+      `P${p.idx+1} ULTIMATE${staged?'':': MOVE OUT OF RANGE!'}`,p.col.tag,24,50);sfx('warn');
+  }
   if(p.held){ p.held.state='hurt'; p.held.t=0; p.held.stun=10; p.held=null; }
   dropCarry(p);
   ultTierFx(p, tier);
   heroFxPulse(p, true);
 }
-function ultDur(p){ return 78 + ((p.ultTier||1)-1)*14; }
+function ultDur(p){ return p.ultTok?.stage?.profile.recoveryAt ?? (78 + ((p.ultTier||1)-1)*14); }
 function ultHitAll(p, a, filter){
   if(p?.isP&&!filter&&TICKOBJ?.kind!=='jupiter')noteSkillGuide(3,p.x,p.y,AUTO_TARGET_RANGE,AUTO_TARGET_RANGE/1.6,0,19);
   for(const e of autoFoes(p)){
@@ -3011,13 +3024,16 @@ function ultTick(){ return srcRun(G.pvp ? ME.ultTok : null, ultTick0); }
 function ultImpactFlash(strength=.18){ return CINE_MOTION.matches?0:Math.min(.23,strength); }
 function ultTick0(){
   const p = ME, T = p.ultTier || 1, c = archOf(p);
-  const fire = p.t===42, volley = p.t>42 && (p.t-42)%14===0 && (p.t-42)/14 < T;
+  const fireAt=p.ultTok?.stage?.profile.fireAt??42,fire = p.t===fireAt, volley = p.t>fireAt && (p.t-fireAt)%14===0 && (p.t-fireAt)/14 < T;
   if(fire){
     const recordOnly=p.cls==='einstein'&&!G.pvp;
     if(!recordOnly){G.proj = G.proj.filter(pr => pr.owner!=='enemy');G.hitstop=14;}
     G.flash = ultImpactFlash(recordOnly?.14:HULT[p.cls]?.impactFlash?.()); G.shake = 18 + T*3; sfx('ultfire', T*0.3);
   }
-  if(HULT[p.cls]) HULT[p.cls].tick(p, T, fire, volley);
+  if(HULT[p.cls]){
+    HULT[p.cls].tick(p,T,fire,volley);
+    if(fire&&p.ultTok?.stage?.profile.onePulse)closeUltStage(p);
+  }
   else if(c==='warrior'){
     if(fire){
       ultHitAll(p, {dmg:34+(T-1)*12, knockdown:true, kb:15, stagger:120}, e => e.z<70);
@@ -3081,7 +3097,10 @@ function ultTick0(){
     }
     if(volley){ sfx('beam'); for(const e of randomFoes(2)){ pillar(e.x); hitEnemy(e, {dmg:12, launch:6, hs:2, shake:4, ult:true, noMeter:true, by:p}, e.x>=p.x?1:-1); } }
   }
-  if(p.t>=ultDur(p)){ p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; p.inv = 30; p.ultBeams = null; }
+  if(p.t>=ultDur(p)){
+   if(p.cls==='trump'||p.cls==='gates')detachUltPoseTail(p);
+   if(p.ultTok?.stage?.profile.ronaldoUltTail)p.ultTok.stage.recovered=true;
+   p.state = p.z>0 ? 'jump' : 'idle'; p.t=0; p.inv = 30; p.ultBeams = null; }
 }
 // QTE combo: type the keys shown above your head. Each key past the second adds a tier (×2…×5).
 function startQte(p, T){
@@ -3242,8 +3261,11 @@ function trySkills(){
     heroFxPulse(p);
     p.recall = HK[id] && HK[id].recall ? {k, t:G.frame} : null;
     if(p.recall){
-      const delivery=id==='jmparcel';
-      popText(delivery?clamp(p.x+p.face*61,62,W-62):p.x,p.y-p.z-(delivery?104:142),
+      const delivery=id==='jmparcel', muskRecover=p.cls==='musk';
+      const rear=p.x-p.face*92, rearClear=rear>=72&&rear<=W-72;
+      const hintX=muskRecover?(rearClear?rear:clamp(p.x+p.face*92,72,W-72)):(delivery?clamp(p.x+p.face*61,62,W-62):p.x);
+      const hintY=p.y-p.z-(muskRecover?(rearClear?94:-34):delivery?104:142);
+      popText(hintX,hintY,
         HK[id].rk?'PRESS AGAIN TO TELEPORT':'PRESS AGAIN TO RECOVER','#c8d8ff',12,50);
     }
     return;
@@ -3642,6 +3664,23 @@ function updateRevive(p){
   if(p.revive >= REV_NEED) revivePlayer(p, 30);
 }
 function updatePlayer(p){
+  const lock=lockUltStagePose(p,true);
+  if(lock===true)return;
+  // Ronaldo holds XYZ/commands, not the normal expiration of other defenses.
+  // Continue existing prone/landing recovery on its own vertical clock.
+  if(lock&&p.state==='down'){
+    const z=lock.fall?.get(p.uid);
+    if(z!==undefined)p.z=z;
+    updatePlayerBody(p);
+    if(p.state==='down')(lock.fall??=new Map()).set(p.uid,p.z);
+    else lock.fall?.delete(p.uid);
+  }else{
+    lock?.fall?.delete(p.uid);
+    updatePlayerBody(p);
+  }
+  if(lock)lockUltStagePose(p);
+}
+function updatePlayerBody(p){
   if(!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)){   // safety net: never lose a body to NaN
     p.x = Number.isFinite(p.okX) ? p.okX : W/2; p.y = Number.isFinite(p.okY) ? p.okY : (GT+GB)/2; p.z = 0; p.vx = 0; p.vy = 0; p.vz = 0;
   } else { p.okX = p.x; p.okY = p.y; }
@@ -3674,7 +3713,7 @@ function updatePlayer(p){
   if(p.barrierT>0 && --p.barrierT<=0) p.barrier = 0;
   if(hasPerk('solar', p) && p.hp>0 && G.frame%60===0) gainMeter(p, 2, true);
   if(p.hp>0 && p.state==='qte') qteTick(p);
-  else if(p.hp>0 && p.buf.ult>0 && ultCmdState(p)){
+  else if(p.hp>0 && p.buf.ult>0 && ultCmdState(p)&&!activeUltStage()){
     take('ult');
     if(G.run && !RUN.ult){ popText(p.x, p.y-p.z-110, 'ULT LOCKED · BEAT 1-5', '#ffe08a', 15, 40); sfx('warn'); }
     else if(p.meter < ultCost(1, p)){ popText(p.x, p.y-p.z-110, `NEED ${ultCost(1, p)} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); }
@@ -5441,7 +5480,8 @@ hkKind('ray',o=>{
   const end=o.a>0?W+40:-40,y=o.y-(o.z||0)-56;
   skillLine('lightning',o.x,y,end,y,Math.max(34,o.b*2),artFade(o,2,12));
 },true);
-HULT.tesla = {tick:(p,T,fire)=>{
+// The opening strike locks its native ellipse. The existing tower keeps that cast's original target eligibility.
+HULT.tesla = {pvpStage:pvpPulseStage(12,28),tick:(p,T,fire)=>{
   if(!fire)return;
   const initial=autoFoes(p),pts=[];
   for(const e of initial)pts.push([p.x,p.y-p.z-180],[e.x,e.y-(e.z||0)-40]);
@@ -5525,11 +5565,13 @@ HK.crburst = {at:10, dur:30, fn:(p, lv) => {
     if(s){ ring(e.x, e.y-e.z-40, 10, 6 + s, 18, '#9dff6a', true); e.rad = lv >= 3 ? 2 : 0; if(lv >= 3) e.radT = 300; } }
   G.flash = 0.35; G.shake = Math.max(G.shake, 8); sfx('boom'); hkPop(p, n ? 'RADIUM BURST!' : 'RADIUM BURST (no targets)', '#9dff6a');
 }};
-HULT.curie = {tick:(p, T) => {
-  if(p.t === 42 || p.t === 62){ hkFx({kind:'nobel', by:p, x:p.x, y:p.y, life:40, a:p.t === 42 ? 0 : 1}); }
-  if(p.t === 42) for(const e of autoFoes(p)) radAdd(p, e, 5);
-  if(p.t === 62){ for(const e of foes(p).slice()) if(live(e)){ const s = Math.max(1, e.rad|0); hkHit(p, e, {dmg:8*s*(1 + 0.25*(T-1)), kb:8, stun:40, stagger:80, ult:true, noMeter:true, el:'energy'}); e.rad = 0; }
-    G.flash = ultImpactFlash(.21); G.shake = 20; sfx('boom'); }
+HULT.curie = {pvpStage:{fireAt:9,recoveryAt:47,lockFrames:33,contains:(p,q)=>inAutoRange(q,p.x,p.y)},tick:(p, T) => {
+  const stage=p.ultTok?.stage,t=stage?42+p.t-stage.profile.fireAt:p.t;
+  if(t === 42 || t === 62){ hkFx({kind:'nobel', by:p, x:p.x, y:p.y, life:40, a:t === 42 ? 0 : 1}); }
+  if(t === 42) for(const e of autoFoes(p)) radAdd(p, e, 5);
+  if(t === 62){ for(const e of foes(p).slice()) if(live(e)){ const s = Math.max(1, e.rad|0); hkHit(p, e, {dmg:8*s*(1 + 0.25*(T-1)), kb:8, stun:40, stagger:80, ult:true, noMeter:true, el:'energy'}); e.rad = 0; }
+    G.flash = ultImpactFlash(.21); G.shake = 20; sfx('boom');
+    if(stage)closeUltStage(p); }
 }};
 hkKind('nobel', o => {
   const a=artFade(o,5,14), r=24+o.t/o.life*680;
@@ -5653,17 +5695,20 @@ function drawSkillSweep(o){
  else skillProp(o,'harvest-sickle',224,105,41,artFade(o),0,o.a||1);
 }
 hkKind('sweep',drawSkillSweep,true);
-HULT.musk={tick:(p,T,fire)=>{
+HULT.musk={pvpStage:{fireAt:9,recoveryAt:136,lockFrames:124,contains:(p,q)=>inAutoRange(q,p.x,p.y)},tick:(p,T,fire)=>{
  if(!fire)return;
- const L=autoFoes(p);let bx=p.x+p.face*300,best=-1;
+ const stage=p.ultTok?.stage,origin=stage?.origin||p;
+ const L=autoFoes(p,origin.x,origin.y);let bx=origin.x+origin.face*300,best=-1;
  for(const e of L){const n=L.filter(o=>Math.abs(o.x-e.x)<180).length;if(n>best){best=n;bx=e.x;}}
- hkFx({kind:'ship',by:p,x:p.x,y:p.y,a:clamp(bx,60,W-60),b:p.x,life:110,r:T,end:o=>{
+ hkFx({kind:'ship',by:p,x:origin.x,y:origin.y,a:clamp(bx,60,W-60),b:origin.x,life:110,r:T,end:o=>{
+  if(stage&&G.ultStage!==stage)return;
   G.flash=ultImpactFlash(.20);G.shake=26;sfx('mk-ship-touch');
   hkFx({kind:'mk-impact',by:o.by,x:o.a,y:o.y,r:260,a:5,b:o.by.face,px:o.x,py:o.y,life:35});
   for(const e of autoFoes(o.by,o.x,o.y)){const near=Math.abs(e.x-o.a)<260,old=muskDamageState(e);
    hkHit(o.by,e,{dmg:(near?46:26)+12*(o.r-1),kb:14,knockdown:true,stagger:120,ult:true,noMeter:true,el:'energy'});
    if(muskDamageState(e)<old)hkFx({kind:'mk-impact',by:o.by,x:e.x,y:e.y,z:(e.z||0)+fh(e)*.45,r:near?27:17,a:6,b:e.x-o.a<0?-1:1,life:19});
   }
+  if(stage)closeUltStage(p);
  }});
  sfx('mk-liftoff');
 }};
@@ -5731,18 +5776,23 @@ HK.ljeco = {at:10, dur:22, fn:(p, lv) => {
 hkKind('robovac', o => LEI_ART.gadget(o));
 hkKind('mifan', o => LEI_ART.gadget(o));
 hkKind('speaker', o => LEI_ART.gadget(o));
-HULT.leijun = {tick:(p, T, fire) => {
+HULT.leijun = {
+  pvpStage:{fireAt:9, finaleAt:27, recoveryAt:43, lockFrames:29,
+    contains:(origin,q)=>inAutoRange(q,origin.x,origin.y)},
+  tick:(p, T, fire) => {
+  const stage=p.ultTok?.stage?.profile;
   if(fire){
     for(const e of autoFoes(p)){
       e.stun = Math.max(e.stun|0, 150 + 30*T); e.state = e.isP ? e.state : 'hurt'; e.t = 0;
       e.rooted = Math.max(e.rooted|0, 150 + 30*T); releaseToken(e);
-      LEI_ART.emit(LEI_ART.ACT.spot,p,Math.min(69,ultDur(p)-38),{tg:e,x:e.x,y:e.y,z:e.z});
+      LEI_ART.emit(LEI_ART.ACT.spot,p,stage ? stage.finaleAt-p.t+2 : Math.min(69,ultDur(p)-38),{tg:e,x:e.x,y:e.y,z:e.z});
     }
     G.flash=.23; sfx('lj-presentation');
   }
-  if(p.t === ultDur(p) - 4){
+  if(p.t === (stage?.finaleAt ?? ultDur(p) - 4)){
     const targets=autoFoes(p); ultHitAll(p, {dmg:30 + 12*(T-1), launch:10, stagger:120, el:'energy'});
     for(const e of targets)LEI_ART.emit(LEI_ART.ACT.confetti,p,24,{x:e.x,y:e.y,z:e.z});
+    if(stage)closeUltStage(p);
     G.flash=.22; sfx('lj-finale');
   }
 }};
@@ -5833,12 +5883,17 @@ HK.blfury = {at:1, dur:60, move:true, fn:() => {}, tick:(p, t, lv) => {
   sparks(p.x + p.face*30, p.y-p.z-60, p.face, 6, last); sfx(last?'bl-heel':'bl-kick',(k%3)*.52+.25);
   if(last) p.z = 0;
 }};
-HULT.brucelee = {authoredDraw:true, tick:(p, T, fire) => {
+HULT.brucelee = {pvpStage:{fireAt:9,recoveryAt:61,lockFrames:47,contains:(p,q)=>inAutoRange(q,p.x,p.y)},authoredDraw:true, tick:(p, T, fire) => {
+  const stage=p.ultTok?.stage,start=stage?.profile.fireAt??42;
   if(fire){ const targets = autoFoes(p); const t = G.pvp ? targets[0] : targets.reduce((best,e) => !best || e.hp>best.hp ? e : best, null); p.ultTg = t;
     for(const e of autoFoes(p)) if(e !== t){ e.stun = Math.max(e.stun|0, 180); e.rooted = Math.max(e.rooted|0, 180); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } }
-    if(t) hkFx({kind:'duel', by:p, x:t.x, y:t.y, tg:t, life:ultDur(p) - 42}); }
-  const t = p.ultTg; if(!t || !live(t) || p.t <= 42) return;
-  const k = p.t - 42, end = ultDur(p) - 44;
+    if(stage){
+      for(const uid of stage.anchors.keys())if(t?.uid!==uid)stage.anchors.delete(uid);
+      if(!t){closeUltStage(p);p.t=stage.profile.recoveryAt-16;}
+    }
+    if(t) hkFx({kind:'duel', by:p, x:t.x, y:t.y, tg:t, life:36+14*(T-1)}); }
+  const t = p.ultTg; if(!t || !live(t) || p.t <= start) return;
+  const k = p.t - start, end = 34+14*(T-1);
   if(k % 5 === 0 && k < end){ p.face = Math.random() < 0.5 ? 1 : -1; p.x = clamp(t.x - p.face*(fw(t)*0.5 + 26), 30, W-30); p.y = t.y; p.ghosts.push({x:p.x, y:p.y, z:p.z, face:p.face, life:10, lean:0.3, cyc:p.cyc});
     const before=BRUCE_ART.vitality(t),x=t.x-p.face*fw(t)*.28,y=t.y-t.z-(t.isP?112:fh(t))*.58;
     hkHit(p, t, {dmg:6 + 2*(T-1), stun:30, kb:0, ult:true, noMeter:true, el:'flow', hs:2, shake:3}, p.face);
@@ -5850,6 +5905,7 @@ HULT.brucelee = {authoredDraw:true, tick:(p, T, fire) => {
     hkHit(p, t, {dmg:30 + 10*(T-1), kb:16, knockdown:true, stagger:120, ult:true, noMeter:true, el:'flow', hs:10, shake:16}, p.face);
     hkFx({kind:'duel',by:p,x,y,a:2,b:p.face,r:BRUCE_ART.vitality(t)<before?1:0,life:27});
     G.flash = .24; sfx('bl-final');
+    if(stage)closeUltStage(p);
   }
 }};
 hkKind('duel', o => { BRUCE_ART.duelUnder(ctx,o); });
@@ -5961,7 +6017,7 @@ HK.dwselect={at:12,dur:30,tick:(p,t)=>{
   }
   G.flash=.3;sfx('dw-fossil-close');hkPop(p,n?'NATURAL SELECTION ×'+n:'SURVIVAL OF THE FITTEST','#8dffb0');
 }};
-HULT.darwin={tick:(p,T,fire)=>{
+HULT.darwin={pvpStage:pvpPulseStage(12,28),tick:(p,T,fire)=>{
   if(!fire)return;
   p.evoT=600+60*(T-1);healP(p,p.maxHp*.25);
   const old=autoFoes(p).map(e=>[e,dwDamage(e)]);
@@ -6260,12 +6316,79 @@ HK.crbicycle = {at:12, dur:40, fn:(p, lv) => {
   sfx('cr-volley'); hkPop(p, 'BICYCLE KICK!', '#ff5a5a');
 }};
 hkKind('bodyball', drawRonaldoVolley, true);
-HULT.ronaldo = {tick:(p, T, fire) => {
-  if(p.t < 42 || (p.t - 42) % 7 || p.t > 42 + 7*6) return;
-  const n = (p.t - 42)/7, last = n === 6;
-  hkFx({kind:'kball', by:p, x:p.x + p.face*30, y:p.y, z:40, a:0, b:1, r:n+1, life:70, tick:o => {
-    const t=hkNear(o.by,o.x,o.y); o.px=o.x; o.py=o.y;
-    if(!t){o.x+=o.by.face*14;return;}
+const CR_FIRST=42,CR_GAP=7,CR_COUNT=6,CR_BALL_LIFE=70;
+// A native no-target advance can create a valid acquire beyond the initial
+// auto-range circle. Use the actual weighted acquisition and ball steps.
+function crBallReach(q,x,y,face,ticks,unavailable=0){
+  for(let i=1;i<=ticks;i++){
+    if(i<unavailable||!inAutoRange(q,x,y)){x+=face*14;continue;}
+    const dx=q.x-x,dy=q.y-y,d=Math.hypot(dx,dy)||1;
+    if(d<26)return true;
+    x+=dx/d*16;y+=dy/d*16;
+  }
+  return false;
+}
+function crAlternateCanSteer(q,x,y,face,ticks,wait){
+  for(let i=Math.max(1,wait);i<=ticks;i++)
+    if(inAutoRange(q,x+(i-1)*14*face,y))return true;
+  return false;
+}
+function crUntilHittable(q){
+  // Only predict clocks with an exact, independent lower bound. Actual
+  // contact still passes the native state, guard and protection predicates.
+  if(q.state==='down'&&q.z<=0)return Math.max(q.inv||0,Math.max(1,48-q.t)+40);
+  return Math.max(0,q.inv||0);
+}
+function crCullUltAnchors(stage){
+  const p=stage.caster, elapsed=G.frame-stage.started, seed=stage.origin;
+  const balls=(stage.balls||[]).filter(o=>!o.dead&&o.t<o.life);
+  stage.balls=balls;
+  const statuses=[];
+  for(const q of G.players)if(stage.anchors.has(q.uid)&&live(q)&&!q.netGone){
+    const a=stage.anchors.get(q.uid);
+    statuses.push({q,a,wait:crUntilHittable(q)});
+  }
+  for(const uid of stage.anchors.keys())if(!statuses.some(({q})=>q.uid===uid))stage.anchors.delete(uid);
+  for(const {q,a,wait} of statuses){
+    let future=false;
+    for(let i=stage.launched||0;i<CR_COUNT&&!future;i++){
+      const delay=seed.launches[i]-(elapsed+1);
+      if(delay<0)continue;
+      future=crBallReach(a,seed.ballX,seed.y,seed.face,CR_BALL_LIFE,Math.max(0,wait-delay));
+      // If another opener can steer the ball, use the native maximum speed
+      // only while there is an actual alternate steering route; never extend
+      // the ball's life. This is a fallback opportunity, not a guaranteed hit.
+      if(!future&&wait<delay+CR_BALL_LIFE&&statuses.some(s=>s.q!==q&&
+        crAlternateCanSteer(s.a,seed.ballX,seed.y,seed.face,CR_BALL_LIFE,Math.max(0,s.wait-delay)))){
+        future=Math.hypot(a.x-seed.ballX,a.y-seed.y)<26+16*(CR_BALL_LIFE-1);
+      }
+    }
+    const reachable=balls.some(o=>{
+      const left=o.life-o.t;
+      if(crBallReach(a,o.x,o.y,seed.face,left,wait))return true;
+      if(wait>left||Math.hypot(a.x-o.x,a.y-o.y)>=26+16*(left-1))return false;
+      return statuses.some(s=>s.q!==q&&crAlternateCanSteer(s.a,o.x,o.y,seed.face,left,s.wait));
+    });
+    if(!future&&!reachable)stage.anchors.delete(q.uid);
+  }
+  if(elapsed>=CR_FIRST+(CR_COUNT-1)*CR_GAP&&!balls.length)stage.finished=true;
+}
+HULT.ronaldo = {pvpStage:{
+  ronaldoUltTail:true,fireAt:CR_FIRST,recoveryAt:78,lockFrames:CR_FIRST+(CR_COUNT-1)*CR_GAP+CR_BALL_LIFE,
+  openingOrigin:(_p,pose)=>({...pose,ballX:pose.x+pose.face*30,launches:Array.from({length:CR_COUNT},(_,i)=>CR_FIRST+i*CR_GAP)}),
+  contains:(o,q)=>crBallReach(q,o.ballX,o.y,o.face,CR_BALL_LIFE)
+},tick:(p, T, fire) => {
+  if(p.t < CR_FIRST || (p.t - CR_FIRST) % CR_GAP || p.t > CR_FIRST + CR_GAP*6) return;
+  const n=(p.t-CR_FIRST)/CR_GAP,last=n===6;
+  const stage=SRC?.stage?.profile.ronaldoUltTail?SRC.stage:null;
+  const face=stage?.origin.face??p.face;
+  if(stage){stage.launched=n+1;stage.started??=G.frame-p.t;}
+  const ball=hkFx({kind:'kball', by:p, x:stage?.origin.ballX??(p.x+face*30), y:stage?.origin.y??p.y, z:40, a:0, b:1, r:n+1, life:CR_BALL_LIFE,
+    pvpRound:stage?.round,tick:o => {
+    if(stage&&(SRC.cancelledStage||!ronaldoPoseTails().includes(stage))){o.dead=true;return;}
+    if(stage)for(const q of G.players)if(stage.anchors.has(q.uid))lockUltStagePose(q);
+    const t=stage?autoFoes(o.by,o.x,o.y).find(q=>!q.netGone):hkNear(o.by,o.x,o.y); o.px=o.x; o.py=o.y;
+    if(!t){o.x+=(stage?face:o.by.face)*14;return;}
     const dx=t.x-o.x,dy=t.y-o.y,L=Math.hypot(dx,dy)||1;
     o.x+=dx/L*16;o.y+=dy/L*16;
     if(L<26){
@@ -6280,6 +6403,7 @@ HULT.ronaldo = {tick:(p, T, fire) => {
       }
     }
   }});
+  if(stage)(stage.balls??=[]).push(ball);
   sfx('cr-series',n+1);
 }};
 
@@ -6294,7 +6418,7 @@ function esView(kind,p,e,opt={}){
 for(const [en,cn] of [
  ['Record damage to monsters for 3 s, then apply 120% of it. Monsters and hostile shots keep moving.','记录 3 秒内对怪物的命中伤害，随后按 120% 结算；怪物和敌方弹幕照常行动。'],
  ['The ultimate records hits for a delayed burst without stopping enemies in PvE.','PvE 中，大招会记录命中并延迟结算，不会停住敌人。'],
- ['RECORDING HITS','记录命中'],['RECORDED DAMAGE RELEASED','记录伤害结算'],['NO RECORDED HITS','没有记录到命中']
+ ['3 s UNTIL RELEASE','3 秒后结算'],['RECORDING HITS','记录命中'],['RECORDED DAMAGE RELEASED','记录伤害结算'],['NO RECORDED HITS','没有记录到命中']
 ]){I18N.s[en]=cn;I18N_LC.set(en.toLowerCase(),cn);}
 hkHero('einstein', {ult:'RELATIVITY', ud:'Record damage to monsters for 3 s, then apply 120% of it. Monsters and hostile shots keep moving.',
   sig:{name:'E = mc²',desc:'Inspired by mass–energy equivalence. Each 50 energy held adds 4% damage, up to 40%. Dashing briefly roots nearby foes, once per foe every 2 s.',
@@ -6497,14 +6621,32 @@ HK.nwgrav = {at:20, dur:44, tick:(p, t) => { if(t < 20){ const cx = clamp(p.x + 
     if(p.nwPendulum){Object.assign(p.nwPendulum,{a:1,x:cx,y:p.y,tgs:[]});p.nwPendulum=null;}
     for(const e of targets){const before=nwDamageState(e);hkHit(p, e, {dmg:lv >= 2 ? 26 : 20, launch:8, kb:2, stun:lv >= 3 ? 90 : 30, el:'nature', hs:5, shake:8});if(nwDamageState(e)<before)nwPresentImpact(p,e,3,e.x>=cx?1:-1);}
     G.shake = 14; sfx('nw-gravity-slam'); hkPop(p, 'UNIVERSAL GRAVITATION!', '#9be564'); }};
-HULT.newton = {tick:(p, T, fire) => {
-  if(fire){sfx('nw-orchard-rise');hkFx({kind:'tree', by:p, x:p.x, y:p.y, a:T, life:220, tick:o => {
-    if(o.t < 20 || o.t % 6) return; const e = autoPick(autoFoes(o.by, o.x, o.y)); if(!e) return;
-    hkFx({kind:'apple', by:o.by, x:o.x + rand(-80, 80), y:e.y, z:300, a:e.x, b:o.x, py:o.y, px:o.x, life:30, tg:e,
-      end:q => { const t = q.tg; if(live(t) && inAutoRange(t, o.x, o.y)){
-        const before=nwDamageState(t);hkHit(q.by, t, {dmg:6 + 2*o.a, stun:40, kb:2, ult:true, noMeter:true, el:'nature', hs:1, shake:2});
-        if(nwDamageState(t)<before){nwPresentImpact(q.by,t,4,Math.sign(t.x-o.x));if((o.t-30)%18===0)sfx('nw-fruit-hit');}
-      } }}); }});}
+const NW_FRUIT_RX=54,NW_FRUIT_RY=34;
+HULT.newton = {pvpStage:{fireAt:42,recoveryAt:78,lockFrames:97,firstAttackTail:true,contains:(o,q)=>inAutoRange(q,o.x,o.y)},tick:(p, T, fire) => {
+  if(fire){
+    const stage=G.pvp?p.ultTok?.stage:null,origin=stage?.origin||p;
+    if(stage)stage.emittedFirstAttack=true;
+    sfx('nw-orchard-rise');hkFx({kind:'tree', by:p, x:origin.x, y:origin.y, a:T, life:220,pvpRound:stage?.round,tick:o => {
+      if(o.t < 20 || o.t % 6) return;
+      const first=!!stage&&o.t===24;
+      if(stage&&!first&&stage.anchors.size)return;
+      const e=autoPick(autoFoes(o.by,o.x,o.y).filter(q=>!first||stage.anchors.has(q.uid)));
+      if(first)for(const uid of stage.anchors.keys())if(uid!==e?.uid)stage.anchors.delete(uid);
+      if(!e)return;
+      // The opening fruit has a held target; independently launched later
+      // fruit show their actual fixed landing patch instead of homing.
+      const free=!!stage&&!first,ex=e.x,ey=e.y,ez=e.z;
+      hkFx({kind:'apple', by:o.by, x:o.x + rand(-80,80), y:ey,z:300,a:ex,b:o.x,py:o.y,px:o.x,
+        r:free?1:0,life:30,tg:free?null:e,pvpRound:stage?.round,end:q => {
+          if(first){lockUltStagePose(e);stage.anchors.delete(e.uid);}
+          const landed=!free||Math.hypot((e.x-ex)/NW_FRUIT_RX,(e.y-ey)/NW_FRUIT_RY)<=1&&Math.abs(e.z-ez)<43;
+          if(live(e)&&(!stage||!e.netGone)&&landed&&inAutoRange(e,o.x,o.y)){
+            const before=nwDamageState(e);hkHit(q.by,e,{dmg:6+2*o.a,stun:40,kb:2,ult:true,noMeter:true,el:'nature',hs:1,shake:2});
+            if(nwDamageState(e)<before){nwPresentImpact(q.by,e,4,Math.sign(e.x-o.x));if((o.t-30)%18===0)sfx('nw-fruit-hit');}
+          }
+        }});
+    }});
+  }
 }};
 hkKind('tree',nwDrawOrchard);
 hkKind('apple',nwDrawFruit,true);
@@ -6564,13 +6706,22 @@ HK.mzrequiem = {at:10, dur:26, fn:(p, lv) => { p.castBeat = onBeat(); const T = 
   }});
   sfx('mz-folio'); hkPop(p, 'REQUIEM', '#ff9de0'); }};
 hkKind('chains',o=>MOZART_ART.requiem(ctx,o,true),true);
-HULT.mozart = {tick:(p,T,fire)=>{
+HULT.mozart = {pvpStage:{fireAt:42,recoveryAt:42,lockFrames:83,firstAttackTail:true,contains:(o,q)=>inAutoRange(q,o.x,o.y)},tick:(p,T,fire)=>{
   if(!fire)return;
+  const stage=G.pvp?p.ultTok?.stage:null;
+  if(stage)stage.emittedFirstAttack=true;
   p.state='idle';p.t=0;
-  p.mzScore=hkFx({kind:'jupiter',by:p,x:p.x,y:p.y,a:T,life:8*40+10,pvpRound:G.pvp?.round,tick:o=>{
+  p.mzScore=hkFx({kind:'jupiter',by:p,x:stage?.origin.x??p.x,y:stage?.origin.y??p.y,a:T,life:8*40+10,pvpRound:G.pvp?.round,tick:o=>{
     const value=MOZART_ART.scoreNote(o);if(!value)return;
-    const q=o.by,dbl=value===2,targets=autoFoes(q).map(e=>[e,MOZART_ART.vitality(e)]);
-    ultHitAll(q,{dmg:(6+2*(o.a-1))*(dbl?2:1),stun:24,kb:3,el:'flow'});
+    const q=o.by,dbl=value===2,first=!!stage&&o.t===39;
+    if(first)for(const target of G.players)if(stage.anchors.has(target.uid))lockUltStagePose(target);
+    const targets=(first?autoFoes(q,stage.origin.x,stage.origin.y):autoFoes(q)).map(e=>[e,MOZART_ART.vitality(e)]);
+    const damage={dmg:(6+2*(o.a-1))*(dbl?2:1),stun:24,kb:3,el:'flow'};
+    if(first){
+      for(const [e] of targets)if(stage.anchors.has(e.uid)&&!e.netGone)hitEnemy(e,
+        {hs:0,shake:0,ult:true,noMeter:true,by:q,...damage},e.x>=stage.origin.x?1:-1);
+      stage.anchors.clear();
+    }else ultHitAll(q,damage);
     for(const [e,v] of targets)if(MOZART_ART.vitality(e)<v)MOZART_ART.gesture(q,4,e.x,e.y,21,{b:value,z:e.z});
     G.flash=dbl?.18:.07;sfx(dbl?'mz-accent':'mz-downbeat');
   }});
@@ -6656,13 +6807,25 @@ HK.skbe = {at:12, dur:30, tick:(p,t)=>SHAKESPEARE_STAGE.stance(p,t), fn:(p, lv) 
     if(heads){ h++; hkHit(p, e, {dmg:shakespeareHeadsDamage(lv), kb:10, knockdown:true, el:'flow', hs:4}); }
     else { t++; if(lv >= 3) hkHit(p, e, {dmg:12, kb:0, stun:120, el:'flow'}); e.stun = Math.max(e.stun|0, 120); e.rooted = Math.max(e.rooted|0, 120); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } releaseToken(e); } }
   if(h)sfx('sk-heads'); if(t)sfx('sk-tails'); }};
-HULT.shakespeare = {authoredDraw:true, tick:(p, T, fire) => {
-  if(fire){ p.stage = autoFoes(p); for(const e of p.stage) if(e.isP){ e.x = lerp(e.x, W/2, 0.5); stunP(e, 120); } else if(!e.T.boss){ e.x = lerp(e.x, W/2, 0.5); e.stun = Math.max(e.stun|0, 120); e.state = 'hurt'; e.t = 0; }
+HULT.shakespeare = {pvpStage:{fireAt:9,recoveryAt:78,lockFrames:65,contains:(origin,q)=>inAutoRange(q,origin.x,origin.y)},authoredDraw:true, tick:(p, T, fire) => {
+  const stage=p.ultTok?.stage, start=stage?.profile.fireAt??42;
+  const finish=()=>{if(stage&&G.ultStage===stage){closeUltStage(p);p.t=stage.profile.recoveryAt-16;}};
+  if(fire){ p.stage = autoFoes(p); if(!stage)for(const e of p.stage) if(e.isP){ e.x = lerp(e.x, W/2, 0.5); stunP(e, 120); } else if(!e.T.boss){ e.x = lerp(e.x, W/2, 0.5); e.stun = Math.max(e.stun|0, 120); e.state = 'hurt'; e.t = 0; }
     p.stage.forEach((e,i)=>SHAKESPEARE_STAGE.push(p,1,e.x,e.y,{tg:e,b:p.face,life:6*(i+1)}));
+    if(!p.stage.length)finish();
   }
-  if(p.t > 42 && p.stage && (p.t - 42) % 6 === 0){ const e = p.stage.shift(); if(e && live(e)){ SHAKESPEARE_STAGE.push(p,0,e.x,e.y,{b:p.face,life:16}); sfx('sk-lantern'); hkHit(p, e, {dmg:30 + 10*(T-1), kb:10, knockdown:true, stagger:80, ult:true, noMeter:true, el:'flow', hs:4, shake:5}); popText(e.x, e.y-e.z-fh(e)-40, pick(['ALAS!', 'EXEUNT!', 'ET TU?', 'O, I DIE!']), '#ffcf8a', 18, 40); } }
+  if(p.t > start && p.stage?.length && (p.t - start) % 6 === 0){
+    const e=p.stage.shift();
+    if(live(e)&&(!stage||pvpHittable(e,true))){
+      // In PvP the authored center pull happens at this victim's own strike,
+      // not during the frozen window. Keep source eligibility through hkHit.
+      if(stage){e.x=lerp(e.x,W/2,0.5);stunP(e,120);} SHAKESPEARE_STAGE.push(p,0,e.x,e.y,{b:p.face,life:16}); sfx('sk-lantern'); hkHit(p, e, {dmg:30 + 10*(T-1), kb:10, knockdown:true, stagger:80, ult:true, noMeter:true, el:'flow', hs:4, shake:5}); popText(e.x, e.y-e.z-fh(e)-40, pick(['ALAS!', 'EXEUNT!', 'ET TU?', 'O, I DIE!']), '#ffcf8a', 18, 40);
+    }
+    if(stage){stage.anchors.delete(e.uid);if(!p.stage.length)finish();}
+  }
 }};
 HULT.shakespeare.draw = (p, T, k) => {
+  if(G.pvp) k=k<=15?k*42/15:Math.max(42,k);
   if(SHAKESPEARE_STAGE.ready()){SHAKESPEARE_STAGE.runStage(p,T,k);return;}
   const open = 1-(1-Math.min(1,k/32))**3;
   const w = W*0.5, height = H+32, x = w/2-open*(w-96), y = height/2-15;
@@ -6732,13 +6895,29 @@ HK.trfired = {at:6, dur:20, fn:(p, lv) => { const L = foes(p).filter(e => live(e
       popText(t.x, t.y-t.z-fh(t)-40, 'YOU\'RE FIRED!', '#ff5a3a', 24, 50); }});
   hkPop(p, 'YOU\'RE FIRED…', '#ffcf3a'); }};
 hkKind('stamp',o=>TRUMP_VIS.mark(ctx,o),true);
-HULT.trump = {tick:(p, T, fire) => {
-  if(!fire) return; const L = autoFoes(p); let bx = p.x + p.face*260, best = -1;
-  for(const e of L){ const n = L.filter(o => Math.abs(o.x - e.x) < 200).length; if(n > best){ best = n; bx = e.x; } }
-  bx = clamp(bx, 80, W-80);
-  hkFx({kind:'ttower', by:p, x:bx, y:(GT + GB)/2 + 20, a:T, life:40 + 480, block:[70, 120], tick:o => { if(o.t === 40){ G.shake = 24; G.flash = 0.16; TRUMP_VIS.fx(o.by,5,o.x,o.y,28,{z:0}); sfx('tr-tower'); dust(o.x, o.y, 20);
-      for(const e of autoFoes(o.by, o.x, o.y)){ const near=Math.abs(e.x-o.x)<TRUMP_VIS.U_NEAR,v=TRUMP_VIS.vital(e); hkHit(o.by,e,{dmg:near?40+12*(o.a-1):14,kb:near?14:4,knockdown:near,stagger:near?100:0,ult:true,noMeter:true,el:'steel'}); if(TRUMP_VIS.vital(e)<v)TRUMP_VIS.fx(o.by,6,e.x,e.y,25,{b:+near,z:e.z,a:e.x>=o.x?1:-1}); } }
-    if(o.t > 40) for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < TRUMP_VIS.U_WALL_X && Math.abs(e.y - o.y) < TRUMP_VIS.U_WALL_Y) e.x = o.x + Math.sign(e.x - o.x || 1)*70; }});
+function trumpTowerCenter(p){
+  const L=autoFoes(p); let bx=p.x+p.face*260,best=-1;
+  for(const e of L){ const n=L.filter(o=>Math.abs(o.x-e.x)<200).length; if(n>best){best=n;bx=e.x;} }
+  return {x:clamp(bx,80,W-80),y:(GT+GB)/2+20};
+}
+HULT.trump = {pvpStage:{
+  trumpUltTail:true,fireAt:42,recoveryAt:78,lockFrames:81,
+  openingOrigin:(p,pose)=>({...pose,tower:srcRun(mkSrc(p,'ult'),()=>trumpTowerCenter(p))}),
+  contains:(origin,q)=>inAutoRange(q,origin.tower.x,origin.tower.y)
+},tick:(p, T, fire) => {
+  if(!fire)return;
+  const stage=SRC?.stage?.profile.trumpUltTail?SRC.stage:null;
+  const {x,y}=stage?.origin.tower??trumpTowerCenter(p);
+  hkFx({kind:'ttower', by:p, x, y, a:T, life:40 + 480, block:[70, 120], tick:o => { if(o.t === 40){
+      const valid=!stage||ultPoseTail('trumpUltTail')===stage;
+      // Restore the opening poses before the physical contact if another world
+      // effect pushed a locked fighter earlier in this same combat frame.
+      if(valid&&stage)for(const q of G.players)if(stage.anchors.has(q.uid))lockUltStagePose(q);
+      G.shake = 24; G.flash = 0.16; TRUMP_VIS.fx(o.by,5,o.x,o.y,28,{z:0}); sfx('tr-tower'); dust(o.x, o.y, 20);
+      if(valid)for(const e of autoFoes(o.by, o.x, o.y)){ if(stage&&e.netGone)continue; const near=Math.abs(e.x-o.x)<TRUMP_VIS.U_NEAR,v=TRUMP_VIS.vital(e); hkHit(o.by,e,{dmg:near?40+12*(o.a-1):14,kb:near?14:4,knockdown:near,stagger:near?100:0,ult:true,noMeter:true,el:'steel'}); if(TRUMP_VIS.vital(e)<v)TRUMP_VIS.fx(o.by,6,e.x,e.y,25,{b:+near,z:e.z,a:e.x>=o.x?1:-1}); }
+      if(stage&&G.trumpUltTail===stage)G.trumpUltTail=null;
+    }
+    if(o.t > 40) for(const e of stage?srcRun({p:o.by,slot:'ult'},()=>foes(o.by)):foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < TRUMP_VIS.U_WALL_X && Math.abs(e.y - o.y) < TRUMP_VIS.U_WALL_Y) e.x = o.x + Math.sign(e.x - o.x || 1)*70; }});
 }};
 hkKind('ttower',o=>TRUMP_VIS.towerGround(ctx,o));
 HKD.ttower.foreground=o=>TRUMP_VIS.tower(ctx,o);
@@ -6839,7 +7018,7 @@ HK.rglance = {at:14, dur:34, ground:true, fn:(p, lv) => { const n = (G.hk||[]).f
     const hp=rgHealth(e),pt=rgBodyPoint(e);hkHit(p, e, {dmg:d, kb:10, stun:30, stagger:lv >= 3 ? 80 : 0, el:'nature', hs:4, shake:6}, p.face);if(rgHealth(e)<hp)pts.push(pt);
   }
   hkFx({kind:'ray', by:p, x:p.x + p.face*30, y:p.y, z:p.z, a:p.face, b:band, life:16, pts:pts.length?pts.slice(0,12):undefined}); sfx('rg-spear'); hkPop(p, n ? `FOREST LANCE +${Math.min(24, 4*n)}` : 'FOREST LANCE!', '#8dffb0'); }};
-HULT.ranger = {tick:(p, T, fire) => { if(!fire) return;
+HULT.ranger = {pvpStage:pvpPulseStage(9,25),tick:(p, T, fire) => { if(!fire) return;
   for(let i = 0; i < 6; i++) sapling(p, 120 + i*(W - 240)/5, rand(GT + 20, GB - 10), 720);
   const pts=[];
   for(const e of autoFoes(p)){ pts.push([e.x,e.y]); e.rooted = Math.max(e.rooted|0, 180); e.stun = Math.max(e.stun|0, 60); }
@@ -6921,14 +7100,21 @@ HK.mblast = {at:8, dur:18, fn:(p, lv) => { const x = clamp(p.x + p.face*150, 120
     }});
   sfx('mb-ready');hkPop(p,'LAST TO LEAVE WINS!','#7dff9b'); }};
 hkKind('circle', o => {if(o.by?.cls==='mrbeast'){MB_BATTLE_ART.field(ctx,o);return;}skillZone(o,'reticle',o.r||150,.52);});
-HULT.mrbeast = {tick:(p, T, fire) => {
-  if(fire){const n=autoFoes(p).length;if(G.run&&RUN){RUN.cr+=n;popText(W/2,220,`+${n} CREDITS`,'#ffd84a',24,60);}sfx('mb-drop');}
-  if(p.t>42&&p.t%4===0){const e=autoPick(autoFoes(p));if(e){
+HULT.mrbeast = {pvpStage:{fireAt:9,recoveryAt:61,lockFrames:47,contains:(p,q)=>inAutoRange(q,p.x,p.y)},tick:(p, T, fire) => {
+  const stage=p.ultTok?.stage,t=stage?42+p.t-stage.profile.fireAt:p.t;
+  const targets=()=>stage?autoFoes(p,stage.origin.x,stage.origin.y):autoFoes(p);
+  if(fire){const n=targets().length;if(G.run&&RUN){RUN.cr+=n;popText(W/2,220,`+${n} CREDITS`,'#ffd84a',24,60);}sfx('mb-drop');}
+  if(t>42&&t%4===0&&(!stage||t<=76)){const e=autoPick(targets());if(e){
     const hp=mbHpView(e),pt=[e.x,e.y-e.z-fh(e)*.53];
     hkHit(p,e,{dmg:3+T,kb:0,stun:8,ult:true,noMeter:true,el:'nature',hs:0,shake:0});
-    if(mbHpView(e)<hp){mbFx(p,-33,e.x,e.y,15,{pts:[pt],b:p.t/4});sfx('mb-tick');}
+    if(mbHpView(e)<hp){mbFx(p,-33,e.x,e.y,15,{pts:[pt],b:t/4});sfx('mb-tick');}
   }}
-},draw:(p,T,k)=>MB_BATTLE_ART.ultWorld(ctx,p,k)};
+  if(stage&&t===76)closeUltStage(p);
+},draw:(p,T,k)=>{
+  const stage=G.pvp&&HULT.mrbeast.pvpStage;
+  if(stage)k=k<=stage.fireAt?k*42/stage.fireAt:42+k-stage.fireAt;
+  MB_BATTLE_ART.ultWorld(ctx,p,k);
+}};
 
 /* ===================== GRETA · protest, standing firm, the crowd ===================== */
 const GR_ULT_COPY='Draw in actual airborne gas and improve air quality. Every cloud present adds power to one hit on nearby foes.';
@@ -6992,7 +7178,7 @@ HK.grstrike = {at:10, dur:24, fn:(p, lv) => { const d = p.face;
   sfx('gr-crowd'); hkPop(p, 'GLOBAL CLIMATE STRIKE!', '#ffd84a'); }};
 hkKind('crowd',o=>GRETA_VIS.crowd(ctx,o,false));
 HKD.crowd.foreground=o=>GRETA_VIS.crowd(ctx,o,true);
-HULT.greta = {tick:(p, T, fire) => {
+HULT.greta = {pvpStage:pvpPulseStage(11,26),tick:(p, T, fire) => {
   if(!fire)return;
   const targets=autoFoes(p).map(e=>[e,GRETA_VIS.vital(e)]),n=G.mols.length;
   const pts=G.mols.slice(0,12).map(m=>[m.x,m.y]);
@@ -7017,7 +7203,10 @@ HERO_SFX['cn-fall']=()=>{arp([587,440,392,261],.072,.24,.17,'triangle',0,.41);no
 HERO_SFX['cn-boom']=()=>{arp([261,329,392,523,659],.054,.25,.17,'sine',0,.46);noise(.18,.11,2070,1.6,'bandpass',.13,.14,3900);};
 const cnHealth=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0);
 const cnFx=(p,r,x,y,life,meta={})=>hkFx({kind:'carbon',by:p,x,y,z:p.z,r,a:p.face,life,pvpRound:G.pvp?.round,...meta});
-hkHero('carney', {ult:'BUSINESS CYCLE', ud:'Recession roots foes briefly and makes them take more damage. The boom resets cooldowns',
+const CN_CYCLE_DESC='Recession briefly roots foes and makes them take more damage. Boom resets cooldowns. In PvP, Boom follows Carney and can only damage opening foes still in its warned area.';
+I18N.s[CN_CYCLE_DESC]='衰退短暂禁锢敌人并提高其受到的伤害。复苏重置冷却。PvP 中复苏范围随卡尼移动，仅命中仍在预警范围内的开招目标。';
+I18N_LC.set(CN_CYCLE_DESC.toLowerCase(),I18N.s[CN_CYCLE_DESC]);
+hkHero('carney', {ult:'BUSINESS CYCLE', ud:CN_CYCLE_DESC,
   sk:[
     ['cnflight','Capital Flight',360,0,'Swap places with a foe','MOVE',
       ['swap with the nearest foe within 400, dazing it','reaches 520','the swapped foe is taxed: +20% damage taken for 4 s']],
@@ -7071,23 +7260,46 @@ HK.cntax = {at:10, dur:22, fn:(p, lv) => {
   sfx('cn-policy'); hkPop(p, 'CARBON PRICE', '#ff8c52');
 }};
 function drawCarbonZone(o){
-  if(o.by?.cls==='carney'){CARNEY_VIS.effect(ctx,o,CARBON_WARN,CARBON_DEPTH);return;}
+  if(o.by?.cls==='carney'){
+    if(o.r===-25){
+      const p=o.by;
+      vfxRangeOval(p.x,p.y,AUTO_TARGET_RANGE,AUTO_TARGET_RANGE/1.6,'#8fdfae',.70);
+      // Keep the functional warning legible even when the true edge is offscreen.
+      const x=clamp(p.x,68,W-68),y=clamp(p.y+26,GT+18,GB-12),u=clamp(o.t/o.life,0,1);
+      ctx.save();ctx.textAlign='center';ctx.font='700 12px system-ui,"Microsoft YaHei",sans-serif';
+      const label=LANG==='en'?'BOOM INCOMING':'经济复苏预警';
+      ctx.lineWidth=3;ctx.strokeStyle='#142b2a';ctx.strokeText(label,x,y);ctx.fillStyle='#b5f3cb';ctx.fillText(label,x,y);
+      ctx.fillStyle='#254133';ctx.fillRect(x-36,y+5,72,3);ctx.fillStyle='#b5f3cb';ctx.fillRect(x-36,y+5,72*u,3);ctx.restore();
+    }else CARNEY_VIS.effect(ctx,o,CARBON_WARN,CARBON_DEPTH);
+    return;
+  }
   const armed = o.t >= CARBON_WARN;
   skillZone(o,armed ? 'carbon-zone' : 'reticle',o.r,1/CARBON_DEPTH,armed ? artFade(o) : .65);
 }
-HULT.carney = {tick:(p, T, fire) => {
+HULT.carney = {pvpStage:{...pvpPulseStage(42,78),carneyOpening:true},tick:(p, T, fire) => {
+  const stage=SRC?.stage?.profile.carneyOpening?SRC.stage:null;
+  const present=e=>!e.netGone;
   if(fire){
-    const pts=[];
-    for(const e of autoFoes(p)){pts.push([e.x,e.y]);pinE(e, null, 24, 42);mark(e,'recT',180);}
-    cnFx(p,-23,p.x,p.y,32,{pts:pts.slice(0,12)});sfx('cn-fall');popText(W/2, 220, 'RECESSION', '#9df0ff', 30, 70);
+    const origin=stage?.origin||p,pts=[];
+    if(stage)for(const q of G.players)if(stage.anchors.has(q.uid))lockUltStagePose(q);
+    for(const e of autoFoes(p,origin.x,origin.y)){
+      if(stage&&!present(e))continue;
+      pts.push([e.x,e.y]);pinE(e,null,24,42);mark(e,'recT',180);
+    }
+    cnFx(p,-23,origin.x,origin.y,32,{pts:pts.slice(0,12)});sfx('cn-fall');popText(W/2,220,'RECESSION','#9df0ff',30,70);
   }
-  if(p.t === ultDur(p) - 2) hkFx({kind:'none', by:p, life:120, end:o => {
-    const q=o.by, targets=autoFoes(q).map(e=>[e,cnHealth(e),e.x,e.y]);
-    for(const k in q.cds)q.cds[k]=0;q.chg={};
-    ultHitAll(q,{dmg:20+8*(T-1),kb:6,stun:20,el:'flow'});
-    const pts=targets.filter(([e,h])=>cnHealth(e)<h).map(([e,h,x,y])=>[x,y]).slice(0,12);
-    cnFx(q,-24,q.x,q.y,32,{pts});popText(W/2,220,'BOOM! COOLDOWNS RESET','#7dff9b',28,70);G.flash=ultImpactFlash(.17);sfx('cn-boom');
-  }});
+  if(p.t===ultDur(p)-2){
+    if(stage)cnFx(p,-25,p.x,p.y,120);
+    hkFx({kind:'none',by:p,life:120,pvpRound:stage?.round,end:o=>{
+      const q=o.by,targets=autoFoes(q).filter(e=>!stage||present(e)).map(e=>[e,cnHealth(e),e.x,e.y]);
+      // This self-reset belongs to Boom, even if there is no valid victim.
+      for(const k in q.cds)q.cds[k]=0;q.chg={};
+      if(stage)noteSkillGuide(3,q.x,q.y,AUTO_TARGET_RANGE,AUTO_TARGET_RANGE/1.6,0,19);
+      ultHitAll(q,{dmg:20+8*(T-1),kb:6,stun:20,el:'flow'},stage?present:null);
+      const pts=targets.filter(([e,h])=>cnHealth(e)<h).map(([e,h,x,y])=>[x,y]).slice(0,12);
+      cnFx(q,-24,q.x,q.y,32,{pts});popText(W/2,220,'BOOM! COOLDOWNS RESET','#7dff9b',28,70);G.flash=ultImpactFlash(.17);sfx('cn-boom');
+    }});
+  }
 },draw:(p,T,t)=>CARNEY_VIS.ultWorld(ctx,p,t)};
 
 /* ===================== JACK MA — dispatch, checkout, escrow, auction ===================== */
@@ -7215,11 +7427,16 @@ HK.jmsesame={at:10,dur:20,fn:(p,lv)=>{
 }};
 hkKind('cave',o=>{JM_ART.caveGround(o);JM_ART.gateBase(o);});
 HKD.cave.foreground=o=>JM_ART.gate(o);
-HULT.jackma={authoredDraw:true,draw:(p,T,t)=>JM_ART.windup(p,T,t),tick:(p,T,fire)=>{
+HULT.jackma={pvpStage:{fireAt:9,recoveryAt:88,lockFrames:72,
+  contains:(origin,q)=>inAutoRange(q,origin.x,origin.y)},authoredDraw:true,draw:(p,T,t)=>JM_ART.windup(p,T,t),tick:(p,T,fire)=>{
   if(!fire)return;
+  const stage=p.ultTok?.stage?.profile;
+  const finish=()=>{if(stage&&G.ultStage?.source===SRC&&p.state==='ult'){closeUltStage(p);p.t=stage.recoveryAt-14;}};
   const L=autoFoes(p).slice(0,8);
+  if(!L.length){finish();return;}
   if(L.length)sfx('jm-auction');
-  L.forEach((e,i)=>hkFx({kind:'bigbox',by:p,x:e.x,y:e.y,b:i+1,life:24+i*6,tg:e,end:o=>{
+  L.forEach((e,i)=>hkFx({kind:'bigbox',by:p,x:e.x,y:e.y,b:i+1,life:(stage?18:24)+i*6,pvpRound:stage?G.pvp.round:undefined,tg:e,end:o=>{
+    if(stage&&(!activeUltStage()||SRC?.cancelledStage))return;
     const q=o.tg;
     if(live(q)){
       hkHit(o.by,q,{dmg:20+8*(T-1),kb:4,knockdown:true,stun:60,ult:true,noMeter:true,el:'steel'});
@@ -7231,6 +7448,7 @@ HULT.jackma={authoredDraw:true,draw:(p,T,t)=>JM_ART.windup(p,T,t),tick:(p,T,fire
     else if(r===1)G.pickups.push({x:o.x,y:o.y,z:30,vz:4,t:0});
     else{gainMeter(o.by,10,true);popText(o.x,o.y-120,'+10 ENERGY','#7dff9b',16,40);}
     JM_ART.emit(JM_ART.K.reward,o.by,o.x,o.y,{r:r===0&&!(G.run&&RUN)?2:r,life:23});sfx('jm-reward');
+    if(i===L.length-1)finish();
   }}));
 }};
 hkKind('bigbox',o=>JM_ART.bigBoxFloor(o));
@@ -7271,7 +7489,7 @@ HK.pmall = {at:8, dur:20, fn:(p, lv) => { const L = autoFoes(p), n = L.length, d
   for(const e of L) hkFx({kind:'bubble', by:p, x:e.x, y:e.y, life:60, tg:e, tick:o => { if(live(o.tg) && inAutoRange(o.tg, o.by.x, o.by.y)){ o.x = o.tg.x; o.y = o.tg.y; } }, end:o => { if(live(o.tg) && inAutoRange(o.tg, o.by.x, o.by.y)){ hkHit(o.by, o.tg, {dmg:d, kb:4, stun:lv >= 3 ? 60 : 16, pin:o, el:'flow'}); ring(o.x, o.y - fh(o.tg) - 20, 10, 5, 14, '#5ad46a', false); } }});
   sfx('perk'); hkPop(p, `@EVERYONE (${n})`, '#5ad46a'); }};
 hkKind('bubble',o=>{if(o.by&&live(o.tg)&&inAutoRange(o.tg,o.by.x,o.by.y))queueTargetMark(o.tg,'jade-orbs','#86ffb1',o);},true);
-HULT.ponyma = {tick:(p, T, fire) => { if(!fire) return; p.dealt0 = p.dealt || 0; const L = autoFoes(p);
+HULT.ponyma = {pvpStage:pvpAcquireOpening(42),tick:(p, T, fire) => { if(!fire) return; if(G.pvp)finishPaintReadOpening(p); p.dealt0 = p.dealt || 0; const L = autoFoes(p);
   for(const e of L){ e.stun = Math.max(e.stun|0, 180); e.rooted = Math.max(e.rooted|0, 180); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } releaseToken(e); }
   hkFx({kind:'read', by:p, x:W/2, y:0, life:180, tgs:L, a:T, end:o => { const q = o.by, d = Math.min(150, ((q.dealt||0) - (q.dealt0||0))*0.6 + 20 + 8*(o.a - 1));
     for(const e of o.tgs) if(live(e)) hkHit(q, e, {dmg:d, kb:8, knockdown:true, stagger:80, ult:true, noMeter:true, el:'flow'}); G.flash = 0.4; sfx('boom'); popText(W/2, 220, `REPLIED: ${Math.round(d)} EACH`, '#5ad46a', 26, 60); }});
@@ -7320,10 +7538,47 @@ HK.bdbridge = {at:10, dur:22, fn:(p, lv) => { const n = lv >= 3 ? 9 : 6, d = p.f
   hkPop(p, 'INFRASTRUCTURE BILL!', '#ffcf3a'); }};
 hkKind('girder', o=>BIDEN_ART.bridgeGround(ctx,o,Math.min(.74,(o.t+1)/7)));
 HKD.girder.foreground=o=>BIDEN_ART.girder(ctx,o);
-HULT.biden = {tick:(p, T, fire) => { if(!fire) return;
-  hkFx({kind:'hsr', by:p, x:-300, y:(GT + GB)/2, a:1, life:Math.round((W + 600)*2/30), tick:o => { o.x += o.a*30; o.hit = o.hit || new Set(); if(o.a > 0 && o.x > W + 300){ o.a = -1; o.hit.clear(); }
+const BD_FIRST=42,BD_RAIL_MARGIN=300,BD_RAIL_STEP=30,BD_RAIL_LIFE=Math.round((W+2*BD_RAIL_MARGIN)*2/BD_RAIL_STEP);
+function bdLastRailTick(x){
+  let rail=-BD_RAIL_MARGIN,dir=1,last=0;
+  for(let t=1;t<=BD_RAIL_LIFE;t++){
+    rail+=dir*BD_RAIL_STEP;
+    if(dir>0&&rail>W+BD_RAIL_MARGIN)dir=-1;
+    if(Math.abs(x-rail)<BIDEN_ART.U_X)last=t;
+  }
+  return last;
+}
+HULT.biden={pvpStage:{
+  bidenRail:true,fireAt:BD_FIRST,recoveryAt:78,lockFrames:BD_FIRST+BD_RAIL_LIFE-1,
+  contains:(_origin,q)=>bdLastRailTick(q.x)>0
+},tick:(p,T,fire)=>{
+  if(!fire)return;
+  const stage=SRC?.stage?.profile.bidenRail?SRC.stage:null;
+  if(stage){
+    stage.emittedRail=true;stage.lastRail=new Map();
+    for(const [uid,a] of stage.anchors)stage.lastRail.set(uid,bdLastRailTick(a.x));
+  }
+  hkFx({kind:'hsr',by:p,x:-BD_RAIL_MARGIN,y:(GT+GB)/2,a:1,life:BD_RAIL_LIFE,pvpRound:stage?.round,tick:o=>{
+    o.x+=o.a*BD_RAIL_STEP;o.hit??=new Set();
+    if(o.a>0&&o.x>W+BD_RAIL_MARGIN){o.a=-1;o.hit.clear();}
     if((o.a===1&&o.x>=-120&&o.x< -90)||(o.a===-1&&o.x<=W+120&&o.x>W+90))sfx(o.a===1?'bd-rail0':'bd-rail1');
-    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < BIDEN_ART.U_X){ o.hit.add(e); const v=bdVital(e); hkHit(o.by, e, {dmg:25 + 10*(T-1), kb:14*o.a, knockdown:true, stagger:60, ult:true, noMeter:true, el:'steel'}, o.a); if(bdVital(e)<v)bdPaint(o.by,5,e.x,e.y,22,{a:o.a,z:e.z}); } }}); }};
+    const valid=!stage||bidenPoseRails().includes(stage);
+    if(valid&&stage)for(const q of G.players)if(stage.anchors.has(q.uid))lockUltStagePose(q);
+    if(valid)for(const e of foes(o.by))if(live(e)&&!o.hit.has(e)&&Math.abs(e.x-o.x)<BIDEN_ART.U_X&&(!stage||!e.netGone)){
+      o.hit.add(e);const v=bdVital(e);
+      hkHit(o.by,e,{dmg:25+10*(T-1),kb:14*o.a,knockdown:true,stagger:60,ult:true,noMeter:true,el:'steel'},o.a);
+      if(bdVital(e)<v)bdPaint(o.by,5,e.x,e.y,22,{a:o.a,z:e.z});
+    }
+    if(stage&&valid){
+      for(const uid of stage.anchors.keys()){
+        const q=G.players.find(q=>q.uid===uid);
+        if(!q||q.hp<=0||q.ko||q.netGone||o.t>=stage.lastRail.get(uid)||
+          stage.source.cap-(stage.source.used.get(q)||0)<=.05)stage.anchors.delete(uid);
+      }
+      if(!stage.anchors.size)stage.finished=true;
+    }
+  }});
+}};
 hkKind('hsr',o=>BIDEN_ART.railBounds(ctx,o,true));
 HKD.hsr.foreground=o=>BIDEN_ART.train(ctx,o,true);
 
@@ -7334,8 +7589,8 @@ function dvCue(kind,p,x,y,opts){
   return hkFx({kind,by:p,x,y,life:17,fxOnly:true,pvpRound:G.pvp?.round,...opts});
 }
 const DV_SUPPER_FIRST=20,DV_SUPPER_BEAT=8,DV_SUPPER_COUNT=15,DV_SUPPER_WARN=18,DV_SUPPER_R=64,DV_SUPPER_Y=38;
-const DV_SUPPER_DESC='Thirteen figures take turns striking marked footsteps. Leave a mark before its strike to avoid it.';
-I18N.s[DV_SUPPER_DESC]='十三名画中人物依次攻击标记的落脚点。命中前走出标记即可躲开该次攻击。';
+const DV_SUPPER_DESC='Thirteen figures strike marked footsteps. In PvP, the first target is held through the opening hit; move out of later marks before they strike.';
+I18N.s[DV_SUPPER_DESC]='十三位门徒轮流攻击标记的落脚点。PvP 首击锁住首个目标；后续可在落击前离开标记。';
 I18N_LC.set(DV_SUPPER_DESC.toLowerCase(),I18N.s[DV_SUPPER_DESC]);
 hkHero('davinci', {heal:true, ult:'THE LAST SUPPER', ud:DV_SUPPER_DESC,
   sk:[
@@ -7360,27 +7615,55 @@ HK.dvglider = {at:1, dur:96, move:true, fn:() => {}, tick:(p, t, lv) => { const 
   else if(t<=L&&t%21===0)sfx('dv-wing');
 }};
 hkKind('stone',o=>typeof DV_BATTLE==='undefined'?skillArt('debris-trail',o.x,o.y-o.z*(1-o.t/o.life),52,30,artFade(o)):DV_BATTLE.falling(o),true);
-HULT.davinci={tick:(p,T,fire)=>{
+HULT.davinci={pvpStage:{
+  davinciOpening:true,fireAt:42,recoveryAt:78,lockFrames:42+DV_SUPPER_FIRST-1,
+  contains:(o,q)=>inAutoRange(q,o.x,o.y)
+},tick:(p,T,fire)=>{
   if(!fire)return;
-  hkFx({kind:'supper',by:p,x:W/2,y:200,life:13*8+30,a:T,plans:new Map(),tick:o=>{
-    // Schedule at original damage time minus the warning. Players can now leave the
-    // committed footing patch; its seat and target never get substituted mid-count.
-    const lead=o.t+DV_SUPPER_WARN-DV_SUPPER_FIRST, round=lead/DV_SUPPER_BEAT;
+  const stage=SRC?.stage?.profile.davinciOpening?SRC.stage:null;
+  const firstWarn=DV_SUPPER_FIRST-DV_SUPPER_WARN;
+  if(stage){
+    stage.emittedSupper=true;
+    // These two sets deliberately diverge after the opening strike: remaining
+    // marks may still target an eligible opponent, but will not pin them.
+    stage.source.anchors=new Map(stage.anchors);
+  }
+  const unlock=()=>{stage.anchors.clear();stage.finished=true;};
+  hkFx({kind:'supper',by:p,x:W/2,y:200,life:13*8+30,a:T,plans:new Map(),pvpRound:stage?.round,tick:o=>{
+    if(stage&&stage.source.cancelledStage)return;
+    let round=(o.t-firstWarn)/DV_SUPPER_BEAT;
+    if(stage)round=o.t===firstWarn?0:o.t===o.nextWarn?o.nextRound:-1;
     if(Number.isInteger(round)&&round>=0&&round<DV_SUPPER_COUNT){
-      const tg=autoPick(autoFoes(o.by));
+      const opening=!!stage&&round===0;
+      const candidates=opening?autoFoes(o.by,stage.origin.x,stage.origin.y):autoFoes(o.by);
+      const tg=autoPick(stage?candidates.filter(q=>!q.netGone&&(!opening||stage.anchors.has(q.uid))):candidates);
+      if(stage&&!opening){
+        o.nextRound=round+1;o.nextWarn=o.t+DV_SUPPER_BEAT;
+        o.life=Math.max(o.life,o.t+(DV_SUPPER_COUNT-1-round)*DV_SUPPER_BEAT+DV_SUPPER_WARN+2);
+      }
+      if(opening){
+        for(const uid of stage.anchors.keys())if(uid!==tg?.uid)stage.anchors.delete(uid);
+        if(!tg){unlock();o.nextRound=1;o.nextWarn=o.t+DV_SUPPER_BEAT;}
+      }
       if(tg){
         const x=tg.x,y=tg.y,i=round%13;
         const pos=typeof DV_BATTLE==='undefined'?[W*.5,190]:DV_BATTLE.seat(o.by,i);
         const warning=dvCue('supper',o.by,x,y,{b:2,r:i,px:pos[0],py:pos[1],life:DV_SUPPER_WARN+1});
-        o.plans.set(o.t+DV_SUPPER_WARN,{tg,x,y,i,pos,warning});sfx('dv-seat');
+        o.plans.set(o.t+DV_SUPPER_WARN,{tg,x,y,i,pos,warning,opening});sfx('dv-seat');
       }
     }
     const plan=o.plans.get(o.t);if(!plan)return;
     o.plans.delete(o.t);
-    const {tg,x,y,i,pos,warning}=plan;
+    const {tg,x,y,i,pos,warning,opening}=plan;
     if(warning)warning.dead=true;
+    if(opening){
+      if(stage.anchors.has(tg.uid))lockUltStagePose(tg);
+      o.nextRound=1;o.nextWarn=o.t+1;
+    }
     const inPatch=Math.hypot((tg.x-x)/DV_SUPPER_R,(tg.y-y)/DV_SUPPER_Y)<=1;
-    const legal=inPatch&&autoPick(autoFoes(o.by).filter(e=>e===tg))===tg;
+    const range=opening?autoFoes(o.by,stage.origin.x,stage.origin.y):autoFoes(o.by);
+    const legal=inPatch&&(!stage||!tg.netGone)&&(!opening||stage.anchors.has(tg.uid))&&autoPick(range.filter(e=>e===tg))===tg;
+    if(opening)unlock();
     if(!legal){
       dvCue('supper',o.by,x,y,{b:3,r:i,px:pos[0],py:pos[1],life:15});
       return;
@@ -7524,7 +7807,7 @@ HK.pcguernica = {at:10, dur:22, fn:(p, lv) => { const T = lv >= 3 ? 150 : 90, L 
   }});
   sfx('picasso-paper');hkPop(p, 'GUERNICA', '#e8e8e8'); }};
 hkKind('grey',o=>{if(typeof PICASSO_BATTLE!=='undefined')PICASSO_BATTLE.graphite(o);},true);
-HULT.picasso = {tick:(p, T, fire) => { if(!fire) return; const L = autoFoes(p);
+HULT.picasso = {pvpStage:pvpAcquireOpening(78),tick:(p, T, fire) => { if(!fire) return; if(G.pvp)finishPaintReadOpening(p); const L = autoFoes(p);
   for(const e of L){ e.stun = Math.max(e.stun|0, 300); e.rooted = Math.max(e.rooted|0, 300); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } e.cubeK = 1.3; mark(e, 'cubeT', 300); }
   hkFx({kind:'canvas',by:p,x:0,y:0,life:300,a:T,tgs:L,tick:o=>{
     if(o.t%20===10)for(const e of o.tgs)if(live(e)){
@@ -7798,7 +8081,7 @@ hkKind('student',o=>{
   if(o.a===2 && o.t<24)drawWidePaint('confucius-bell',e.x,e.y-e.z-20-o.t*.40,33+o.t*.8,51,alpha*(1-o.t/24),Math.sin(o.t*.47)*.18);
   drawWidePaint('confucius-tablet',e.x+19*d,e.y-e.z-bodyHeight*.63+Math.sin(o.t*.17)*2.4,29,38,alpha*.94,Math.sin(o.t*.11)*.1,d);
 },true);
-HULT.confucius = {tick:(p,T,fire)=>{
+HULT.confucius = {pvpStage:pvpPulseStage(12,28),tick:(p,T,fire)=>{
   if(!fire)return;
   confRestore(p,p,p.maxHp*.4);
   confAct(CONF_ACT.gate,p,35,p.x,p.y,p.z,{b:p.face});
@@ -7881,7 +8164,10 @@ const mdElAt=e=>Math.max(0,MD_EL.indexOf(e));
 function mdContact(p,e,element,kind=0){
   hkFx({kind:'md-reaction-hit',by:p,x:e.x,y:e.y,z:(e.z||0)+fh(e)*.56,a:element,b:p.face,r:kind,life:18});
 }
-hkHero('mendeleev', {ult:'THE PERIODIC TABLE', ud:'The table drops and five marked cells burst, aiming each blast at the nearest enemy in range.',
+const MD_TABLE_DESC='Five marked cells burst. In PvP, only the first cell locks opponents in its blast; move out of later marks before they burst.';
+I18N.s[MD_TABLE_DESC]='五格元素依次引爆。PvP 仅首格锁定爆炸范围内的敌人；后四格可在引爆前走出标记范围。';
+I18N_LC.set(MD_TABLE_DESC.toLowerCase(),I18N.s[MD_TABLE_DESC]);
+hkHero('mendeleev', {ult:'THE PERIODIC TABLE', ud:MD_TABLE_DESC,
   sig:{name:'Periodic Law', desc:'Inspired by the periodic table. Every 8 s his element changes, cycling through Energy, Flow, Nature, Steel and Smog. The badge shows the current and next elements.',
     tick:p => {
       if(p.mdI === undefined){ p.mdI = 0; p.mdT = 0; }
@@ -7949,16 +8235,47 @@ HK.mdreact = {at:12,dur:26,tick:(p,t)=>{
   }
   sfx('md-reaction');hkPop(p, `CHEMICAL REACTION ×${n}`, '#c08bff');
 }};
-HULT.mendeleev = {tick:(p, T, fire) => { if(!fire) return;
-  hkFx({kind:'ptable', by:p, x:W/2, y:GB, a:T, life:170, tick:o => {
-    const beat = o.t-30;
-    if(beat<0 || beat%23 || beat/23>=MD_EL.length) return;
-    const target = hkNear(o.by,o.by.x,o.by.y);
-    if(!target) return;
-    hkFx({kind:'ptable-cell', by:o.by, tg:target, x:target.x, y:target.y, r:62, a:beat/23, b:o.a, life:32, tick:cell => {
-      if(cell.t!==18) return;
+const MD_CELL_R=62,MD_CELL_Y=36;
+HULT.mendeleev={pvpStage:{
+  mendeleevOpening:true,fireAt:42,recoveryAt:78,lockFrames:88,
+  openingOrigin:(p,pose)=>{
+    // Select using the original ranked direct acquisition radius, but
+    // establish eligibility with the actual first cell's splash footprint.
+    const near=G.players.filter(q=>!sameSide(p,q)&&!q.netGone&&pvpHittable(q,true)&&inAutoRange(q,pose.x,pose.y))
+      .sort((a,b)=>targetDistance(p,a)-targetDistance(p,b)||a.idx-b.idx)[0];
+    return {...pose,cell:near?{x:near.x,y:near.y,target:near}:null};
+  },
+  contains:(o,q)=>{
+    if(!o.cell)return false;
+    const dx=(q.x-o.cell.x)/(MD_CELL_R+fw(q)*.4),dy=(q.y-o.cell.y)/MD_CELL_Y;
+    return dx*dx+dy*dy<=1;
+  }
+},tick:(p,T,fire)=>{
+  if(!fire)return;
+  const stage=SRC?.stage?.profile.mendeleevOpening?SRC.stage:null;
+  if(stage){
+    // The opener's geometry and eligible IDs survive as a restriction, but
+    // opponent movement resumes immediately after that one cell resolves.
+    stage.emittedCells=true;
+    stage.source.anchors=new Map(stage.anchors);
+    if(!stage.origin.cell)stage.finished=true;
+  }
+  hkFx({kind:'ptable',by:p,x:W/2,y:GB,a:T,life:170,pvpRound:stage?.round,tick:o=>{
+    if(stage?.source.cancelledStage)return;
+    const beat=o.t-30;
+    if(beat<0||beat%23||beat/23>=MD_EL.length)return;
+    const first=!!stage&&beat===0,origin=first?stage.origin.cell:null;
+    const target=first?origin?.target:hkNear(o.by,o.by.x,o.by.y,AUTO_TARGET_RANGE,stage?new Set(G.players.filter(q=>q.netGone)):null);
+    if(!target)return;
+    hkFx({kind:'ptable-cell',by:o.by,tg:target,x:origin?.x??target.x,y:origin?.y??target.y,
+      r:MD_CELL_R,a:beat/23,b:o.a,life:32,pvpRound:stage?.round,tick:cell=>{
+      if(cell.t!==18||stage?.source.cancelledStage)return;
+      if(first)for(const q of G.players)if(stage.anchors.has(q.uid))lockUltStagePose(q);
       hkArea(cell.by,cell.x,cell.y,cell.r,{dmg:mdPulseDamage(cell.b),kb:0,stun:18,chip:!!G.pvp,
-        el:MD_EL[cell.a],ult:true,noMeter:true,hs:1,shake:3},null,36);
+        el:MD_EL[cell.a],ult:true,noMeter:true,hs:1,shake:3},stage?q=>!q.netGone:null,MD_CELL_Y);
+      if(first){
+        stage.anchors.clear();stage.finished=true;
+      }
       sfx('md-el-'+cell.a);
     }});
   }});
@@ -8084,7 +8401,7 @@ HK.edproto={at:6,dur:36,fn:()=>{},tick:(p,t,lv)=>{
   trial.r=index;trial.pts=[[p.x,p.y],[tx,ty]];trial.pvpRound=G.pvp?.round;
 }};
 function drawPrototypeAim(o){ED_ART.floorAim(o);}
-HULT.edison={authoredDraw:true,impactFlash:()=>CINE_MOTION.matches?0:.16,draw:(p,T,t)=>ED_ART.ultWind(p,T,t),tick:(p,T,fire)=>{
+HULT.edison={pvpStage:pvpPulseStage(10,25),authoredDraw:true,impactFlash:()=>CINE_MOTION.matches?0:.16,draw:(p,T,t)=>ED_ART.ultWind(p,T,t),tick:(p,T,fire)=>{
   if(!fire)return;
   for(const e of autoFoes(p))blind(p,e,240);
   ultHitAll(p,{dmg:20+8*(T-1),kb:4,stun:30,el:'energy'});
@@ -8095,12 +8412,12 @@ HULT.edison={authoredDraw:true,impactFlash:()=>CINE_MOTION.matches?0:.16,draw:(p
 
 /* ===================== BOLT · speed, every way it can be used ===================== */
 const BT_LANE=18,BT_MOMENTUM=120,BT_STRIDE=1.5,BT_BRAKE=3,BT_CROSS=12,BT_LINK=24;
-const BT_ULT_COPY='Sprints across the street and doubles back. In PvP, the first pass staggers grounded fighters and the return can launch them. Step out of the lane or dash through a pass.';
+const BT_ULT_COPY='Sprints across the street and doubles back. In PvP, the first pass staggers grounded fighters and the return can launch them. Leave the running lane before the starting cue. Dash invulnerability does not block a confirmed hit.';
 const BT_SPRINT_COPY='Double-tap a direction to sprint. A steady straight sprint builds up to 30% movement speed. Turning, braking or leaving the lane sheds speed. He can triple-jump.';
 const BT_PVE_COPY=BT_SPRINT_COPY+' Reaching top speed also knocks nearby monsters aside for 5 damage.';
 const BT_Q_COPY='Hold to charge the dash. A charge of at least 0.4 s links into a sprint if you still hold forward, without changing its damage.';
 for(const [en,zh] of [
-  [BT_ULT_COPY,'冲过街道再高速折返。PvP 中，首趟打出硬直，折返可以击飞；可离开跑道，或用闪避冲刺躲过撞击。'],
+  [BT_ULT_COPY,'在街道上冲刺并折返。PvP 中首段使地面目标硬直，回程可以击飞。要躲开，须在起跑演出开始前离开跑道；闪避无敌帧不免伤。'],
   [BT_SPRINT_COPY,'双击左右进入冲刺。持续直线冲刺最高增加 30% 移速；刹车、掉头或出跑道都会减速。可三段跳。'],
   [BT_PVE_COPY,'双击左右进入冲刺。持续直线冲刺最高增加 30% 移速；刹车、掉头或出跑道都会减速。可三段跳。满速可撞开附近怪物，造成 5 点伤害。'],
   [BT_Q_COPY,'按住蓄力再冲出。蓄力至少 0.4 秒并继续按住前进方向，落地接续冲刺，不改变伤害。']
@@ -8204,7 +8521,9 @@ HK.btline = {at:6,dur:60,move:true,fn:p=>{
     p.face=-p.face;p.state='idle';p.t=0;
   }
 }};
-HULT.bolt = {tick:(p,T,fire)=>{
+HULT.bolt = {pvpStage:{fireAt:6,recoveryAt:42,lockFrames:43,
+  contains:(origin,e)=>e.x>=40&&e.x<=W-40&&Math.abs(e.y-origin.y)<90
+},tick:(p,T,fire)=>{
   if(p.t===1)p.u958=null; // No leftover lanes or early contacts from a previous ultimate.
   if(fire){
     // The first tier has 37 combat ticks from the starting gun to the end of the cast.
@@ -8213,7 +8532,7 @@ HULT.bolt = {tick:(p,T,fire)=>{
     p.u958={dir:p.x<W/2?1:-1,n:0,hit:new Set(),opened:new WeakSet(),speed,legs:T===1?2:3};
     p.x=p.u958.dir>0?40:W-40;
   }
-  const u=p.u958;if(!u||u.n>=u.legs||p.t<24)return;
+  const u=p.u958;if(!u||u.n>=u.legs||p.t<(p.ultTok?.stage?.profile.fireAt??24))return;
   p.inv=Math.max(p.inv,4);p.ghosts.push({x:p.x,y:p.y,z:p.z,face:u.dir,life:12,lean:.4,cyc:p.cyc});
   const ox=p.x;p.x=clamp(p.x+u.dir*u.speed,40,W-40);p.face=u.dir;
   if(!u.fx){u.fx=btFx(p,-47,ox,p.y,36,{px:p.x,py:p.y,a:u.dir,b:u.n});sfx('bt-run');}
@@ -8230,7 +8549,7 @@ HULT.bolt = {tick:(p,T,fire)=>{
     if(btHealth(e)<hp){if(opening)u.opened.add(e);pts.push(pt);}
   }
   u.fx.px=p.x;u.fx.py=p.y;if(pts.length)u.fx.pts=pts.slice(0,12);
-  if(p.x===40||p.x===W-40){u.n++;u.fx.b=u.n;u.fx.z=1;u.dir=-u.dir;u.hit.clear();u.fx=null;sfx('swing');sfx('bt-tape');}
+  if(p.x===40||p.x===W-40){u.n++;u.fx.b=u.n;u.fx.z=1;u.dir=-u.dir;u.hit.clear();u.fx=null;sfx('swing');sfx('bt-tape');if(u.n===u.legs)closeUltStage(p);}
 },draw:(p,T,k)=>USAIN_VIS.raceWorld(ctx,p,k)};
 
 /* ===================== LINCOLN · the rail-splitter who held the Union together ===================== */
@@ -8306,7 +8625,7 @@ HK.lnaxe = {at:14, dur:30, ground:true, fn:(p, lv) => {
   hkLine(p, p.x, p.y, p.face, 420, 34, {dmg:lv >= 2 ? 16 : 12, kb:4, stun:24, knockdown:lv >= 3, stagger:lv >= 3 ? 60 : 0, el:'steel'}, new Set(e ? [e] : []));
   hkFx({kind:'crack', by:p, x:p.x + p.face*20, y:p.y, a:p.face, life:50}); G.shake = 10; sfx('boom');sfx('lincoln-split');hkPop(p, 'SPLIT THE RAIL!', '#c8d0dc'); }};
 hkKind('crack',o=>typeof LINCOLN_BATTLE==='undefined'?skillArt('debris-trail',o.x+(o.a||1)*210,o.y-2,420,59,artFade(o),0,o.a||1):LINCOLN_BATTLE.crack(o));
-HULT.lincoln = {tick:(p, T, fire) => { if(!fire) return; p.unionT = G.frame + 300;
+HULT.lincoln = {pvpStage:pvpPulseStage(12,27),tick:(p, T, fire) => { if(!fire) return; p.unionT = G.frame + 300;
   for(const e of autoFoes(p)){ e.unionT = G.frame + 300; hkTag(p, e, 6, 300); }
   ultHitAll(p, {dmg:15 + 8*(T-1), kb:4, stun:30, el:'steel'});
   hkFx({kind:'union', by:p, life:300, tick:o => { o.pts = foes(o.by).filter(e => live(e) && e.unionT > G.frame).map(e => [e.x, e.y]); }});
@@ -8371,7 +8690,7 @@ HK.msdribble = {at:4, dur:120, move:true, fn:(p, lv) => { p.drib = {n:0, max:lv 
   const last = [...D.done].filter(live).pop() || hkNear(p, p.x, p.y, 500);
   if(last){ const dir=Math.sign(last.x-p.x)||p.face; hkShot(p,'tball',{x:p.x,y:p.y,z:20,vx:dir*18,a:dir,b:2,life:40,onHit:(q,o)=>{ hkHit(q.by,o,{dmg:lv >= 2 ? 26 : 20,kb:12,knockdown:true,el:'flow',hs:6,shake:6}); EAR_ART.emit(EAR_ART.ACT.land,q.by,18,{x:q.x,y:q.y,z:0,tg:o});sfx('ear-land'); }}); }
   popText(p.x, p.y-p.z-130, 'TOUCHDOWN!', '#ff9a4a', 18, 30); p.drib = null; p.state = 'idle'; p.t = 0; }};
-HULT.earhart = {tick:(p, T, fire) => {
+HULT.earhart = {pvpStage:pvpPulseStage(12,27),tick:(p, T, fire) => {
   if(!fire)return;
   G.flash=.23;
   const before=autoFoes(p).map(e=>[e,e.hp,e.barrier||0,e.shield||0]);
@@ -8503,15 +8822,27 @@ HK.tuhalt={at:10,dur:20,fn:(p,lv)=>{
 }};
 hkKind('loop',o=>TU_ART.loopGround(o));
 HKD.loop.foreground=o=>TU_ART.loopFront(o);
-HULT.turing={authoredDraw:true,draw:(p,T,t)=>TU_ART.ultWorld(p,T,t),tick:(p,T,fire)=>{
+const tuColumnContains=(x,c)=>Math.abs(x-(c*48+24))<48*.6;
+HULT.turing={pvpStage:{
+  turingTape:true,fireAt:42,recoveryAt:78,get lockFrames(){return 42+19+(TU_ART.ncols()-1)*4;},
+  contains:(_origin,q)=>Array.from({length:TU_ART.ncols()},(_,c)=>c).some(c=>tuColumnContains(q.x,c))
+},authoredDraw:true,draw:(p,T,t)=>TU_ART.ultWorld(p,T,t),tick:(p,T,fire)=>{
   if(!fire)return;
-  // Snapshot held Down at the real write start (t=42), not in the cut-in.
-  // Only traversal order changes. The bit belongs to its world column.
-  hkFx({kind:'tape',by:p,x:0,y:GT-20,a:T,b:TU_ART.direction(p),life:150,tick:o=>{
+  // Down still chooses traversal at actual tape start. Neither traversal
+  // changes the opening footprint or the world column's own bit.
+  const dir=TU_ART.direction(p),stage=SRC?.stage?.profile.turingTape?SRC.stage:null;
+  if(stage){
+    stage.emittedTape=true;stage.finalColumn=new Map();
+    for(const [uid,a] of stage.anchors)for(let i=0;i<TU_ART.ncols();i++)
+      if(tuColumnContains(a.x,TU_ART.column(i,dir)))stage.finalColumn.set(uid,i);
+  }
+  hkFx({kind:'tape',by:p,x:0,y:GT-20,a:T,b:dir,life:150,pvpRound:stage?.round,tick:o=>{
     const i=Math.floor((o.t-20)/4);
     if(o.t<20||(o.t-20)%4||i>=TU_ART.ncols())return;
-    const c=TU_ART.column(i,o.b),x=c*48+24,one=TU_ART.bit(c);
-    for(const e of foes(o.by))if(live(e)&&Math.abs(e.x-x)<48*.6){
+    const c=TU_ART.column(i,o.b),one=TU_ART.bit(c);
+    const valid=!stage||turingPoseTapes().includes(stage);
+    if(valid&&stage)for(const q of G.players)if(stage.anchors.has(q.uid))lockUltStagePose(q);
+    if(valid)for(const e of foes(o.by))if(live(e)&&tuColumnContains(e.x,c)&&(!stage||!e.netGone)){
       if(one){
         const hp=e.hp;
         hkHit(o.by,e,{dmg:18+8*(o.a-1),kb:6,knockdown:true,el:'energy',ult:true,noMeter:true,hs:2,shake:4});
@@ -8521,6 +8852,10 @@ HULT.turing={authoredDraw:true,draw:(p,T,t)=>TU_ART.ultWorld(p,T,t),tick:(p,T,fi
         else{e.stun=Math.max(e.stun|0,120);e.rooted=Math.max(e.rooted|0,120);e.state='hurt';e.t=0;}
         if(!e.isP||(e.state==='hurt'&&e.stun>=120))TU_ART.emit(TU_ART.KIND.writeZero,o.by,e.x,e.y,{z:e.z,life:18});
       }
+    }
+    if(stage&&valid){
+      for(const [uid,last] of stage.finalColumn)if(last===i)stage.anchors.delete(uid);
+      if(!stage.anchors.size)stage.finished=true;
     }
     if(!one||c%3===1)sfx(one?'tu-one':'tu-zero');
   }});
@@ -8549,7 +8884,10 @@ function jbTarget(p,x,y,range,ignore,filter){
   return hkNear(p,x,y,range,skip);
 }
 const jbHealth=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)-(e.tsD||0);
-hkHero('jobs',{ult:'ONE MORE THING…',ud:'Two reveals around Jobs, the second based on where he is when it goes off.',
+const JB_ULT_DESC='Two reveals around Jobs. In PvP, the first locks opponents in opening range; the second follows Jobs and hits only those same opponents still inside its warning.';
+I18N.s[JB_ULT_DESC]='乔布斯进行两次发布。PvP 首次锁定开招范围内的敌人；第二次随乔布斯移动，仅命中仍在预警范围内的原目标。';
+I18N_LC.set(JB_ULT_DESC.toLowerCase(),I18N.s[JB_ULT_DESC]);
+hkHero('jobs',{ult:'ONE MORE THING…',ud:JB_ULT_DESC,
   sig:{name:'One More Thing',desc:'Inspired by his keynote surprise reveals. After Simplicity finishes, there is a 25% chance to repeat it without extra energy or cooldown.',
     afterCast:(p,id)=>{
       if(id!=='jbcut'||Math.random()>=.25)return;
@@ -8634,21 +8972,39 @@ HK.jbcut={at:12,dur:28,fn:(p,lv,repeated=false)=>{
   sfx(jbHealth(e)<before?'jb-cut':'jb-miss');hkPop(p,'SIMPLICITY.','#ffffff');
 }};
 hkKind('cut',o=>JOBS_ART.cut(ctx,o),true);
-function jbReveal(p,T,n){
-  const old=autoFoes(p).map(e=>[e,jbHealth(e)]);
-  hkFx({kind:'jb-product',by:p,x:p.x,y:p.y,z:p.z,a:n,b:p.face,life:n===2?27:24});
-  if(n===1)ultHitAll(p,{dmg:20+6*(T-1),kb:4,stun:40,el:'steel'});
-  else ultHitAll(p,{dmg:34+10*(T-1),kb:10,knockdown:true,el:'steel'});
-  for(const [e,d] of old)if(jbHealth(e)<d)hkFx({kind:'jb-wave-hit',by:p,tg:e,x:e.x,y:e.y,z:(e.z||0)+fh(e)*.53,a:n,b:p.face,px:p.x,py:p.y,life:23});
+function jbReveal(p,T,n,origin=null){
+  const pose=origin||p,committed=SRC?.stage?.profile.jobsOpening;
+  const targets=autoFoes(p,pose.x,pose.y).filter(e=>!committed||!e.netGone);
+  const old=targets.map(e=>[e,jbHealth(e)]);
+  hkFx({kind:'jb-product',by:p,x:pose.x,y:pose.y,z:pose.z,a:n,b:pose.face,life:n===2?27:24});
+  const hit=n===1?{dmg:20+6*(T-1),kb:4,stun:40,el:'steel'}:
+    {dmg:34+10*(T-1),kb:10,knockdown:true,el:'steel'};
+  if(!committed)ultHitAll(p,hit);
+  else{
+    noteSkillGuide(3,pose.x,pose.y,AUTO_TARGET_RANGE,AUTO_TARGET_RANGE/1.6,0,19);
+    for(const e of targets)hitEnemy(e,{hs:0,shake:0,ult:true,noMeter:true,by:p,...hit},e.x>=pose.x?1:-1);
+  }
+  for(const [e,d] of old)if(jbHealth(e)<d)hkFx({kind:'jb-wave-hit',by:p,tg:e,x:e.x,y:e.y,z:(e.z||0)+fh(e)*.53,a:n,b:pose.face,px:pose.x,py:pose.y,life:23});
   sfx(n===2?'jb-second':'jb-first');
 }
-HULT.jobs={impactFlash:()=>CINE_MOTION.matches?0:.16,tick:(p,T,fire)=>{
-  if(fire)jbReveal(p,T,1);
-  if(p.t===ultDur(p)-4)hkFx({kind:'omt',by:p,x:p.x,y:p.y,a:T,b:p.face,life:110,end:o=>{
+HULT.jobs={authoredDraw:true,pvpStage:{...pvpPulseStage(42,78),jobsOpening:true},impactFlash:()=>CINE_MOTION.matches?0:.16,tick:(p,T,fire)=>{
+  const stage=SRC?.stage?.profile.jobsOpening?SRC.stage:null;
+  if(fire){
+    if(stage)for(const q of G.players)if(stage.anchors.has(q.uid))lockUltStagePose(q);
+    jbReveal(p,T,1,stage?.origin);
+  }
+  // The existing second unveil remains centered on the live caster when it
+  // resolves. Its source still carries the original opening target set.
+  if(p.t===ultDur(p)-4)hkFx({kind:'omt',by:p,x:p.x,y:p.y,a:T,b:p.face,r:stage?1:0,life:110,pvpRound:stage?.round,end:o=>{
     jbReveal(o.by,o.a,2);G.flash=Math.max(G.flash,CINE_MOTION.matches?0:.12);G.shake=14;
   }});
 }};
-hkKind('omt',o=>JOBS_ART.pending(ctx,o),true);
+hkKind('omt',o=>{
+  // This is a functional threat warning; the original laptop still presents
+  // the move, and both the visual and the actual range follow the same caster.
+  if(o.r===1&&o.by)vfxRangeOval(o.by.x,o.by.y,AUTO_TARGET_RANGE,AUTO_TARGET_RANGE/1.6,'#a9d7e6',.68);
+  JOBS_ART.pending(ctx,o);
+},true);
 
 /* ===================== BILL GATES · software and the foundation ===================== */
 hkHero('gates', {heal:true, ult:'SYSTEM RESTART', ud:'Charge a visible reset zone for 0.9 s. Active Windows project the reset from both exits. Foes still inside take damage; monsters also lose shields and affixes.',
@@ -8799,18 +9155,23 @@ HK.jhray={at:8,dur:22,fn:(p,lv)=>{
  sfx('jh-trace');hkPop(p,'RAY TRACING!','#76ff3a');
 }};
 hkKind('rays',o=>JH_ART.rays(ctx,o),true);
-HULT.jensen={tick:(p,T,fire)=>{
+HULT.jensen={pvpStage:{fireAt:42,recoveryAt:78,lockFrames:62,
+ contains:(o,q)=>inAutoRange(q,o.x-o.face*60,o.y)},tick:(p,T,fire)=>{
  if(!fire)return;
- hkFx({kind:'racks',by:p,x:p.x-p.face*60,y:p.y,a:T,b:p.face,r:0,life:180,tick:o=>{
+ const stage=p.ultTok?.stage, origin=stage?.origin||p;
+ hkFx({kind:'racks',by:p,x:origin.x-origin.face*60,y:origin.y,a:T,b:origin.face,r:0,life:180,tick:o=>{
   if(o.t<20||(o.t-20)%30||o.t>140)return;
   o.r++;
   const e=hkNear(o.by,o.x,o.y);
   if(!e){
-   hkFx({kind:'jh-dispatch',by:o.by,x:o.x,y:o.y,a:o.r,b:0,life:16});sfx('jh-empty');return;
+   hkFx({kind:'jh-dispatch',by:o.by,x:o.x,y:o.y,a:o.r,b:0,life:16});sfx('jh-empty');
+   if(stage&&o.t===20)closeUltStage(o.by);return;
   }
   const old=jhHealth(e);hkHit(o.by,e,{dmg:5+2*(o.a-1),kb:2,stun:12,el:'energy',ult:true,noMeter:true,hs:0,shake:1});
   hkFx({kind:'jh-dispatch',by:o.by,tg:e,x:o.x,y:o.y,a:o.r,b:1,r:jhHealth(e)<old?1:0,px:e.x,py:e.y-e.z-fh(e)*.5,life:21});
   sfx('jh-dispatch');
+  // Only the first dispatch locks position; later jobs use live geometry among opening-eligible fighters.
+  if(stage&&o.t===20)closeUltStage(o.by);
  }});
  sfx('jh-deploy');popText(W/2,220,'THE MORE YOU BUY, THE MORE YOU SAVE','#76ff3a',22,70);
 }};
@@ -8849,7 +9210,7 @@ HK.ccblood = {at:6, dur:52, fn:() => {}, tick:(p, t, lv) => { const hits = [8, 1
   const e = hkNear(p, p.x + p.face*50, p.y, 100); if(e) hkHit(p, e, {dmg:d, kb:last ? 12 : 2, stun:30, knockdown:last && lv < 3, launch:last && lv >= 3 ? 12 : 0, el:'steel', hs:last ? 10 : 3, shake:last ? 8 : 2}, p.face);
   if(last && lv >= 3){ ring(p.x + p.face*50, p.y - 30, 20, 10, 18, '#c9a36a', true); hkArea(p, p.x + p.face*60, p.y, 120, {dmg:10, kb:10, knockdown:true, el:'steel'}); }
   popText(p.x + p.face*40, p.y-p.z-110, ['BLOOD!', 'TOIL!', 'TEARS!', 'AND SWEAT!'][i], '#c9a36a', last ? 22 : 16, 30); sfx(last ? 'heavy' : 'hit'); }};
-HULT.churchill = {tick:(p, T, fire) => { if(!fire) return;
+HULT.churchill = {pvpStage:pvpPulseStage(11,26),tick:(p, T, fire) => { if(!fire) return;
   for(const e of autoFoes(p)){ if(e.isP) stunP(e, 120); else { e.stun = Math.max(e.stun|0, 120); e.state = 'hurt'; e.t = 0; } }
   ultHitAll(p, {dmg:18 + 8*(T-1), kb:6, stun:120, el:'steel'}); p.fhT = G.frame + 480; G.shake = 14;
   popText(W/2, 220, 'THIS WAS THEIR FINEST HOUR', '#c9a36a', 26, 80); }};
@@ -9053,9 +9414,12 @@ function armyTick(o){
   if(o.r>0){
     if(--o.r>0 || !o.tg) return;
     const e=o.tg, x=o.px,y=o.py;
+    const stage=A.stage,first=stage?.anchors.has(e.uid)&&G.frame<=stage.until;
+    const source=first?stage.origin:p;
+    if(first)lockUltStagePose(e);
     // Aim is shown first; movement and dodging beat the fixed strike position.
     const hit=foes(p).find(q=>q===e && live(q) && q.z<43 &&
-      targetDistance(p,q)<ARMY_LEASH+28 &&
+      targetDistance(source,q)<ARMY_LEASH+28 &&
       (rear ? Math.abs(q.x-x)<56 && Math.abs(q.y-y)<32
         : Math.abs(q.x-o.x)<fw(q)*.5+60 && Math.abs(q.y-o.y)<30));
     let landed=false;
@@ -9065,12 +9429,18 @@ function armyTick(o){
       hkHit(p,hit,{dmg:(G.pvp?(rear?4.1:5):rear?4:5)+A.tier-1,kb:0,stun:10,chip:!!G.pvp,el:'steel',ult:true,noMeter:true,hs:1,shake:1},o.a);
       landed=gwHealthMass(hit)<mass;
     }
+    if(first)stage.anchors.delete(e.uid);
     o.poseUntil=o.t+10;o.z=2;
     hkFx({kind:'army-strike',by:p,x:o.x,y:o.y,z:landed?1:0,a:rear?1:0,b:o.a,px:x,py:y,life:16});
     sfx(rear?'gw-support':'gw-guard');
     o.tg=null;o.px=undefined;o.py=undefined;return;
   }
-  const foesHere=autoFoes(p).filter(e=>targetDistance(p,e)<ARMY_LEASH &&
+  const stage=A.stage;
+  const opening=stage?.anchors.size&&G.frame<=stage.until ? stage.anchors : null;
+  const source=e=>opening?.has(e.uid)?stage.origin:p;
+  const known=autoFoes(p);
+  const seen=opening ? [...new Set([...known,...G.players.filter(e=>opening.has(e.uid)&&!e.netGone)])] : known;
+  const foesHere=seen.filter(e=>live(e)&&targetDistance(source(e),e)<ARMY_LEASH &&
     (!SRC || SRC.cap===undefined || SRC.cap-(SRC.used.get(e)||0)>.05));
   const marked=p.gwOrderUntil>G.frame && foesHere.includes(p.gwOrder)?p.gwOrder:null;
   const aim=marked||foesHere.reduce((best,e)=>!best ||
@@ -9080,7 +9450,8 @@ function armyTick(o){
   const side=Math.sign(aim.x-p.x)||p.face;
   const goalX=rear?aim.x-side*(117+k*33):aim.x-side*(36+k*13);
   const goalY=aim.y+(k-1)*(rear?32:18);
-  armyMove(o,clamp(goalX,p.x-ARMY_LEASH,p.x+ARMY_LEASH),goalY, rear?3.3:5.0);
+  const bound=source(aim).x;
+  armyMove(o,clamp(goalX,bound-ARMY_LEASH,bound+ARMY_LEASH),goalY,rear?3.3:5.0);
   if(o.t<25+o.b*7 || o.nextShot>o.t || aim.z>=43) return;
   const inReach=rear?Math.abs(aim.x-o.x)<=247&&Math.abs(aim.y-o.y)<92:
     Math.abs(aim.x-o.x)<fw(aim)*.5+61&&Math.abs(aim.y-o.y)<32;
@@ -9089,13 +9460,16 @@ function armyTick(o){
   o.tg=aim;o.px=aim.x;o.py=aim.y;o.r=w;
   o.nextShot=o.t+(rear?92:76)+k*6;
 }
-HULT.washington = {tick:(p,T,fire)=>{
+HULT.washington = {pvpStage:{fireAt:42,recoveryAt:78,lockFrames:132,firstAttackTail:true,
+  contains:(o,q)=>q.z<43&&targetDistance(o,q)<ARMY_LEASH},tick:(p,T,fire)=>{
   if(!fire)return;
+  const stage=G.pvp?p.ultTok?.stage:null,origin=stage?.origin||p;
+  if(stage)stage.emittedFirstAttack=true;
   for(const o of G.hk||[])if(o.kind==='soldier'&&o.by===p)o.dead=true;
-  const army={tier:T,lastHit:new WeakMap()};
-  for(let i=0;i<6;i++) hkFx({kind:'soldier',by:p,army,a:p.face,b:i,life:ARMY_SECONDS,
-    pvpRound:G.pvp?.round,x:clamp(p.x+((i%3)-1)*40-p.face*(i<3?8:53),22,W-22),
-    y:clamp(p.y+(i<3?-28:33)+(i%3-1)*12,GT,GB),tick:armyTick});
+  const army={tier:T,lastHit:new WeakMap(),stage};
+  for(let i=0;i<6;i++) hkFx({kind:'soldier',by:p,army,a:origin.face,b:i,life:ARMY_SECONDS,
+    pvpRound:G.pvp?.round,x:clamp(origin.x+((i%3)-1)*40-origin.face*(i<3?8:53),22,W-22),
+    y:clamp(origin.y+(i<3?-28:33)+(i%3-1)*12,GT,GB),tick:armyTick});
   sfx('gw-command');
   popText(W/2,220,'THE CONTINENTAL ARMY','#6fa8ff',26,70);
 }};
@@ -9166,9 +9540,13 @@ function drawMarketLane(o,rebound){BF_ART.marketLane(o,rebound);}
 hkKind('chart', o => drawMarketLane(o,false), true);
 hkKind('chartup', o => drawMarketLane(o,true), true);
 const MARKET_R=235, MARKET_Y=86;
-HULT.buffett = {tick:(p,T,fire)=>{
+HULT.buffett = {pvpStage:{fireAt:42,recoveryAt:78,lockFrames:72,contains:(o,q)=>{
+  const dx=(q.x-o.x)/(MARKET_R+fw(q)*.4),dy=(q.y-o.y)/MARKET_Y;
+  return q.z<49&&dx*dx+dy*dy<=1;
+}},tick:(p,T,fire)=>{
   if(!fire)return;
-  hkFx({kind:'cash',by:p,x:p.x,y:p.y,a:T,r:MARKET_R,life:300,pvpRound:G.pvp?.round,tick:o=>{
+  const stage=G.pvp?p.ultTok?.stage:null,origin=stage?.origin||p;
+  hkFx({kind:'cash',by:p,x:origin.x,y:origin.y,a:T,r:MARKET_R,life:300,pvpRound:G.pvp?.round,tick:o=>{
     const q=o.by;
     if(!live(q)||q.cls!=='buffett'){o.dead=true;return;}
     if(o.t%60!==30)return;
@@ -9181,6 +9559,8 @@ HULT.buffett = {tick:(p,T,fire)=>{
     for(const [e,hp,b,s] of checks)if(e.hp<hp||(e.barrier||0)<b||(e.shield||0)<s)
       BF_ART.emit(BF_ART.ACT.dividend,q,17,{x:e.x,y:e.y,z:e.z,b:e.x<o.x?-1:1,tg:e});
     sfx('bf-dividend',.73);
+    // The first dividend concludes the opening lock. Later dividends have ordinary movement and defenses.
+    if(stage&&o.t===30)closeUltStage(q);
     if(Math.hypot((q.x-o.x)/MARKET_R,(q.y-o.y)/MARKET_Y)<=1){
       const h=healP(q,q.maxHp*(o.t===30?.07:.022));
       if(h>0){BF_ART.emit(BF_ART.ACT.retained,q,17,{tg:q,b:q.face});popText(q.x,q.y-q.z-130,'DIVIDEND +'+previewNumber(h),'#7dff9b',14,30);}
@@ -9275,7 +9655,7 @@ hkKind('croak', o => {
   const d=o.a||1,k=o.t/o.life; skillArt('milk-splash',o.x+d*(37+k*135),o.y-51,105+k*240,80+k*95,1-k,0,d);
 });
 HKD.croak.foreground=o=>{if(NAIWA_ART.ready())NAIWA_ART.croak(ctx,o);};
-HULT.naiwa = {authoredDraw:true,tick:(p, T, fire) => { if(!fire) return;
+HULT.naiwa = {pvpStage:pvpPulseStage(10,26),authoredDraw:true,tick:(p, T, fire) => { if(!fire) return;
   const targets=autoFoes(p).map(e=>[e,NAIWA_ART.health(e),e.x,e.y,e.z]);
   ultHitAll(p, {dmg:26 + 8*(T-1), kb:12, knockdown:true, el:'flow'});
   for(const [e,old,x,y,z] of targets)if(NAIWA_ART.health(e)<old)
@@ -9463,20 +9843,24 @@ function nwDrawPrismHead(o){
     ctx.save();ctx.globalAlpha*=a*.83;ctx.fillStyle='#fff5d6';ctx.fillRect(x+3*d-2,y-1,4,2);ctx.restore();
   }
 }
+// Grounded optical gear occupies a clear side pocket, not the fighter's
+// torso. Mirror the pocket with facing and use the other side at the wall.
+function nwBalanceX(x,d){
+  const rear=x-d*55;return rear>=44&&rear<=W-44?rear:clamp(x+d*55,44,W-44);
+}
 function nwDrawBalance(e,x,y,h,n,phase){
-  const d=e.face||1;
-  drawWidePaint('newton-lever',x+d*21,y-h*.54,98,62,.79+.13*Math.sin(phase),Math.sin(phase*.45)*.06,d);
-  // Counterweights are discrete real remaining charges; no white absorption bar.
-  const sx=x-(n-1)*9;
-  for(let j=0;j<n;j++) drawWidePaint('newton-bob',sx+j*18,y-h*.82+Math.sin(phase+j)*2,13,17,.96,0,d);
+  const d=e.face||1,cx=nwBalanceX(x,d);
+  drawWidePaint('newton-lever',cx,y-h*.43,72,54,.81+.13*Math.sin(phase),Math.sin(phase*.45)*.055,d);
+  const sx=cx-(n-1)*6.5;
+  for(let j=0;j<n;j++)drawWidePaint('newton-bob',sx+j*13,y-h*.68+Math.sin(phase+j)*1.4,10,12,.97,0,d);
 }
 function nwDrawReaction(o){
   const d=o.a||1,u=clamp(o.t/o.life,0,1),a=artFade(o,1,10),
-    x=o.x+d*21,y=o.y-o.z-61;
+    x=nwBalanceX(o.x,o.by?.face||d),y=o.y-o.z-48;
   const e=o.tg,tx=e&&live(e)?e.x:x+d*42,ty=e&&live(e)?e.y-e.z-fh(e)*.52:y+11;
   const tr=o.r?Math.min(1,o.t/6):u;
   const cx=lerp(x,tx,tr),cy=lerp(y,ty,tr);
-  drawWidePaint('newton-lever',x,y,115,82,a*.94,-d*u*.5,d);
+  if(!(o.by?.reflN>0))drawWidePaint('newton-lever',x,y,72,54,a*.87,-d*u*.21,d);
   if(o.r){
     ctx.save();ctx.globalAlpha*=a;
     const c=ctx.createLinearGradient(x,y,tx,ty);c.addColorStop(0,'#e6a04533');c.addColorStop(1,'#ffeead');
@@ -9551,6 +9935,7 @@ function nwDrawFruit(o){
   const u=clamp(o.t/o.life,0,1),a=artFade(o,1,3),e=nwFruitDestination(o);
   const t=u*u,worldY=lerp(o.py??o.y,e.y,u),altitude=lerp(190,e.z,t)+Math.sin(Math.PI*u)*38;
   const x=lerp(o.x,e.x,u),y=worldY-altitude;
+  if(o.r===1&&o.by?.cls==='newton')vfxRangeOval(o.a,o.y,NW_FRUIT_RX,NW_FRUIT_RY,'#ffc976',a*.61);
   if(e.live&&u>.29&&u<.95){
     const k=clamp((u-.27)*4,0,1),regionOK=inAutoRange(o.tg,o.px??o.b,o.py??o.y);
     if(regionOK){
@@ -10004,6 +10389,9 @@ function simStep(M){
   elHazTick();
   bossTick();
   hkTick();
+  for(const s of ronaldoPoseTails())crCullUltAnchors(s);
+  if(G.ultStage||G.trumpUltTail||G.gatesUltTail||G.ronaldoUltTails?.length||G.turingPoseTapes?.length||G.bidenPoseRails?.length||G.yuanPoseFields?.length||G.davinciPoseSeats?.length||G.mendeleevPoseCells?.length||G.altmanPosePulses?.length||G.paintReadPoseStages?.length||G.firstAttackPoseTails?.length)
+    for(const p of G.players)lockUltStagePose(p);
   hkBlock();
   nwBowl();
   if(G.tstop > 0 && --G.tstop === 0) tstopEnd();
@@ -10979,6 +11367,15 @@ for(const {id} of ROSTER){
 loadWalk();
 const SPR_H = 122, HIP = 0.54;
 const sprOf = p => (p && SPR[p.cls]) || null;
+function wuAuthoredWardPaint(p){
+  if(wuStoneState(p))return true;
+  // Fracture starts two ticks before the original stone ward clears. Do not
+  // substitute the generic shield during the remaining authored transition.
+  if(p?.cls!=='wukong'||p.hp<=0||!(p.barrier>0))return false;
+  if(NET.role!=='guest'&&p.barrierT>2)return false;
+  return (G.hk||[]).some(o=>o.kind==='wuStoneSkin'&&o.by===p&&!o.dead&&o.a
+    &&o.life-o.t>=13&&p.barrier<=o.r);
+}
 function wuStoneState(p, allowDepleted=false){
   return p?.cls==='wukong'&&(allowDepleted||p.barrier>0)&&p.hp>0&&(G.hk||[]).find(o=>o.kind==='wuStoneSkin'&&o.by===p&&!o.dead&&!o.a);
 }
@@ -11246,7 +11643,7 @@ function drawStatusFx(e){
   if(mask & S.shield && (!e.isP||e.barrier>0||e.tileHp>0)){
     const statusArt=sigOf(e);
     if(statusArt.ownsShieldPaint?.(e))statusArt.paintWardFallback?.(e);
-    else if(!NAIWA_ART.ownsShell(e)&&!wuStoneState(e)&&!globalThis.ZHU_ART?.ownsShield?.(e)&&!(typeof WR_ART!=='undefined'&&WR_ART.ownsShieldPaint(e))&&!globalThis.HAW_ART?.ward?.(e))paintFx('status-protection',0,x,y-h*.43,w*(3.1+pulse*.13),h*1.19,.72+pulse*.14,0,1,'projection');
+    else if(!NAIWA_ART.ownsShell(e)&&!wuAuthoredWardPaint(e)&&!globalThis.ZHU_ART?.ownsShield?.(e)&&!(typeof WR_ART!=='undefined'&&WR_ART.ownsShieldPaint(e))&&!globalThis.HAW_ART?.ward?.(e))paintFx('status-protection',0,x,y-h*.43,w*(3.1+pulse*.13),h*1.19,.72+pulse*.14,0,1,'projection');
   }
   if(mask & S.immune && adaptation!==ADAPT_FORMS.length && !(e.cls==='leijun'&&typeof LEI_ART!=='undefined'&&LEI_ART.mount(e))){
     const riding=e.cls==='confucius'&&e.state==='cast'&&e.cast==='cfcart'&&confCart(e), conducting=e.cls==='confucius'&&e.state==='ult';
@@ -11616,8 +12013,9 @@ function drawTexts(){
   for(const t of G.texts){
     const a = Math.min(1, t.life/(t.max*0.4)), pop = 1 + Math.max(0,(t.life-(t.max-6)))/6*0.4;
     ctx.globalAlpha = a; ctx.font = `900 ${t.size*pop|0}px ${UIF}`;
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(t.str, t.x, t.y);
-    ctx.fillStyle = t.color; ctx.fillText(t.str, t.x, t.y);
+    const str=t.str==='3 s UNTIL RELEASE'?L(t.str):t.str;
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(str, t.x, t.y);
+    ctx.fillStyle = t.color; ctx.fillText(str, t.x, t.y);
   }
   ctx.globalAlpha = 1;
 }
@@ -12778,8 +13176,12 @@ function drawUltFx(p, lead=true){
   if(p.cls==='bolt'){HULT.bolt.draw(p,p.ultTier||1,p.t);return;}
   if(p.cls==='carney'){HULT.carney.draw(p,p.ultTier||1,p.t);return;}
   if(p.cls==='guanyu'&&globalThis.GUAN_ART?.ready())return;
-  const k=p.t, tier=clamp(p.ultTier||1,1,5), color=classOf(p).col;
-  const pre=Math.min(1,k/42), tail=Math.max(0,1-(k-42)/Math.max(1,ultDur(p)-42));
+  const stage=G.pvp?HULT[p.cls]?.pvpStage:null;
+  // Keep the existing painted impact keyframe at 42, mapped onto the
+  // shorter recovery sequence on both clients of a one-pulse stage.
+  const k=stage?.onePulse?(p.t<=stage.fireAt?p.t*42/stage.fireAt:42+(p.t-stage.fireAt)*36/(stage.recoveryAt-stage.fireAt)):p.t;
+  const tier=clamp(p.ultTier||1,1,5), color=classOf(p).col;
+  const pre=Math.min(1,k/42), tail=Math.max(0,1-(k-42)/Math.max(1,stage?.onePulse?36:ultDur(p)-42));
   const x=p.x, y=p.y-p.z-108;
   if(p.cls==='confucius'){
     if(lead){ctx.save();ctx.fillStyle=hexA('#382415',pre*tail*.14);ctx.fillRect(-20,-20,W+40,H+40);ctx.restore();}

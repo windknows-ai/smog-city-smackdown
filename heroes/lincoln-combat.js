@@ -121,16 +121,14 @@ const LINCOLN_BATTLE=(()=>{
     const d=o.a||1,f=range(o,1,23),x=o.x-d*20,y=o.y;
     const span=Math.min(420,d>0?W-x:x);
     if(span<=0)return;
-    // Draw the whole initial strike line on its actual damage frame. Later fragments are debris only.
+    // Show the painted axe-split rails on the native damage frame; the ground
+    // attack extent is unchanged and does not depend on the artwork.
     const g=ctx;g.save();g.translate(x,y);g.scale(d,1);g.globalAlpha*=f;
     g.beginPath();g.rect(0,-34,span,68);g.clip();
-    const points=[];for(let i=0;i<20;i++)points.push([span*i/19,Math.sin(i*2.29)*11+Math.sin(i*.44)*6]);
-    mark(g,ink,8.2,...points);mark(g,'#9b7658',3.2,...points);
-    if(o.t<12)mark(g,'#d3b58c',1.25,...points.map(([x,z])=>[x,z-2]));
-    for(let i=0;i<8;i++){
-      const u=i/8,x=span*u+10,y=Math.sin(i*2.8)*22;
-      mark(g,ink,2,[x*.90,0],[x+3,y*.4],[x+13,y]);
-      if(o.t<22)card(g,x+o.t*.45,y-o.t*.36,5+i%3*4,4,brass,1-o.t/22);
+    const age=u(o.t,0,23);
+    for(let i=0;i<3;i++){
+      const jitter=i===1?-1:1, center=67+i*139, rise=Math.sin(age*Math.PI)*4;
+      fit(g,'rail',center,4+jitter*(5+rise),154,35-i*3,1,.06*jitter,jitter);
     }
     g.restore();
   }

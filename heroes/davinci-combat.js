@@ -2,7 +2,7 @@
 const DV_BATTLE=(()=>{
   'use strict';
   const art={};
-  for(const k of ['wing','stone','bow','cart','compass','player-1','player-2','player-3']){
+  for(const k of ['wing','stone','bow','crossbolt','cart','compass','player-1','player-2','player-3']){
     const im=new Image();im.decoding='async';im.src='fx/davinci-'+k+'.webp';art[k]=im;
   }
   const gold='#deaf72', paper='#fff0c4', ink='#4e342d', steel='#a6d3ce';
@@ -121,18 +121,13 @@ const DV_BATTLE=(()=>{
     if(o.r){
       const t=unit(o.t,0,o.life), wall=o.r===2;
       ctx.save();ctx.globalAlpha*=a;
-      const tail=wall?45:21;
-      line(ctx,ink,4.1,[x-d*tail,y+2],[x+d*7,y]);
-      line(ctx,paper,1.3,[x-d*tail,y+1],[x+d*6,y]);
+      const dark=.62+.26*(1-t);
+      fit(ctx,'crossbolt',x-d*(wall?16:10),y,wall?51:38,12,dark,-d*.06*t,d);
       if(wall)line(ctx,gold,1.6,[x+d*11,y-16],[x+d*6,y-9],[x+d*11,y],[x+d*6,y+8],[x+d*9,y+15]);
       ctx.restore();chips(ctx,x,y,d,t,a*.83);return;
     }
-    ctx.save();ctx.translate(x,y);ctx.scale(d,1);ctx.globalAlpha*=a;
-    line(ctx,ink,6.4,[-69,2],[-7,0],[8,0]);
-    line(ctx,gold,2.2,[-64,1],[-6,-1],[7,-1]);
-    fill(ctx,paper,[5,-5],[18,0],[5,4],[8,0]);
-    fill(ctx,'#9a6750',[-60,-6],[-68,-3],[-55,1],[-62,5],[-50,3],[-48,-2]);
-    ctx.restore();
+    // Keep the painted dart tip anchored at the original live bolt tip.
+    fit(ctx,'crossbolt',x-d*25,y,86,15,a,0,d);
   }
   function tankActive(p){
     return NET.role==='guest'?G.hk.some(o=>o.kind==='tank'&&!o.b&&o.by===p):p.tankT>G.frame;

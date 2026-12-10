@@ -60,10 +60,21 @@ const OP_ART=(()=>{
    sfx('op-commit');
   }}
  };
- const ult={tick(p,T,fire){
+ const ult={pvpStage:{fireAt:9,recoveryAt:138,lockFrames:126,
+  contains:(p,q)=>((q.x-ahead(p,150))/(199+fw(q)*.4))**2+((q.y-p.y)/(199*.54))**2<=1},tick(p,T,fire){
   if(!fire)return;
-  const x=ahead(p,150),y=p.y;
-  for(let i=0;i<3;i++)field(p,x,y,89+i*55,28+i*42,paint.stage,i,22+T*4,{ult:true,kb:3+i*2,noMeter:true});
+  const stage=p.ultTok?.stage,origin=stage?.origin||p,x=ahead(origin,150),y=origin.y;
+  for(let i=0;i<3;i++){
+   const beat=28+i*42;
+   const ring=field(p,x,y,89+i*55,beat,paint.stage,i,22+T*4,{ult:true,kb:3+i*2,noMeter:true});
+   if(!stage)continue;
+   const native=ring.tick;
+   ring.tick=o=>{
+    if(o.t!==beat||G.ultStage!==stage)return;
+    native(o);
+    if(i===2)closeUltStage(p);
+   };
+  }
   sfx('op-open');
  }};
  const passive={
@@ -218,9 +229,11 @@ const OP_ART=(()=>{
  }
  function localF(p,c,g){
   const u=c.progress,a=t01(u,0,.16)*(1-t01(u,.88,1)),d=dir(p),x=p.x,y=p.y-(p.z||0),m=ease(t01(u,.14,.76));
-  // Only the small hand aperture and folded starlight in the battle view.
-  const xx=x+d*(35+59*m),yy=y-60-8*Math.sin(m*Math.PI);
-  fit(g,'iris',xx,yy,111,120,a,d,-.38+.60*m);
+  // Keep the aperture alongside the caster at ground level; at the
+  // street boundary the visual rolls inward instead of occluding the caster.
+  const room=d>0?W-x:x,side=room>=120?d:-d;
+  const xx=clamp(x+side*(80+16*m),43,W-43),yy=y-14-8*Math.sin(m*Math.PI);
+  fit(g,'iris',xx,yy,78,85,a,d,-.38+.60*m);
   fit(g,'star',xx+d*11,yy-7,57+13*m,55+16*m,a*t01(u,.18,.52),d,.27+u*.57);
   const packet=(G.hk||[]).find(o=>o.kind==='new-motes'&&o.by===p);
   const stored=sig(p.scienceMotes??packet?.a??0,0,3);

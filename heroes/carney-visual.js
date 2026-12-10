@@ -103,8 +103,11 @@ const CARNEY_VIS=(()=>{
   function reserve(g,o){
     const p=o.by;
     if(!p||!(p.barrier>0)||p.hp<=0)return;
-    const spent=u(o.t,0,6),d=p.face||1,x=p.x+d*17,y=p.y-p.z-69, h=53,w=29, amt=Math.min(1,p.barrier/58);
-    g.save();g.translate(x,y);g.scale(d,1);g.globalAlpha*=tail(o,6)*(.52+.42*spent);
+    const spent=u(o.t,0,6),d=p.face||1,rearRoom=d>0?p.x:W-p.x;
+    // The reserve meter is a side-mounted UI indicator, not another opaque
+    // shield on the face. The normal barrier and stance still read on-body.
+    const x=p.x+(rearRoom>=91?-d:d)*66,y=p.y-p.z-37, h=53,w=29, amt=Math.min(1,p.barrier/58);
+    g.save();g.translate(x,y);g.scale(d*.72,.72);g.globalAlpha*=tail(o,6)*(.52+.42*spent);
     const pnt=[-20,-h,18,-h-5,30,-h+7,29,h*.35,17,h*.52,-16,h*.44,-21,h*.23];
     poly(g,'rgba(22,52,78,.72)',pnt);
     line(g,BLUE,2.5,[...pnt,-20,-h]);

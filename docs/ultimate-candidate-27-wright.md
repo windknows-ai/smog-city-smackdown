@@ -1,0 +1,11 @@
+# Ultimate candidate 27 — original Wright Brothers
+
+Isolated parent 5ed0112. No rollout, merge, new roster, or non-I combat changes. Only Wright Brothers' original I and access to its native flight effect were adjusted in heroes/science.js.
+
+- Baseline red: no opening position capture. Originally outside later entry could take both passes for 22.75; outgoing dash escaped a native opening pass on the near fixture.
+- Candidate captures exactly the existing sweep along both paths, using sampled plane midpoints, original body-width allowance, strict depth <35 and height <65, with fixed opening facing/origin and the native return launch delay. Both attacks still use their real swept check, original damage budget, protection, scenery and two distinct assistance stations. Each target unlocks after its final applicable sweep sample, and the caster recovers after the actual return lands rather than waiting for the longest route.
+- Native with caster x=120: x=702 remains inside outgoing-only, x=703 outside, depth=34 hits and 35 fails, Z=64 hits and 65 fails. Opening high targets landing later, late horizontal entrants, and independent non-dodge invulnerability are not hit. Near overlap strikes at combat-relative frames 27/59, capped at original 22.75; farther wing edge only outgoing frame 56 (14.82 HP in training) then unlocks.
+- Real two linked Chromium clients share identical cue, movement/jump/dash cannot move captured targets before contact, near health 627.3 (wire), farther edge 635.2, outside can move with 650. Both return to action.
+- Identical PvE before/after: 49.224 HP in two passes at battle frames 60/91; no PvP cue or position lock. Existing Wright five-skill/native VFX/wire, opening/return, and two aid station tests passed. Screenshots retained.
+- Reproduce: node tools/wright-ult-lock.js http://127.0.0.1:53171/ --baseline or --online, and node tools/wright-performance.js at same URL. Logs %TEMP%/smog-ult27-{red,original,pulse,height,art}.log and %TEMP%/smog-ult27-shots.
+- Candidate Ultimate-only total 27/51. Human pacing/phone/WAN physical clients and final integration unverified. Long-lock skill risks, Altman, and Naruto's independent F visual check are separate open items.

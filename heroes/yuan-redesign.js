@@ -25,16 +25,29 @@ const YUAN_DATA=(()=>{
     const step=(x1-x0)/3,j=o.b<0?2-i:i;
     return [x0+step*j,x0+step*(j+1),j===2];
   }
+  function fieldLane(o,x){
+    return waves.findIndex((_,i)=>{
+      const [lo,hi,rightEdge]=bounds(o,i);
+      return x>=lo&&(rightEdge?x<=hi:x<hi);
+    });
+  }
   function fieldsTick(o){
     if(o.t%30===0)for(const a of allies(o.by))if(a.hp>0)healP(a,a.maxHp*.012*(1+.25*(o.a-1)));
     const i=waves.indexOf(o.t);
     if(i<0)return;
+    const stage=SRC?.stage?.profile.yuanField?SRC.stage:null;
+    const on=!stage||yuanPoseFields().includes(stage);
     const [lo,hi,rightEdge]=bounds(o,i);
-    for(const e of autoFoes(o.by,o.x,o.y)){
-      if(e.x<lo||(rightEdge?e.x>hi:e.x>=hi)||o.spent.has(e))continue;
+    if(on&&stage)for(const q of G.players)if(stage.anchors.has(q.uid))lockUltStagePose(q);
+    if(on)for(const e of autoFoes(o.by,o.x,o.y)){
+      if(e.x<lo||(rightEdge?e.x>hi:e.x>=hi)||o.spent.has(e)||(stage&&(e.netGone||stage.lanes.get(e.uid)!==i)))continue;
       o.spent.add(e);
       if(pinE(e,o,18,36))event(o.by,'bind',e.x,e.y,{tg:e,life:18});
       hkHit(o.by,e,{dmg:15+6*(o.a-1),kb:3,stun:30,el:'nature',ult:true,noMeter:true,hs:0,shake:0},o.b);
+    }
+    if(stage&&on){
+      for(const [uid,lane] of stage.lanes)if(lane===i)stage.anchors.delete(uid);
+      if(!stage.anchors.size)stage.finished=true;
     }
     sfx('yl-gate');
   }
@@ -136,9 +149,21 @@ const YUAN_DATA=(()=>{
       sfx('yl-thresh');
     }}
   };
-  const ult={tick:(p,T,fire)=>{
+  const ult={pvpStage:{
+    yuanField:true,fireAt:42,recoveryAt:78,lockFrames:42+waves.at(-1)-1,
+    openingOrigin:(_p,pose)=>({...pose,b:pose.face}),
+    contains:(o,q)=>inAutoRange(q,o.x,o.y)&&fieldLane(o,q.x)>=0
+  },tick:(p,T,fire)=>{
     if(!fire)return;
-    hkFx({kind:'fields',by:p,x:p.x,y:p.y,a:T,b:face(p),life:600,tick:fieldsTick,spent:new WeakSet()});
+    const stage=SRC?.stage?.profile.yuanField?SRC.stage:null;
+    const origin=stage?.origin;
+    if(stage){
+      stage.emittedFields=true;
+      stage.lanes=new Map();
+      for(const [uid,a] of stage.anchors)stage.lanes.set(uid,fieldLane(origin,a.x));
+    }
+    hkFx({kind:'fields',by:p,x:origin?.x??p.x,y:origin?.y??p.y,a:T,b:origin?.b??face(p),life:600,tick:fieldsTick,
+      spent:new WeakSet(),pvpRound:stage?.round});
     sfx('yl-wheel');
   }};
 

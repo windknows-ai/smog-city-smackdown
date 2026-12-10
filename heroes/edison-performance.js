@@ -3,8 +3,9 @@
 // Workshop tools: real cast/tick positions base these drawings; the effects
 // themselves do not create damage, collision, shields, or additional launches.
 const ED_ART=(()=>{
-  const atlas=new Image(),props=new Image();
-  atlas.decoding=props.decoding='async';
+  const atlas=new Image(),props=new Image(),cable=new Image();
+  atlas.decoding=props.decoding=cable.decoding='async';
+  cable.src='fx/edison-dc-cable.webp';
   atlas.src='fx/edison-poses.webp';props.src='fx/edison-props.webp';
   const poses=[[3,31,249,210,.37,104],[259,5,249,262,.40,126],[515,31,249,209,.40,102],
     [3,302,249,211,.33,108],[266,276,235,264,.40,124],[570,276,139,264,.34,143]];
@@ -89,10 +90,9 @@ const ED_ART=(()=>{
     const rewind=G.hk.some(o=>o.kind==='ed-craft'&&o.by?.idx===p.idx&&o.a===K.rewind&&o.t<15);
     if(c==='edphono'||rewind){
       const shift=mix(-4,3,phase(t,2,10)),rotation=-.035+.053*Math.sin(t*.48);
-      if(c==='edphono'&&t<4)return cel(0,shift,0,0,1,1,rotation);
-      ctx.save();ctx.translate(shift,0);ctx.rotate(rotation);
-      shape([[-87,2],[39,2],[39,-44],[34,-53],[12,-63],[17,-107],[-85,-107]],null,null);
-      ctx.clip();const done=cel(0,0,0);ctx.restore();return done;
+      // This cel contains a full performer and his horn. Do not cut through
+      // the face, hands or horn by clipping it to a synthetic polygon.
+      return cel(0,shift,0,0,1,1,rotation);
     }
     if(c==='edbulb'){
       const x=mix(-5,7,phase(t,2,11)),a=-.12+.21*phase(t,3,10);
@@ -124,6 +124,9 @@ const ED_ART=(()=>{
   function track(o){
     const a=fade(o),f=o.b||1,x=o.x,y=o.y;
     ctx.save();ctx.globalAlpha*=a;ov(x,y+3,27,5,'#302824');ctx.restore();
+    const p=o.by, inPose=p?.state==='cast'&&p.cast==='edphono'&&
+      Math.hypot(p.x-x,p.y-y)<18;
+    if(inPose)return; // The matching full-size deck is already in the cast cel.
     tool(0,x,y+1,53+1.5*Math.sin(o.t*.15),a,f);
     dial(x-9*f,y-22,6,1-o.t/o.life,a,o.life-o.t>24);
     // Mechanical timer, not a shield bar. The marker doesn't move with Edison.
@@ -168,17 +171,27 @@ const ED_ART=(()=>{
     // The cables run along the true R occupancy edge. At rank III only the
     // separate dotted boundaries indicate the two-sided shock contact band.
     ctx.save();ctx.beginPath();ctx.rect(0,GT,W,GB-GT);ctx.clip();
-    ovalOutline(x,y,r,ry,'#4e372b',a*.94,6);
-    ovalOutline(x,y,r,ry,copper,a*.94,2.2);
-    ovalOutline(x,y-1,r,ry,f?cream:'#ac8359',a*(f?.73:.33),1.44);
+    if(cable.naturalWidth){
+      ctx.save();ctx.globalAlpha*=a*(f?1:.68);
+      ctx.imageSmoothingQuality='high';
+      const sw=cable.naturalWidth,sh=cable.naturalHeight;
+      const scale=Math.min(2*r/sw,2*ry/sh),w=sw*scale,h=sh*scale;
+      ctx.drawImage(cable,0,0,sw,sh,x-w/2,y-h/2,w,h);
+      ctx.restore();
+    }
+    // A subdued dotted occupancy cue remains independent of the painted wire;
+    // the two wider guides below still only indicate the rank III shock band.
+    ovalOutline(x,y,r,ry,cream,a*(cable.naturalWidth?.43:.85),.88,[4,5]);
     if(o.a>=3){
       ovalOutline(x,y,r-34,(r-34)/1.8,'#bd794d',a*.58,1.1,[5,6]);
       ovalOutline(x,y,r+34,(r+34)/1.8,'#dc9167',a*.57,1.1,[5,6]);
     }
-    for(let i=0;i<10;i++){
-      const k=i*Math.PI/5,xx=x+Math.cos(k)*r,yy=y+Math.sin(k)*ry;
-      spot(xx,yy,9,4,a*(f?.93:.34),f?cream:copper);
-      ctx.save();ctx.globalAlpha*=a;ov(xx,yy,2.4,1.36,f?cream:'#826252','#6d482f');ctx.restore();
+    if(f&&cable.naturalWidth){
+      for(let i=0;i<8;i++){
+        const k=i*Math.PI/4,xx=x+Math.cos(k)*r*.96,yy=y+Math.sin(k)*ry*.94,
+          pulse=Math.pow(.5+.5*Math.cos(o.t*.19-i*.79),3);
+        spot(xx,yy,12,5,a*pulse*.47,cream);
+      }
     }
     ctx.restore();
   }
@@ -210,7 +223,8 @@ const ED_ART=(()=>{
     if(o.a===K.rewind){
       const ox=o.px??x,oy=o.py??o.y;
       if(o.r>0){
-        tool(0,x,y,48,1-phase(t,0,15),face);
+        const p=o.by, inPose=p?.state==='cast'&&p.cast==='recall'&&t<15;
+        if(!inPose)tool(0,x,y,48,1-phase(t,0,15),face);
         dial(x,y-23,8,1-t/o.life,a,true);
         // Endpoints only: playback is a teleport, never damage along this path.
         for(const [px,py] of [[ox,oy],[x,o.y]])spot(px,py,29,9,a*.66);

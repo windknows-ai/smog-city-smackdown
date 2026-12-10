@@ -32,10 +32,13 @@ for(const [slot,kind,z,pose] of specs){
  if(['beam','ult'].includes(slot)){
    await both(s=>pvpCinematicView()?.slot===s&&pvpCinematicView().player===1&&window.movie[s]>0,slot);
    const frozen=p=>p.evaluate(()=>[G.frame,G.pvp.time,G.players[0].hp,pvpCinematicView()?.id,pvpCinematicView()?.progress]);
-   const hf=await frozen(h),gf=await frozen(g);
-   await h.bringToFront();
-   await h.waitForFunction((id,t)=>pvpCinematicView()?.id===id&&pvpCinematicView().progress>t+.035,{timeout:5000},hf[3],hf[4]);
-   const h2=await frozen(h),g2=await frozen(g);
+   const [hf,gf]=await Promise.all([h,g].map(frozen));
+   // Each peer renders on its own clock; use independently awaited advancement.
+   await Promise.all([h,g].map(async(p,i)=>{
+     const [, , ,id,t]=i===0?hf:gf;
+     await p.waitForFunction((id,t)=>pvpCinematicView()?.id===id&&pvpCinematicView().progress>t+.035,{timeout:5000},id,t);
+   }));
+   const [h2,g2]=await Promise.all([h,g].map(frozen));
    assert.equal(hf[3],gf[3]);assert.deepEqual(hf.slice(0,4),h2.slice(0,4));assert.deepEqual(gf.slice(0,4),g2.slice(0,4));
    assert(h2[4]>hf[4]&&g2[4]>gf[4]);
  }

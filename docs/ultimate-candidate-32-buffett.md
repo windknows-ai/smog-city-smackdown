@@ -1,0 +1,10 @@
+# Ultimate candidate 32 — Buffett original dividends
+
+Isolated role-specific primary/independent follow-up policy. No shared rules, PvE changes, balance changes or production edits.
+
+- Capture the original market's true body-expanded XY/86 depth range and Z strictly below 49. Eligible fighters lock through original first dividend on frame +71, then can use normal actions; caster recovers on +78. +131/+191/+251/+311 still have original live geometry but cannot acquire a fighter outside when first activated. Preserve passive, self-healing, visuals, cap, cadence and all armor/shield guards.
+- Native true edge and above-height check, ordinary dash, whole-cast unrelated independent invulnerability, early exit after primary and original PvE five pulses/no PvP timeline all passed. Lower-edge airborne Z48.9 hits; Z49 cannot enter by falling later. No self-knockdown on any of five unchanged impacts and stock 24.5 cap. Added unrelated knockdown to originally eligible defender before third pulse: native down then get-up protection block pulses three and four, final one at +311 hits normally, so preserving ordinary outside protection did not swallow later unprotected damage.
+- Four true dual cases share cue, locked XY/Z despite actual movement/jump/dash input and resumed after first strike: inside 630.722/630.7, edge 629.777/629.8, late entrant and static X582 stay 650/650. Old native film/layer and real Q/E/R/F/I suite independently passes; confirms five ordinary stationary dividends to 24.5 and no unrelated movement rules change. Four actual browser teams passed both opposing players' five hits, no ally damage/no duplicate casts.
+- Candidate cumulative 32/51. All three approved primary/independent follow-up native suites passed together from this combined runtime.
+
+Reproduce: node tools/original-ult-discrete-followups.js http://127.0.0.1:53171/ buffett --online ; node tools/buffett-performance.js http://127.0.0.1:53171/ --online ; node tools/buffett-team-live.js http://127.0.0.1:53171/. Logs %TEMP%/smog-ult-buffett-fixed.log, %TEMP%/smog-ult-buffett-fixed-old.log, and %TEMP%/smog-ult-buffett-fixed-team.log.

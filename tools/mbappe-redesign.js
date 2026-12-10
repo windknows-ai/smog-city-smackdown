@@ -70,7 +70,12 @@ const simulate=(page,c,opt)=>page.evaluate(({c,opt})=>{
     Object.assign(e,{x:c.enter!==undefined&&t>=c.enter?c.enterX:c.targetX,y:y+(c.offset||0),z:c.air||0});
     if(c.air)e.vz=0; // keep the test target hovering without accumulating gravity
     G.mols=[];G.props=[];G.pickups=[]; // exclude ambient gas pickups from the energy comparison
-    step();if(t===0){p.buf[c.slot]=0;debit=Math.max(0,energy-p.meter);} route();
+    step();if(t===0){
+      // Let the approved visual reservation finish before clearing the input.
+      // A freeze tick doesn't consume the game's buffered cast.
+      if(pvpCinematicView()){while(pvpCinematicView())step();step();}
+      p.buf[c.slot]=0;debit=Math.max(0,energy-p.meter);
+    } route();
     if(e.hp!==hp)timeline.push([t+1,Math.round((hp-e.hp)*1000)/1000]);
     for(const o of G.hk.filter(o=>o.by===p&&o.kind.startsWith('mbapp-'))){
       kinds.add(o.kind);

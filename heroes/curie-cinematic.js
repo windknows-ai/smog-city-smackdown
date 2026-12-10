@@ -39,7 +39,7 @@
     // Measured panes bloom separately: first the ruby-rimmed medal collects,
     // then its amber counterpart turns and stamps a clean burst onto the page.
     const first=range(t,.13,.38),second=range(t,.39,.68),lift=range(t,.16,.46);
-    const px=514+37*turn,py=379-93*lift;
+    const px=514+37*turn,py=422-93*lift;
     const sz=112+110*first;
     prop(g,7,px,py,sz,sz,first*(1-.21*close),-.13+.24*lift*m);
     const sx=765-72*turn,sy=436-55*second;
@@ -53,7 +53,7 @@
       const shine=range(t,.65,.78)*(1-range(t,.81,1)),width=180+286*close;
       prop(g,9,665-31*close,406+48*close,width,width*.69,shine*.97,-.14+close*.62*m);
     }
-    const pose=t<.62?8:9,body=347+51*range(t,.04,.37);
+    const pose=t<.62?8:9,body=315+28*range(t,.04,.37);
     paint(g,'acts',pose,226+31*sweep*m,516-11*close,body,body,.98,0);
     g.restore();
   };

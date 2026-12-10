@@ -6,6 +6,8 @@ const TS_ART=(()=>{
  const cyan='#a7e6f0', copper='#e2ab72', violet='#b9a2fb', ivory='#fff4ce';
  const fade=(o,up=3,down=8)=>clip((o.t+1)/up)*clip((o.life-o.t)/down);
  const atlas=k=>FXI['ts-auth-'+k];
+ // Fixed visual staging; the native ownership point and targeting range stay unchanged.
+ const towerStageX=x=>x+(x>=220?-124:124);
  function art(g,k,x,y,mw,mh,a=1,rot=0,d=1){
   const im=atlas(k);if(!im?.naturalWidth||a<.01||mw<=0||mh<=0)return false;
   const s=Math.min(mw/im.naturalWidth,mh/im.naturalHeight),w=im.naturalWidth*s,h=im.naturalHeight*s;
@@ -40,8 +42,12 @@ const TS_ART=(()=>{
   for(let i=0;i<count;i++){const drift=Math.sin(phase*.7+i*1.7);art(g,'arc',(i+.5)*width,drift*3,width+12,h*2*(.93+.1*drift),.83,drift*.09,i%2?-1:1);}
   g.restore();
  }
+ function ultArtTime(p){
+  const t=p.t||0,stage=typeof G!=='undefined'&&G.pvp&&HULT.tesla?.pvpStage;
+  return stage?(t<=stage.fireAt?t*42/stage.fireAt:42+(t-stage.fireAt)*36/(stage.recoveryAt-stage.fireAt)):t;
+ }
  function posed(g,p){
-  const t=p.t||0,face=p.face||1;let k,h=120,r=0,a=.5;
+  const t=p.state==='ult'?ultArtTime(p):p.t||0,face=p.face||1;let k,h=120,r=0,a=.5;
   if(p.state==='ult'&&t<=64){k=t<30?'raise':'conduct';h=t<30?104:125;r=-.05+.08*smooth(t,15,34);a=.50;}
   else if(p.state==='cast'){
    if(p.cast==='tpwire'&&t<18){k='wire';h=106;r=.04+.13*smooth(t,3,6)-.15*smooth(t,12,17);a=.48;}
@@ -54,7 +60,8 @@ const TS_ART=(()=>{
   g.save();g.scale(1/sx,1/sy);const drawn=sprite(g,k,0,0,h,1,r*face,1,a);g.restore();return drawn;
  }
  function trace(g,o){const u=o.t/o.life,a=fade(o,1,9);
-  const pts=o.pts||[];for(let i=0;i+1<pts.length;i+=2){const [x,y]=pts[i],[xx,yy]=pts[i+1];
+  const pts=o.pts||[];for(let i=0;i+1<pts.length;i+=2){const [sourceX,y]=pts[i],[xx,yy]=pts[i+1];
+   const x=o.a===5&&o.life===18?towerStageX(sourceX):sourceX;
    const linger=.65+.35*Math.cos(u*pi*.9+i);arc(g,x,y,xx,yy,o.t+i*7,a*linger,o.a===1?26:17);
    art(g,'arc',xx,yy,36+(1-u)*28,32,a*.59,(i+1)*1.55);
   }
@@ -143,7 +150,7 @@ const TS_ART=(()=>{
   art(g,'lens',o.x,yy,79,46,a,d===1?0:.10,d);
  }
  function nativeU(g,p){
-  const t=p.t||0;if(t>=42)return;const d=p.face||1,k=smooth(t,4,40),x=p.x+d*(23+10*k),y=p.y-p.z-19-34*k;
+  const t=ultArtTime(p);if(t>=42)return;const d=p.face||1,k=smooth(t,4,40),x=p.x+d*(23+10*k),y=p.y-p.z-19-34*k;
   art(g,'case',x,y,68+k*15,45+k*9,clip((t+1)/5),.15*d*(1-k),d);
   if(t>=23){art(g,'tower',x,y-18-24*k,45+k*20,35+k*58,smooth(t,23,40)*.63);art(g,'arc',x,y-35-30*k,49,31,.5*k,t*.11);}
  }
@@ -152,13 +159,17 @@ const TS_ART=(()=>{
   g.save();g.beginPath();g.rect(0,GT,W,GB-GT);g.clip();
   g.globalAlpha*=a;g.setLineDash([8,8]);ell(g,o.x,o.y,r,ry,copper+'af',1.6);
   g.setLineDash([]);ell(g,o.x,o.y,34,12,copper,1.4,'#27333588');g.restore();
+  // Persistent hardware belongs behind fighters, even when an opponent
+  // walks through its visual stage point. Leave the pulse/arc above.
+  const h=46+193*smooth(o.t,0,12);
+  art(g,'tower',towerStageX(o.x),o.y-h*.5,163,h,fade(o,2,16));
  }
  function towerFront(g,o){
   const t=o.t,k=smooth(t,0,12),a=fade(o,2,16),h=46+193*k;
-  art(g,'tower',o.x,o.y-h*.5,112,h,a);
+  const x=towerStageX(o.x);
   const wave=t>=48 ? (t%24) : 24;
   const glow=(1-wave/24)**3;
-  art(g,'arc',o.x,o.y-h+19,93-35*glow,33,a*(.25+.65*glow),-.12);
+  art(g,'arc',x,o.y-h+19,93-35*glow,33,a*(.25+.65*glow),-.12);
  }
  function localF(p,c,g){
   const v=clip(c.progress),a=smooth(v,0,.17)*(1-.35*smooth(v,.83,1));

@@ -23,6 +23,8 @@ const pp=require('puppeteer-core'), fs=require('node:fs'), assert=require('node:
     const startHP=e.hp,startSelf=p.hp,attempts=[],windows=[];
     const hit0=hitEnemy;
     let accepted=false,spent=null,cd=0,filmed=0,was='',castId=null;
+    let cueOpened=null,cueReleased=null,acceptedFrame=null,firstMotion=null,recovered=null,firstEffect=null,trackedCue=false;
+    const emitted=new Set(),states=[];
     hitEnemy=function(q,a,dir){
       const track=q===e&&a.by===p, before=track?{hp:q.hp,guard:q.guard||0,inv:q.inv||0,state:q.state,z:round(q.z),valid:pvp?pvpHittable(q):live(q),
         used:SRC?.used?.get(q)||0,cap:SRC?.cap??null}:null;
@@ -36,14 +38,29 @@ const pp=require('puppeteer-core'), fs=require('node:fs'), assert=require('node:
       for(let outer=0;outer<440;outer++){
         const prev=G.frame,m0=p.meter;step();
         const activeCd=slot==='ult'?p.ultCool:p.cds[slot];
-        if(activeCd>0&&!accepted){accepted=true;spent=round(m0-p.meter);castId=p.cast||slot;}
-        if(G.cine&&G.frame===prev)filmed++;
+        const cue=pvpCinematicView();
+        if(cue?.slot===slot&&cue.player===p.idx&&G.frame===prev){
+         filmed++;if(cueOpened===null){cueOpened=G.frame;trackedCue=true;}
+        }else if(trackedCue&&cueReleased===null)cueReleased=G.frame;
+        if(activeCd>0&&!accepted){accepted=true;acceptedFrame=G.frame;spent=round(m0-p.meter);castId=p.cast||slot;}
+        if(accepted){
+         const prevState=states.at(-1);
+         if(!prevState||prevState[1]!==p.state||prevState[2]!==p.cast)states.push([G.frame,p.state,p.cast??null]);
+         if(firstMotion===null&&(p.x!==350||p.y!==y||p.z!==0))firstMotion=G.frame;
+         for(const o of [...G.hk,...G.proj]){
+          if(o._src?.p!==p||o._src.slot!==slot||emitted.has(o))continue;
+          emitted.add(o);if(firstEffect===null)firstEffect=G.frame;
+         }
+         if(recovered===null&&G.frame>acceptedFrame&&['idle','walk','jump','land'].includes(p.state))recovered=G.frame;
+        }
         cd=Math.max(cd,activeCd||0);
         const tag=[e.state,e.inv>0,pvp?!pvpHittable(e):!live(e)].join('/');
         if(was!==tag){windows.push({frame:G.frame,tag,x:round(e.x),y:round(e.y),z:round(e.z),inv:e.inv||0});was=tag;}
       }
     } finally { hitEnemy=hit0; }
-    rows.push({hero,pvp,slot,distance,accepted,castId,cd,spent,filmed,targetLoss:round(startHP-e.hp),selfGain:round(p.hp-startSelf),attempts,windows});
+    const hits=attempts.filter(a=>a.dmg>0);
+    rows.push({hero,pvp,slot,distance,accepted,castId,cd,spent,filmed,targetLoss:round(startHP-e.hp),selfGain:round(p.hp-startSelf),attempts,windows,
+     phase:{cueOpened,cueReleased,acceptedFrame,firstMotion,firstEffect,firstHit:hits[0]?.f??null,lastHit:hits.at(-1)?.f??null,recovered,states}});
    }
    return rows;
  },hero);dump.push(...rows);

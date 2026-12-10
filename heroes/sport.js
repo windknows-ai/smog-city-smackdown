@@ -177,11 +177,30 @@
         cue('shot',boosted?1.23:1);
       }});
     }};
-    HULT.mbappe={tick:(p,T,fire)=>{
+    const mbUltCenters=p=>{
+      const mid=clamp(p.x+p.face*105,126,W-126);
+      return [mid,clamp(mid+p.face*100,90,W-90)];
+    };
+    const mbUltCovers=(origin,q,end,centers=mbUltCenters(origin))=>q.z<52&&
+      ((q.x-centers[+end])/((end?103:92)+fw(q)*.4))**2+((q.y-origin.y)/(end?66:55))**2<=1;
+    HULT.mbappe={pvpStage:{fireAt:9,recoveryAt:79,lockFrames:65,
+      contains:(origin,q)=>mbUltCovers(origin,q,false)||mbUltCovers(origin,q,true)},tick:(p,T,fire)=>{
       if(!fire)return;
-      const mid=clamp(p.x+p.face*105,126,W-126),fin=clamp(mid+p.face*100,90,W-90);
-      marked(p,mid,p.y,92,55,U_PASS,23+7*(T-1),'mbappPassUlt',true);
-      marked(p,fin,p.y,103,66,U_FINISH,35+9*(T-1),'mbappGoal',true,mid,p.y);
+      const stage=p.ultTok?.stage,origin=stage?.origin||p,[mid,fin]=mbUltCenters(origin);
+      const pass=marked(p,mid,origin.y,92,55,U_PASS,23+7*(T-1),'mbappPassUlt',true,origin.x,origin.y);
+      const strike=marked(p,fin,origin.y,103,66,U_FINISH,35+9*(T-1),'mbappGoal',true,mid,origin.y);
+      if(stage)for(const [o,warm,end] of [[pass,U_PASS,false],[strike,U_FINISH,true]]){
+        const native=o.tick;
+        o.tick=fx=>{
+          if(G.ultStage!==stage)return;
+          native(fx);if(fx.dead||fx.t!==warm)return;
+          if(end){closeUltStage(p);return;}
+          for(const [uid,anchor] of stage.anchors){
+            const q=G.players.find(e=>e.uid===uid);
+            if(!q||!mbUltCovers(origin,{...q,...anchor},true,[mid,fin]))stage.anchors.delete(uid);
+          }
+        };
+      }
       cue('pass');
     }};
 

@@ -120,7 +120,7 @@ async function clock(b){
  const {page,errs,bad}=await load(b,url,true),out=[];
  for(const reduced of [false,true]){
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:reduced?'reduce':'no-preference'}]);
-  for(const type of ['beam','ult','gale','root','vac','poor','pve']){
+  for(const type of (process.env.NARUTO_CLOCK_ONLY==='ult'?['ult']:['beam','ult','gale','root','vac','poor','pve'])){
    const result=await page.evaluate(type=>{
     if(typeof CINE_ART.naruto!=='function'||!CINE_PROFILE.naruto?.ult)throw Error('Naruto PvP profile not registered');
     toTitle();startTraining('naruto',type!=='pve');
@@ -138,7 +138,10 @@ async function clock(b){
     try{
      while(G.cine&&frames<130){
       if(status().some((x,i)=>x!==opening[i]))throw Error('Simulation advanced during Naruto '+type);
-      if(frames===Math.round(first.duration*.60)){render();shown=document.querySelector('canvas').toDataURL('image/png');}
+      const capture=frames===Math.round(first.duration*.60);
+      // A single screenshot cannot prove the art from earlier and later stages.
+      if(capture||frames%4===0)render();
+      if(capture)shown=document.querySelector('canvas').toDataURL('image/png');
       step();frames++;
      }
     }finally{ctx.drawImage=orig;}

@@ -99,9 +99,9 @@ const URL=process.argv[2]||'http://127.0.0.1:51933/';
     for(let i=0;i<170&&!pick('ptable-cell');i++)step();
     const cell=pick('ptable-cell'),x=cell?.x;const y=e.y;
     if(cell) for(let k=0;k<19;k++){e.x=700;e.y=y;step();}
-    const dodged=e.hp===810&&cell?.x===x;const before=e.hp;
+    const firstRule=(mode?e.hp<810:e.hp===810)&&cell?.x===x;const before=e.hp;
     for(let i=0;i<170;i++){e.x=700;e.y=y;step();}
-    const u=[upose,!!cell,dodged,e.hp<before,cell?.r===62];
+    const u=[upose,!!cell,firstRule,e.hp<before,cell?.r===62];
     cases.push({mode,q,forms,r,f,u});
    }
    return cases;

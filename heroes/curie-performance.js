@@ -4,6 +4,7 @@
   const im={acts:new Image(),props:new Image()};
   im.acts.src='fx/curie-acts.webp';im.props.src='fx/curie-props.webp';
   const mode=Object.freeze({sample:31,ward:32,wardHit:33,spend:34,ultPrime:35,ultHit:36,land:37,clean:38,pulse:39,ultSeal:40});
+  const curieUltFrame=p=>{const t=p.t||0,stage=G.pvp&&HULT.curie?.pvpStage;return stage?(t<stage.fireAt?t*42/stage.fireAt:42+t-stage.fireAt):t;};
   const unit=t=>Math.max(0,Math.min(1,t)),ease=t=>{const u=unit(t);return u*u*(3-2*u);};
   const loaded=k=>im[k].complete&&im[k].naturalWidth>0;
   function paint(g,k,i,x,y,w,h,a=1,ang=0,face=1){
@@ -20,7 +21,7 @@
     if(!isApron(e))return false;
     if(e.state==='cast'&&e.cast==='crapron'&&e.t>=4&&e.t<16&&loaded('acts'))return true;
     const f=moveFace(e);
-    return prop(4,e.x+11*f,e.y-(e.z||0)-h*.32,91,81,.9,f*(e.lean||0)*.16,f);
+    return prop(4,e.x+11*f,e.y-(e.z||0)-h*.22,76,63,.9,f*(e.lean||0)*.16,f);
   }
   function emit(a,by,opt={}){
     return hkFx({kind:'nobel',x:by.x,y:by.y,by,a,b:by.face,life:22,...opt});
@@ -44,8 +45,8 @@
   const rendered=e=>loaded('props')&&G.hk?.some(q=>q.kind==='nobel'&&q.a===mode.sample&&q.tg===e&&!q.dead);
   function nativeUlt(p){
     if(p.cls!=='curie'||!ready())return false;
-    if(p.t<42){
-      const d=moveFace(p),s=unit(p.t/25);
+    if(curieUltFrame(p)<42){
+      const d=moveFace(p),s=unit(curieUltFrame(p)/25);
       prop(7,p.x+d*(31+7*s),p.y-(p.z||0)-94,40+11*s,40+11*s,s*.57,-.13*d,d);
     }
     return true;
@@ -62,9 +63,9 @@
     const cast={crhop:[0,1,3,16,114,116],crflask:[2,3,8,18,119,116],crapron:[4,5,4,16,117,116],
       crburst:[6,7,10,29,114,117],ult:[8,9,42,72,119,119]};
     HERO_ACT_POSE.curie=p=>{
-      const f=cast[p.state==='ult'?'ult':p.cast];
-      if(!f||p.t>=f[3])return false;
-      return paint(ctx,'acts',f[p.t>=f[2]?1:0],0,0,f[p.t>=f[2]?5:4],f[p.t>=f[2]?5:4]);
+      const f=cast[p.state==='ult'?'ult':p.cast],t=p.state==='ult'?curieUltFrame(p):p.t;
+      if(!f||t>=f[3])return false;
+      return paint(ctx,'acts',f[t>=f[2]?1:0],0,0,f[t>=f[2]?5:4],f[t>=f[2]?5:4]);
     };
     Object.assign(HERO_SFX,{
       'cr-blink':()=>{tone('triangle',1114,341,.125,.19,0,.067,.02);noise(.105,.17,1920,1.4,'bandpass',.013,.08,3180);},
@@ -207,12 +208,12 @@
     };
     const ult=HULT.curie.tick;
     HULT.curie.tick=(p,T,fire)=>{
-      if(p.t===42){
+      if(curieUltFrame(p)===42){
         const sampled=autoFoes(p).filter(live);ult(p,T,fire);
         emit(mode.ultPrime,p,{tg:null,life:32});
         for(const q of sampled)if(q.radBy===p&&q.rad===5)emit(mode.ultPrime,p,{tg:q,x:q.x,y:q.y,life:23});
         sfx('cr-award');
-      }else if(p.t===62){
+      }else if(curieUltFrame(p)===62){
         const targets=foes(p).filter(live).map(e=>[e,e.rad|0,e.hp]);
         const f=G.flash,s=G.shake;ult(p,T,fire);flash(f,s,.17,7);
         emit(mode.ultSeal,p,{tg:p,life:29});

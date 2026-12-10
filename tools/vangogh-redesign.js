@@ -68,12 +68,13 @@ async function main(){
    const output=[];
    for(const [pvp,off] of [[false,0],[false,90],[true,0],[true,90]]){
     const {a,e,y}=setup({pvp});
+    e.x=a.x+235;e.y=y+off;
     delete CINE_PROFILE.vangogh;startUlt(1);
     for(let i=0;i<130;i++){e.x=a.x+235;e.y=y+off;e.vx=0;e.vy=0;step();}
     output.push([e.hp,a.hp]);
    }return output;
  });
- assert(ribbon[0][0]<650&&ribbon[1][0]===650&&ribbon[2][0]<650&&ribbon[3][0]===650,'U actual curved corridor must permit lane exit: '+JSON.stringify(ribbon));
+ assert(ribbon[0][0]<650&&ribbon[1][0]===650&&ribbon[2][0]<650&&ribbon[3][0]===650,'U actual curved corridor must settle only its applicable footprint: '+JSON.stringify(ribbon));
  assert.deepEqual(errs,[]);
  console.log('PASS native Q diagonal flight/range sync, E planted forward lane and seed hits, R remote composition, F exact core/pull/fringe, U live directional corridor in PvE/PvP');
  await p.waitForFunction(()=>VG_ART.ready()&&SPR.vangogh?.naturalWidth,{timeout:17000});
@@ -219,8 +220,8 @@ async function online(b){
  },{timeout:12000});
  await press('ult');const mark=await (await dodge).jsonValue();
  try{
-  await Promise.all(tabs.map(p=>p.waitForFunction(([x,y,z])=>G.hk.some(o=>o.kind==='night'&&o.b===2&&o.x===x&&o.y===y&&o.z===z&&o.t>64)&&G.players[0].y>455&&G.players[0].hp===650,{timeout:11000},mark)));
+  await Promise.all(tabs.map(p=>p.waitForFunction(([x,y,z])=>G.hk.some(o=>o.kind==='night'&&o.b===2&&o.x===x&&o.y===y&&o.z===z&&o.t>64&&o.t<77)&&G.players[0].y===438&&G.players[0].hp<650,{timeout:11000},mark)));
  }finally{await host.evaluate(()=>devRelease(DEV.solo,'down'));}
- console.log('PASS actual relay U counterplay: moved below the same fixed painted ribbon, both peers remained at 650 HP');
+ console.log('PASS actual relay U opening lock: both peers held the target inside the same painted footprint through original strokes');
  assert.deepEqual(errs,[]);
 }

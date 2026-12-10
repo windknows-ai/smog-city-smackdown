@@ -212,8 +212,9 @@ async function online(b){
  },{timeout:11000});
  await press('ult');await decide;
  try{
-  await both(()=>G.hk.some(o=>o.kind==='reboot'&&o.t>62)&&G.players[0].y>=494&&G.players[0].hp===650,null,12000);
+  if(process.argv.includes('--baseline-dynamic-reboot'))await both(()=>G.hk.some(o=>o.kind==='reboot'&&o.t>62)&&G.players[0].y>=494&&G.players[0].hp===650,null,12000);
+  else await both(()=>G.hk.some(o=>o.kind==='reboot'&&o.t>62)&&G.players[0].y>=478&&G.players[0].hp<650,null,12000);
  }finally{await host.evaluate(()=>devRelease(DEV.solo,'down'));}
- console.log('PASS actual relay opponent moved out of both reboot footprints before resolution; both peers remained 650 HP');
+ console.log('PASS actual relay cloned move input '+(process.argv.includes('--baseline-dynamic-reboot')?'escaped both old circles before settlement':'cannot escape the cast-opening circles; defender moves after settlement'));
  assert.deepEqual(errs,[]);
 }

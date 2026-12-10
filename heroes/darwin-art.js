@@ -249,7 +249,7 @@ function uScene(g,u,p,reduced){
   branch(g,x+sign*w*.37,y-h*.44,sign*w*.81,-h*.58,3.9,'#aa92547e');
   for(let b=0;b<5;b++)feather(g,x+sign*w*(.69+b*.15),y-h*(.81+b*.04),1+b*.13,-.8*sign+i*.16,a*.76,b%2?'#8c9d65':'#c2c379');
  }
- const hb=385+10*lens;
+ const hb=348+10*lens;
  body(g,'evolve',hx,base,hb,{dir:d,rot:-d*.055*lens,opacity:(1-change)*.94});
  body(g,'evolved',hx,base,hb+36*change,{dir:d,rot:d*.027*change,opacity:change});
  const wingLength=reduced?200:284;

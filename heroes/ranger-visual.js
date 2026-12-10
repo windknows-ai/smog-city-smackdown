@@ -242,7 +242,9 @@ const RANGER_VIS=(()=>{
     g.save();g.globalAlpha*=a;
     if(cue.slot==='beam')cineLance(g,t,actor.face,cue.reducedMotion);
     else cineForest(g,t,actor.face,cue.reducedMotion);
-    caption(g,cue.slot);g.restore();
+    // The themed battle nameplate already names this Ultimate.
+    if(cue.slot==='beam')caption(g,cue.slot);
+    g.restore();
   }
   cinema.sound=c=>{
     if(typeof AC==='undefined'||!AC||AC.state!=='running'||!master||!SET.vol)return;

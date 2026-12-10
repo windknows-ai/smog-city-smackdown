@@ -322,7 +322,7 @@ const MEND_ART=(()=>{
   }
   const boardLayout=()=>{
     const t=G.training,side=!!(t&&(!t.collapsed||t.ally));
-    return {x:side?164:W*.5,y:t?109:G.pvp?113:104,width:side?268:424};
+    return {x:side?164:W*.5,y:t?144:G.pvp?133:122,width:side?268:390};
   };
   function board(g,x,y,scaleBy,focus,a=1,detail=true){
     scale(g,x,y,scaleBy,a);
@@ -344,7 +344,7 @@ const MEND_ART=(()=>{
   }
   function table(g,o){
     const p=boardLayout(),idx=cap(Math.floor((o.t-30)/23),0,4),a=fade(o,9,20);
-    const descent=show(o.t,0,28),y=p.y-16*(1-descent);
+    const descent=show(o.t,0,28),y=p.y+8*(1-descent);
     board(g,p.x,y,p.width/486,o.t<27?0:1<<idx,a,false);
   }
   function cell(g,o){
@@ -427,13 +427,13 @@ const MEND_ART=(()=>{
     if(deploy<.79)body(g,'table',heroX,456,374,{face:d,alpha:1-show(deploy,.46,.9),rotation:-d*.08*crank});
     g.save();g.translate(leverX,388);g.scale(d,1);g.rotate(-.16+crank*.27);
     labTexture(g,LEVER,-29,-68,77,1);g.restore();
-    const x=mix(604,481,deploy),y=mix(-280,112,deploy)-drop*(reduced?14:81),size=mix(.90,1.59,deploy)+.21*rail;
+    const x=mix(604,481,deploy),y=mix(176,189,deploy)-drop*(reduced?5:16),size=mix(.72,1.38,deploy)+.13*rail;
     for(let j=0;j<2;j++){
       const xx=x+(j===0?-214:213)*size;
       line(g,'#493d59',9,xx,0,xx,y+140*size);
       line(g,'#af8890',2,xx-2,0,xx-2,y+140*size);
     }
-    board(g,x,y,size,deploy>.45?mask:0,1,true);
+    board(g,x,y,size,deploy>.45?mask:0,show(u,.19,.39),true);
     if(rail>0){
       for(let i=0;i<5;i++){
         const pulse=show(rail,i*.135,i*.135+.23),j=grid.find(t=>t[0]===N[i]);
@@ -448,7 +448,7 @@ const MEND_ART=(()=>{
       }
     }
     if(drop>.6&&!reduced)rectangle(g,0,350,960,190,grad(g,0,350,0,540,[[0,'#fff8df00'],[1,'#ffe9ae55']]));
-    vignette(g,960,540,482,271);title(g,'THE PERIODIC TABLE','元素周期表','U   /   ARCHIVE 1869 · FIVE SAMPLES',52,100,show(u,.12,.25)*(1-show(u,.72,.91)));
+    vignette(g,960,540,482,271);
   }
   function cinema(p,cue,g){
     if(cue?.slot!=='beam'&&cue?.slot!=='ult')return;

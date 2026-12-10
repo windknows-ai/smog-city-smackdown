@@ -261,16 +261,30 @@
       }});
       sfx('gy-rope');
     }};
-    HULT.guanyu={tick:(p,T,fire)=>{
+    const crescent=(p,i)=>ahead(p,96+i*105);
+    const covers=(origin,q,i)=>((q.x-crescent(origin,i))/(97+fw(q)*.4))**2+((q.y-origin.y)/55)**2<=1;
+    HULT.guanyu={pvpStage:{fireAt:9,recoveryAt:100,lockFrames:88,
+      contains:(origin,q)=>[0,1,2].some(i=>covers(origin,q,i))},tick:(p,T,fire)=>{
       if(!fire)return;
+      const stage=p.ultTok?.stage;const origin=stage?.origin||p;
       const n=G.pvp?9:12+T*3;
       for(const q of [p,team(p)[0]])if(shield(q,n,152))
         emit('gy-ring',mode.pledge,p,{x:q.x,y:q.y,tg:q,r:n,a:p.face,life:152,tick:o=>{
           if(!live(q)||q.barrier<=0||q.barrier>n||q.barrierT>o.life-o.t+2)o.dead=true;
         }});
       for(let i=0;i<3;i++)emit('gy-ring',mode.dragon+i,p,{
-        x:ahead(p,96+i*105),y:p.y,r:113,b:55,life:117,a:p.face,tick:o=>{
-          if(o.t===22+i*26){hkArea(o.by,o.x,o.y,o.r-16,atk(36+T*4,{ult:true,noMeter:true,stun:22}),null,o.b);sfx('gy-decrescent');}
+        x:crescent(origin,i),y:origin.y,r:113,b:55,life:117,a:p.face,tick:o=>{
+          if(o.t!==22+i*26)return;
+          if(stage&&G.ultStage!==stage)return;
+          hkArea(o.by,o.x,o.y,o.r-16,atk(36+T*4,{ult:true,noMeter:true,stun:22}),null,o.b);sfx('gy-decrescent');
+          if(stage){
+            // Release each original target only after its final eligible crescent.
+            for(const [uid,anchor] of stage.anchors){
+              const q=G.players.find(e=>e.uid===uid);
+              if(!q||![0,1,2].some(j=>j>i&&covers(origin,{...q,...anchor},j)))stage.anchors.delete(uid);
+            }
+            if(i===2)closeUltStage(p);
+          }
         }
       });
       sfx('gy-prayer');

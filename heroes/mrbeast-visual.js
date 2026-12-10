@@ -253,8 +253,6 @@ const MB_BATTLE_ART=(()=>{
       const xx=144+i*136,yy=426,sz=43;
       poly(g,i%2?'#eb4f98':'#2dc8ee',[xx,yy,xx+sz,yy,xx+sz+6,yy+10,xx-6,yy+10]);
     }
-    const zh=typeof LANG!=='undefined'&&LANG==='zh';
-    text(g,zh?'\u767e\u4e07\u5956\u91d1\u6311\u6218':'MILLION-DOLLAR CHALLENGE',WHITE,34,54,493);
     g.restore();
   }
   function draw(p,c,g){if(c.slot==='beam')return worldPreview(p,c,g);return studio(g,p,c);}

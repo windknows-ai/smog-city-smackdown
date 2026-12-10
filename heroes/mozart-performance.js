@@ -115,13 +115,19 @@ const MOZART_ART=(()=>{
     const p=o.by;if(!p||p.hp<=0)return;
     const m=o.t%BAR,bar=Math.floor(o.t/BAR),a=artFade(o,8,10);
     if(!top){
-      if(m>=BAR-4||m<=5){
+      const lead=G.pvp&&bar>0?15:4;
+      if(m>=BAR-lead||m<=5){
         const width=AUTO_TARGET_RANGE,height=width/1.6;
-        vfxRangeOval(p.x,p.y,width,height,LT,a*(m>=BAR-4?.49:.29));
+        const center=G.pvp&&bar===0?o:p;
+        vfxRangeOval(center.x,center.y,width,height,LT,a*(m>=BAR-lead?.49:.29));
       }
       return;
     }
-    const x=clamp(p.x+Math.sign(p.face||1)*61,64,W-64),y=p.y-p.z-99;
+    // Keep the score beside the action without drawing it over the near opponent.
+    const d=Math.sign(p.face||1), rear=p.x-d*112;
+    const hasRear=rear>=74&&rear<=W-74;
+    const x=hasRear?rear:clamp(p.x+d*112,74,W-74);
+    const y=p.y-p.z-(hasRear?99:232);
     const count=Math.min(COUNT,bar+1),ready=m>=ACCENT&&o.b===0;
     const x0=x-43;
     g.save();g.globalAlpha*=a;

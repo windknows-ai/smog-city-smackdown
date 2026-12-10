@@ -208,7 +208,9 @@
       wallFront?.(q);
       if(q.by?.cls!=='ponyma'||!load('props'))return;
       const a=artFade(q,5,15),d=q.b<0?-1:1,z=ease(q.t/12);
-      p(4,q.x-d*4,q.y+18-8*z,90+23*z,135+30*z,a*.87,.03*d,d);
+      // The unchanged ground markers carry the real range; the glass panel
+      // stays below the fighter face band when they stand at the wall.
+      p(4,q.x-d*4,q.y+18-4*z,70+17*z,79+18*z,a*.87,.03*d,d);
     };
     const bubble=HKD.bubble,bubble0=bubble.draw;
     bubble.draw=q=>{

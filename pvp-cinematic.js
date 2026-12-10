@@ -56,7 +56,7 @@ function cineRecalls(p,k,h,frame){
 }
 
 function pvpCinematicStart(){
-  if(G.state!=='play'||G.pvp?.st!=='fight'||G.pvp.wait||G.hitstop>0||G.frame<(G.cineNext||0)) return false;
+  if(G.state!=='play'||G.pvp?.st!=='fight'||G.pvp.wait||G.ultStage||G.hitstop>0||G.frame<(G.cineNext||0)) return false;
   if(NET.role==='host'&&G.players.some(p=>p.peer&&!p.elim&&!p.netGone&&NET.inSeq[p.peer]?.cv!==CINE_VERSION)) return false;
   let choice=null;
   for(const p of G.players){
@@ -67,8 +67,182 @@ function pvpCinematicStart(){
     if(!choice||rank<choice.rank) choice={rank, duration, slot, player:p.idx, uid:p.uid, skill:slot==='ult'?'ult':classOf(p).sk[3][0]};
   }
   if(!choice) return false;
+  if(choice.slot==='ult'){
+    const caster=G.players.find(p=>p.uid===choice.uid);
+    G.ultStageCue=captureUltStage(caster);
+  }
   G.cine={...choice, id:++CINE_SEQ, elapsed:0};
   return true;
+}
+
+// Only explicitly authored attack stages may pin a target. The shot's true
+// damage routines still apply their usual per-segment geometry and defenses.
+function captureUltStage(p){
+  const profile=p&&HULT[p.cls]?.pvpStage;
+  if(!G.pvp||!profile)return null;
+  const pose={x:p.x,y:p.y,z:p.z,face:p.face};
+  const origin=profile.openingOrigin?.(p,pose)??pose;
+  const anchors=new Map();
+  for(const q of G.players)if(q.uid!==p.uid&&!sameSide(p,q)&&live(q)&&!q.netGone&&profile.contains(origin,q)){
+    anchors.set(q.uid,{x:q.x,y:q.y,z:q.z});
+  }
+  return {caster:p,uid:p.uid,round:G.pvp.round,origin,anchors,profile,frame:G.frame,until:G.frame+profile.lockFrames};
+}
+function pvpPulseStage(fireAt,recoveryAt){
+  return {fireAt,recoveryAt,lockFrames:fireAt+2,onePulse:true,contains:(origin,q)=>inAutoRange(q,origin.x,origin.y)};
+}
+// Picasso and Pony Ma reserve targets until their existing frame-42 acquisition.
+// Their resulting canvas/read effects own the target list, not a lingering pose lock.
+function pvpAcquireOpening(recoveryAt){
+  return {fireAt:42,recoveryAt,lockFrames:44,paintReadOpening:true,contains:(origin,q)=>pvpHittable(q,true)&&inAutoRange(q,origin.x,origin.y)};
+}
+function finishPaintReadOpening(p){
+  const stage=p.ultTok?.stage;
+  if(!stage?.profile.paintReadOpening)return;
+  for(const q of G.players)if(stage.anchors.has(q.uid))lockUltStagePose(q);
+  stage.finished=true;
+}
+function beginUltStage(p){
+  if(!G.pvp)return;
+  const saved=G.ultStageCue;G.ultStageCue=null;
+  const stage=saved?.caster===p&&saved.uid===p.uid&&saved.round===G.pvp.round&&G.frame<=saved.frame+1?saved:captureUltStage(p);
+  if(!stage)return;
+  stage.until=G.frame+stage.profile.lockFrames;
+  stage.source=p.ultTok;stage.source.anchors=stage.anchors;stage.source.stage=stage;
+  if(stage.profile.paintReadOpening){
+    (G.paintReadPoseStages??=[]).push(stage);
+    return;
+  }
+  if(stage.profile.firstAttackTail){
+    // Keep per-cast eligibility separate from the shorter positional hold.
+    stage.source.anchors=new Map(stage.anchors);
+    (G.firstAttackPoseTails??=[]).push(stage);
+    return;
+  }
+  if(stage.profile.ronaldoUltTail||stage.profile.turingTape||stage.profile.bidenRail||stage.profile.yuanField||stage.profile.davinciOpening||stage.profile.mendeleevOpening||stage.profile.altmanOpening){
+    stage.started=G.frame;
+    if(stage.profile.ronaldoUltTail)(G.ronaldoUltTails??=[]).push(stage);
+    else if(stage.profile.turingTape)(G.turingPoseTapes??=[]).push(stage);
+    else if(stage.profile.bidenRail)(G.bidenPoseRails??=[]).push(stage);
+    else if(stage.profile.yuanField)(G.yuanPoseFields??=[]).push(stage);
+    else if(stage.profile.davinciOpening)(G.davinciPoseSeats??=[]).push(stage);
+    else if(stage.profile.mendeleevOpening)(G.mendeleevPoseCells??=[]).push(stage);
+    else (G.altmanPosePulses??=[]).push(stage);
+    return;
+  }
+  G.ultStage=stage;
+}
+function activeUltStage(){
+  const s=G.ultStage;
+  if(s&&(!G.pvp||G.pvp.st!=='fight'||s.round!==G.pvp.round||!live(s.caster)||s.caster.netGone||
+    s.caster.uid!==s.uid||s.caster.state!=='ult'||s.caster.ultTok!==s.source||!G.players.includes(s.caster)||G.frame>s.until)){
+    s.source.cancelledStage=true;
+    G.ultStage=null;return null;
+  }
+  return s||null;
+}
+// These separately approved pose tails do not hold the global cast gate.
+function detachUltPoseTail(p){
+  const s=G.ultStage;
+  const key=p.cls==='trump'?'trumpUltTail':p.cls==='gates'?'gatesUltTail':null;
+  if(!key||s?.caster!==p||s.source!==p.ultTok||!s.profile[key])return;
+  G[key]=s;
+  G.ultStage=null;
+}
+function ultPoseTail(key){
+  const s=G[key];
+  if(s&&(!G.pvp||G.pvp.st!=='fight'||s.round!==G.pvp.round||!live(s.caster)||
+    s.caster.netGone||s.caster.uid!==s.uid||!G.players.includes(s.caster)||G.frame>s.until)){
+    s.source.cancelledStage=true;
+    G[key]=null;
+    return null;
+  }
+  return s||null;
+}
+// Ronaldo never globally blocked other fighters' casts outside his footprint.
+function ronaldoPoseTails(){return runningPoseTails(G.ronaldoUltTails);}
+function bidenPoseRails(){
+  const stages=runningPoseTails(G.bidenPoseRails);
+  for(const s of stages){
+    for(const uid of s.anchors.keys()){
+      const q=G.players.find(q=>q.uid===uid);
+      if(!q||q.hp<=0||q.ko||q.netGone)s.anchors.delete(uid);
+    }
+    if(!s.anchors.size)s.finished=true;
+  }
+  return stages;
+}
+function yuanPoseFields(){return pruneDepartedPoseAnchors(runningPoseTails(G.yuanPoseFields));}
+function davinciPoseSeats(){return pruneDepartedPoseAnchors(runningPoseTails(G.davinciPoseSeats));}
+function mendeleevPoseCells(){return pruneDepartedPoseAnchors(runningPoseTails(G.mendeleevPoseCells));}
+function paintReadPoseOpenings(){return pruneDepartedPoseAnchors(runningPoseTails(G.paintReadPoseStages));}
+function altmanPosePulses(){return pruneDepartedPoseAnchors(runningPoseTails(G.altmanPosePulses));}
+function turingPoseTapes(){return pruneDepartedPoseAnchors(runningPoseTails(G.turingPoseTapes));}
+function firstAttackPoseTails(){return pruneDepartedPoseAnchors(runningPoseTails(G.firstAttackPoseTails));}
+function pruneDepartedPoseAnchors(stages){
+  for(const s of stages){
+    for(const uid of s.anchors.keys()){
+      const q=G.players.find(q=>q.uid===uid);
+      if(!q||q.hp<=0||q.ko||q.netGone)s.anchors.delete(uid);
+    }
+    if(!s.anchors.size)s.finished=true;
+  }
+  return stages;
+}
+function runningPoseTails(stages){
+  if(!stages)return [];
+  for(let i=stages.length-1;i>=0;i--){
+    const s=stages[i],p=s.caster;
+    if(s.finished)stages.splice(i,1);
+    else if(!G.pvp||G.pvp.st!=='fight'||s.round!==G.pvp.round||(!s.emittedTape&&!s.emittedRail&&!s.emittedFields&&!s.emittedSupper&&!s.emittedCells&&(!live(p)||p.netGone))||
+      p.uid!==s.uid||!G.players.includes(p)||G.frame>s.until||
+      (!s.recovered&&!s.emittedFirstAttack&&!s.emittedTape&&!s.emittedRail&&!s.emittedFields&&!s.emittedSupper&&!s.emittedCells&&!s.emittedAltman&&(p.state!=='ult'||p.ultTok!==s.source))){
+      s.source.cancelledStage=true;
+      stages.splice(i,1);
+    }
+  }
+  return stages;
+}
+function lockUltStagePose(p,clearInput=false){
+  const pending=G.ultStageCue;
+  // The defender can be iterated before the caster on the resume tick.
+  // Honor that one tick's reservation without accepting any new target.
+  const reserve=pending&&G.pvp?.st==='fight'&&pending.round===G.pvp.round&&G.frame===pending.frame+1;
+  const stage=activeUltStage()||(reserve?pending:null);
+  const trump=ultPoseTail('trumpUltTail'),gates=ultPoseTail('gatesUltTail'),ronaldo=ronaldoPoseTails().find(s=>s.anchors.has(p.uid));
+  const older=trump?.anchors.has(p.uid)?trump:null;
+  const gate=gates?.anchors.has(p.uid)&&(!older||gates.frame<older.frame)?gates:older;
+  const other=ronaldo?.anchors.has(p.uid)&&(!gate||ronaldo.frame<gate.frame)?ronaldo:gate;
+  const tape=turingPoseTapes().find(s=>s.anchors.has(p.uid));
+  const next=tape&&(!other||tape.frame<other.frame)?tape:other;
+  const rail=bidenPoseRails().find(s=>s.anchors.has(p.uid));
+  const earlier=rail&&(!next||rail.frame<next.frame)?rail:next;
+  const field=yuanPoseFields().find(s=>s.anchors.has(p.uid));
+  const liveField=field&&(!earlier||field.frame<earlier.frame)?field:earlier;
+  const seat=davinciPoseSeats().find(s=>s.anchors.has(p.uid));
+  const liveSeat=seat&&(!liveField||seat.frame<liveField.frame)?seat:liveField;
+  const cell=mendeleevPoseCells().find(s=>s.anchors.has(p.uid));
+  const liveCell=cell&&(!liveSeat||cell.frame<liveSeat.frame)?cell:liveSeat;
+  const pulse=altmanPosePulses().find(s=>s.anchors.has(p.uid));
+  const livePulse=pulse&&(!liveCell||pulse.frame<liveCell.frame)?pulse:liveCell;
+  const first=firstAttackPoseTails().find(s=>s.anchors.has(p.uid));
+  const established=first&&(!livePulse||first.frame<livePulse.frame)?first:livePulse;
+  const opening=paintReadPoseOpenings().find(s=>s.anchors.has(p.uid));
+  const chosen=(opening&&(!established||opening.frame<established.frame)?opening:established)||stage;
+  const a=chosen?.anchors.get(p.uid);
+  if(!a||!live(p)||p.netGone)return false;
+  Object.assign(p,a);
+  if(clearInput){
+    p.inp.held={};p.inp.runHold=0;p.runPend=0;
+    for(const k in p.buf)p.buf[k]=0;
+  }
+  return chosen.profile.ronaldoUltTail||chosen.profile.turingTape||chosen.profile.bidenRail||chosen.profile.yuanField||chosen.profile.davinciOpening||chosen.profile.mendeleevOpening||chosen.profile.altmanOpening||chosen.profile.paintReadOpening||chosen.profile.firstAttackTail?chosen:true;
+}
+function closeUltStage(p){
+  if(G.ultStage?.source===SRC&&G.ultStage.caster===p){
+    for(const q of G.players)lockUltStagePose(q);
+    G.ultStage=null;
+  }
 }
 
 // -1: still frozen; 1: resume the same simulation frame; 0: no hold.

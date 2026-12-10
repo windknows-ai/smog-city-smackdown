@@ -4,6 +4,7 @@
 // runs, and imperial.js alone owns skill state, shield, hitbox and battlefield.
 (()=>{
   if(typeof CINE_ART==='undefined'||typeof CINE_PROFILE==='undefined')return;
+  const palace=new Image();palace.decoding='async';palace.src='fx/qin-palace-backdrop.webp';
   const W=960,H=540,clamp=t=>Math.max(0,Math.min(1,t));
   const ease=t=>{t=clamp(t);return t*t*(3-2*t);};
   const phase=(t,start,end)=>ease((t-start)/(end-start));
@@ -113,58 +114,16 @@
     dust(g,t,490,370,70,'#f0a46d70',3.0,66*face);
     vignette(g,'#180c1ebb');
   }
-  function urn(g,x,y,s,near){
-    g.save();g.translate(x,y);g.scale(s,s);
-    bevel(g,near?'#193c41':'#2b5551',[-31,0,-23,-15,-20,-41,-37,-57,-41,-75,-25,-74,-16,-62,16,-62,25,-74,41,-75,37,-57,20,-41,23,-15,31,0],'#a39154',2);
-    line(g,'#7f8f66',1.6,[-24,-43,-13,-49,14,-49,24,-43,18,-29,-17,-29,-24,-43]);
-    for(let i=-12;i<=12;i+=8)line(g,'#a3a068',1,[i,-47,i-2,-38,i+2,-36,i+2,-30]);
-    g.restore();
-  }
   function court(g,t,face){
-    // Centered forward dolly into a high enclosed jade court. The lamps and
-    // nearer door jambs move faster than its roof, with three blocking tableaux.
-    sky(g,'#0b1829','#2f5b59','#23363f');
-    haze(g,488,182,326,'#9fd8a278');
+    sky(g,'#0b1829','#34534f','#23363f');
     const push=phase(t,.04,.67);
-    const s=mix(.94,1.19,push);
-    g.save();g.translate(480-25*face*push,257);g.scale(s,s);g.translate(-480,-257);
-    bevel(g,'#27504c',[-75,352,86,269,158,284,244,230,309,243,368,181,439,245,532,200,610,250,679,190,766,261,847,236,1048,285,1048,411,-75,411]);
-    g.fillStyle='#c7cf8d';g.beginPath();g.arc(480,155,53,0,Math.PI*2);g.fill();
-    for(let i=2;i>=0;i--){
-      const y=189+i*42,k=1+i*.25;
-      bevel(g,'#173439',[480-159*k,y+13,480-118*k,y-2,480-64*k,y-19,438,y-25,452,y-36,508,y-36,522,y-25,480+64*k,y-19,480+118*k,y-2,480+159*k,y+13,480+135*k,y+19,480-135*k,y+19],'#b39959',2);
-      line(g,'#547465',1.3,[480-125*k,y+7,480-55*k,y-14,480+55*k,y-14,480+125*k,y+7]);
-      if(i===2){
-        g.fillStyle='#1c413f';g.fillRect(293,y+20,374,102);
-        g.fillStyle='#0e2430';g.fillRect(427,y+26,106,97);
-        for(let x=300;x<665;x+=57){
-          g.fillStyle='#3c5e51';g.fillRect(x,y+21,12,101);
-          g.fillStyle='#a18857';g.fillRect(x,y+23,3,99);
-        }
-      }
-    }
-    bevel(g,'#254a4b',[-100,560,380,340,580,340,1060,560,1060,650,-100,650],'#6b8b73',2);
-    for(let i=0;i<11;i++){
-      const z=i/10,y=346+z*z*212,w=101+z*z*442;
-      line(g,'#658272',1.5,[480-w,y,480+w,y]);
-      if(i>2)line(g,'#0c2a34',3,[480-w-4,y+4,480+w+4,y+4]);
-    }
-    for(let j=-3;j<=3;j++)
-      line(g,'#5b776f',1,[480+j*29,343,480+j*142,556]);
-    urn(g,252,406,.94,false);urn(g,691,411,.94,false);
-    urn(g,103,468,1.29,true);urn(g,815,463,1.29,true);
-    g.restore();
-    const gate=phase(t,.075,.42)*158;
-    for(const dir of [-1,1]){
-      // Foreground entrance doors part with the camera; their silhouettes
-      // frame the scene, not the actual in-world combat hitbox.
-      g.save();g.translate(dir<0?-gate:W+gate,0);g.scale(dir<0?1:-1,1);
-      bevel(g,'#112c38',[-10,0,154,0,181,39,174,492,193,540,-10,540],'#9e8b5c',2);
-      bevel(g,'#1d4147',[13,16,140,16,156,41,153,485,170,517,13,517],'#456d69',2);
-      for(let i=0;i<6;i++){
-        const y=46+i*85;line(g,'#365e5f',1,[20,y,149,y+9]);
-      }
-      g.strokeStyle='#b3a96a';g.lineWidth=4;g.beginPath();g.arc(121,285,13,0,Math.PI*2);g.stroke();
+    if(palace.naturalWidth){
+      const cover=Math.max(W/palace.naturalWidth,H/palace.naturalHeight)*(1.025+.085*push);
+      const w=palace.naturalWidth*cover,h=palace.naturalHeight*cover;
+      g.save();
+      g.globalAlpha*=.86;
+      g.imageSmoothingQuality='high';
+      g.drawImage(palace,(W-w)/2-face*8*push,(H-h)/2,w,h);
       g.restore();
     }
     const lead=phase(t,.14,.66);

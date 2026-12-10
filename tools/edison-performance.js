@@ -176,7 +176,7 @@ function watch(p,errors){p.on('pageerror',e=>errors.push(e.message));p.on('conso
     out.push([k,seen.length,seen.every(q=>Math.abs(q[2]/q[3]-q[6]/q[7])<.002)]);
    }return out;
   });
-  assert.ok(texture.every(([,n,valid])=>n>=2&&valid),JSON.stringify(texture));
+  assert.ok(texture.every(([slot,n,valid])=>n>=(slot==='gale'?1:2)&&valid),JSON.stringify(texture)); // Q uses a single complete performer+phonograph cel.
   assert.deepEqual(errs,[]);
   console.log('PASS actual native texture ratios, F local clip and one resume, U visible separate film, all five actor/prop renders');
   if(shots){

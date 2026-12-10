@@ -76,7 +76,7 @@
     }
     function flight(p,x,dir,span,dmg,drop,ult=false,y=p.y,leg=0){
       const end=clamp(x+dir*span,35,W-35),seen=new Set();
-      hkFx({kind:kinds[1],by:p,x,y,z:37,r:42,a:dir,b:leg,pts:[[x,y],[end,y]],life:1+Math.ceil(Math.abs(x-end)/13),tick:o=>{
+      return hkFx({kind:kinds[1],by:p,x,y,z:37,r:42,a:dir,b:leg,pts:[[x,y],[end,y]],life:1+Math.ceil(Math.abs(x-end)/13),tick:o=>{
         const last=o.x;o.x=clamp(o.x+dir*13,35,W-35);
         if(dmg)for(const e of foes(p))if(!seen.has(e)&&e.z<65&&Math.abs(e.y-y)<35&&Math.abs(e.x-(last+o.x)/2)<fw(e)*.5+30){
           seen.add(e);const hp=e.hp,b=e.barrier||0;atk(p,e,dmg,'flow',{ult,noMeter:ult});
@@ -114,9 +114,47 @@
       if(depot)WR_ART.emit(WR_ART.ACT.aligned,p,18,{x:p.x,y,r:span,b:p.face,tg:p});
       flight(p,p.x,p.face,span,32+l*5,12,false,y,WR_ART.CODE.flight);sfx('wr-takeoff');
     });
-    HULT.wright={tick(p,T,fire){if(!fire)return;const d=p.face;
-      const x=ahead(p,-305);flight(p,x,d,600,34+4*T,12,true,p.y,WR_ART.CODE.outbound);sfx('wr-takeoff');
-      hkFx({kind:'none',by:p,life:47,end:()=>{if(live(p)){const next=clamp(p.x+d*300,35,W-35);flight(p,next,-d,600,28+4*T,10,true,p.y,WR_ART.CODE.return);WR_ART.emit(WR_ART.ACT.relaunch,p,21,{x:next,b:-d});sfx('wr-takeoff');}}});
+    const flightLastTouch=(q,x,y,d)=>{
+      if(q.z>=65||Math.abs(q.y-y)>=35)return 0;
+      const end=clamp(x+d*600,35,W-35),life=1+Math.ceil(Math.abs(x-end)/13);
+      const limit=fw(q)*.5+30;let lastTouch=0;
+      for(let t=1;t<=life;t++){
+        const next=clamp(x+d*13,35,W-35);
+        if(Math.abs(q.x-(x+next)*.5)<limit)lastTouch=t;
+        x=next;
+      }
+      return lastTouch;
+    };
+    HULT.wright={pvpStage:{fireAt:9,recoveryAt:122,lockFrames:109,
+      contains:(p,q)=>flightLastTouch(q,ahead(p,-305),p.y,p.face)>0||flightLastTouch(q,ahead(p,300),p.y,-p.face)>0},tick(p,T,fire){
+      if(!fire)return;
+      const stage=p.ultTok?.stage,origin=stage?.origin||p,d=origin.face;
+      const x=ahead(origin,-305),endX=ahead(origin,300),release=[new Map(),new Map()];
+      if(stage)for(const [uid,anchor] of stage.anchors){
+        const target=G.players.find(q=>q.uid===uid);if(!target)continue;
+        const q={...target,...anchor},back=flightLastTouch(q,endX,origin.y,-d);
+        if(back)release[1].set(uid,back);else release[0].set(uid,flightLastTouch(q,x,origin.y,d));
+      }
+      const route=(o,leg)=>{
+        if(!stage)return;
+        const native=o.tick,finish=o.end;
+        o.tick=fx=>{
+          if(G.ultStage!==stage){fx.dead=true;return;}
+          native(fx);
+          for(const [uid,t] of release[leg])if(fx.t===t)stage.anchors.delete(uid);
+        };
+        o.end=fx=>{
+          if(G.ultStage!==stage)return;
+          finish(fx);if(leg===1){closeUltStage(p);p.t=stage.profile.recoveryAt-16;}
+        };
+      };
+      route(flight(p,x,d,600,34+4*T,12,true,origin.y,WR_ART.CODE.outbound),0);sfx('wr-takeoff');
+      hkFx({kind:'none',by:p,life:47,end:()=>{
+        if(!live(p)||(stage&&G.ultStage!==stage))return;
+        const next=stage?endX:clamp(p.x+d*300,35,W-35);
+        route(flight(p,next,-d,600,28+4*T,10,true,stage?origin.y:p.y,WR_ART.CODE.return),1);
+        WR_ART.emit(WR_ART.ACT.relaunch,p,21,{x:next,b:-d});sfx('wr-takeoff');
+      }});
     }};
     // Published new-grid/new-screen indexes are unchanged. Their Altman-only
     // a/b modes carry presentation and keep all original radii/ticks separate.
@@ -246,14 +284,16 @@
       const whole=(p,c,g)=>{
         if(c.slot==='beam')return local(p,c,g);
         const u=c.reducedMotion ? .70 : c.progress,d=p.face||1,x=p.x,y=p.y-(p.z||0);
-        const cx=clamp(x+d*(102+48*u),95,W-95),phase=u<.34?0:u<.68?1:2,k=['cards','beta-patch','beta-release'][phase];
+        const space=d>0?W-x:x,side=space>=410?d:-d;
+        // The cut keeps the workshop away from both nearby fight silhouettes.
+        const cx=clamp(x+side*(292+26*u),120,W-120),phase=u<.34?0:u<.68?1:2,k=['cards','beta-patch','beta-release'][phase];
         g.save();
         const layer=g.createLinearGradient(0,0,W,H);
         layer.addColorStop(0,'rgba(13,21,31,.64)');layer.addColorStop(.63,'rgba(6,61,52,.36)');layer.addColorStop(1,'rgba(14,27,41,.75)');
         g.fillStyle=layer;g.fillRect(0,0,W,H);
-        apaint('glass',cx-32*d,y-96,173+85*u,163,.36+u*.19,.11*d,d);
-        apaint(k,cx,y-77,174+u*136,123+phase*14,.82,-.048,d);
-        if(phase>0)apaint('cards',cx-d*112,y-82,132,107,.49,-.15,d);
+        apaint('glass',cx+18*side,y-77,143+38*u,120,.36+u*.19,.11*side,side);
+        apaint(k,cx,y-61,144+u*69,100+phase*12,.87,-.048,side);
+        if(phase>0)apaint('cards',clamp(cx+side*58,75,W-75),y-88,91,85,.49,-.15*side,side);
         g.save();g.translate(x,y);g.scale(d,1);aPose('release',121,1,-.035);g.restore();
         for(let i=0;i<8;i++){
           const q=(i*.103+u*.53)%1;
@@ -309,10 +349,14 @@
         }
       }});
     }
-    function aPulse(p,mode,x,y,r,warm,dmg,ult,shieldMode,sh,energy,heal,sound){
-      aFX(p,mode,x,y,r,warm,warm+15,{px:p.face,py:y,tick:o=>{
-        if(!live(p)||o.t!==warm)return;
-        hkArea(p,x,y,r,{dmg,el:roster[2].el,kb:3,stun:17,ult:!!ult,noMeter:!!ult},undefined,r*.54);
+    function aPulse(p,mode,x,y,r,warm,dmg,ult,shieldMode,sh,energy,heal,sound,stage=null){
+      const first=stage&&mode===41;
+      aFX(p,mode,x,y,r,warm,warm+15,{px:stage?.origin.face??p.face,py:y,pvpRound:stage?.round,tick:o=>{
+        if(!live(p)||o.t!==warm||stage?.source.cancelledStage)return;
+        if(first)for(const q of G.players)if(stage.anchors.has(q.uid))lockUltStagePose(q);
+        hkArea(p,x,y,r,{dmg,el:roster[2].el,kb:3,stun:17,ult:!!ult,noMeter:!!ult},
+          stage?q=>!q.netGone&&(!first||stage.anchors.has(q.uid)):undefined,r*.54);
+        if(first){stage.anchors.clear();stage.finished=true;}
         for(const q of allies(p))if(live(q)&&inZone(q,x,y,r)){
           const hp=q.hp;if(sh)aShield(q,sh,shieldMode,135);if(heal)healP(q,heal);gainMeter(q,energy,true);
           aReceipt(p,q,x,y,q.hp>hp);
@@ -351,14 +395,35 @@
       if(pilot){p.altValidationUntil=0;if(p.altValidatedFx)p.altValidatedFx.dead=true;sfx('al-pilot');}
       aPulse(p,pilot?32:31,ahead(p,pilot?75:145),p.y,l>=2?165:141,27,l===3?38:29,false,3,6,7,0,'al-demo-open');
     });
-    HULT.altman={authoredDraw:true,draw:(p,T,t)=>{
+    const AL_PULSE_FIRST=134,AL_PULSE_STEP=31,AL_PULSE_FINAL=AL_PULSE_FIRST+2*AL_PULSE_STEP;
+    function altmanInside(q,x,y,r){
+      const dx=(q.x-x)/(r+fw(q)*.4),dy=(q.y-y)/(r*.54);
+      return dx*dx+dy*dy<=1;
+    }
+    HULT.altman={pvpStage:{
+      altmanOpening:true,fireAt:42,recoveryAt:78,lockFrames:72,
+      openingOrigin:(p,pose)=>{
+        const x=ahead(p,110),y=pose.y;
+        const eligible=G.players.filter(q=>!sameSide(p,q)&&live(q)&&!q.netGone&&altmanInside(q,x,y,AL_PULSE_FINAL));
+        return {...pose,gateX:x,eligible:new Map(eligible.map(q=>[q.uid,{x:q.x,y:q.y,z:q.z}]))};
+      },
+      contains:(o,q)=>altmanInside(q,o.gateX,o.y,AL_PULSE_FIRST)
+    },authoredDraw:true,draw:(p,T,t)=>{
       if(t>=42)return;
       const q=clamp(t/42,0,1),x=ahead(p,58),y=p.y-p.z-70;
       apaint('cards',x,y,63+q*80,69+q*35,.30+.48*q,.11*(1-q),p.face||1);
     },tick(p,T,fire){
-      if(!fire)return;const x=ahead(p,110),y=p.y;
-      for(let i=0;i<3;i++)aPulse(p,41+i,x,y,134+i*31,31+i*59,22+T*4,true,4,i===2?7:0,i===2?9:0,i===2?0:9+T,
-        ['al-stage-one','al-stage-two','al-stage-live'][i]);
+      if(!fire)return;
+      const stage=SRC?.stage?.profile.altmanOpening?SRC.stage:null;
+      const x=stage?.origin.gateX??ahead(p,110),y=stage?.origin.y??p.y;
+      if(stage){
+        stage.emittedAltman=true;
+        // Only the first ring holds players; later rings may affect any
+        // original union occupant who walks into their actual warned areas.
+        stage.source.anchors=stage.origin.eligible;
+      }
+      for(let i=0;i<3;i++)aPulse(p,41+i,x,y,AL_PULSE_FIRST+i*AL_PULSE_STEP,31+i*59,22+T*4,true,4,i===2?7:0,i===2?9:0,i===2?0:9+T,
+        ['al-stage-one','al-stage-two','al-stage-live'][i],stage);
     }};
     function altmanHit(p,e,a,d,blocked){
       if(d<=0||blocked)return;
@@ -419,7 +484,7 @@
       ['wrflight',['Controlled Flight','受控飞行'],540,['A glider sweeps one straight lane and drops aid at its end. During launch, hold back while grounded inside your own ready checkpoint to use its lane.','滑翔机沿一条直线飞行，在终点放下补给。起飞时脚踩自己已就绪的补给站并按住后退方向，滑翔机会沿补给站所在路线飞行。'],'DAMAGE',
         [['One glider pass and one aid point.','一次滑翔和一个补给点。'],['The pass hits harder.','滑翔伤害提高。'],['The pass flies farther.','滑翔距离增加。']]]
     ]);
-    add('altman',['PUBLIC BETA','公开测试'],['Three waves expand from a hub, damaging foes and healing or shielding nearby allies.','测试中心扩散三次波动，伤害敌人，并给周围友军回复或护盾。'],
+    add('altman',['PUBLIC BETA','公开测试'],['Three waves expand from a hub, damaging foes and healing or shielding nearby allies. In PvP, only the first ring locks opponents; later rings hit only fighters who started inside the widest ring and are still in range.','测试中心扩散三次波动，伤害敌人，并为周围友军治疗或护盾。PvP 仅第一圈锁定；后两圈只命中开招时已在最大范围内、且仍处于本圈范围的目标。'],
       [['Iteration','迭代'],['Every eighth unblocked damaging basic hit cuts one second off your longest remaining cooldown.','每第八次未被格挡、造成伤害的普攻使剩余冷却最长的技能缩短一秒。'],{
         reset(p){p.altTrial=p.altIteration=p.altValidatedFx=null;p.altValidationUntil=0;},hit:altmanHit
       }],[
