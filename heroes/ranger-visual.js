@@ -104,7 +104,8 @@ const RANGER_VIS=(()=>{
   function poseKey(p){
     if(!p||p.cls!=='ranger')return '';
     const t=p.t||0;
-    if(p.state==='ult')return t<13?'bark':t<42?'lift':t<66?'plant':'lift';
+    if(p.state==='ult'){const fire=G?.pvp?9:42;return t<Math.max(2,fire-6)?'bark':t<fire?'lift':t<fire+16?'plant':'lift';}
+    if(p.state==='atk'&&RG_STAFF_ATK[p.atk?.id]){const a=RG_STAFF_ATK[p.atk.id];if(t<a.a0)return a.rgStaff==='heavy'?'lift':'bark';if(t<=a.a1+3)return a.rgStaff==='heavy'||a.id==='L3'?'swing':'lance';return 'bark';}
     if(p.state!=='cast')return '';
     if(p.cast==='rgvine')return t<3?'bark':t<13?'swing':'bark';
     if(p.cast==='rgseed')return t<5?'bark':t<15?'throw':'plant';
@@ -115,7 +116,8 @@ const RANGER_VIS=(()=>{
   function body(g,p){
     const k=poseKey(p);if(!k)return false;
     const t=p.t||0;
-    return pose(g,k,k==='swing'?8:0,k==='swing'?-5:1,k==='lance'?99:k==='lift'?130:k==='plant'?115:119,1,1,k==='swing'?-.08+.013*t:0);
+    const basic=p.state==='atk'&&RG_STAFF_ATK[p.atk?.id];
+    return pose(g,k,k==='swing'?8:0,k==='swing'?-5:1,basic?119:k==='lance'?99:k==='lift'?130:k==='plant'?115:119,1,1,k==='swing'?-.08+.013*t:0);
   }
   function vine(g,o){
     const ax=o.x,ay=o.y-o.z-81,bx=o.px??o.x,by=(o.py??o.y)-o.b-48,t=o.t,a=remain(o,12),d=o.a||1;
