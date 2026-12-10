@@ -10428,6 +10428,33 @@ function trainingTick(){
   }
 }
 
+function authoredNew18ActionPaths(hero,versus){
+  if(!(hero==='thor'&&NW_THOR.active||hero==='tyson'&&NW_TYSON.active))return [];
+  const paths=new Set();
+  const q=new URLSearchParams(location.search);
+  const pvpDefault=versus&&q.get('new18ArtControl')!=='1';
+  if(pvpDefault||q.get('new18ArtReview')==='1'){
+    const add=(flag,files)=>{if(pvpDefault||q.get(flag)==='1')for(const file of files)paths.add(file);};
+    const poses=(id,names)=>names.split(' ').map(name=>'spr/'+id+'-'+name+'-review.webp');
+    if(hero==='tyson'){
+      add('tysonReadyReview',poses(hero,'ready q-slip q-hook'));
+      add('tysonEReview',poses(hero,'e-windup e-swing e-retract'));
+      add('tysonRReview',poses(hero,'r-probe r-brace'));
+      add('tysonFReview',poses(hero,'f-load f-cross f-return').concat(['fx/tyson-f-dry-load-review.webp','fx/tyson-f-contact-review.webp']));
+      add('tysonIReview',poses(hero,'i-guard i-counter i-return').concat(['fx/tyson-i-watch-review.webp','fx/tyson-i-rise-review.webp','fx/tyson-i-clap-review.webp']));
+      add('tysonBasicReview',poses(hero,'i-counter basic-pass basic-step basic-jab basic-heavy basic-hurt basic-charge basic-l2 basic-l3 basic-dash basic-down basic-kneel basic-rise basic-jump basic-a1 basic-a2 basic-a3 basic-as basic-da'));
+    }else if(hero==='thor'){
+      add('thorHopReview',poses(hero,'e-launch air-hop e-land'));
+      add('thorThrowReview',poses(hero,'q-throw'));
+      add('thorSupportReview',poses(hero,'er-support'));
+      add('thorStormReview',poses(hero,'f-storm'));
+      add('thorUltimateReview',poses(hero,'i-thunder'));
+      add('thorGaitReview',poses(hero,'gait'));
+    }
+  }
+  return [...paths];
+}
+const warmedPrivatePvpActions=new Set();
 let trainingArtWait=null;
 function startTrainingWithArt(hero,versus,fromPreview=null){
   const enter=()=>{startTraining(hero,versus);fromPreview?.();};
@@ -10464,28 +10491,7 @@ function startTrainingWithArt(hero,versus,fromPreview=null){
 
 
 
-  // The two authored review kits also create pose images outside the shared FX
-  // queue. Decode only the exact sub-kit selected by the existing review flags.
-  const q=new URLSearchParams(location.search);
-  if(q.get('new18ArtReview')==='1'){
-    const add=(flag,files)=>{if(q.get(flag)==='1')for(const file of files)assets.push(sharedArt(file));};
-    const poses=(id,names)=>names.split(' ').map(name=>'spr/'+id+'-'+name+'-review.webp');
-    if(hero==='tyson'){
-      add('tysonReadyReview',poses(hero,'ready q-slip q-hook'));
-      add('tysonEReview',poses(hero,'e-windup e-swing e-retract'));
-      add('tysonRReview',poses(hero,'r-probe r-brace'));
-      add('tysonFReview',poses(hero,'f-load f-cross f-return').concat(['fx/tyson-f-dry-load-review.webp','fx/tyson-f-contact-review.webp']));
-      add('tysonIReview',poses(hero,'i-guard i-counter i-return').concat(['fx/tyson-i-watch-review.webp','fx/tyson-i-rise-review.webp','fx/tyson-i-clap-review.webp']));
-      add('tysonBasicReview',poses(hero,'i-counter basic-pass basic-step basic-jab basic-heavy basic-hurt basic-charge basic-l2 basic-l3 basic-dash basic-down basic-kneel basic-rise basic-jump basic-a1 basic-a2 basic-a3 basic-as basic-da'));
-    }else if(hero==='thor'){
-      add('thorHopReview',poses(hero,'e-launch air-hop e-land'));
-      add('thorThrowReview',poses(hero,'q-throw'));
-      add('thorSupportReview',poses(hero,'er-support'));
-      add('thorStormReview',poses(hero,'f-storm'));
-      add('thorUltimateReview',poses(hero,'i-thunder'));
-      add('thorGaitReview',poses(hero,'gait'));
-    }
-  }
+  assets.push(...authoredNew18ActionPaths(hero,versus).map(sharedArt));
 
   // Rule toggles, resets and ally spawn must also be drawable immediately.
   assets.push(sharedArt('spr/ronaldo.webp'),sharedArt('spr/ranger.webp'),sharedArt('mon/gob.webp'));
@@ -11668,6 +11674,12 @@ for(const {id} of ROSTER){
   for(const [frame,suffix] of [[1,"_w"],[2,"_h"]]) lazyArt(SPRK[id],frame,"spr/"+id+suffix+".webp");
 }
 function warmCombatFighter(id){
+  // Solo keeps its previous explicit opt-ins; only actual private PvP warms these automatically.
+  if(G?.pvp&&(id==='thor'||id==='tyson')&&!warmedPrivatePvpActions.has(id)){
+    warmedPrivatePvpActions.add(id);
+    for(const src of authoredNew18ActionPaths(id,true))sharedArt(src);
+  }
+
   // Access all real frames once when the fighter first renders, not at application startup.
   if(warmedCombatFighters.has(id) || !ROSTER.some(r=>r.id===id)) return;
   warmedCombatFighters.add(id);

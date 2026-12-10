@@ -28,22 +28,25 @@ const NW_THOR=(()=>{
  const ready=im=>!!im?.naturalWidth;
  const reviewParams=new URLSearchParams(location.search);
  const review=active&&reviewParams.get('new18ArtReview')==='1';
- const hopDraft=review&&reviewParams.get('thorHopReview')==='1';
- if(hopDraft)for(const [key,file] of [['launch','thor-e-launch-review.webp'],['hop','thor-air-hop-review.webp'],['land','thor-e-land-review.webp']]){
-   const im=new Image();im.decoding='async';im.src='spr/'+file;art[key]=im;
+ const pvpDefault=active&&reviewParams.get('new18ArtControl')!=='1';
+ const artFlag=flag=>review&&reviewParams.get(flag)==='1'||pvpDefault&&!!G.pvp;
+ const cueArt=(key,src)=>Object.defineProperty(art,key,{get:()=>sharedArt(src)});
+ const hopDraft=()=>artFlag('thorHopReview');
+ if(active)for(const [key,file] of [['launch','thor-e-launch-review.webp'],['hop','thor-air-hop-review.webp'],['land','thor-e-land-review.webp']]){
+   cueArt(key,'spr/'+file);
  }
- const ultimateDraft=review&&reviewParams.get('thorUltimateReview')==='1';
- const gaitDraft=review&&reviewParams.get('thorGaitReview')==='1';
- for(const [enabled,key,file] of [[ultimateDraft,'thunder','thor-i-thunder-review.webp'],[gaitDraft,'gait','thor-gait-review.webp']]){
+ const ultimateDraft=()=>artFlag('thorUltimateReview');
+ const gaitDraft=()=>artFlag('thorGaitReview');
+ for(const [enabled,key,file] of [[active,'thunder','thor-i-thunder-review.webp'],[active,'gait','thor-gait-review.webp']]){
    if(!enabled)continue;
-   const im=new Image();im.decoding='async';im.src='spr/'+file;art[key]=im;
+   cueArt(key,'spr/'+file);
  }
  const thunderCells={reserve:[0,0,620,578,341,568],bare:[620,0,641,578,337,568],charge:[0,578,624,663,333,640],burst:[550,578,711,663,400,634]};
  const gaitCells={holdA:[0,0,594,640,322,633],holdB:[594,0,605,640,332,631],bareA:[0,640,594,672,332,647],bareB:[594,640,605,672,337,649]};
  function lateDraft(p,g,h){
    const calm=p.state==='idle'&&p.z<1&&Math.hypot(p.vx||0,p.vy||0)<.4;
    let pose,cell,key,bob=0;
-   if(calm&&ultimateDraft&&ready(art.thunder)){
+   if(calm&&ultimateDraft()&&ready(art.thunder)){
      const row=G.hk?.find(o=>o.kind==='nw-thor-hammer'&&o.by?.uid===p.uid&&!o.dead&&(o.r===flags.release||o.r===flags.reserve));
      if(row?.r===flags.release&&Math.hypot(p.x-row.x,p.y-row.y)<.75&&row.t<28){
        if(!G.hk?.some(o=>airAway(o,p)))pose=row.t<20?'charge':'burst';
@@ -52,7 +55,7 @@ const NW_THOR=(()=>{
      }
      if(pose){key='thunder';cell=thunderCells[pose];}
    }
-   if(!cell&&gaitDraft&&ready(art.gait)&&p.state==='walk'&&p.z<1&&!p.running){
+   if(!cell&&gaitDraft()&&ready(art.gait)&&p.state==='walk'&&p.z<1&&!p.running){
      const stride=Math.sin(p.cyc||0),lead=stride>=0?'A':'B';
      const away=G.hk?.some(o=>airAway(o,p));
      cell=gaitCells[(away?'bare':'hold')+lead];key='gait';bob=-1.6*Math.abs(stride);
@@ -71,13 +74,13 @@ const NW_THOR=(()=>{
    }else g.drawImage(art[key],x,y,w,k,dx,dy,w*s,k*s);
    return true;
  }
- const supportDraft=review&&reviewParams.get('thorSupportReview')==='1';
- if(supportDraft){
-   const im=new Image();im.decoding='async';im.src='spr/thor-er-support-review.webp';art.support=im;
+ const supportDraft=()=>artFlag('thorSupportReview');
+ if(active){
+   cueArt('support','spr/thor-er-support-review.webp');
  }
  const supportCells={ready:[0,0,580,620,308,609],apex:[580,0,663,620,378,547],land:[0,624,580,615,310,609],guard:[580,624,663,615,375,608]};
  function supportPose(p,g,h){
-   if(!supportDraft||!ready(art.support)||p.state!=='cast')return false;
+   if(!supportDraft()||!ready(art.support)||p.state!=='cast')return false;
    const away=G.hk?.find(o=>airAway(o,p));
    let pose,dx;
    if(p.cast===keys[1]&&!away){
@@ -94,13 +97,13 @@ const NW_THOR=(()=>{
    g.drawImage(art.support,x,y,w,k,-ax*s,-foot*s,w*s,k*s);
    g.restore();return true;
  }
- const throwDraft=review&&reviewParams.get('thorThrowReview')==='1';
- if(throwDraft){
-   const im=new Image();im.decoding='async';im.src='spr/thor-q-throw-review.webp';art.throw=im;
+ const throwDraft=()=>artFlag('thorThrowReview');
+ if(active){
+   cueArt('throw','spr/thor-q-throw-review.webp');
  }
  const throwCells={wind:[0,0,615,590,342,573],release:[615,0,635,590,330,570],wait:[0,600,615,636,344,623],caught:[615,600,635,636,372,622]};
  function throwPose(p,g,h){
-   if(!throwDraft||!ready(art.throw)||p.z>=1)return false;
+   if(!throwDraft()||!ready(art.throw)||p.z>=1)return false;
    let pose,dx;
    if(p.state==='cast'&&p.cast===keys[0]){
      if(p.t<HK[keys[0]].at)pose='wind';
@@ -119,15 +122,15 @@ const NW_THOR=(()=>{
    g.restore();
    return true;
  }
- const stormDraft=review&&reviewParams.get('thorStormReview')==='1';
- if(stormDraft){
-   const im=new Image();im.decoding='async';im.src='spr/thor-f-storm-review.webp';art.storm=im;
+ const stormDraft=()=>artFlag('thorStormReview');
+ if(active){
+   cueArt('storm','spr/thor-f-storm-review.webp');
  }
  // x/y source cell followed by foot/hip anchor within that cell. All phases
  // use one scale; the lower profile at impact is not stretched to idle height.
  const stormCells={wind:[0,0,351,605],slam:[632,0,337,605],call:[0,624,328,609],catch:[632,624,340,609]};
  function stormPose(p,g,h){
-   if(!stormDraft||!ready(art.storm)||p.cast!==keys[3])return false;
+   if(!stormDraft()||!ready(art.storm)||p.cast!==keys[3])return false;
    const row=G.hk?.find(o=>o.kind==='nw-thor-hammer'&&o.by?.uid===p.uid&&!o.dead&&
      (o.r===flags.slam||(o.r===flags.return&&o.py===18)));
    // The shortened F cast ends before delayed impact/catch. Follow the FX only while
@@ -155,7 +158,7 @@ const NW_THOR=(()=>{
  function bodyDraft(p,g,h){
    if(!own(p))return false;
    if(supportPose(p,g,h)||throwPose(p,g,h)||stormPose(p,g,h)||lateDraft(p,g,h))return true;
-   if(hopDraft&&p.state==='cast'&&p.cast===keys[1]&&G.hk?.some(o=>airAway(o,p))){
+   if(hopDraft()&&p.state==='cast'&&p.cast===keys[1]&&G.hk?.some(o=>airAway(o,p))){
      const landing=p.z<1&&G.hk.some(o=>o.kind==='nw-thor-hammer'&&o.r===flags.hop&&o.px===50&&o.by?.uid===p.uid&&!o.dead&&o.t>=13&&o.t<19);
      const im=landing?art.land:p.z>18?art.hop:p.z<1&&p.t<HK[keys[1]].at?art.launch:null;
      // Art-only empty-handed phases: the existing world prop controls the hammer.
