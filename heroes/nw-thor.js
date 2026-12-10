@@ -26,6 +26,104 @@ const NW_THOR=(()=>{
    const im=new Image();im.decoding='async';im.src=path;art[key]=im;
  }
  const ready=im=>!!im?.naturalWidth;
+ const reviewParams=new URLSearchParams(location.search);
+ const review=active&&reviewParams.get('new18ArtReview')==='1';
+ const hopDraft=review&&reviewParams.get('thorHopReview')==='1';
+ if(hopDraft)for(const [key,file] of [['launch','thor-e-launch-review.webp'],['hop','thor-air-hop-review.webp'],['land','thor-e-land-review.webp']]){
+   const im=new Image();im.decoding='async';im.src='spr/'+file;art[key]=im;
+ }
+ const supportDraft=review&&reviewParams.get('thorSupportReview')==='1';
+ if(supportDraft){
+   const im=new Image();im.decoding='async';im.src='spr/thor-er-support-review.webp';art.support=im;
+ }
+ const supportCells={ready:[0,0,580,620,308,609],apex:[580,0,663,620,378,547],land:[0,624,580,615,310,609],guard:[580,624,663,615,375,608]};
+ function supportPose(p,g,h){
+   if(!supportDraft||!ready(art.support)||p.state!=='cast')return false;
+   const away=G.hk?.find(o=>airAway(o,p));
+   let pose,dx;
+   if(p.cast===keys[1]&&!away){
+     const row=G.hk?.find(o=>o.kind==='nw-thor-hammer'&&o.by?.uid===p.uid&&!o.dead&&o.r===flags.hop&&o.px===50);
+     if(row&&row.t>=12&&row.t<=18&&p.z<1)pose='land';
+     else if(row&&p.z>9&&row.t<12)pose='apex';
+     else if(p.t<=HK[keys[1]].at+1&&p.z<9)pose='ready';
+   }else if(p.cast===keys[2]&&away?.r===flags.planted&&p.z<1&&p.t<15){
+     pose='guard';dx=away.x-p.x;
+   }
+   if(!pose)return false;
+   const [x,y,w,k,ax,foot]=supportCells[pose],s=h/560;
+   g.save();if(dx&&Math.sign(dx)!==p.face)g.scale(-1,1);
+   g.drawImage(art.support,x,y,w,k,-ax*s,-foot*s,w*s,k*s);
+   g.restore();return true;
+ }
+ const throwDraft=review&&reviewParams.get('thorThrowReview')==='1';
+ if(throwDraft){
+   const im=new Image();im.decoding='async';im.src='spr/thor-q-throw-review.webp';art.throw=im;
+ }
+ const throwCells={wind:[0,0,615,590,342,573],release:[615,0,635,590,330,570],wait:[0,600,615,636,344,623],caught:[615,600,635,636,372,622]};
+ function throwPose(p,g,h){
+   if(!throwDraft||!ready(art.throw)||p.z>=1)return false;
+   let pose,dx;
+   if(p.state==='cast'&&p.cast===keys[0]){
+     if(p.t<HK[keys[0]].at)pose='wind';
+     else if(p.t<=HK[keys[0]].at+11)pose='release';
+   }else if(p.cast==='recall'){
+     const row=G.hk?.find(o=>o.kind==='nw-thor-hammer'&&o.by?.uid===p.uid&&!o.dead&&o.r===flags.return&&o.py===14&&o.px===0);
+     if(row&&(p.state==='cast'||p.state==='idle'&&Math.hypot(p.x-row.a,p.y-row.b)<.75&&Math.hypot(p.vx||0,p.vy||0)<.4)){
+       pose=row.t<14?'wait':'caught';dx=row.x-row.a;
+     }
+   }
+   if(!pose)return false;
+   const [x,y,w,k,ax,foot]=throwCells[pose],s=h/565;
+   g.save();
+   if(dx&&Math.sign(dx)!==p.face)g.scale(-1,1);
+   g.drawImage(art.throw,x,y,w,k,-ax*s,-foot*s,w*s,k*s);
+   g.restore();
+   return true;
+ }
+ const stormDraft=review&&reviewParams.get('thorStormReview')==='1';
+ if(stormDraft){
+   const im=new Image();im.decoding='async';im.src='spr/thor-f-storm-review.webp';art.storm=im;
+ }
+ // x/y source cell followed by foot/hip anchor within that cell. All phases
+ // use one scale; the lower profile at impact is not stretched to idle height.
+ const stormCells={wind:[0,0,351,605],slam:[632,0,337,605],call:[0,624,328,609],catch:[632,624,340,609]};
+ function stormPose(p,g,h){
+   if(!stormDraft||!ready(art.storm)||p.cast!==keys[3])return false;
+   const row=G.hk?.find(o=>o.kind==='nw-thor-hammer'&&o.by?.uid===p.uid&&!o.dead&&
+     (o.r===flags.slam||(o.r===flags.return&&o.py===18)));
+   // The shortened F cast ends before delayed impact/catch. Follow the FX only while
+   // Thor is still stationary at the original anchor; a new action always wins.
+   const idle=p.state==='idle'&&row&&Math.hypot(p.vx||0,p.vy||0)<.4&&p.z<1&&
+     Math.hypot(p.x-(row.r===flags.slam?row.x:row.a),p.y-(row.r===flags.slam?row.y:row.b))<.75;
+   if(p.state!=='cast'&&!idle)return false;
+   let pose,dx;
+   if(row?.r===flags.slam&&row.t>=10&&row.t<=17)pose='slam';
+   else if(row?.r===flags.slam&&row.t<10)pose='wind';
+   else if(row?.r===flags.return&&row.t<18){pose=row.t<10?'call':'catch';dx=row.x-row.a;}
+   else if(p.state==='cast'&&p.t<HK[keys[3]].at){
+     const prop=G.hk?.find(o=>airAway(o,p));
+     if(prop?.r===flags.planted){pose='call';dx=prop.x-p.x;}
+     else if(!prop)pose='wind';
+   }
+   if(!pose)return false;
+   const [x,y,ax,foot]=stormCells[pose],s=h/596;
+   g.save();
+   if(dx&&Math.sign(dx)!==p.face)g.scale(-1,1);
+   g.drawImage(art.storm,x,y,622,620,-ax*s,-foot*s,622*s,620*s);
+   g.restore();
+   return true;
+ }
+ function bodyDraft(p,g,h){
+   if(!own(p))return false;
+   if(supportPose(p,g,h)||throwPose(p,g,h)||stormPose(p,g,h))return true;
+   if(hopDraft&&p.state==='cast'&&p.cast===keys[1]&&G.hk?.some(o=>airAway(o,p))){
+     const landing=p.z<1&&G.hk.some(o=>o.kind==='nw-thor-hammer'&&o.r===flags.hop&&o.px===50&&o.by?.uid===p.uid&&!o.dead&&o.t>=13&&o.t<19);
+     const im=landing?art.land:p.z>18?art.hop:p.z<1&&p.t<HK[keys[1]].at?art.launch:null;
+     // Art-only empty-handed phases: the existing world prop controls the hammer.
+     if(ready(im)){const w=h*408/366;g.drawImage(im,-w/2,-h,w,h);return true;}
+   }
+   return false;
+ }
  const airAway=(o,p)=>o.kind==='nw-thor-hammer'&&o.by?.idx===p.idx&&o.by?.uid===p.uid&&!o.dead&&o.t<o.life&&(
    (o.r===flags.throw&&o.t<(o.py||18))||o.r===flags.planted||(o.r===flags.return&&o.t<(o.py||14)));
  const stance=(p,held)=>own(p)&&ready(art.away)&&G.hk?.some(o=>airAway(o,p))?art.away:held;
@@ -209,5 +307,5 @@ const NW_THOR=(()=>{
      ['Catch the hammer, then land a nearby hammer strike within two seconds for a 5 HP shield, once every eight seconds.','接回锤后两秒内用近身锤击命中，可获得 5 点护盾，每 8 秒一次。'],
      ...desc.map((d,i)=>[d,['投出锤子，停在落点；落地后再按 Q 回收。','向锤短跃，落地获得 6 点护盾；锤在手时只短跃一小段。','获得 12 点护盾。锤已落在场上时从锤所在位置攻击。','锤在手时向前轰击，锤已落地则沿回收线攻击。','消耗一次能量，获得 26 点独立护盾。只有这层盾实际吸收的伤害可蓄雷；再按 I、盾耗尽或到期时释放。'][i]]),...names.map((n,i)=>[n,zh[i]])]});
  }
- return {active,own,registerFx:()=>hkKind('nw-thor-hammer',world,true),validRecall,skip,input,launch,freeze,after,reserve,absorb,stance};
+ return {active,own,registerFx:()=>hkKind('nw-thor-hammer',world,true),validRecall,skip,input,launch,freeze,after,reserve,absorb,stance,bodyDraft};
 })();

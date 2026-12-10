@@ -1,0 +1,11 @@
+# New18 local art review integration
+
+This is an isolated review worktree, not a deployable revision. The scope is pinned to Thor `64568de` (includes Q/F and the held E / planted R increment) and Tyson `d389a79` (includes the cumulative grounded and air/action passes). Runtime WebP bytes are copied unchanged. Raw `art-review/`, the disabled older Thor raw heavy/held-guard/step poses, and the five excluded fighters are absent. The separate New23 archive remains untouched.
+
+Open with `newKits=private-eighteen-release` on the exact loopback QA port. Keep the secondary `new18ArtReview=1` opt-in plus the intended per-role review flags; a normal local session shows the canonical baseline and a normal/public hostname still has 51 roles. Optional runtime art does not indicate art sign-off. No production/package changes or public unlock were authorized.
+
+Before the review test could play Thor, it found a crash inherited from the bridge: the production sprite warmer indexed the missing conventional pose array for Thor/Tyson. The preceding one-file commit `25d9f89` initializes an empty array without requesting nonexistent sprites. It can be cherry-picked without any review art changes.
+
+`tools/new18-art-first-draws.cjs` exercised actual roster spotlight images and normal first body canvas draws for all 18 added roles in the 69-person private list. In a real two-client loopback match it captured Thor Q and held E, and Tyson Q slip/hook from both viewpoints. Review and control made one native cast each with identical host and guest HP outcomes (550→544.4 Thor Q; 550→542 Tyson Q); control drew no review frames. There were no app errors, missing requests, or excluded/draft requests in the test. Standard default-vs-private wire/HQ gate also passed. Other integrated skill paths, final art look, device/mobile/WAN and production rendering were not tested here. Artist-specific A/B phase evidence remains separate.
+
+Reproduce: use the existing local Puppeteer deps and run `node tools/new23-loopback-relay.cjs tools/new18-art-first-draws.cjs private-eighteen-release <evidence-dir>` once with `NW_NEW18_ART_QUERY=1`, and once with `NW_NEW18_ART_QUERY=0`. No hosted QA is needed.

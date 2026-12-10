@@ -5,6 +5,88 @@ const NW_TYSON=(()=>{
  const id='tyson',own=p=>active&&p?.cls===id;
  let registerFx=()=>{};
  if(!active)return {active,own,registerFx};
+ const params=new URLSearchParams(location.search);
+ const review=params.get('new18ArtReview')==='1';
+ const readyDraft=review&&params.get('tysonReadyReview')==='1',windupDraft=review&&params.get('tysonEReview')==='1',bodyDraft=review&&params.get('tysonRReview')==='1',transferDraft=review&&params.get('tysonFReview')==='1',counterDraft=review&&params.get('tysonIReview')==='1',basicDraft=review&&params.get('tysonBasicReview')==='1';
+ let recoveryArt,slipArt,hookArt,windupArt,swingArt,retractArt,bodyProbeArt,bodyBraceArt,transferLoadArt,transferCrossArt,transferReturnArt,counterGuardArt,counterPunchArt,counterReturnArt;
+ let basicArt;
+ let windArt,contactArt,watchArt,riseArt,clapArt;
+ function fArt(){
+   if(!transferDraft)return false;
+   if(!windArt){windArt=new Image();windArt.decoding='async';windArt.src='fx/tyson-f-dry-load-review.webp';
+     contactArt=new Image();contactArt.decoding='async';contactArt.src='fx/tyson-f-contact-review.webp';}
+   return true;
+ }
+ function paintF(g,im,x,y,w,h,a,face){
+   if(a<=0||!im?.naturalWidth)return;
+   g.save();g.translate(x,y);g.scale(face,1);g.globalAlpha*=a;
+   g.drawImage(im,-w/2,-h/2,w,h);g.restore();
+ }
+ function fLocal(p,cue,g){
+   if(!fArt())return;
+   const a=Math.sin(Math.PI*clamp((cue.progress-.12)/.88,0,1));
+   paintF(g,windArt,p.x+p.face*46,p.y-p.z-56,103,38,a*(cue.reducedMotion?.26:.58),p.face);
+ }
+ function iArt(){
+   if(!counterDraft)return false;
+   if(!watchArt){watchArt=new Image();watchArt.decoding='async';watchArt.src='fx/tyson-i-watch-review.webp';
+     riseArt=new Image();riseArt.decoding='async';riseArt.src='fx/tyson-i-rise-review.webp';
+     clapArt=new Image();clapArt.decoding='async';clapArt.src='fx/tyson-i-clap-review.webp';}
+   return true;
+ }
+ function reviewPose(p,g,h){
+  if(!(readyDraft||windupDraft||bodyDraft||transferDraft||counterDraft||basicDraft)||!own(p)||G.state!=='play')return false;
+  if(readyDraft&&!recoveryArt){recoveryArt=new Image();recoveryArt.decoding='async';recoveryArt.src='spr/tyson-ready-review.webp';
+    slipArt=new Image();slipArt.decoding='async';slipArt.src='spr/tyson-q-slip-review.webp';
+    hookArt=new Image();hookArt.decoding='async';hookArt.src='spr/tyson-q-hook-review.webp';}
+  if(windupDraft&&!windupArt){windupArt=new Image();windupArt.decoding='async';windupArt.src='spr/tyson-e-windup-review.webp';
+    swingArt=new Image();swingArt.decoding='async';swingArt.src='spr/tyson-e-swing-review.webp';
+    retractArt=new Image();retractArt.decoding='async';retractArt.src='spr/tyson-e-retract-review.webp';}
+  if(bodyDraft&&!bodyProbeArt){bodyProbeArt=new Image();bodyProbeArt.decoding='async';bodyProbeArt.src='spr/tyson-r-probe-review.webp';
+    bodyBraceArt=new Image();bodyBraceArt.decoding='async';bodyBraceArt.src='spr/tyson-r-brace-review.webp';}
+  if(transferDraft&&!transferLoadArt){fArt();transferLoadArt=new Image();transferLoadArt.decoding='async';transferLoadArt.src='spr/tyson-f-load-review.webp';
+    transferCrossArt=new Image();transferCrossArt.decoding='async';transferCrossArt.src='spr/tyson-f-cross-review.webp';
+    transferReturnArt=new Image();transferReturnArt.decoding='async';transferReturnArt.src='spr/tyson-f-return-review.webp';}
+  if((counterDraft||basicDraft)&&!counterPunchArt){counterPunchArt=new Image();counterPunchArt.decoding='async';counterPunchArt.src='spr/tyson-i-counter-review.webp';}
+  if(counterDraft&&!counterGuardArt){iArt();counterGuardArt=new Image();counterGuardArt.decoding='async';counterGuardArt.src='spr/tyson-i-guard-review.webp';
+    counterReturnArt=new Image();counterReturnArt.decoding='async';counterReturnArt.src='spr/tyson-i-return-review.webp';}
+  if(p.z!==0&&!basicDraft)return false;
+  if(counterDraft&&p.z===0&&(p.state==='ult'||(p.state==='idle'&&Math.hypot(p.vx||0,p.vy||0)<1))){
+    const staged=G.hk.find(o=>o.kind==='tyson-txt'&&o.r===3&&o.by?.idx===p.idx&&!o.dead&&o.t<12&&o.a===p.face);
+    const waiting=G.hk.some(o=>o.kind==='tyson-txt'&&o.r===4&&o.by?.idx===p.idx&&!o.dead&&o.t<o.life);
+    const pose=staged?(staged.t<3?counterGuardArt:staged.t<7?counterPunchArt:counterReturnArt):p.state==='ult'||waiting?counterGuardArt:null;
+    if(pose?.naturalWidth){const w=h*365/334;g.drawImage(pose,-w*.5,-h,w,h);return true;}
+  }
+  if(basicDraft){
+    if(!basicArt){basicArt={};for(const n of ['pass','step','jab','heavy','hurt','charge','l2','l3','dash','down','kneel','rise','jump','a1','a2','a3','as','da']){
+      const im=new Image();im.decoding='async';im.src='spr/tyson-basic-'+n+'-review.webp';basicArt[n]=im;
+    }}
+    let pose=null;
+    if(p.z>0){
+      if(p.state==='jump')pose=basicArt.jump;
+      else if(p.state==='atk'&&p.atk?.air){
+        const a=p.atk;
+        const strike=a.id==='AS'?p.t>=3:p.t>=a.a0&&p.t<=a.a1+2;
+        if(a.id==='A3'&&p.t<a.a0)pose=basicArt.a3;
+        else pose=strike?basicArt[a.id.toLowerCase()]:basicArt.jump;
+      }
+    }
+    else if(p.state==='walk'&&Math.hypot(p.vx||0,p.vy||0)>1)pose=(p.t%14)<7?basicArt.step:basicArt.pass;
+    else if(p.state==='dash')pose=basicArt.dash;
+    else if(p.state==='down')pose=p.hp<=0||p.t<36?basicArt.down:p.t<44?basicArt.kneel:basicArt.rise;
+    else if(p.state==='hurt')pose=basicArt.hurt;
+    else if(p.state==='charge')pose=basicArt.charge;
+    else if(p.state==='atk'&&p.atk&&p.t>=p.atk.a0&&p.t<=p.atk.a1+2){
+      pose=p.atk.id==='L1'?basicArt.jab:p.atk.id==='L2'?basicArt.l2:p.atk.id==='L3'?basicArt.l3:p.atk.id==='HC'?basicArt.heavy:p.atk.id==='H'?counterPunchArt:p.atk.id==='DA'?basicArt.da:null;
+    }
+    if(pose?.naturalWidth){const w=h*365/334;g.drawImage(pose,-w*.5,-h,w,h);return true;}
+  }
+  if(p.z!==0||p.state!=='cast')return false;
+  const im=p.cast==='txSwing'?(p.t<6?windupArt:p.t<11?swingArt:p.t<18?retractArt:null):p.cast==='txHook'?(p.t<10?slipArt:p.t<=12?hookArt:p.t<18?recoveryArt:null):p.cast==='txBody'?(p.t>=4&&p.t<8?bodyProbeArt:p.t>=8&&p.t<16?bodyBraceArt:null):p.cast==='txShift'?(p.t<7?transferLoadArt:p.t<9?transferCrossArt:p.t<11?transferReturnArt:null):null;
+  if(!im?.naturalWidth)return false;
+  // Same authored stance canvas and foot-line; p.x/p.y and facing already applied by drawSpritePlayer.
+  const w=h*365/334;g.drawImage(im,-w*.5,-h,w,h);return true;
+ }
  const kits={tyson:{
   name:'MIKE TYSON',zh:'泰森',ult:'You Throw First',uZh:'等你先出拳',el:'steel',col:'#de9a65',hp:120,
   desc:'Read a close, clean melee hit for up to 1.2 seconds, then confirm the counter. If nobody bites, confirm the weaker short punch.',
@@ -33,6 +115,26 @@ const NW_TYSON=(()=>{
    return hkFx({kind:'tyson-txt',by:p,x,y,r:n,a:d,px:w,py:h,life,...extra});
  }
  registerFx=()=>hkKind('tyson-txt',o=>{
+   if(o.b===8&&o.r===0&&o.by?.cls===id&&fArt()){
+     const low=CINE_MOTION.matches;
+     paintF(ctx,windArt,o.x-o.a*18,o.y-78,103,37,.68*clamp(1-o.t/12,0,1)*(low?.68:1),o.a);
+     for(const [x,y] of o.pts||[])paintF(ctx,contactArt,x,y-60,62,49,.90*clamp(1-o.t/12,0,1)*(low?.65:1),o.a);
+   }
+   if(o.by?.cls===id&&iArt()){
+     const low=CINE_MOTION.matches;
+     if(o.r===4){
+       const p=o.by,t=o.t;
+       const a=(low?.34:.62)*Math.min(1,t/4,(o.life-t)/9);
+       paintF(ctx,watchArt,p.x+p.face*26,p.y-p.z-85,46,28,a,p.face);
+     }else if(o.r===0&&(o.b===18||o.b===34)){
+       const strong=o.b===34;
+       const a=clamp(1-Math.abs(o.t-5)/6,0,1);
+       paintF(ctx,riseArt,o.x,o.y-78,strong?82:65,strong?70:55,a*(low?.38:.71),o.a);
+       const q=clamp(1-(o.t-5)/7,0,1);
+       if(o.t>=5)for(const [x,y] of o.pts||[])
+         paintF(ctx,clapArt,x,y-83,strong?52:35,strong?73:49,q*(low?.54:.94),o.a);
+     }
+   }
    if(o.r===3&&G.pvp)MOVE_TITLE_ART.paint(ctx,id,L(K.ult),{slot:'ult',progress:clamp(o.t/o.life,0,1),reducedMotion:CINE_MOTION.matches},{training:!!G.training,players:G.players.length,zh:LANG==='zh'});
  },true);
  const probe=(p,len,lane,damage,{y=p.y,x=p.x,d=p.face,lo=-9,...atk}={})=>
@@ -59,8 +161,8 @@ const NW_TYSON=(()=>{
  },tick:(p,t)=>{
    if(t!==8||!p.txAim)return;
    const a=p.txAim;p.txAim=null;
-   probe(p,117,48,16,{d:a.d,y:a.y,kb:6,stun:22,authoredContact:a.proof});
-   effect(p,0,p.x+a.d*70,a.y,a.d,22,130,72);sfx('heavy');
+   const touched=probe(p,117,48,16,{d:a.d,y:a.y,kb:6,stun:22,authoredContact:a.proof});
+   effect(p,0,p.x+a.d*70,a.y,a.d,22,130,72,{b:8,pts:touched.length?touched.map(e=>[e.x,e.y]):undefined});sfx('heavy');
  }};
  function commit(p,stance,power){
    const d=direction(p),x=p.x,y=p.y;
@@ -71,10 +173,11 @@ const NW_TYSON=(()=>{
    p.face=d;
    srcRun(stance.src,()=>{
      effect(p,3,x,y,d,36,0,0,{b:8});
-     effect(p,0,x+d*(range*.49),y,d,16,range,band*1.6,{tick:o=>{
+     effect(p,0,x+d*(range*.49),y,d,16,range,band*1.6,{b:power,tick:o=>{
        if(reserve&&!AUTHORS_COMBAT.active(p,reserve.proof)){o.dead=true;return;}
        if(o.t===5){
-         attacks(p,contains,power,d,{ult:true,noMeter:true,kb:8,stun:21,authoredContact:reserve?.proof},reserve?.targets);
+         const touched=attacks(p,contains,power,d,{ult:true,noMeter:true,kb:8,stun:21,authoredContact:reserve?.proof},reserve?.targets);
+         if(touched.length)o.pts=touched.map(target=>[target.x,target.y]);
        }
        if(o.t===8&&reserve)AUTHORS_COMBAT.close(p);
      }});
@@ -122,9 +225,9 @@ const NW_TYSON=(()=>{
       const [key,n,cn,cd,dmg,type,desc]=K[slot];return [key,n,Math.round(cd/1.3),i===3?50:0,desc,type,[desc,desc,desc]];
    })});
    CINE_PROFILE[id]={beam:.62,ult:0};
-   CINE_ART[id]=CINE_F_LOCAL[id]=()=>{};
+   CINE_ART[id]=()=>{};CINE_F_LOCAL[id]=fLocal;
  }
  const zhPairs=[[K.ult,K.uZh],...['q','e','r','f'].map(slot=>[K[slot][1],K[slot][2]])];
  (globalThis.SMOG_DEBUT||=[]).push({roster,install,zhPairs});
- return {active,own,registerFx:()=>registerFx()};
+ return {active,own,reviewPose,registerFx:()=>registerFx()};
 })();
