@@ -18,6 +18,18 @@ const inside=(a,x,y,m=0)=>!!a&&x>=a.x-m&&x<a.x+a.w+m&&y>=a.y-m&&y<a.y+a.h+m;
 (async()=>{
 const b=await pp.launch({headless:'new',executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--window-size=1280,720'],protocolTimeout:600000});
 const p=await b.newPage();await p.setViewport({width:1280,height:720});const cdp=await p.createCDPSession();await cdp.send('Debugger.enable');
+// Watchdog: any page call (read, key) stuck for 60 s -> pause the page's JS and log where it is, then exit.
+let lastOk=Date.now(),dumped=false;const okNow=v=>{lastOk=Date.now();return v;};
+for(const m of ['down','up','press']){const orig=p.keyboard[m].bind(p.keyboard);p.keyboard[m]=(...a)=>orig(...a).then(okNow);}
+const origEval=p.evaluate.bind(p);p.evaluate=(...a)=>origEval(...a).then(okNow);
+setInterval(async()=>{if(dumped||Date.now()-lastOk<60000)return;dumped=true;
+ try{const paused=new Promise(r=>cdp.once('Debugger.paused',r));await cdp.send('Debugger.pause');const ev=await Promise.race([paused,new Promise(r=>setTimeout(()=>r(null),15000))]);
+  const fr=(ev?.callFrames||[]).slice(0,14).map(c=>c.functionName+' @'+c.url.split('/').pop()+':'+(c.location.lineNumber+1)+':'+(c.location.columnNumber+1));
+  console.log(new Date().toISOString().slice(11,19),'HANG STACK',JSON.stringify(fr));
+  for(const c of (ev?.callFrames||[]).slice(0,4)){const sc=await cdp.send('Debugger.getScriptSource',{scriptId:c.location.scriptId});const L=sc.scriptSource.split(String.fromCharCode(10))[c.location.lineNumber]||'';console.log('HANG SRC',c.functionName,L.slice(Math.max(0,c.location.columnNumber-250),c.location.columnNumber+250));}
+  const vars=await cdp.send('Debugger.evaluateOnCallFrame',{callFrameId:ev.callFrames[0].callFrameId,expression:'JSON.stringify(Object.fromEntries(Object.entries(this||{}).slice(0,0)))'}).catch(e=>({e:e.message}));
+ }catch(x){console.log('HANG STACK fail',x.message);}
+ process.exit(3);},5000);
 const errors=[];p.on('pageerror',e=>errors.push(e.message));
 const result={hero,floors:[],errors};
 const shot=async n=>{await p.screenshot({path:path.join(shots,n+'.png')});log('shot',n);};
