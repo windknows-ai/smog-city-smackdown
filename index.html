@@ -7202,6 +7202,7 @@ HERO_ACT_POSE.mrbeast=p=>MB_BATTLE_ART.body(ctx,p);
 HERO_SFX['mb-rush']=()=>{noise(.14,.19,2210,.8,'bandpass',0,.13,625);arp([390,520,780],.027,.068,.12,'triangle');};
 HERO_SFX['mb-bill']=()=>{tone('triangle',775,1158,.12,.17,0,.26);noise(.07,.10,3280,1.8,'bandpass',0,.11,5200);};
 HERO_SFX['mb-box']=()=>{tone('triangle',249,339,.10,.17,.01,.13);noise(.15,.18,780,1.1,'bandpass',0,.06,1870);};
+HERO_SFX['mb-box-blast']=()=>{arp([340,520,895],.026,.10,.14,'triangle',0,.18);noise(.095,.14,2470,1.1,'bandpass',.015,.10,1250);};
 HERO_SFX['mb-ice']=()=>{noise(.21,.10,3900,2.1,'bandpass',0,.22,2400);arp([1047,783,659],.045,.14,.10,'sine',0,.34);};
 HERO_SFX['mb-pack']=()=>{arp([392,587,783],.043,.13,.14,'triangle',0,.24);};
 HERO_SFX['mb-tree']=()=>{noise(.16,.17,441,1.2,'bandpass',0,.11,295);arp([261,330,392],.048,.12,.13,'sine',0,.24);};
@@ -7209,9 +7210,11 @@ HERO_SFX['mb-ready']=()=>{tone('triangle',248,176,.16,.21,0,.26);tone('sine',395
 HERO_SFX['mb-finish']=()=>{noise(.23,.22,581,.82,'bandpass',0,.18,231);tone('sine',101,58,.26,.30,0,.16);};
 HERO_SFX['mb-drop']=()=>{tone('triangle',370,767,.14,.12,0,.2);noise(.20,.10,1595,1.4,'bandpass',.01,.1,380);};
 HERO_SFX['mb-tick']=()=>{tone('triangle',1038,764,.055,.12);noise(.072,.09,2389,1.5,'bandpass',0,.12,971);};
-const MB_ICE_COPY = 'Throw a mystery box: an explosion, a health pack, or nearby freeze (1.5 s in PvP; 2 s in PvE).';
+const MB_CASH_COPY = 'Dash and drop healing bills. Foes in the dash lane can be hit while airborne.';
+const MB_CHALLENGE_COPY = 'After 2 s, hit foes still inside the marked footprint. Jumping inside does not escape.';
+const MB_ICE_COPY = 'Throw a mystery box: a health pack, nearby explosion, or freeze (PvP 1.5 s; PvE 2 s). Jumping inside the landing area does not escape.';
 const MB_ICE_LEVEL = 'One surprise: 20 base blast damage, a freeze (1.5 s PvP / 2 s PvE), or a health pack.';
-for(const [en,zh] of [[MB_ICE_COPY,'投出惊喜盒，随机触发爆炸、医疗包，或冻结附近对手（PvP 1.5 秒，PvE 2 秒）。'],[MB_ICE_LEVEL,'随机触发一项：20 基础爆炸伤害、冻结（PvP 1.5 秒 / PvE 2 秒），或医疗包。']]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
+for(const [en,zh] of [[MB_CASH_COPY,'冲刺并撒出回血钞票；冲刺路线中的敌人即使跳起也可能被打中。'],[MB_CHALLENGE_COPY,'2 秒后击中仍在标记区域内的敌人；在区域内跳起不能躲避。'],[MB_ICE_COPY,'投出惊喜盒，随机触发爆炸、医疗包，或冻结附近对手（PvP 1.5 秒，PvE 2 秒）。在落点范围内跳起不能躲避。'],[MB_ICE_LEVEL,'随机触发一项：20 基础爆炸伤害、冻结（PvP 1.5 秒 / PvE 2 秒），或医疗包。']]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
 const mbHpView=e=>(e.hp||0)+(e.barrier||0)+(e.shield||0)+(e.tileHp||0);
 const mbFx=(p,r,x,y,life,meta={})=>hkFx({kind:'circle',by:p,x,y,r,life,a:p.face,pvpRound:G.pvp?.round,...meta});
 hkHero('mrbeast', {heal:true, ult:'MILLION-DOLLAR CHALLENGE', ud:'It rains money: every bill stings; +1 credit for every foe on screen',
@@ -7224,13 +7227,13 @@ hkHero('mrbeast', {heal:true, ult:'MILLION-DOLLAR CHALLENGE', ud:'It rains money
       return 1 + 0.05*Math.min(3, Math.floor(combo/5));
     }},
   sk:[
-    ['mbcash','Cash Dash',300,0,'Dash and scatter healing bills your team can pick up','MOVE',
+    ['mbcash','Cash Dash',300,0,MB_CASH_COPY,'MOVE',
       ['dash 200, deal 6 damage on the way, and drop 3 bills that heal 2.6 HP each','4 bills that heal 3.25 HP each','5 bills, and each also gives 5 energy']],
     ['mbbox','Mystery Box',360,0,MB_ICE_COPY,'DAMAGE',
       [MB_ICE_LEVEL,'26 damage blasts','two surprises at once']],
     ['mbtrees','#TeamTrees',600,0,'Plant trees around you: they heal and block shots','HEAL',
       ['3 trees, each healing nearby allies for 1.3 HP per second','4 trees','the trees fire leaves at foes too']],
-    ['mblast','Last to Leave',480,50,'Draw a big circle; whoever is still inside in 2 s gets hit hard','DAMAGE',
+    ['mblast','Last to Leave',480,50,MB_CHALLENGE_COPY,'DAMAGE',
       ['40 damage to foes inside after 2 s','50 damage','the circle pulls foes toward the middle']]],
   tips:['Keep the combo going: more viewers, more damage.','Cash Dash bills heal: dash past them and back.','Herd foes into Last to Leave before it goes off.']});
 HK.mbcash = {at:1, dur:20, move:true, fn:(p, lv) => { const ox = p.x, n = lv >= 3 ? 5 : lv >= 2 ? 4 : 3;
@@ -7244,7 +7247,7 @@ HK.mbbox = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40,
   hkLob(p, 'lob', tx, p.y, 24, o => { const picks = shuffle(['boom', 'ice', 'pack']).slice(0, lv >= 3 ? 2 : 1);
     for(const k of picks){
       const reveal=hkFx({kind:'mystery-reveal',by:o.by,x:o.a,y:o.y,a:['boom','ice','pack'].indexOf(k),life:k==='pack'?46:29});
-      if(k==='boom')hkBoom(o.by,o.a,o.y,100,lv>=2?26:20,'#7dff9b');
+      if(k==='boom'){hkBoom(o.by,o.a,o.y,100,lv>=2?26:20,'#7dff9b');sfx('mb-box-blast');}
       if(k==='ice'){
         const pts=[];
         for(const e of foes(o.by))if(live(e)&&Math.hypot(e.x-o.a,(e.y-o.y)*1.8)<130){

@@ -69,10 +69,16 @@ const MB_BATTLE_ART=(()=>{
     g.restore();
   }
   function cube(g,x,y,s,angle=0,open=0){worldSprite(g,open>.32?'open':'crate',x,y,55*s,angle);}
+  function footprint(g,x,y,rx,ry,c){
+    g.save();g.setLineDash([4,6]);g.strokeStyle=c;g.lineWidth=1.35;
+    g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.stroke();g.restore();
+  }
   function boxFlight(g,o){g.save();g.globalAlpha*=tail(o,4);cube(g,o.x,o.y-o.z,.74,o.t*.13);g.restore();}
   function reveal(g,o){
     const t=clamp(o.t/17),up=u(t,0,.6),x=o.x,y=o.y;
     g.save();g.globalAlpha*=tail(o,9);
+    const radius=o.a===0?100+(G.pvp?PT.w*.4:0):130;
+    if(o.a!==2)footprint(g,x,y,radius,o.a===0?45:130/1.8,o.a===1?'#b4f5ff':'#ffd9ae');
     const opened=u(t,0,.4);
     cube(g,x,y-19,o.a===0?.89+.54*up:.89,-.08,opened);
     if(o.a===1){for(const [xx,yy] of o.pts?.length?o.pts:[[x,y]])worldSprite(g,'ice',xx,yy,18+61*up,0,.98);}
@@ -88,6 +94,8 @@ const MB_BATTLE_ART=(()=>{
   function speed(g,o){
     const x0=o.x,y0=o.y-63,x=o.px??x0,y=(o.py??o.y)-48,age=o.t,d=o.a||1;
     g.save();g.globalAlpha*=tail(o,12);
+    g.save();g.setLineDash([5,5]);const xe=o.px??x0,ye=o.py??o.y;
+    line(g,'#a9edff',1.25,[x0,ye-46,xe,ye-46,xe,ye+46,x0,ye+46,x0,ye-46]);g.restore();
     poly(g,'rgba(64,202,244,.46)',[x0,y0-12,x-d*29,y-13,x,y-4,x-d*39,y+18,x0,y0+29]);
     for(let i=0;i<5;i++){
       const z=i/5,x1=lerp(x0,x,z),y1=lerp(y0,y,z);
