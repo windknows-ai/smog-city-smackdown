@@ -43,13 +43,17 @@ const WR_ART=(()=>{
     poly([[rotX,rotY-h*.27*Math.cos(k)],[rotX,rotY+h*.27*Math.cos(k)]],null,'#e6d5a5',1.48,false);
     ctx.restore();
   }
-  function fabric(x,y,w,h,d,alpha,braced=1){
+  function fabric(x,y,w,h,d,alpha,braced=1,fillOpacity=1){
     if(alpha<=0)return;
     ctx.save();ctx.translate(x,y);ctx.scale(d,1);ctx.globalAlpha*=alpha;
     const grad=ctx.createLinearGradient(0,-h/2,0,h/2);
     grad.addColorStop(0,'#f4e2b3');grad.addColorStop(.62,'#cbaf7e');grad.addColorStop(1,'#756348');
     const plate=[[-w*.54,-h*.03],[-w*.44,-h*.44],[-w*.16,-h*.5],[w*.43,-h*.34],[w*.50,h*.12],[w*.30,h*.48],[-w*.35,h*.29]];
-    poly(plate,grad,'#7d664e',1.5);
+    if(fillOpacity===1)poly(plate,grad,'#7d664e',1.5);
+    else{
+      ctx.save();ctx.globalAlpha*=fillOpacity;poly(plate,grad,null);ctx.restore();
+      poly(plate,null,'#7d664e',1.5);
+    }
     for(let i=0;i<6;i++){
       const t=i/5,xx=mix(-w*.43,w*.42,t), yy=mix(-h*.44,-h*.34,t);
       poly([[xx,yy],[xx+w*.045,h*(.29+.19*t)]],null,'#8e7555',.95,false);
@@ -125,7 +129,7 @@ const WR_ART=(()=>{
   function shield(o){
     const q=o.by;if(!q)return;
     const f=artFade(o,6,10),w=86+(q.barrier||0)*1.2,d=q.face||1;
-    fabric(o.x+d*19,o.y-o.z-62,w,61,d,Math.max(.25,f)*.85,1);
+    fabric(o.x+d*19,o.y-o.z-62,w,61,d,Math.max(.25,f)*.85,1,.62);
     gauge(o.x+d*33,o.y-o.z-38,7,f,.3+Math.min(1,(q.barrier||0)/25)*.55);
   }
   function scene(o){
