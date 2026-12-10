@@ -25,8 +25,8 @@
      timed(p,prepared?5:12,o=>{if(o.t===(prepared?3:10))strikeQ(p,l,target,m,prepared);},{a:target.x,b:target.y,r:0});
    }};
    HK[keys[1]]={at:5,dur:18,fn(p,l){
-     const q=bound(p,98,axis(p)*28);
-     timed(p,21,o=>{if(o.t!==18)return;rows(p,d[1]+l-1,e=>(e.z||0)<48&&ellipse(e,q,48,34));mark(p,q);},{a:q.x,b:q.y,r:1});
+     const q=bound(p,G.pvp?108:98,axis(p)*28),rx=G.pvp?58:48,ry=G.pvp?42:34;
+     timed(p,21,o=>{if(o.t!==18)return;rows(p,d[1]+l-1,e=>(e.z||0)<48&&ellipse(e,q,rx,ry));mark(p,q);},{a:q.x,b:q.y,r:1,...(G.pvp?{px:rx,py:ry}:{})});
    }};
    HK[keys[2]]={at:3,dur:24,ground:true,fn(p,l){
      const s=C.pos(p),box=bound(p,38);

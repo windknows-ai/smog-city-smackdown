@@ -95,7 +95,7 @@ const NW_KOBE=(()=>{
      if(foes(p).some(e=>(e.z||0)<60&&box(e,o,37,23)))return;
      step(p,q,6);travel(p,{...q,z:o.z},target,16,10,'mid',{rx:51,ry:31,arc:84});}};
    HK[keys[2]]={at:4,dur:22,fn(p){const o=pos(p),side=aim(p)||1;
-     travel(p,o,at(o,100,-side*45),20,4,'mid',{bend:at(o,172,side*69),arc:64,rx:47,ry:29});}};
+     travel(p,o,at(o,G.pvp?111:100,-side*45),20,4,'mid',{bend:at(o,172,side*69),arc:64,rx:G.pvp?58:47,ry:G.pvp?36:29});}};
    HK[keys[3]]={at:3,dur:36,move:true,fn(p){const o=pos(p),side=aim(p),spot=at(o,102,side*44);
      const run=at(o,80,side*36);step(p,run,12,true);
      fx(p,{mode:'spot',target:spot,life:35,tick(f){if(f.t!==13)return;if(!live(p)||p.state!=='cast'||p.castF!==f.stamp){f.dead=true;return;}

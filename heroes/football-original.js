@@ -67,6 +67,10 @@ function install(){
      if(G.pvp)plaque(o.by,L(plan[o.by.cls].ult[0]),{slot:'ult',progress:clamp(o.t/o.life,0,1),reducedMotion:CINE_MOTION.matches});
      return;
    }
+   if(o.r===3&&o.a&&o.t<8){
+     ctx.save();ctx.scale(1,1/1.55);ctx.strokeStyle='#bedcff';ctx.globalAlpha=.21*Math.min(1,(1-o.t/o.life)*5);
+     const u=clamp(o.t/8,0,1);ctx.lineCap='round';ctx.lineWidth=2*o.a;ctx.beginPath();ctx.moveTo(lerp(o.x,o.px,u),lerp(o.y,o.py,u)*1.55);ctx.lineTo(o.px,o.py*1.55);ctx.stroke();ctx.restore();
+   }
    if(o.r===2||o.r===3){
      const t=clamp(o.t/o.life,0,1), dy=o.py-o.y, dx=o.px-o.x;
      const a=o.r===2?.49:.88;
@@ -118,7 +122,7 @@ function install(){
    return shown?poseKeys[shown.a]:null;
  }
  const boolPose=p=>!['hurt','held','down'].includes(p.state)&&!!visiblePose(p);
- const guide=(p,m,real,life)=>fx(p,real?3:2,m.x,m.y,life,{px:m.tx,py:m.ty,b:m.bend||0});
+ const guide=(p,m,real,life,width)=>fx(p,real?3:2,m.x,m.y,life,{px:m.tx,py:m.ty,b:m.bend||0,...(width?{a:width}:{})});
  const ball=(p,m,life,hit,arc=15)=>fx(p,0,m.x,m.y,life,{z:9,a:25,tick:o=>{
    if(!running()||!live(p)||p.netGone){o.dead=true;return;}
    const q=point(m,o.t/o.life), old={x:o.x,y:o.y};o.x=q.x;o.y=q.y;o.z=9+Math.sin(Math.PI*o.t/o.life)*arc;o.b=Math.atan2(o.y-old.y,o.x-old.x);
@@ -151,9 +155,9 @@ function install(){
      gainMeter(p,4,true);p.fbPassive=G.frame;
    }
  }
- function shot(p,m,dmg,opts={}){
-    guide(p,m,true,14);const seen=new Set();
-    ball(p,m,8,(o,old)=>contact(p,e=>tube(e,old.x,old.y,o.x,o.y,24),dmg,{...opts,seen}),9);
+ function shot(p,m,dmg,opts={},width=24){
+    guide(p,m,true,14,width!==24?width:undefined);const seen=new Set();
+    ball(p,m,8,(o,old)=>contact(p,e=>tube(e,old.x,old.y,o.x,o.y,width),dmg,{...opts,seen}),9);
     sfx('swing');
  }
  function pose(p,k,t){
@@ -220,7 +224,7 @@ function install(){
    if(p.fbOneT==null||(t===3&&!fast))return;
    p.fbOneT=null;const d=face(p);
 
-   shot(p,path(p,p.x+d*78,p.y+aim(p).s*17,8),8);
+   shot(p,path(p,p.x+d*(G.pvp?98:78),p.y+aim(p).s*17,8),8,{},G.pvp?32:24);
  }};
  HK.fbReturn={at:4,dur:17,fn:p=>{
    const d=face(p),s=side(p);const a=pass(p,8,p.x+d*73,p.y+s*34,18,42,'r');

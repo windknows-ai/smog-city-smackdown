@@ -50,6 +50,7 @@ const RALLY_ART=(()=>{
   const contact=o.r===7?21:o.r===6?13:o.r===4?(role==='lindan'?14:11):o.r===1?(role==='lindan'?18:Math.min(18,o.life-10)):Math.max(3,o.life-10);
   const t=sat(o.t/contact);
   if(o.t>=contact)return;
+  if(role==='lindan'&&o.r===1&&o.px&&o.py)vfxRangeOval(o.a,o.b,o.px,o.py,'#ffb468',.58);
   const dx=o.a-o.x,dy=o.b-o.y,arch=o.r===7?112:o.r===4?86:o.r===1?61:o.r===6?62:36;
   const fromY=o.y-(p.z||0)-55;
   const x=o.x+dx*t,y=(fromY+(o.b-13-fromY)*t)-arch*Math.sin(Math.PI*t);

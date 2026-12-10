@@ -96,6 +96,12 @@ function install(){
  const poseKeys=['q','e','r','f','i'];
  function drawFx(o){
    const p=o.by;if(!p)return;
+   if(o.r===10){
+     if(!o.pts?.length)return;
+     const r=o.a;ctx.save();ctx.scale(1,1/1.54);ctx.strokeStyle=plan[p.cls].col;ctx.globalAlpha=.20;
+     ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=2*r;ctx.beginPath();
+     o.pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y*1.54):ctx.moveTo(x,y*1.54));ctx.stroke();ctx.restore();return;
+   }
    if(o.r===1||o.r===2){
      if(!o.pts?.length)return;
      // Non-story geometry UI: thin lane preview, not the vehicle or strike.
@@ -196,10 +202,11 @@ function install(){
  // HAMILTON — team members take the line and pit stop; the caster can use a
  // support feature only when no other living teammate is available.
  HK.rcPacer={at:4,dur:16,fn:p=>{
-   const a=aim(p),points=layLine(p.x,p.y,a.d,a.s,113,0);
+   const a=aim(p),points=layLine(p.x,p.y,a.d,a.s,G.pvp?137:113,0),radius=G.pvp?34:27;
+   if(G.pvp)effect(p,10,p.x,p.y,15,{a:radius,pts:points});
    const clean=optRoad(p,points,115), used=new Set(), origin=personalRound(p);
    const laneVis=tracks(p,points,14,(o,old,now)=>{
-     strike(p,e=>tube(e,old,now,27),6.5,{slot:'Q',seen:used,kb:2});
+     strike(p,e=>tube(e,old,now,radius),6.5,{slot:'Q',seen:used,kb:2});
      if(o.t%6===0)effect(p,9,o.x,o.y,23,{b:0,a:o.a});
    });
    p.rcSafety?.clean();
@@ -321,9 +328,10 @@ function install(){
  }};
  HK.rcInside={at:3,dur:20,move:true,fn:p=>{
    const a=aim(p);p.rcMotion={...a,s:a.s||((p.rcCorner?.s||0)>=0?-1:1),seen:new Set()};startMove(p);pose(p,'e',18);
+   if(G.pvp){const pts=[qpos(p)];for(let i=0;i<13;i++){const [x,y]=pts.at(-1),q=bound(x+p.rcMotion.d*8.7,y+p.rcMotion.s*8.7*.46);pts.push([q.x,q.y]);}effect(p,10,p.x,p.y,15,{a:36,pts});}
  },tick:(p,t)=>{
    const a=p.rcMotion;if(!a||t<4||t>16)return;
-   const [x,y]=drive(p,a.d,a.s,8.7);if(t===9)effect(p,9,p.x,p.y,16,{b:1,a:a.d});strike(p,e=>tube(e,x,y,28),8,{slot:'E',side:a.s,seen:a.seen});
+   const [x,y]=drive(p,a.d,a.s,8.7);if(t===9)effect(p,9,p.x,p.y,16,{b:1,a:a.d});strike(p,e=>tube(e,x,y,G.pvp?36:28),8,{slot:'E',side:a.s,seen:a.seen});
  }};
  HK.rcReturn={at:3,dur:21,move:true,fn:p=>{
    const now=qpos(p),saved=p.rcTrail.slice(-18).reverse().filter(x=>dist(x,now)>3);
