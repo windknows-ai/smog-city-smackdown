@@ -4,3 +4,4 @@ relay/
 shots/
 node_modules/
 *.md
+lobby/art/v3/*.png

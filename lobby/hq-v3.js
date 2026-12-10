@@ -58,7 +58,7 @@ const props=[
 const spawn={x:822,y:880};
 const material=(x,y)=>x<560&&y>600?'walnut':x>1060&&y>600?'rubber':y<300&&x>1080?'gridded-steel':y<260&&x<560?'porcelain':'limestone';
 const imgs={};
-function load(name){if(!imgs[name]){const i=new Image();i.decoding='async';i.src='lobby/art/v3/'+name+'.png';imgs[name]=i;}return imgs[name];}
+function load(name){if(!imgs[name]){const i=new Image();i.decoding='async';i.src='lobby/art/v3/'+name+'.webp';imgs[name]=i;}return imgs[name];}
 const ok=i=>i&&i.complete&&i.naturalWidth>0;
 let cut=null,fore=null;
 function feathered(src,[sx,sy,sw,sh],f=10){

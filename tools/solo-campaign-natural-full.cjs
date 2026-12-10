@@ -39,7 +39,7 @@ async function enterFromHQ(tag){
  let s=await hq();if(!s?.visible)throw Error('HQ not visible');
  log('HQ',tag,JSON.stringify(s));await shot(tag+'-hq');
  // Around the command table (744,445 r91): west lane, then north to the portal.
- await hqWalk(600,s.y);await hqWalk(600,250);await hqWalk(740,232);
+ for(const [x,y] of [[600,s.y],[600,250],[740,232]]){if((await hq()).near==='solo')break;try{await hqWalk(x,y);}catch(e){if((await hq()).near!=='solo')throw e;}}
  s=await hq();if(s.near!=='solo')throw Error('portal prompt missing '+JSON.stringify(s));
  await p.keyboard.press('KeyX');await wait(400);
  await p.click('[data-lobby-connected]');
@@ -48,14 +48,15 @@ async function enterFromHQ(tag){
  await p.click('[data-dungeon-hero='+hero+']:enabled');await wait(1200);
 }
 // ---------- dungeon ----------
+let dodges=0;
 const read=()=>p.evaluate(()=>{const s=DungeonWorld.snapshot();if(!s)return null;const q=G.players[0];
  return {...s,face:q.face,hp:q.hp,maxHp:q.maxHp,meter:q.meter,pstate:q.state,
-  es:G.enemies.filter(e=>!e.dead&&!e.remove).map(e=>({x:e.x,y:e.y,hp:e.hp,t:e.type,k:e._puriPart,boss:!!e.T?.boss}))};});
+  es:G.enemies.filter(e=>!e.dead&&!e.remove).map(e=>({x:e.x,y:e.y,hp:e.hp,t:e.type,k:e._puriPart,boss:!!e.T?.boss,st:e.state}))};});
 let map=null;
 const roomOf=(x,y)=>map.rooms.find(r=>inside(r,x,y));
 async function fight(){
  let s=await read(),n=0;const id=s.fighting;log('FIGHT',id,'hp',s.hp.toFixed(1),'/',s.maxHp.toFixed(0));
- let lastState=s.state;
+ let lastState=s.state,lastDash=-99;
  while(s.fighting){
   if(s.hp<=0||s.state==='over')return s;
   if(s.state!==lastState){log('STATE',lastState,'->',s.state,JSON.stringify({x:s.x,y:s.y,hp:s.hp,es:s.es.length,cur:s.current,fighting:s.fighting,g:await p.evaluate(()=>({st:G.state,stage:G.stage,wave:G.wave,between:G.between,win:G.winT}))}));lastState=s.state;}
@@ -66,6 +67,14 @@ async function fight(){
    const ex=[[area.x-30-s.x,0],[area.x+area.w+30-s.x,0],[0,area.y-30-s.y],[0,area.y+area.h+30-s.y]].sort((a,c)=>Math.hypot(...a)-Math.hypot(...c))[0];
    await tap([ex[0]?(ex[0]>0?'ArrowRight':'ArrowLeft'):(ex[1]>0?'ArrowDown':'ArrowUp')],Math.min(200,Math.abs(ex[0]||ex[1])*3+20));
    s=await read();continue;
+  }
+  // Dodge: an enemy close by is winding up -> dash away (a well-timed dash is the game's perfect dodge).
+  const threat=s.es.find(e=>e.st==='windup'&&Math.hypot(e.x-s.x,(e.y-s.y)*1.6)<(e.boss?170:115));
+  if(threat&&n-lastDash>8){lastDash=n;
+   const ax=s.x-threat.x,ay=s.y-threat.y,keys=[];
+   if(Math.abs(ax)>4)keys.push(ax>0?'ArrowRight':'ArrowLeft');if(Math.abs(ay)>14||!keys.length)keys.push(ay>=0?'ArrowDown':'ArrowUp');
+   for(const k of keys)await p.keyboard.down(k);await p.keyboard.press('KeyL');await wait(160);for(const k of keys)await p.keyboard.up(k);
+   dodges++;s=await read();continue;
   }
   const e=s.es.find(e=>e.k==='left')??s.es.find(e=>e.k==='right')??s.es.slice().sort((a,c)=>Math.hypot(a.x-s.x,a.y-s.y)-Math.hypot(c.x-s.x,c.y-s.y))[0];
   if(!e){await wait(120);s=await read();continue;}
@@ -88,7 +97,7 @@ async function fight(){
   }
   await wait(110);s=await read();
  }
- log('CLEAR',id,'hp',s.hp.toFixed(1),'cr',s.credits);return s;
+ log('CLEAR',id,'hp',s.hp.toFixed(1),'cr',s.credits,'dodges',dodges);return s;
 }
 // Walk with arrow keys; fight whatever locks us in; sidestep props when blocked.
 async function go(tx,ty,tol=16){
