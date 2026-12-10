@@ -11237,7 +11237,7 @@ function drawPortrait(cls, x, y, sc){
   ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); drawPlayer(fake); ctx.restore();
 }
 function drawPlayer(p, ghost, locked=false){
-  warmCombatFighter(p.cls);
+  if(p.isP) warmCombatFighter(p.cls); // HUD/roster portrait puppets need only their idle image.
   if(!ghost&&((p.cls==='earhart'&&typeof EAR_ART!=='undefined'&&EAR_ART.loaded())||(p.cls==='wright'&&typeof WR_ART!=='undefined'&&WR_ART.loaded()))){
     const pre=pvpCinematicView();if(pre?.slot==='beam'&&pre.uid===p.uid&&pre.progress>.08&&pre.progress<.92)return;
   }
@@ -11540,7 +11540,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   // walk frame (fractional: blends into the next frame)
   const WF = SPRW[p.cls], WM = SPRWM[p.cls];
   let wf = -1;
-  if(!fr && WF && WM && WF.length === 4 && WF.every(Boolean) && (st==='walk' || st==='ghost' || (st==='carry' && moving))){
+  if(!fr && (st==='walk' || st==='ghost' || (st==='carry' && moving)) && WF && WM && WF.length === 4 && WF.every(Boolean)){
     const c = (p.cyc || G.frame*0.3) / (Math.PI*2) * 4; wf = ((c % 4) + 4) % 4;
   }
   // swing keyframes crossfade over 3 frames instead of snapping
