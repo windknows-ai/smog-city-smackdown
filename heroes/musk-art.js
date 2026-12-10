@@ -41,12 +41,14 @@ function corners(g,x,y,w,h,c,s=1.4){
  for(const d of [-1,1])for(const b of [-1,1])line(g,c,s,x+d*(w-5),y+b*h,x+d*w,y+b*h,x+d*w,y+b*(h-4));
 }
 function disk(g,x,y,r,color,a=1){
+ // hkArea pads side reach for a PvP fighter, not depth.
+ const rx=r+(G.pvp?PT.w*.4:0),ry=r*.45;
  g.save();g.globalAlpha*=a;
- const c=gradient(g,x-r,y,x+r,y+r*.5,[[0,'#7c806416'],[.5,color+'2f'],[1,'#777c7531']]);
- oval(g,x,y,r,r*.45,c,color+'95',1.3);
+ const c=gradient(g,x-rx,y,x+rx,y+rx*.5,[[0,'#7c806416'],[.5,color+'2f'],[1,'#777c7531']]);
+ oval(g,x,y,rx,ry,c,color+'95',1.3);
  for(const d of [-1,1]){
-  line(g,color,1.55,x+d*(r-8),y-4,x+d*r,y-4,x+d*r,y+4);
-  line(g,color+'94',1.2,x-7,y+d*r*.45,x+7,y+d*r*.45);
+  line(g,color,1.55,x+d*(rx-8),y-4,x+d*rx,y-4,x+d*rx,y+4);
+  line(g,color+'94',1.2,x-7,y+d*ry,x+7,y+d*ry);
  }
  g.restore();
 }
@@ -73,7 +75,7 @@ function impact(g,o){
   return;
  }
  const r=o.r||100,col=o.a===4?heat:o.a===2||o.a===3?green:heat;
- if(o.t<10)disk(g,x,y,r+(G.pvp?PT.w*.4:0),col,a*.72*(1-u));
+ if(o.t<10)disk(g,x,y,r,col,a*.72*(1-u));
  if(o.a!==4){
   paint(g,'exhaust',x,y-19,Math.min(r,118),67+29*u,a*.84,-PI*.13,1);
   if(o.a===2||o.a===3)paint(g,'return',x,y-28+u*11,46,67,a*(1-u),-.15+.33*u,1);
@@ -106,7 +108,7 @@ function rocket(g,o){
 }
 function drop(g,o){
  const u=phase(o),a=fade(o,2,3),x=o.x,y=o.y,ry=y-370*(1-u*u),n=o.a;
- disk(g,x,y,o.r+(G.pvp?PT.w*.4:0),green,a*(.55+.34*u));
+ disk(g,x,y,o.r,green,a*(.55+.34*u));
  for(let i=0;i<3;i++){
   const range=18+i*9,s=4+i*4;
   g.save();g.globalAlpha*=a*.84;
