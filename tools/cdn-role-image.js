@@ -3,7 +3,7 @@
 const SmogFXAssets = (() => {
  const proto=HTMLImageElement.prototype;
  const src=Object.getOwnPropertyDescriptor(proto,'src');
- const keys=new Map(), groups=new Map();
+ const keys=new Map(), groups=new Map(); let synthetic=false;
  const aliases={bruce:'brucelee',naiwa:'naiwa',ts:'tesla',lei:'leijun',leijun:'leijun',jh:'jensen',wu:'wukong',nw:'newton',es:'einstein',dw:'darwin',md:'mendeleev',jb:'jobs',cr:'curie',lv:'lubu',hh:'hawking',mend:'mendeleev',gv:'guanyu',op:'oppenheimer',mb:'mbappe',oppe:'oppenheimer',wri:'wright',judo:'brucelee',ranged:'common'};
  const fallback={imperial:['qin','lubu','guanyu','yuanzhang'],science:['hawking','oppenheimer','curie'],myth:['wukong','gojo','odin','zeus','naruto'],sport:['mbappe','bolt','ronaldo'],newton:['newton'], 'f-local':['ranger','musk','mrbeast','greta','carney','leijun','ronaldo','jackma','ponyma','trump','biden','newton','einstein','darwin','davinci','picasso','curie','tesla','mozart','shakespeare','brucelee','confucius','mendeleev','edison','bolt','lincoln','earhart','vangogh','turing','jobs','gates','jensen','churchill','yuan','washington','buffett','naiwa','qin','yuanzhang','altman','oppenheimer','hawking','wright','naruto','gojo','lubu','guanyu','odin','mbappe','wukong','zeus']};
  const roleNames=new Set(fallback['f-local']);
@@ -30,7 +30,7 @@ const SmogFXAssets = (() => {
    for(const group of owners){let members=groups.get(group);if(!members){members=new Set();groups.set(group,members);}members.add(this);}
   }
   get src(){return this.fxNext||src.get.call(this);}
-  fxKick(priority){if(priority==='high')this.fetchPriority='high';if(this.fxNext&&!this.fxStarted){this.fxStarted=true;src.set.call(this,this.fxNext);}}
+  fxKick(priority){if(synthetic)return;if(priority==='high')this.fetchPriority='high';if(this.fxNext&&!this.fxStarted){this.fxStarted=true;src.set.call(this,this.fxNext);}}
   get complete(){this.fxKick();return super.complete;}
   get width(){this.fxKick();return super.width;}
   set width(n){super.width=n;}
@@ -40,6 +40,6 @@ const SmogFXAssets = (() => {
   get naturalHeight(){this.fxKick();return super.naturalHeight;}
   decode(){this.fxKick();return super.decode();}
  }
- function warm(role){for(const im of groups.get(role)||[])im.fxKick('high');}
- return {Image:QueuedImage,warm,groups,keys};
+ function warm(role){if(synthetic)return;for(const im of groups.get(role)||[])im.fxKick('high');}
+ return {Image:QueuedImage,warm,groups,keys,get synthetic(){return synthetic;},set synthetic(v){synthetic=!!v;}};
 })();

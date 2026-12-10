@@ -30,6 +30,13 @@ if(process.env.SMOG_CDN_DEFER_FX==='1'){
    if(html.indexOf(before)<0||html.indexOf(before)!==html.lastIndexOf(before))throw Error('authored asset warm hook moved: '+before);
    html=html.replace(before,after);
  }
+
+ // The title's synthetic shader pass isn't a real match; don't turn it into a full art fetch.
+ hook('const keepG = G, keepMode = MODE;', 'const keepG = G, keepMode = MODE; SmogFXAssets.synthetic=true;');
+ hook('G = keepG; MODE = keepMode;', 'SmogFXAssets.synthetic=false; G = keepG; MODE = keepMode;');
+ hook('function warmCombatFighter(id){', 'function warmCombatFighter(id){ if(SmogFXAssets.synthetic)return;');
+ // The actual classic wave roster is known at level entry, not when the first enemy paints.
+ hook('G.waves = G.run ? runWaves() : genWaves(LEVEL); G.level = LEVEL;', "G.waves = G.run ? runWaves() : genWaves(LEVEL); G.level = LEVEL; if(state==='play'&&!SmogFXAssets.synthetic){for(const w of G.waves)for(const t of w.spawns){const id=t.replace(/^mini:/,'');void MSPR[MON_SRC[id]||id];}}");
  hook('ln.push(id); MYLINE = ln;', 'SmogFXAssets.warm(id); ln.push(id); MYLINE = ln;');
  hook('p.line = ln; if(ln[0]', 'p.line = ln; for(const id of ln)SmogFXAssets.warm(id); if(ln[0]');
  hook('p.li = clamp(num(a[40])|0, 0, 4); p.elim', "p.li = clamp(num(a[40])|0, 0, 4); if(G.state==='play'||G.state==='lobby')for(const id of p.line||[p.cls])SmogFXAssets.warm(id); p.elim");

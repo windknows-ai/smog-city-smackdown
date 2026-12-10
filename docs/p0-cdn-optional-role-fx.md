@@ -41,3 +41,23 @@ The initial 193-request experiment missed some of Wukong’s staff/hair, Qin’s
 Latest native artifact proof: default HQ/layers/keyboard navigation, 51-character roster and opt-out, A4 51 × 2 test modes and native projectile/held-key gates passed. Native classic Solo 2-2 cleared all three waves (Shaman ward healed 44.2 exactly) with zero browser errors. The entire emitted media set (1,047 images/audio, 46,976,427 bytes) was verified byte-for-byte equal to its source; this is media parity, not a guarantee those assets paint on time. True linked peer and physical-user results are intentionally not represented by local fixture tests.
 
 Seeded follow-up: Jensen, Tesla, Wukong, Ronaldo, Bruce Lee, Musk, Shakespeare and Qin × Q/E/R/F/I × PvE/PvP training fixtures (80 first-cast cases). At 55 ms latency, 1 MiB/s download, fresh browser contexts, and 1.8 s on the existing character picker, the candidate produced **zero omitted image paths and zero damage differences** versus the exact safe control; the raw draw-set diffs were additional assets present in the candidate. All **110/110** queued selected-role image requests completed before play. This resolves the earlier unseeded damage mismatch in the measured cases. It remains a representative browser fixture, not proof over all 51 roles, true linked players, immediate zero-browse selection, or physical devices. Only local validation was performed.
+
+## Exact release rebase: cdd69c6
+
+Run entirely from the isolated candidate worktree on the exact released cdd69c6 parent; unchanged Claude measurement is invoked against a separate isolated compatibility checkout, never Claude's active working tree. No real deployment, public server, public relay or paid service was used.
+
+The original candidate measured 288 cold and 11 repeat on native HQ: the earlier numbers came from a different compatibility route. The title's synthetic GPU pass used a fake game in play state and inadvertently requested authored character effects and fighter frames. The candidate now prevents only deferred authored requests and fighter prewarm while inside that invisible shader pass. Existing GPU drawing code still runs for its shared effects; actual roster warmup remains in picker/room/countdown. Classic stage entry also starts fetching the known wave sprites rather than waiting for a spawned monster to become visible. No wall-clock, combat, artwork, roster, UI or Cloudflare changes.
+
+| Exact cdd69c6-compatible test | Exact cdd69c6 control (same versioned artifact headers) | Initial rebase | Revised |
+|---|---:|---:|---:|
+| Cold native HQ | 1,098 | 288 | 187 |
+| Repeat native HQ | 2 | 11 | 10 |
+| Select hero | 0 | 49 | 49 |
+| Start classic match and first cast | 0 | 1 | 16 |
+| Following active 25 seconds | 0 | 1 | 0 |
+
+Cold HQ payload from logged files was 48,889,070→8,262,806 bytes (83.1% lower; excludes headers). The 49 first roster picker images (5,236,750 bytes) and 16 first battle bootstrap assets (1,143,230 bytes, including gob/blob/drone) were deferred to actual usage, not removed. Repeat includes eight images not fetched during shorter cold splash, one HTML revalidation and favicon; 10 is at the budget limit, not guaranteed for every timing pattern. All 1,047 shipped image/audio assets (46,976,427 bytes) are byte-identical to cdd69c6.
+
+Unchanged Claude harness on the isolated compatibility build measured cold/repeat/dungeon/choose/fight/return/one fresh QA **202/4/111/17/0/2/281**. The first portal race moved some assets to the later actual selection, not hidden network work.
+
+Private two-client WebRTC fixture fed native room signaling via the real relay Room message/close handlers and local socket adapters, with external peers, TURN/STUN and public services blocked. The launch and room code testing actually crossed two Chrome browser contexts. With 55ms/1MiB/s, choosing Lei Jun and pressing guest F at fight start, and leaving the opposing lineup empty and having the game randomly draw Tesla (seeded) followed by immediate guest Q, both settled the same as the exact baseline per side. The candidate painted the authored Lei Jun devices and Tesla arc on both clients in those first casts; the exact control did not yet paint those particular textures. Direct WebRTC connected on both sides for both cases. Exact control logged transient startup JM_ART errors under the same slow loading, revised candidate recorded zero in both linked cases; this is not a blanket fix for every registration race. Classic Solo 2-2 cleared all three waves and retained the 44.2 Shaman heal, zero errors. The adopted low-risk mitigation did not need a gameplay delay or a blanket asset pack. This does not represent WAN/real-device or all-roster visual acceptance. No release is implied.
