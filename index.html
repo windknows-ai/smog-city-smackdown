@@ -1563,7 +1563,7 @@ function hitPvP(q, a, dir){
   dropCarry(q);
   if(q.hp<=0){ pvpKO(q, by, dir); return; }
   if(by) q.lastHitBy = by;
-  if(!damageOnly && a.pin && dmg > 0) pinE(q, a.pin);
+  if(!damageOnly && a.pin && dmg > 0) pinE(q, a.pin, a.pinFighterFrames);
   if(G.frame - (q.cbT||-999) > 55) q.cbD = 0;
   q.cbD = (q.cbD||0) + dmg; q.cbT = G.frame;
   if(a.keepHeld || a.chip) return;
@@ -4091,7 +4091,7 @@ I18N.s['A thorn burst roots a grounded fighter for 1.5 s on a clean hit.']='荆�
 I18N.s['Push and stun a fighter for 1.5 s on a clean frontal hit. Guard and dodge prevent the fear effect.']='正面干净命中时推开对手并眩晕 1.5 秒。格挡或闪避可阻止恐惧效果。';
 const PVP_SKILL_COPY = {
   rgseed:'A thorn burst roots a grounded fighter for 1.5 s on a clean hit.',
-  cnreserve:'Spend 25 energy to gain a 20 HP shield. The reserve grows while the shield holds.',
+  cnreserve:'Spend 30 energy to gain a 20 HP shield. The reserve grows while the shield holds.',
   tpwire:'Leap to a fighter in range with lightning. Its lock-on is shorter in PvP.',
   tpcage:'Stand inside a cage that shocks fighters and briefly roots on the first clean hit.',
   ljsu7:'Drive through fighters in your lane, knocking them back without launching them.',
@@ -4125,7 +4125,7 @@ const PVP_SKILL_COPY = {
   bdagain:'Heal 6.5% of max HP and take 40% less damage over 3 s. Cover a nearby teammate against 35% of their next hit.',
   cfteach:"Teach fighters in reach: stun for up to 1.5 s and make them take 30% more damage for 4 s.",
   cfren:'Restore 3.9 HP and take 40% less damage for 3 s.',
-  cntax:"Mark a zone, then hit and briefly root each opponent once on entry. The warning gives time to dodge.",
+  cntax:"Mark a zone. After the warning, its first eligible hit on each opponent roots for 1.5 s. Leave the marked area to avoid it.",
   jhray:"Forward ray tracing deals more damage in PvP, with at most one hit per opponent.",
   mdgas:'Drift through fighters. This version grants no invulnerability or rooting trail.',
   mdcat:'Halve the remaining Q, E and F cooldowns (not Ultimate). Gain skill damage for 3 s, still subject to PvP caps.',
@@ -4148,7 +4148,10 @@ const PVP_SKILL_COPY = {
   lnhonest:"Block hits for 2 s and return damage to their source. Returns against the same fighter share the R damage cap.",
   nwthird:'For 6 s, cancel up to 3 hits and return twice their damage before defenses. All returns against the same fighter share the normal R damage cap.',
 };
+const CN_PVP_CYCLE_DESC = 'Recession roots eligible opening targets for 1.5 s and makes them take more damage. Delayed Boom resets cooldowns and can only damage opening foes still in the warned area around Carney.';
+for (const [en, zh] of [[PVP_SKILL_COPY.cnreserve,'消耗 30 点能量，获得 20 点护盾。护盾尚存时会逐步增长。'],[PVP_SKILL_COPY.cntax,'标记区域。预警结束后，对每个敌人的首次有效命中可禁锢 1.5 秒。离开标记范围即可躲避。'],[CN_PVP_CYCLE_DESC,'衰退阶段禁锢符合条件的开招目标 1.5 秒，并使其受到更多伤害。延迟的复苏阶段重置冷却，只能伤害仍留在卡尼身边预警范围内的开招目标。']]) { I18N.s[en] = zh; I18N_LC.set(en.toLowerCase(), zh); }
 const PVP_ULT_COPY = {
+  carney:CN_PVP_CYCLE_DESC,
   mrbeast:'Giant bills rain down on nearby fighters.',
   confucius:'Strike and silence nearby fighters. Restore 10.4% of your max HP.',
   edison:'Light up the city and hit nearby fighters. For 8 s, your normal attacks fire light beams.',
@@ -7421,7 +7424,7 @@ HK.cnreserve = {at:4, dur:14, fn:(p, lv) => { const cap = lv >= 2 ? 55 : 40; p.b
     if(q.barrier>o.b)sfx('cn-rate');o.b=q.barrier;
   }});
   sfx('cn-fund');hkPop(p, 'RESERVES · +INTEREST', '#9df0ff'); }};
-const CARBON_WARN = 18, CARBON_DEPTH = 1.8;
+const CARBON_WARN = 18, CARBON_DEPTH = 1.8, CARNEY_PVP_ROOT_FRAMES = 90;
 HK.cntax = {at:10, dur:22, fn:(p, lv) => {
   const r = lv >= 3 ? 145 : 110, dmg = G.pvp ? 16 : lv >= 2 ? 12 : 10, hit = new Set();
   hkFx({kind:'carbon', by:p, x:clamp(p.x + p.face*150, 30, W-30), y:p.y, r,
@@ -7435,7 +7438,7 @@ HK.cntax = {at:10, dur:22, fn:(p, lv) => {
         if(hit.has(e)) continue;
         hit.add(e);
         const hp=cnHealth(e),pin=e.pinUntil;
-        hkHit(o.by, e, {dmg, kb:0, stun:6, chip:true, pin:o, el:'flow', noMeter:true});
+        hkHit(o.by, e, {dmg, kb:0, stun:6, chip:true, pin:o, pinFighterFrames:CARNEY_PVP_ROOT_FRAMES, el:'flow', noMeter:true});
         if(cnHealth(e)<hp||e.pinUntil>pin)(pts||=[]).push([e.x,e.y]);
       }
       if(pts){o.pts=pts.slice(0,12);o.b=o.t;}
@@ -7468,7 +7471,7 @@ HULT.carney = {pvpStage:{...pvpPulseStage(42,78),carneyOpening:true},tick:(p, T,
     if(stage)for(const q of G.players)if(stage.anchors.has(q.uid))lockUltStagePose(q);
     for(const e of autoFoes(p,origin.x,origin.y)){
       if(stage&&!present(e))continue;
-      pts.push([e.x,e.y]);pinE(e,null,24,42);mark(e,'recT',180);
+      pts.push([e.x,e.y]);pinE(e,null,CARNEY_PVP_ROOT_FRAMES,42);mark(e,'recT',180);
     }
     cnFx(p,-23,origin.x,origin.y,32,{pts:pts.slice(0,12)});sfx('cn-fall');popText(W/2,220,'RECESSION','#9df0ff',30,70);
   }
@@ -11711,7 +11714,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(!ghost&&p.cls==='musk'&&MUSK_ART.pose(ctx,p,bob))return;
     if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
     if(!ghost&&p.cls==='darwin'&&DARWIN_ART.pose(ctx,p,bob))return;
-    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||(p.cls==='ranger'&&st==='atk')||p.cls==='lincoln'||p.cls==='davinci'||p.cls==='bolt'||p.cls==='brucelee'||p.cls==='naiwa')&&HERO_ACT_POSE[p.cls]?.(p))return;
+    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||((p.cls==='ranger'||p.cls==='carney')&&st==='atk')||p.cls==='lincoln'||p.cls==='davinci'||p.cls==='bolt'||p.cls==='brucelee'||p.cls==='naiwa')&&HERO_ACT_POSE[p.cls]?.(p))return;
     if(fr){ bodyK(fr); return; }
     if(wf >= 0){ const j = wf|0, t = wf - j; bodyW(j, 1); if(t > 0.55) bodyW((j + 1) % 4, (t - 0.55)/0.45); return; }
     bodyS();

@@ -5,6 +5,15 @@ const CARNEY_VIS=(()=>{
   const images=Object.fromEntries(['switch','flip','vault','stamp','drop','rise'].map(k=>{
     const im=new Image();im.src='fx/carney-'+k+'.webp';return [k,im];
   }));
+  const focal=Object.fromEntries(['portal','coin','reserve','seal','recession','boom','jab','heavy'].map(k=>{
+    const im=new Image();im.src='fx/carney-focal-'+k+'.webp';return [k,im];
+  }));
+  function painted(g,k,x,y,h,d=1,a=1,angle=0,ax=.5,ay=1,flatten=1){
+    const im=focal[k];if(!im?.naturalWidth||a<=0)return false;
+    const w=h*im.naturalWidth/im.naturalHeight;
+    g.save();g.translate(x,y);g.rotate(angle);g.scale(d*flatten,1);g.globalAlpha*=a;
+    g.drawImage(im,-ax*w,-ay*h,w,h);g.restore();return true;
+  }
   const profile=Object.freeze({beam:.83,ult:1.63});
   const sat=x=>Math.max(0,Math.min(1,x)),mix=(a,b,x)=>a+(b-a)*x;
   const ease=x=>(x=sat(x),x*x*(3-2*x)),u=(t,a,b)=>ease((t-a)/(b-a));
@@ -37,6 +46,10 @@ const CARNEY_VIS=(()=>{
     if(!p||p.cls!=='carney')return '';
     const t=p.t||0;
     if(p.state==='ult')return t<14?'vault':t<42?'drop':t<57?'stamp':'rise';
+    if(p.state==='atk'&&p.atk){
+      const a=p.atk;
+      if(['L1','L2','L3','H','HC'].includes(a.id)&&t>=a.a0-1&&t<=a.a1+2) return a.id==='L1'||a.id==='L2'?'jab':'heavy';
+    }
     if(p.state!=='cast')return '';
     if(p.cast==='cnflight')return t<4?'vault':t<13?'switch':'flip';
     if(p.cast==='cncoin')return t<5?'vault':t<14?'flip':'switch';
@@ -46,149 +59,54 @@ const CARNEY_VIS=(()=>{
   }
   function body(g,p){
     const k=poseKey(p);if(!k)return false;
+    if(k==='jab'||k==='heavy')return painted(g,k,0,1,k==='jab'?105:115,1,1,0,k==='jab'?.32:.40);
     return pose(g,k,k==='switch'?4:0,1,k==='vault'?118:k==='rise'?124:120,1,1,k==='switch'?-.06:0);
-  }
-  function shutter(g,x,y,t,d,c){
-    const w=23+23*t,h=98-8*t;
-    poly(g,'#142238',[x-w,y-3,x-w,y-h,x+w,y-h-10,x+w,y+3]);
-    poly(g,'#293246',[x-w+5,y-6,x-w+5,y-h+3,x+w-5,y-h-4,x+w-5,y+1]);
-    line(g,c,2.4,[x-w,y,x-w,y-h,x+w,y-h-10,x+w,y+3]);
-    for(let i=0;i<4;i++){
-      const from=x-w+3+i*w*.50;
-      line(g,'rgba(240,238,204,.59)',.8,[from,y-5,from,y-h+7-i*2]);
-    }
-    map(g,x+2*d,y-h*.69,.80,c);
-    line(g,c,2,[x-10*d,y-h*.24,x+10*d,y-h*.24,x+3*d,y-h*.24-5]);
   }
   function exchange(g,o){
     if(o.px===undefined)return;
-    const t=sat(o.t/o.life),a=tail(o,12),d=o.a||1, ax=o.x,ay=o.y,bx=o.px,by=o.py;
-    g.save();g.globalAlpha*=a;
-    g.save();g.globalAlpha*=.36+.30*(1-t);
-    shutter(g,ax,ay,t,d,RED);shutter(g,bx,by,t,-d,GOLD);
-    g.restore();
-    for(const [dir,color] of [[1,RED],[-1,BLUE]]){
-      const x=dir>0?ax:bx,y=dir>0?ay:by,xx=dir>0?bx:ax,yy=dir>0?by:ay,s=dir*11;
-      const n=5+o.b%5;
-      for(let i=1;i<n;i++){
-        const k=i/n,front=sat(k+t*.28);
-        const x0=mix(x,xx,k),y0=mix(y,yy,k)-59+s,x1=mix(x,xx,front);
-        const yd=mix(y,yy,front)-59+s;
-        line(g,color,i%2?2.4:1,[x0,y0,x1,yd,x1-(xx>=x?1:-1)*7,yd-4]);
-      }
-    }
-    g.restore();
+    const open=u(o.t,0,5), fade=tail(o,12), d=o.a||1;
+    painted(g,'portal',o.x,o.y+2,92+14*open,-d,fade*.75);
+    painted(g,'portal',o.px,o.py+2,92+14*open,d,fade*.75);
   }
   function coin(g,o){
-    const x=o.x,y=o.y-50,phase=o.t%10,d=o.px===undefined?1:Math.sign(x-o.px)||1;
-    g.save();g.globalAlpha*=tail(o,7);
+    const spin=Math.max(.22,Math.abs(Math.cos(o.t*.55))),a=tail(o,7);
     if(o.px!==undefined){
-      const c=sat(1-phase/9),px=o.px,py=o.py-50;
-      for(let i=1;i<7;i++){
-        const t=i/7,xx=mix(px,x,t),yy=mix(py,y,t)-23*Math.sin(t*Math.PI);
-        ellipse(g,i%2?'#eabf71':'#7884a1',xx,yy,(1+t*2)*c,1.3*c);
-      }
-      if(phase<4){
-        const h=12+phase*3;
-        line(g,GOLD,2,[x-d*h,y+h*.3,x,y,x+d*h*.75,y-h*.53]);
-        line(g,RED,1.4,[x-d*8,y-8,x+d*9,y+10]);
-      }
+      const a0=(1-sat(o.t%10/8))*.28;
+      painted(g,'coin',mix(o.px,o.x,.48),mix(o.py,o.y,.48)-63,21,1,a0,0,.5,.5,.67);
     }
-    const w=.26+.74*Math.abs(Math.cos(o.t*.55));
-    g.save();g.translate(x,y);g.scale(w,1);
-    ellipse(g,'#3b281d',0,0,17,17);ellipse(g,'#b77940',-1,0,15,15);ellipse(g,'#d3a15e',-1,0,12.5,12.5);
-    ellipse(g,'#e7b875',-1,0,10.6,10.6);map(g,0,0,.50,'#853629');
-    line(g,'#fff1b1',.8,[-10,-9,1,-13,8,-9]);g.restore();g.restore();
+    painted(g,'coin',o.x,o.y-50,34,1,a,(o.t%10-5)*.035,.5,.5,spin);
   }
   function reserve(g,o){
-    const p=o.by;
-    if(!p||!(p.barrier>0)||p.hp<=0)return;
-    const spent=u(o.t,0,6),d=p.face||1,rearRoom=d>0?p.x:W-p.x;
-    // The reserve meter is a side-mounted UI indicator, not another opaque
-    // shield on the face. The normal barrier and stance still read on-body.
-    const x=p.x+(rearRoom>=91?-d:d)*66,y=p.y-p.z-37, h=53,w=29, amt=Math.min(1,p.barrier/58);
-    g.save();g.translate(x,y);g.scale(d*.72,.72);g.globalAlpha*=tail(o,6)*(.52+.42*spent);
-    const pnt=[-20,-h,18,-h-5,30,-h+7,29,h*.35,17,h*.52,-16,h*.44,-21,h*.23];
-    poly(g,'rgba(22,52,78,.72)',pnt);
-    line(g,BLUE,2.5,[...pnt,-20,-h]);
-    const side=[17,-h-4,31,-h+7,30,h*.34,17,h*.48,17,-h-4];
-    poly(g,'#3a6b81',side);line(g,'#a8f2df',1,[17,-h-3,17,h*.48]);
-    rect(g,'#122c48',-13,-40,w,53);
-    for(let i=0;i<6;i++){
-      const yy=7-i*8;rect(g,i/6<amt?'#a9f7e5':'#416475',-9,yy,w-6,5);
-      if(i/6<amt)rect(g,'#e9fff2',-9,yy,4,5);
-    }
-    map(g,-3,-41,.52,'#b7dfef');
-    g.restore();
+    const p=o.by;if(!p||!(p.barrier>0)||p.hp<=0)return;
+    const d=p.face||1,rearRoom=d>0?p.x:W-p.x;
+    // Position the vault beyond the back shoulder; the existing shield layer
+    // and energy UI remain the authority for mechanics.
+    const x=p.x+(rearRoom>=91?-d:d)*68,y=p.y-p.z-15;
+    const grew=Math.min(1,p.barrier/40);
+    painted(g,'reserve',x,y,46+6*grew,d,tail(o,6)*(.76+.20*u(o.t,0,6)));
   }
   function sealZone(g,o,warn,depth){
     if(!o.r||!Number.isFinite(o.r))return;
-    const x=o.x,y=o.y,rx=o.r,ry=rx/depth,armed=o.t>=warn, a=armed?tail(o,15):.76;
-    g.save();g.globalAlpha*=a; g.save();
-    g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.clip();
-    const p=armed?1:sat(o.t/warn);
-    for(let i=0;i<12;i++){
-      const xx=x-rx+i*rx/6,lineTop=y-ry,base=y+ry;
-      const c=armed?(i%2?'rgba(146,63,38,.29)':'rgba(247,193,124,.20)'):(i%2?'rgba(195,105,56,.13)':'rgba(233,176,96,.10)');
-      poly(g,c,[xx,lineTop,xx+rx*.11,lineTop,xx+rx*.39,base,xx+rx*.28,base]);
-      if((i+1)/12<=p)line(g,armed?'rgba(255,204,118,.36)':'rgba(255,186,109,.41)',1,[xx,lineTop,xx+rx*.28,base]);
+    const x=o.x,y=o.y,rx=o.r,ry=rx/depth,armed=o.t>=warn;
+    // This thin ground ellipse is the exact gameplay range, not the painted subject.
+    g.save();g.globalAlpha*=armed?tail(o,15):.76;
+    g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+    g.fillStyle=armed?'rgba(244,116,63,.16)':'rgba(248,191,113,.10)';g.fill();
+    g.strokeStyle=armed?'#ffb775':'#ffe1aa';g.lineWidth=1.8;
+    if(!armed)g.setLineDash([7,5]);g.stroke();g.setLineDash([]);
+    const k=armed?1:u(o.t,0,warn);
+    painted(g,'seal',x,y+14,34+15*k,1,.66+.19*k,0,.5,1);
+    for(const [xx,yy] of o.pts||[]){
+      const t=o.t-o.b;if(t<0||t>12)continue;
+      painted(g,'seal',xx,yy-1,18+8*u(t,0,5),1,1-t/13,0,.5,1);
     }
-    g.restore();
-    const posts=[[-1,0],[-.70,-.71],[0,-1],[.70,-.71],[1,0],[.70,.71],[0,1],[-.70,.71]];
-    for(let i=0;i<8;i++){
-      const [dx,dy]=posts[i],xx=x+dx*rx,yy=y+dy*ry,h=armed?12+6*(i%3===0):5+6*p;
-      line(g,armed?'#6d382b':'#c88860',4,[xx,yy,xx,yy-h]);
-      line(g,armed?'#ffd28f':'#ffdbaa',1.7,[xx-4,yy-h,xx+4,yy-h]);
-    }
-    if(armed){
-      g.save();g.globalAlpha*=.57+Math.min(.32,Math.max(0,1-(o.t-warn)/13));
-      poly(g,'rgba(32,21,25,.85)',[x-35,y-21,x+32,y-21,x+44,y+1,x+31,y+18,x-34,y+18,x-45,y]);
-      map(g,x,y-1,.81,'#ff9873',.12);g.restore();
-      for(const [xx,yy] of o.pts||[]){
-        const t=o.t-o.b;if(t<0||t>12)continue;
-        const oo=sat(t/12),k=8+oo*13;
-        line(g,'#ffb776',2,[xx-k,yy-3,xx-k*.43,yy-3,xx-k*.34,yy-24,xx,yy-24]);
-        line(g,'#ffb776',2,[xx+k,yy+3,xx+k*.43,yy+3,xx+k*.34,yy-17]);
-      }
-    }
-    g.restore();
-  }
-  function bars(g,x,y,t,good,a){
-    g.save();g.globalAlpha*=a;
-    const pal=good?[GOLD,'#bf833e','#ffe9ac']:[BLUE,'#386789','#b0d5ef'];
-    for(let i=0;i<5;i++){
-      const dx=(i-2)*17, h=Math.max(2,(good?i+2:6-i)*7*t);
-      rect(g,'rgba(16,26,40,.75)',x+dx-1,y-h,14,h);rect(g,pal[i%3],x+dx,y-h+1,10,h-1);
-      line(g,'rgba(255,250,215,.71)',1,[x+dx,y-h,x+dx+9,y-h]);
-    }
-    const d=good?-1:1;
-    line(g,pal[0],3,[x-45,y-25+d*(t*22),x-16,y-26+d*(t*46),x+2,y-25+d*(t*33),x+42,y-27+d*(t*51)]);
     g.restore();
   }
   function cycle(g,o,isBoom){
-    const a=tail(o,13),t=u(o.t,0,11);
-    g.save();g.globalAlpha*=a;
-    if(isBoom){
-      for(let i=0;i<4;i++){
-        const x=o.x+(i-1.5)*23,y=o.y-o.z-110-i*4-t*26;
-        line(g,i%2?LIGHT:GOLD,2.1,[x-7,y+8,x,y,x+5,y+4]);
-        rect(g,i%2?BLUE:GOLD,x-2,y-10,4,5);
-      }
-      bars(g,o.x,o.y-o.z-35,t,true,.73);
-    }
-    for(const [x,y] of o.pts||[]){
-      if(isBoom){bars(g,x,y-23+t*4,t,true,.66);continue;}
-      // Recession is a pin and vulnerability, not an early damage impact.
-      const h=17+27*t;
-      line(g,'#233f59',6,[x-24,y-1,x-18,y-h*.6,x-11,y-h,x+12,y-h*.8,x+20,y-6]);
-      for(let i=0;i<4;i++){
-        const xx=x+(i-1.8)*12,yt=y-6-i*5-12*t;
-        rect(g,'#25455c',xx,yt,7,15+7*t);
-        line(g,BLUE,1.3,[xx,yt,xx+7,yt,xx+7,yt+9]);
-      }
-      bars(g,x,y-h-3,t,false,.66);
-    }
-    g.restore();
+    const a=tail(o,13),t=u(o.t,0,11),key=isBoom?'boom':'recession';
+    if(isBoom)painted(g,key,o.x,o.y-o.z+6,63+26*t,1,a*.75);
+    for(const [x,y] of o.pts||[])
+      painted(g,key,x,y+2,isBoom?44+17*t:42+16*t,1,a*.7);
   }
   function effect(g,o,warn,depth){
     if(o.r===-21)exchange(g,o);
@@ -199,13 +117,8 @@ const CARNEY_VIS=(()=>{
   }
   function ultWorld(g,p,t){
     if(t>=42)return;
-    const q=u(t,0,16),x=p.x,y=p.y-p.z;
-    g.save();g.globalAlpha*=.31+.54*q;
-    for(let i=0;i<5;i++){
-      const x0=x-44+i*21,yy=y-94+q*(16+i*8);
-      line(g,'#7896aa',1.8,[x0,yy-5,x0+8,yy-5,x0+8,yy+3]);
-    }
-    bars(g,x,y-24,q,false,.62);g.restore();
+    const a=u(t,0,16)*(1-u(t,28,42)),d=p.face||1;
+    painted(g,'recession',p.x-d*62,p.y-p.z+4,62,d,.75*a);
   }
   function gradient(g,a,b){
     const k=g.createLinearGradient(0,0,W,H);k.addColorStop(0,a);k.addColorStop(1,b);rect(g,k,0,0,W,H);
@@ -238,6 +151,7 @@ const CARNEY_VIS=(()=>{
     rect(g,'#35262a',0,405,960,134);rect(g,'#9f6751',0,405,960,4);
     const y=334+27*press;
     docket(g,696,y,t);
+    painted(g,'seal',699,y+26,67+10*press,1,1,-.12);
     pose(g,'vault',374+14*lean,425,296,1,1-u(t,.07,.28));
     pose(g,'stamp',369+54*lean,425,327+19*lean,1,u(t,.08,.29),rm?0:-.16+.15*press);
     if(press){
@@ -274,6 +188,8 @@ const CARNEY_VIS=(()=>{
     rect(g,'rgba(10,16,29,.68)',62,61,205,33);
     rect(g,'rgba(10,16,29,.68)',652,61,250,33);
     text(g,sign[0],BLUE,17,76,84);text(g,sign[1],rise>.25?GOLD:'#b79777',17,667,84);
+    painted(g,'recession',244,418,138+40*down,1,.96*down);
+    painted(g,'boom',767,419,130+76*rise,1,.96*rise);
     const pos=439+77*rise, fade=u(t,.15,.35);
     ellipse(g,'rgba(14,20,30,.86)',pos,427,142,14);
     pose(g,'drop',pos,428,323,d,1-u(t,.42,.62),rm?0:-.07*d);
@@ -307,5 +223,5 @@ const CARNEY_VIS=(()=>{
     }
   };
   if(typeof CINE_PROFILE!=='undefined'&&typeof CINE_ART!=='undefined'){CINE_PROFILE.carney=profile;CINE_ART.carney=draw;}
-  return {images,body,poseKey,coin,effect,ultWorld,draw};
+  return {images,focal,body,poseKey,coin,effect,ultWorld,draw};
 })();
