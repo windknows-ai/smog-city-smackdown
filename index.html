@@ -10439,13 +10439,37 @@ function startTrainingWithArt(hero,versus){
   trainingArtWait=session;
   note.setAttribute('role','status');
   note.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);background:#111f26;color:#fff;padding:10px 14px;border-radius:8px;z-index:10000;pointer-events:none';
-  const zh=String(document.documentElement.lang).startsWith('zh');
+  const zh=LANG==='zh';
   note.textContent=zh?'正在加载角色与技能素材…':'Loading fighter and skill art…';
   document.body.append(note);
   const token=G, image=sharedArt('spr/'+hero+'.webp');
   const fx=typeof SmogFXAssets==='undefined'?null:SmogFXAssets;
   fx?.warm(hero);
   const assets=[image,...(fx?.groups.get(hero)||[])];
+
+  // The two authored review kits also create pose images outside the shared FX
+  // queue. Decode only the exact sub-kit selected by the existing review flags.
+  const q=new URLSearchParams(location.search);
+  if(q.get('new18ArtReview')==='1'){
+    const add=(flag,files)=>{if(q.get(flag)==='1')for(const file of files)assets.push(sharedArt(file));};
+    const poses=(id,names)=>names.split(' ').map(name=>'spr/'+id+'-'+name+'-review.webp');
+    if(hero==='tyson'){
+      add('tysonReadyReview',poses(hero,'ready q-slip q-hook'));
+      add('tysonEReview',poses(hero,'e-windup e-swing e-retract'));
+      add('tysonRReview',poses(hero,'r-probe r-brace'));
+      add('tysonFReview',poses(hero,'f-load f-cross f-return').concat(['fx/tyson-f-dry-load-review.webp','fx/tyson-f-contact-review.webp']));
+      add('tysonIReview',poses(hero,'i-guard i-counter i-return').concat(['fx/tyson-i-watch-review.webp','fx/tyson-i-rise-review.webp','fx/tyson-i-clap-review.webp']));
+      add('tysonBasicReview',poses(hero,'i-counter basic-pass basic-step basic-jab basic-heavy basic-hurt basic-charge basic-l2 basic-l3 basic-dash basic-down basic-kneel basic-rise basic-jump basic-a1 basic-a2 basic-a3 basic-as basic-da'));
+    }else if(hero==='thor'){
+      add('thorHopReview',poses(hero,'e-launch air-hop e-land'));
+      add('thorThrowReview',poses(hero,'q-throw'));
+      add('thorSupportReview',poses(hero,'er-support'));
+      add('thorStormReview',poses(hero,'f-storm'));
+      add('thorUltimateReview',poses(hero,'i-thunder'));
+      add('thorGaitReview',poses(hero,'gait'));
+    }
+  }
+
   if(versus)assets.push(sharedArt('spr/ronaldo.webp'));
   warmCombatFighter(hero);
   let timer;
