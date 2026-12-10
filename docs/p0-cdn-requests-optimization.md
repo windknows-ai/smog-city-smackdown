@@ -30,3 +30,12 @@ The real localhost HTTP server logs every request, reproduces each checkout's Ve
 
 References: [Vercel project config](https://vercel.com/docs/project-configuration/vercel-json), [Vercel cache-control](https://vercel.com/docs/caching/cache-control-headers).
 
+## Updated production lineage and safety gate
+
+Safe candidate runtime 31812ec layers this narrow loader/cache change onto exact approved legacy-art release source cbfe48c, which superseded the original 67cb64f baseline. No other changes to art or the active deployment. Reran the entire table against a clean local cbfe48c checkout: **identical counts to the table above**. After battle settled, eight seconds produced zero HTTP in both versions. In the eight-second lobby observation, baseline loaded two unique late lobby assets and candidate one; no duplicate request pattern in these windows.
+
+Guarded HQ smoke passed default lobby, walking, four drawn world layers, classic alternate menu, classic Solo entry, exact old 51 and A4. Guarded A4 passed all 51 × native PvP/PvE modes, real PvE fourth-shot hit and a held-key regression. With the explicit direct-relay allowlist, two separate loopback Chrome clients then completed actual linked Musk/Tesla KeyJ combos. No Vercel game URLs or external static assets needed. `.vercelignore` keeps the new runner and evidence out of hosted builds.
+
+To serve the current worktree locally: `node tools/qa-local-static.cjs 57992`; then point `node tools/qa-local.cjs hq-production-smoke.cjs http://127.0.0.1:57992/` at it. To reproduce measurement against the new baseline: `node tools/qa-local.cjs cdn-profile-local.cjs ../smog-legacy-art-release-qa`. The browser host guard does not claim support for non-Chromium or unwrapped tools.
+
+Rejected follow-up (not included): making nine families of unversioned FX lazy tested 640 cold HQ requests compared with 710 above (70 fewer), but failed actual authored Q pose assertions for Jensen and Tesla that were green on the exact baseline, plus some suites did not get ready. The safe candidate deliberately retains those 544 eager FX URLs. A future stronger fix needs role-level authored-asset prewarm before the first eligible cast, with all affected paired visual assertions passing. Never justify a first-cast visual regression by the lower request count.

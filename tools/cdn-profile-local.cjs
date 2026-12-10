@@ -34,8 +34,8 @@ async function profile(root,browser,candidate){
    if(await p.evaluate(()=>G.state==='splash'))await p.keyboard.press('Enter');await p.waitForSelector('#interactive-hero-lobby:not([hidden])');
  };
  const pick=async()=>{
-   await p.click('#lobby-shortcut-toggle');await p.waitForSelector('#lobby-shortcuts:not([hidden])');
-   await p.click('[data-lobby-route=solo]');await p.waitForSelector('[data-lobby-solo]');await p.click('[data-lobby-solo]');
+   await p.locator('#lobby-shortcut-toggle').click();await p.waitForSelector('#lobby-shortcuts:not([hidden])');
+   await p.locator('[data-lobby-route=solo]').click();await p.waitForSelector('[data-lobby-solo]');await p.locator('[data-lobby-solo]').click();
    await p.waitForFunction(()=>G.state==='select'&&G.selMode==='solo');
    assert.equal(await p.evaluate(()=>CLASS_ORDER.length),51);
  };
@@ -60,5 +60,3 @@ async function profile(root,browser,candidate){
 (async()=>{const browser=await pp.launch({headless:true,executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--no-proxy-server','--disable-background-networking']});try{
 const b=await profile(roots[0],browser,false); console.log(JSON.stringify({baseline:b})); if(!process.env.CDN_BASELINE_ONLY)console.log(JSON.stringify({candidate:await profile(roots[1],browser,true)}));
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
-
-
