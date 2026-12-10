@@ -32,7 +32,7 @@ function cineDuration(p, slot){
 // this check never writes skill state, cooldowns, hp, stats, or energy.
 function cineIntent(p){
   if(p.hp<=0||p.elim||p.out||p.netGone) return null;
-  if(!NW_RACING.own(p)&&NW_LUFFY.canCue(p)&&NW_KOBE.canCue(p)&&p.buf.ult>1&&!(typeof NW_CAP!=='undefined'&&NW_CAP.releasing(p))&&!(typeof NW_IRON!=='undefined'&&NW_IRON.needsDevice(p,'ult'))&&!NW_HARRY.canContinue(p,'ult')&&!NW_STRANGE.recast(p)&&ultCmdState(p)&&p.meter>=NW_LUFFY.price(p,ultCost(1,p))) return 'ult';
+  if(!NW_RACING.own(p)&&CANDIDATE_RALLY.canCue(p)&&NW_LUFFY.canCue(p)&&NW_KOBE.canCue(p)&&p.buf.ult>1&&!(typeof NW_CAP!=='undefined'&&NW_CAP.releasing(p))&&!(typeof NW_IRON!=='undefined'&&NW_IRON.needsDevice(p,'ult'))&&!NW_HARRY.canContinue(p,'ult')&&!NW_STRANGE.recast(p)&&ultCmdState(p)&&p.meter>=NW_LUFFY.price(p,ultCost(1,p))) return 'ult';
   if(p.buf.beam<=1||!canCast(p, p.t+1)||!NW_GIL.canF(p)) return null;
   const nextFrame=G.frame+1, noCooldown=G.training?.noCooldown;
   const C=classOf(p), S=sigOf(p);
@@ -54,7 +54,7 @@ function cineIntent(p){
   return null;
 }
 function cineRecalls(p,k,h,frame){
-  return NW_LUFFY.recall(p,k)&&!!(p.recall?.k===k && frame-p.recall.t<180 && h?.recall);
+  return CANDIDATE_RALLY.recallAllowed(p,k)&&NW_LUFFY.recall(p,k)&&!!(p.recall?.k===k && frame-p.recall.t<180 && h?.recall);
 }
 
 function pvpCinematicStart(){
@@ -75,7 +75,7 @@ function pvpCinematicStart(){
   G.cine={...choice, id:++CINE_SEQ, elapsed:0};
   if(choice.slot==='ult'){
     const p=G.players.find(p=>p.uid===choice.uid);
-    NW_LUFFY.lock(p); NW_GIL.lock(p); NW_KOBE.lock(p);
+    NW_LUFFY.lock(p); NW_GIL.lock(p); NW_KOBE.lock(p); CANDIDATE_RALLY.lock(p,G.cine);
   }
   return true;
 }

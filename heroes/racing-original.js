@@ -1,6 +1,6 @@
 const NW_RACING=(()=> {
 'use strict';
-const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).get('newKits')==='private-ten';
+const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-ten','private-twelve'].includes(new URLSearchParams(location.search).get('newKits'));
 const own=p=>active&&(p?.cls==='hamilton'||p?.cls==='verstappen');
 let registerFx=()=>{};
 if(!active)return {active,own,registerFx};
