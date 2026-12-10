@@ -677,7 +677,9 @@ function fireShot(p, sub, a, heavy){
   const col = classOf(p).col || '#fff';
   srcPush(G.proj, {kind:'shot', sub, owner:'player', by:p, x:p.x + p.face*26, y:p.y, z:p.z + 46, vx:p.face*(heavy ? 13 : 11.5), r:heavy ? 17 : 12,
     life:heavy ? 34 : 26, pierce:!!heavy, hitE:new Map(), col, rot:0,
-    atk:Object.assign({}, a, {dmg:a.dmg*(sub === 'wave' ? 0.7 : 0.88), air:false, multi:false, id:a.id + '*'})});
+    atk:Object.assign({}, a, {dmg:a.dmg*(sub === 'wave' ? 0.7 : 0.88), air:false, multi:false, id:a.id + '*'}),
+    // A successful Musk rocket may confirm only the specific attack which fired it.
+    muskConfirm:p.cls==='musk'&&sub==='rocket'&&p.state==='atk'&&p.atk?{owner:p,attack:p.atk,frame:p.lastAtkF,dir:p.face}:null});
   muzzle(p.x + p.face*30, p.y - p.z - 46, col); fxRec(['f', R1(p.x + p.face*30), R1(p.y - p.z - 46), col]);
 }
 function lightShotOf(p){
@@ -706,7 +708,14 @@ function shotStep(pr){
     if(Math.abs(pr.x-e.x) < e.T.w*0.5 + pr.r && Math.abs(pr.y-e.y) < 34 && Math.abs(e.z + e.T.h*0.5 - pr.z) < e.T.h*0.6 + 16){
       if(pr.pierce){ const l = pr.hitE.get(e); if(l !== undefined) continue; pr.hitE.set(e, G.frame); }
       const keep = ME; ME = pr.by || ME;
-      hitEnemy(e, Object.assign({}, pr.atk, {by:pr.by || null}), Math.sign(pr.vx) || 1);
+      const dir = Math.sign(pr.vx) || 1, shot = pr.muskConfirm, owner = shot?.owner;
+      const confirm = owner && owner===pr.by && owner.cls==='musk' && owner.state==='atk' &&
+        owner.atk===shot.attack && owner.lastAtkF===shot.frame && shot.dir===dir &&
+        !pr.reflected && !pr.atk.reflected && !(e.guard>0&&dir===-e.face) &&
+        !(e.barrier>0 || e.tileHp>0 || e.shield>0);
+      const hp = e.hp;
+      hitEnemy(e, Object.assign({}, pr.atk, {by:pr.by || null}), dir);
+      if(confirm && e.hp<hp && owner.state==='atk' && owner.lastAtkF===shot.frame) owner.hitConfirm=true;
       ME = keep;
       if(!pr.pierce){ pr.life = 0; break; }
     }
