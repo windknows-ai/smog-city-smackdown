@@ -12,7 +12,7 @@ const roles=process.env.SMOG_CDN_TEST_ROLES?.split(',')||['jensen','tesla','wuko
     for(const role of roles){
       const p=await(await b.createBrowserContext()).newPage();
       await p.setViewport({width:960,height:540});
-      await p.evaluateOnNewDocument(()=>{window.requestAnimationFrame=()=>1;});
+      await p.evaluateOnNewDocument(()=>{window.requestAnimationFrame=()=>1;let seed=0x19ac31;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);});
       const client=await p.createCDPSession();await client.send('Network.enable');
       // Fast Wi-Fi restriction with a cold browser. This is not a physical mobile test.
       await client.send('Network.emulateNetworkConditions',{offline:false,latency:55,downloadThroughput:1024*1024,uploadThroughput:256*1024,connectionType:'wifi'});
@@ -54,4 +54,5 @@ const roles=process.env.SMOG_CDN_TEST_ROLES?.split(',')||['jensen','tesla','wuko
   console.log(JSON.stringify({out,diff},null,1));
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
 

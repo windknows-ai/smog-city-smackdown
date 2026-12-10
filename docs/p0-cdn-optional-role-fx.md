@@ -20,16 +20,20 @@ Source for Claude compatibility is the previously pinned isolated runtime patch 
 
 | Stage | Baseline | Safe ec03bf5-compatible | Experimental |
 |---|---:|---:|---:|
-| First HQ | 1105 | 732 | 193 |
-| Repeat HQ | 1104 | 2 | 4 |
+| First HQ | 1105 | 732 | 202 |
+| Repeat HQ | 1104 | 2 | 3 |
 | First dungeon navigation | 1105 | 104 | 212 |
 | Character choice | 1 | 1 | 1 |
 | 25s sample fight | 0 | 0 | 0 |
 | HQ return | 1037 | 2 | 2 |
-| One fresh browser QA pass, HQ + dungeon | 2096 | 814 | 385 |
+| One fresh browser QA pass, HQ + dungeon | 2096 | 814 | 393 |
 
-Cold 193 is below 250 and warm 4 below 10. The first HQ plus first dungeon navigation measured 405 total and is not a claim for an entire account. Nominal file body bytes on 200 stages (no transport headers/compression, derived from each actual logged path and generated file size): HQ 37,012,464 to 8,273,270; first dungeon navigation 8,389,194 to 14,449,583; fresh HQ + dungeon pass 44,094,890 to 21,455,371. Initial HQ reductions reflect bytes not downloaded, not URL aggregation or lowering quality. The repeat and return counters include one HTML 304 plus favicon/late requests. This, and the 25-second zero sample, do not prove zero cold first-cast fetches outside the harness path.
+Cold 202 is below 250 and warm 3 below 10. The first HQ plus first dungeon navigation measured 414 total and is not a claim for an entire account. Nominal file body bytes on 200 stages (no transport headers/compression, derived from each actual logged path and generated file size): HQ 37,012,464 to 8,477,586; first dungeon navigation 8,389,194 to 14,457,010; fresh HQ + dungeon pass 44,094,890 to 21,648,068. Initial HQ reductions reflect bytes not downloaded, not URL aggregation or lowering quality. The repeat and return counters include one HTML 304 plus favicon/late requests. This, and the 25-second zero sample, do not prove zero cold first-cast fetches outside the harness path.
 
 ## Acceptance boundary
 
 This branch is not merged and must not be deployed until comparison of the first authored cast frames under a constrained browser cache, game integration smoke and an online linked test using the standard isolated validation policy pass. Any missing or ambiguous shared asset ownership should stay eager; any failed first authored render is a release blocker, not a reason to hide visual changes.
+
+### Focused visual checks
+
+The initial 193-request experiment missed some of Wukong’s staff/hair, Qin’s banner/seal and an Mbappé football texture borrowed by Ronaldo in an instrumented first-cast test. The 202-request pass keeps those cross-owner/early-critical files eager, and raises actual selected-line preload priority. Repeating Wukong, Qin and Ronaldo across five skills and two mode fixtures found no authored file omissions relative to the exact safe control; all 20 cold selected-role assets were ready after 1.8 seconds at 55 ms and 1 MiB/s. A fixture damage sample for Ronaldo varied across the unseeded control/experiment runs, so it cannot serve as damage parity proof. Wukong’s existing actual paint golden also passed. This sample does not replace full-roster/double-client first-cast or physical-device testing.
