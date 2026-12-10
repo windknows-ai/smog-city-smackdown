@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),a=require('node:assert/strict'),{spawnSync}=require('node:child_process');
-const [rfile,legacy,prior,base]=process.argv.slice(2), r=JSON.parse(fs.readFileSync(rfile,'utf8')); if(base)a.match(base,/^http:\/\/127\.0\.0\.1:\d+\/$/);
+const [rfile,legacy,prior,base,...additional]=process.argv.slice(2), r=JSON.parse(fs.readFileSync(rfile,'utf8')); if(base)a.match(base,/^http:\/\/127\.0\.0\.1:\d+\/$/);
 const read=(d,f)=>fs.readFileSync(path.join(d,f));
 const list=d=>fs.readdirSync(d,{recursive:true,withFileTypes:true}).filter(q=>q.isFile()).map(q=>path.relative(d,path.join(q.parentPath,q.name)).replaceAll(path.sep,'/')).sort();
 const current='/_static/'+r.current+'/', old='/_static/'+r.previous+'/';
@@ -22,6 +22,8 @@ function version(dir,prefix){
  return h.digest('hex');
 }
 a.equal(version(r.output,current),r.current);a.equal(version(prior,old),r.previous);
+for(const [i,physical] of additional.entries()){const id=path.basename(physical);a.equal(id,r.previousVersions[i+1]);a.equal(version(path.dirname(path.dirname(physical)),'/_static/'+id+'/'),id);}
+a.equal((r.previousVersions?.length||1),additional.length+1);
 const names=spawnSync('git',['ls-files','-z'],{cwd:legacy,encoding:'utf8'}).stdout.split('\0').filter(Boolean);
 const roots=new Set(['art','spr','fx','ico','mon','lobby','dungeon-world','heroes']);
 let n=0;
@@ -40,6 +42,6 @@ a.deepEqual(cache('/'),[fresh]);for(const x of ['/does-not-exist.webp',old+'fake
    if(status===200){a.deepEqual(Buffer.from(await resp.arrayBuffer()),read(r.output,resolve('/'+(p||'index.html'))));const again=await fetch(base+p,{method:'HEAD',headers:{'if-none-match':resp.headers.get('etag')}});a.equal(again.status,304);}
   }
  }
- console.log(JSON.stringify({legacy:n,legacyVerified:true,current:r.current,previous:r.previous,historicalManifestReconstructed:true,loopbackHTTP:!!base}));
+ console.log(JSON.stringify({legacy:n,legacyVerified:true,current:r.current,previous:r.previous,historicalManifestReconstructed:r.previousVersions||[r.previous],loopbackHTTP:!!base}));
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
