@@ -3090,7 +3090,7 @@ function startUlt(tier){
   const einstein=G.pvp&&p.cls==='einstein', cue=G.ultStageCue;
   const einsteinThaw=einstein&&cue?.caster===p&&cue.uid===p.uid&&cue.round===G.pvp.round&&G.frame===cue.frame+1;
   if(einstein&&!einsteinThaw) p.ultTok.anchors=captureUltStage(p).anchors;
-  else if(G.pvp&&!NEW18_IDS.has(p.cls))beginUltStage(p);
+  else if(G.pvp&&(!NEW18_IDS.has(p.cls)||['rock','arnold'].includes(p.cls)))beginUltStage(p);
   if(!NW_LUFFY.own(p))p.ultCool = G.training?.noCooldown ? 0 : 360;
   sfx(p.cls==='shakespeare'?'sk-curtain-rise':p.cls==='brucelee'?'bl-duel':p.cls==='naiwa'?'fg-pull-cork':'ult_' + archOf(p)); p.ultBeams = null; p.running = false; p.qte = null;
   if(G.pvp&&!NW_LUFFY.own(p)&&!NW_GIL.own(p)&&!NW_KOBE.own(p)&&!NW_RACING.own(p)&&!CANDIDATE_RALLY.idOf(p)&&!NW_FOOTBALL.own(p)&&!NW_HOMELANDER.own(p)&&!NW_SAITAMA.own(p)&&!NW_ZHUGE.own(p)&&!NW_TYSON.own(p)){
@@ -3124,7 +3124,7 @@ function ultTick0(){
   const fireAt=p.ultTok?.stage?.profile.fireAt??42,fire = !p.ultTok?.opening?.profile.settle && p.t===fireAt, volley = p.t>fireAt && (p.t-fireAt)%14===0 && (p.t-fireAt)/14 < T;
   if(fire&&!(G.pvp&&p.cls==='einstein')&&!CANDIDATE_RALLY.idOf(p)){
     const recordOnly=['einstein','rock','arnold'].includes(p.cls)&&!G.pvp;
-    if(!recordOnly){G.proj = G.proj.filter(pr => pr.owner!=='enemy');G.hitstop=14;}
+    if(!recordOnly&&!p.ultTok?.stage?.profile.new18Opening){G.proj = G.proj.filter(pr => pr.owner!=='enemy');G.hitstop=14;}
     G.flash = ultImpactFlash(recordOnly?.14:HULT[p.cls]?.impactFlash?.()); G.shake = 18 + T*3; sfx('ultfire', T*0.3);
   }
   if(HULT[p.cls]){
@@ -10655,10 +10655,12 @@ function simStep(M){
     if(p.tauntBuff>0) p.tauntBuff--;
   }
   preparePvpFStopFrame();
+  const beforeI=new18UltCastCounts();
   for(const p of G.players){ if((NW_RACING.active||NW_FOOTBALL.active||NW_HOMELANDER.active||NW_SAITAMA.active||NW_ZHUGE.active||NW_TYSON.active)&&AUTHORS_COMBAT.freeze(p))continue; if(NW_LUFFY.freeze(p)||NW_GIL.freeze(p)||NW_KOBE.freeze(p)||CANDIDATE_RALLY.freeze(p)||NW_LIGHT.freeze(p)||NW_THOR.freeze(p)){for(const k in p.buf)p.buf[k]=0;continue;} THEME_P = p.state==='ult' || p.state==='cast' ? p : null; updatePlayer(p); NW_LIGHT.after(p); NW_THOR.after(p); }
   G.pvpFStopFrame=null;
   NW_LIGHT.launch();
   NW_THOR.launch();
+  new18UltObserve(beforeI);
   THEME_P = null;
   ME = G.players[0];
   const ts = G.slow>0 ? 0.3 : 1; if(G.slow>0) G.slow--;
@@ -13552,7 +13554,7 @@ function render(){
   ctx.setTransform(RS,0,0,RS,0,0);
   ctx.save();
   UIR = []; TIP = null;
-  const battleCue=pvpCinematicView(), localBeam=battleCue?.slot==='beam';
+  const battleCue=pvpCinematicView()||new18UltCueView(), localBeam=battleCue?.slot==='beam';
 
   const skStage=battleCue?.slot==='ult'&&G.players.some(p=>p.idx===battleCue.player&&p.uid===battleCue.uid&&p.cls==='shakespeare');
   if(G.shake>0 && SET.shake && !localBeam) ctx.translate(rand(-1,1)*G.shake, rand(-1,1)*G.shake);
@@ -13647,7 +13649,7 @@ function render(){
   if(G.hurtFlash>0 && !localBeam){ ctx.strokeStyle=`rgba(255,40,40,${G.hurtFlash/12*0.7})`; ctx.lineWidth=24; ctx.strokeRect(0,0,W,H); }
   // PvP already names the cast in its synchronized, hero-themed cue.
   if(inGame && !G.pvp && !localBeam) drawCutins();
-  if(inGame && !localBeam && !skStage && !blStage && !fgStage) drawPvpCinematic(false,battleCue);
+  if(inGame && !localBeam && !skStage && !blStage && !fgStage && !battleCue?.scoped) drawPvpCinematic(false,battleCue);
   if(inGame && G.state==='play') drawHUD();
   if(inGame&&!RALLY_ART.title(battleCue)&&battleCue){
     const p=G.players.find(p=>p.uid===battleCue.uid);
@@ -14438,7 +14440,7 @@ function packPvpStats(stats){
   return row;
 }
 function buildSnap(){
-  const s = {st:G.state, f:G.frame, tf:NET.snapT, ce:CINE_SEQ, cf:cinePack(), w:G.wave, lv:G.level, aq:R1(G.aq*10), sc:G.score, cb:G.combo, cT:G.comboT, cP:G.comboPop,
+  const s = {st:G.state, f:G.frame, tf:NET.snapT, ce:CINE_SEQ, cf:cinePack(), ni:new18UltCuePack(), w:G.wave, lv:G.level, aq:R1(G.aq*10), sc:G.score, cb:G.combo, cT:G.comboT, cP:G.comboPop,
     sh:R1(G.shake), fl:R1(G.flash*100), hf:G.hurtFlash, sl:G.slow,
     bn: G.banner>0 ? [G.banner, G.bannerMax, G.bannerText, G.bannerSub, G.bannerFact] : 0,
     cap:[G.captured.CO2, G.captured.CH4, G.captured.NO2], esc:G.escaped, co:R1(G.co2*10),
@@ -14689,6 +14691,7 @@ function applySnap(s){
     for(const m of G.mols) push(m);
   }
   cineReceive(s.cf,s.ce);
+  new18UltCueReceive(s.ni);
   // replay effect events we haven't seen yet
   const evs = arr(s.X);
   let maxSeq = NET.seen;
