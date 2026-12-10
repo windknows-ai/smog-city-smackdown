@@ -6,6 +6,15 @@ const MB_BATTLE_ART=(()=>{
     const i=new Image();i.src='fx/mrbeast-'+k+'.webp';return [k,i];
   }));
   const deck=new Image();deck.decoding='async';deck.src='fx/mrbeast-challenge-floor.webp';
+  const setArt=new Image();setArt.decoding='async';setArt.src='fx/mrbeast-world-studio.webp';
+  const world=Object.fromEntries(['ticket','crate','open','planter','ice','med','cash-hit','buzzer-hit'].map(k=>{
+    const i=new Image();i.decoding='async';i.src='fx/mrbeast-world-'+k+'.webp';return [k,i];
+  }));
+  function worldSprite(g,key,x,y,w,angle=0,vertical=.5){
+    const i=world[key];if(!i?.naturalWidth)return;
+    const h=w*i.naturalHeight/i.naturalWidth;
+    g.save();g.translate(x,y);if(angle)g.rotate(angle);g.drawImage(i,-w/2,-h*vertical,w,h);g.restore();
+  }
   const clamp=x=>Math.max(0,Math.min(1,x)),lerp=(a,b,x)=>a+(b-a)*x;
   const ease=x=>(x=clamp(x),x*x*(3-2*x)),u=(t,a,b)=>ease((t-a)/(b-a));
   const tail=(o,n=8)=>clamp((o.life-o.t)/n);
@@ -24,12 +33,6 @@ const MB_BATTLE_ART=(()=>{
   function text(g,v,c,sz,x,y,align='left'){
     g.textAlign=align;g.textBaseline='alphabetic';g.fillStyle=c;
     g.font='900 '+sz+'px "Bahnschrift","Segoe UI","Microsoft YaHei UI",sans-serif';g.fillText(v,x,y);
-  }
-  function leaf(g,x,y,a,s,c=LIME){
-    if(s<=0)return;
-    g.save();g.translate(x,y);g.rotate(a);g.scale(s,s);
-    g.beginPath();g.moveTo(0,0);g.bezierCurveTo(9,-7,16,-8,24,-1);g.bezierCurveTo(15,7,7,8,0,0);
-    g.fillStyle=c;g.fill();line(g,'#2b5e38',.9,[1,0,19,-1]);g.restore();
   }
   function pose(g,k,x,y,h,d=1,a=1,tilt=0){
     const i=images[k];if(!i?.naturalWidth||a<=0)return false;
@@ -52,13 +55,7 @@ const MB_BATTLE_ART=(()=>{
   function body(g,p){
     const k=poseKey(p);return k?pose(g,k,k==='rush'?7:0,1,k==='rally'?126:k==='buzzer'?112:120,1,1,k==='rush'?-.07+p.t*.004:0):false;
   }
-  function ticket(g,x,y,s,a,c='#74d969'){
-    g.save();g.translate(x,y);g.rotate(a);g.scale(s,s);
-    poly(g,'#1b352a',[-17,-9,17,-9,17,8,-17,8]);
-    poly(g,c,[-15,-8,15,-8,15,6,-15,6]);
-    line(g,'#c3f8ae',.9,[-11,-5,-4,-5,-2,-7,2,-7,5,-5,11,-5]);
-    ellipse(g,'#307343',0,-1,5,5.2);text(g,'$', '#e9fbe0',8,0,1.6,'center');g.restore();
-  }
+  function ticket(g,x,y,s,a){worldSprite(g,'ticket',x,y,33*s,a);}
   function bill(g,o){
     const t=clamp(o.t/20),s=1.02;
     const lift=Math.sin(t*Math.PI)*20;
@@ -71,56 +68,21 @@ const MB_BATTLE_ART=(()=>{
     }
     g.restore();
   }
-  function cube(g,x,y,s,angle=0,open=0){
-    g.save();g.translate(x,y);g.rotate(angle);g.scale(s,s);
-    poly(g,'#193049',[-28,-12,1,-23,28,-12,28,15,2,25,-28,14]);
-    poly(g,'#51cee1',[-25,-11,2,-6,2,22,-25,13]);
-    poly(g,'#2c8fae',[2,-6,25,-11,25,13,2,22]);
-    poly(g,'#f24eaa',[-3,-9,6,-8,6,21,-3,21]);
-    g.save();g.translate(0,-open*13);
-    poly(g,'#a6eaf2',[-29,-12,-6,-25,27,-16,33,-9,3,-2]);
-    poly(g,'#f472b2',[-6,-25,4,-24,21,-13,14,-6,6,-5]);
-    line(g,'#f0ffff',1.15,[-25,-13,4,-6,28,-10]);
-    g.restore();
-    if(!open)text(g,'?',WHITE,19,-10,13,'center');
-    g.restore();
-  }
+  function cube(g,x,y,s,angle=0,open=0){worldSprite(g,open>.32?'open':'crate',x,y,55*s,angle);}
   function boxFlight(g,o){g.save();g.globalAlpha*=tail(o,4);cube(g,o.x,o.y-o.z,.74,o.t*.13);g.restore();}
   function reveal(g,o){
-    const t=clamp(o.t/17),up=u(t,0,.6),a=tail(o,9),x=o.x,y=o.y;
-    g.save();g.globalAlpha*=a;
-    cube(g,x,y-19,.89,-.08,u(t,0,.4));
-    if(o.a===0){
-      for(let i=0;i<12;i++){
-        const f=i*Math.PI/6,xx=x+Math.cos(f)*94*up,yy=y-27+Math.sin(f)*52*up;
-        poly(g,i%2?'#ffce6d':PINK,[x,y-19,xx-7,yy,xx+6,yy+4,x+11,y-17]);
-      }
-      text(g,'!', '#fff5ac',27,x,y-48-up*25,'center');
-    }else if(o.a===1){
-      const pts=o.pts?.length?o.pts:[[x,y]];
-      for(const [xx,yy] of pts)for(let i=0;i<5;i++){
-        const dx=(i-2)*11,hh=(19+i*7%15)*up;
-        poly(g,i%2?TEAL:'#b1f0ff',[xx+dx-3,yy-4,xx+dx+4,yy-6,xx+dx+2,yy-hh-14,xx+dx-5,yy-hh*.61-8]);
-      }
-    }else{
-      const yy=y-29-up*42;
-      rect(g,'#255149',x-17,yy-10,34,23);rect(g,'#65df99',x-15,yy-9,30,19);
-      line(g,'#e7ffe1',3,[x-5,yy-1,x+5,yy-1]);line(g,'#e7ffe1',3,[x,yy-6,x,yy+4]);
-    }
+    const t=clamp(o.t/17),up=u(t,0,.6),x=o.x,y=o.y;
+    g.save();g.globalAlpha*=tail(o,9);
+    const opened=u(t,0,.4);
+    cube(g,x,y-19,o.a===0?.89+.54*up:.89,-.08,opened);
+    if(o.a===1){for(const [xx,yy] of o.pts?.length?o.pts:[[x,y]])worldSprite(g,'ice',xx,yy,18+61*up,0,.98);}
+    else if(o.a===2)worldSprite(g,'med',x,y-29-up*42,37+5*up);
     g.restore();
   }
   function planter(g,o){
-    const up=u(o.t,0,27),x=o.x,y=o.y,c=o.b>0?'#48c79a':'#2598aa';
-    g.save();g.globalAlpha*=tail(o,26);
-    ellipse(g,'rgba(26,37,29,.5)',x,y,24,7);
-    poly(g,'#112c3c',[x-20,y-11,x+17,y-11,x+18,y-5,x+12,y+3,x-15,y+3]);
-    poly(g,c,[x-17,y-12,x+17,y-12,x+12,y+1,x-13,y+1]);
-    line(g,LIME,1.3,[x-13,y-8,x-8,y-4,x-2,y-9,x+2,y-5,x+6,y-8,x+12,y-6]);
-    line(g,'#6a4b3b',4,[x,y-10,x+4*up,y-34*up-8,x-3*up,y-59*up]);
-    for(let i=0;i<5;i++){
-      const dir=i%2?1:-1,yy=y-9-up*(21+i*8);
-      leaf(g,x,yy,dir>0?-.24:-2.79,up*(.73+i*.16),i%2?LIME:'#64b676');
-    }
+    const up=u(o.t,0,27);g.save();g.globalAlpha*=tail(o,26);
+    ellipse(g,'rgba(26,37,29,.37)',o.x,o.y,24,6);
+    worldSprite(g,'planter',o.x,o.y+1,27+48*up,0,.989);
     g.restore();
   }
   function speed(g,o){
@@ -156,8 +118,6 @@ const MB_BATTLE_ART=(()=>{
     g.save();g.beginPath();g.ellipse(x,y,rx,ry,0,0,6.29);g.clip();
     for(let row=-3;row<=3;row++)for(let col=-6;col<=6;col++){
       const xx=x+col*26,yy=y+row*18;
-      const k=(row+col+13)%3;
-      if(!painted)rect(g,k===0?'rgba(86,39,96,.35)':k===1?'rgba(31,88,113,.28)':'rgba(73,55,111,.27)',xx-10,yy-5,22,13);
       if(col+6<=Math.floor(amount*13))rect(g,'rgba(249,90,157,.51)',xx-8,yy+3,19,2);
     }
     g.restore();
@@ -176,30 +136,17 @@ const MB_BATTLE_ART=(()=>{
     g.restore();
   }
   function result(g,o){
-    const a=tail(o,12),t=u(o.t,0,11),x=o.x,y=o.y;
-    g.save();g.globalAlpha*=a;
-    const pts=o.pts?.length?o.pts:[[x,y]];
-    for(const [xx,yy] of pts){
-      const s=o.pts?.length?1:.68,k=(10+37*t)*s;
-      poly(g,'#402844',[xx-k,yy-21,xx+k,yy-21,xx+k*.81,yy-8,xx-k*.85,yy-8]);
-      line(g,PINK,3,[xx-k,yy-20,xx,yy-23,xx+k,yy-20]);
-      for(let i=0;i<5;i++){
-        const q=(i-2)*8;
-        line(g,i%2?TEAL:WHITE,1.5,[xx+q,yy-17-t*i*3,xx+q*1.4,yy-56-t*13]);
-      }
-    }
+    const t=u(o.t,0,11),x=o.x,y=o.y;
+    g.save();g.globalAlpha*=tail(o,12);
+    for(const [xx,yy] of o.pts?.length?o.pts:[[x,y]])worldSprite(g,'buzzer-hit',xx,yy-4,(31+70*t)*(o.pts?.length?1:.68),0,.98);
     g.restore();
   }
   function cashImpact(g,o){
     const hits=o.pts;if(!hits?.length)return;
-    const [x,y]=hits[0],t=u(o.t,0,7),a=tail(o,8);
-    g.save();g.globalAlpha*=a;
-    const bank=o.b||0;
-    for(let i=0;i<3;i++){
-      const cx=x+(i-1)*(11+t*10),cy=y-9+i*-8-t*33;
-      ticket(g,cx,cy,.55+.16*i,i*.73+t*(i%2?1.8:-1.8),i%2?LIME:'#72e2c0');
-    }
-    line(g,bank%2?TEAL:LIME,2,[x-11,y-21,x,y,x+10,y-16]);
+    const [x,y]=hits[0],t=u(o.t,0,7);
+    g.save();g.globalAlpha*=tail(o,8);
+    worldSprite(g,'cash-hit',x,y-18,33+46*t,0,.77);
+    for(let i=0;i<3;i++)ticket(g,x+(i-1)*(11+t*10),y-9-i*8-t*33,.55+.16*i,i*.73+t*(i%2?1.8:-1.8));
     g.restore();
   }
   function field(g,o){
@@ -216,8 +163,7 @@ const MB_BATTLE_ART=(()=>{
     bezel(g,x,y,{preview:true,r:160,t:t*100,life:100},.73);
     // Exact preview uses the same ground point and depth as the real delayed game zone.
     const bx=lerp(x0,x-d*28,u(t,.28,.67)),by=lerp(y0,y-6,u(t,.28,.67));
-    poly(g,'#17283e',[x0-9,y0-2,x0+10,y0-2,x0+14,y0+6,x0-12,y0+6]);
-    rect(g,t>.38?PINK:TEAL,x0-6,y0-5,13,5);
+    worldSprite(g,'buzzer-hit',x0,y0+6,31,0,.99);
     for(let i=1;i<4;i++){
       const k=i/4, xx=lerp(x0,bx,k), yy=lerp(y0+11,by,k);
       line(g,i%2?TEAL:PINK,1.7,[xx-4*d,yy+3,xx,yy,xx+4*d,yy+3]);
@@ -241,22 +187,9 @@ const MB_BATTLE_ART=(()=>{
     const t=c.progress,a=u(t,0,.09)*(1-u(t,.87,1));
     if(!a)return;
     g.save();g.globalAlpha*=a;
-    const bg=g.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#102440');bg.addColorStop(.54,'#30204d');bg.addColorStop(1,'#37213d');
-    rect(g,bg,0,0,W,H);
-    const rise=u(t,.04,.43),drop=u(t,.31,.79);
-    for(let k=0;k<2;k++){
-      const x=k?848:112,color=k?PINK:TEAL;
-      poly(g,k?'rgba(249,97,159,.18)':'rgba(58,205,254,.18)',[x-15,54,x+17,54,k?665-61*rise:367+57*rise,454,k?469-87*rise:161+40*rise,454]);
-      poly(g,'#171a34',[x-33,52,x+29,52,x+24,75,x-26,75]);
-      rect(g,color,x-20,62,37,4);
-    }
-    const center=480,y=81;
-    poly(g,'#0e1e33',[350,y,610,y,652,y+18,632,y+81,329,y+81,308,y+17]);
-    line(g,TEAL,3,[311,y+18,350,y,608,y,649,y+18]);
-    line(g,PINK,3,[330,y+81,631,y+81,648,y+19]);
-    text(g,'$1,000,000','#e5fff2',46,center,y+58,'center');
-    rect(g,'#192837',0,430,960,H-430);
-    for(let i=0;i<14;i++)rect(g,i%2?'#323558':'#263d55',i*74,430,61,4);
+    if(setArt.naturalWidth)g.drawImage(setArt,0,0,W,H);
+    const rise=u(t,.04,.43),drop=u(t,.31,.79),center=480;
+    text(g,'$1,000,000','#e5fff2',46,center,124,'center');
     for(let i=0;i<17;i++){
       const x=89+i*49,h=42+i*19%157,q=u(t,.27+i%5*.065,.71+i%4*.048);
       if(q>0) ticket(g,x,126+h*(1-q)+177*q,.8+i%3*.22,
@@ -266,10 +199,6 @@ const MB_BATTLE_ART=(()=>{
     ellipse(g,'#172238',x,445,121,12);
     pose(g,'point',x-27,foot,308,p.face,1-u(t,.14,.36));
     pose(g,'rally',x,foot,330,p.face,rise,c.reducedMotion?0:-.052);
-    for(let i=0;i<6;i++){
-      const xx=144+i*136,yy=426,sz=43;
-      poly(g,i%2?'#eb4f98':'#2dc8ee',[xx,yy,xx+sz,yy,xx+sz+6,yy+10,xx-6,yy+10]);
-    }
     g.restore();
   }
   function draw(p,c,g){if(c.slot==='beam')return worldPreview(p,c,g);return studio(g,p,c);}
@@ -287,5 +216,5 @@ const MB_BATTLE_ART=(()=>{
   };
   if(typeof CINE_PROFILE!=='undefined'&&typeof CINE_ART!=='undefined'){CINE_PROFILE.mrbeast=profile;CINE_ART.mrbeast=draw;}
   if(typeof CINE_F_LOCAL!=='undefined')CINE_F_LOCAL.mrbeast=worldPreview;
-  return {images,body,poseKey,bill,boxFlight,reveal,planter,field,previewFloor,worldPreview,ultWorld};
+  return {images,world,setArt,body,poseKey,bill,boxFlight,reveal,planter,field,previewFloor,worldPreview,ultWorld};
 })();

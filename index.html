@@ -1588,7 +1588,7 @@ function doSub(p){
   for(const q of G.players) if(q.held===p){ q.held = null; q.state='idle'; q.t=0; }
   if(t){ p.x = clamp(t.x - t.face*62, 30, W-30); p.y = t.y; p.face = t.x>=p.x ? 1 : -1; t.pc = 0; }
   p.z = 0; p.vx = 0; p.vy = 0; p.vz = 0; p.state='land'; p.t=0; p.inv = 24; p.stun = 0; p.juggle = 0; p.rooted = 0; p.cbD = 0; p.brk = false;
-  p.subCd = 300; p.pinUntil = 0; p.pvpSkillStunUntil=0;
+  p.subCd = 300; p.pinUntil = 0; p.pvpSkillStunUntil=0; p.mbFreezeUntil=0;
   smogPuff(old.x, old.y, 12); dust(old.x, old.y+30, 6);
   for(let i=0;i<8;i++) G.parts.push({type:'spark', x:old.x+rand(-10,10), y:old.y+rand(-30,10), vx:rand(-3,3), vy:rand(-4,0), life:20, max:20, color:'#a0784a', w:5});
   leaves(p.x, p.y-40, 10); sfx('dodge');
@@ -1619,7 +1619,7 @@ function pvpRound(){
     p.face = p.x < W/2 ? 1 : -1;
     if(p.fresh || !(p.hp>0)){ p.maxHp = Math.round((PVP_HP[p.cls] || 130) * RULES.hp/100); p.hp = p.maxHp; p.fresh = false; }   // survivors keep the HP they have
     Object.assign(p, {vx:0, vy:0, vz:0, state:'idle', t:0, inv:0, rooted:0, pinUntil:0, pinDash:null, pinHit:null, radT:0, rad:0, radSrc:null, dilateUntil:0, keynoteUntil:0, ylStill:0, paddyStrike:0, tariffT:0, friendBy:null,
-      cubeT:0, stuT:0, taxT:0, recT:0, fearT:0, vulnT:0, frostT:0, hardStun:0, winF:-99, recall:null, serT:0, stun:0, juggle:0, guard:0, barrier:0, barrierT:0, vaccineT:0, coverT:0,
+      cubeT:0, stuT:0, taxT:0, recT:0, fearT:0, vulnT:0, frostT:0, hardStun:0, mbFreezeUntil:0, winF:-99, recall:null, serT:0, stun:0, juggle:0, guard:0, barrier:0, barrierT:0, vaccineT:0, coverT:0,
       cast:null, qte:null, held:null, carry:null, ultBeams:null, running:false, atk:null, pc:0, ultCool:0, tauntBuff:0,
       dashStock:DASH_STOCK, dashRefill:0, jumps:0, airDashed:false, extraJumpChain:false, extraJumpUntil:0});
     for(const k in p.cds) p.cds[k] = 0;
@@ -3948,7 +3948,7 @@ function updatePlayerBody(p){
     case 'qte': p.vx *= 0.7; p.vy *= 0.7; break;
     case 'hurt':
       p.vx *= 0.85; p.vy *= 0.85;
-      if(p.t >= (G.pvp ? Math.max(12, (p.stun||34)*0.5) : 20) && !(G.pvp && (p.z>0||p.pvpSkillStunUntil>G.frame))){ p.state='idle'; p.t=0; p.stun=0; p.juggle=0; }
+      if(p.t >= (G.pvp ? Math.max(12, (p.stun||34)*0.5) : 20) && !(G.pvp && (p.z>0 || p.pvpSkillStunUntil>G.frame || p.mbFreezeUntil>G.frame))){ p.state='idle'; p.t=0; p.stun=0; p.juggle=0; }
       break;
     case 'held': p.vx = 0; p.vy = 0; if(p.carry) dropCarry(p); if(p.t>150){ p.state='idle'; p.t=0; } break;
     case 'down':
@@ -7199,6 +7199,9 @@ HERO_SFX['mb-ready']=()=>{tone('triangle',248,176,.16,.21,0,.26);tone('sine',395
 HERO_SFX['mb-finish']=()=>{noise(.23,.22,581,.82,'bandpass',0,.18,231);tone('sine',101,58,.26,.30,0,.16);};
 HERO_SFX['mb-drop']=()=>{tone('triangle',370,767,.14,.12,0,.2);noise(.20,.10,1595,1.4,'bandpass',.01,.1,380);};
 HERO_SFX['mb-tick']=()=>{tone('triangle',1038,764,.055,.12);noise(.072,.09,2389,1.5,'bandpass',0,.12,971);};
+const MB_ICE_COPY = 'Throw a mystery box: an explosion, a health pack, or nearby freeze (1.5 s in PvP; 2 s in PvE).';
+const MB_ICE_LEVEL = 'One surprise: 20 base blast damage, a freeze (1.5 s PvP / 2 s PvE), or a health pack.';
+for(const [en,zh] of [[MB_ICE_COPY,'投出惊喜盒，随机触发爆炸、医疗包，或冻结附近对手（PvP 1.5 秒，PvE 2 秒）。'],[MB_ICE_LEVEL,'随机触发一项：20 基础爆炸伤害、冻结（PvP 1.5 秒 / PvE 2 秒），或医疗包。']]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
 const mbHpView=e=>(e.hp||0)+(e.barrier||0)+(e.shield||0)+(e.tileHp||0);
 const mbFx=(p,r,x,y,life,meta={})=>hkFx({kind:'circle',by:p,x,y,r,life,a:p.face,pvpRound:G.pvp?.round,...meta});
 hkHero('mrbeast', {heal:true, ult:'MILLION-DOLLAR CHALLENGE', ud:'It rains money: every bill stings; +1 credit for every foe on screen',
@@ -7213,8 +7216,8 @@ hkHero('mrbeast', {heal:true, ult:'MILLION-DOLLAR CHALLENGE', ud:'It rains money
   sk:[
     ['mbcash','Cash Dash',300,0,'Dash and scatter healing bills your team can pick up','MOVE',
       ['dash 200, deal 6 damage on the way, and drop 3 bills that heal 2.6 HP each','4 bills that heal 3.25 HP each','5 bills, and each also gives 5 energy']],
-    ['mbbox','Mystery Box',360,0,'Throw a box: it might explode, freeze everything, or hold a health pack','DAMAGE',
-      ['random: 20 damage blast, a 2 s freeze, or a health pack','26 damage blasts','two surprises at once']],
+    ['mbbox','Mystery Box',360,0,MB_ICE_COPY,'DAMAGE',
+      [MB_ICE_LEVEL,'26 damage blasts','two surprises at once']],
     ['mbtrees','#TeamTrees',600,0,'Plant trees around you: they heal and block shots','HEAL',
       ['3 trees, each healing nearby allies for 1.3 HP per second','4 trees','the trees fire leaves at foes too']],
     ['mblast','Last to Leave',480,50,'Draw a big circle; whoever is still inside in 2 s gets hit hard','DAMAGE',
@@ -7235,8 +7238,16 @@ HK.mbbox = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40,
       if(k==='ice'){
         const pts=[];
         for(const e of foes(o.by))if(live(e)&&Math.hypot(e.x-o.a,(e.y-o.y)*1.8)<130){
-          pts.push([e.x,e.y]);e.stun=Math.max(e.stun|0,120);e.rooted=Math.max(e.rooted|0,120);
-          if(e.isP)stunP(e,e.stun|0);else{e.state='hurt';e.t=0;}e.frostT=G.frame+(e.isP?60:120);
+          if(G.pvp&&e.isP){
+            if(!pvpHittable(e)||e.brk||['down','ult','qte'].includes(e.state))continue;
+            // Fighter hurt and rooted counters decay at half raw duration in PvP.
+            stunP(e,180);e.rooted=Math.max(e.rooted|0,180);
+            e.frostT=e.mbFreezeUntil=Math.max(e.mbFreezeUntil||0,G.frame+90);
+          }else{
+            e.stun=Math.max(e.stun|0,120);e.rooted=Math.max(e.rooted|0,120);
+            if(e.isP)stunP(e,e.stun|0);else{e.state='hurt';e.t=0;}e.frostT=G.frame+(e.isP?60:120);
+          }
+          pts.push([e.x,e.y]);
         }
         reveal.pts=pts.length?pts.slice(0,12):undefined;
         sfx('mb-ice');popText(o.a,o.y-110,'FROZEN!','#9fe8ff',18,40);
