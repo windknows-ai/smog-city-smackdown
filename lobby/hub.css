@@ -58,3 +58,26 @@ body:has(.dng-overlay) #lobby-return-from-preview{z-index:2147000001}
 @keyframes lobby-float-in{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){#lobby-nearby.lobby-float{animation:none;transition:none}}
 #interactive-hero-lobby header::before{content:"";position:absolute;z-index:-1;left:-18px;top:-14px;right:-40px;bottom:-12px;background:radial-gradient(ellipse at 20% 40%,rgba(5,16,18,.78),rgba(5,16,18,0) 72%)}
+#lobby-nearby.lobby-float[data-side=up]::before{left:50%;top:auto;bottom:-7px;transform:translateX(-50%) rotate(-45deg)}
+/* HQ popups: one card language (gold frame, teal glass, primary action, quiet Back) */
+#interactive-hero-lobby #lobby-actions,#interactive-hero-lobby #lobby-shortcuts{gap:10px;padding:18px 18px 16px;border-radius:16px;border:1px solid rgba(222,183,104,.92);
+ background:radial-gradient(120% 80% at 50% 0%,rgba(52,104,98,.55),rgba(52,104,98,0) 60%),linear-gradient(170deg,rgba(20,44,46,.97),rgba(8,20,22,.97));
+ box-shadow:0 22px 60px rgba(1,8,10,.7),0 0 0 4px rgba(10,24,26,.55),inset 0 1px 0 rgba(255,236,190,.2)}
+#interactive-hero-lobby #lobby-actions{top:50%;width:min(400px,calc(100vw - 36px));animation:lobby-card-in .2s cubic-bezier(.2,.9,.3,1.2)}
+#interactive-hero-lobby #lobby-actions>strong{display:block;text-align:center;font-size:21px;letter-spacing:.08em;color:#fbe7b5;margin:0 0 2px;text-shadow:0 2px 10px rgba(240,190,90,.25)}
+#interactive-hero-lobby #lobby-actions>strong::after{content:"";display:block;height:1px;margin:10px auto 0;width:70%;background:linear-gradient(90deg,transparent,rgba(222,183,104,.9),transparent)}
+#interactive-hero-lobby #lobby-actions>p{text-align:center;color:#b9d8cf;font-size:13.5px;line-height:1.5;margin:0 4px 4px}
+#interactive-hero-lobby #lobby-actions>button,#interactive-hero-lobby #lobby-shortcuts>button{min-height:44px;border-radius:10px;font-size:15px;font-weight:600;letter-spacing:.02em;
+ background:linear-gradient(180deg,rgba(38,74,74,.95),rgba(22,46,48,.95));border:1px solid rgba(120,190,170,.55);box-shadow:inset 0 1px 0 rgba(200,255,235,.12),0 2px 8px rgba(0,0,0,.25);transition:transform .08s,border-color .12s,background .12s}
+#interactive-hero-lobby #lobby-actions>button:hover,#interactive-hero-lobby #lobby-shortcuts>button:hover{border-color:#8ff0cf;background:linear-gradient(180deg,rgba(48,94,90,.97),rgba(26,56,56,.97))}
+#interactive-hero-lobby #lobby-actions>button:active,#interactive-hero-lobby #lobby-shortcuts>button:active{transform:translateY(1px)}
+#interactive-hero-lobby #lobby-actions>button:first-of-type{background:linear-gradient(180deg,#3fae92,#23735f);border-color:#9ff5d6;color:#04201a;font-weight:800;box-shadow:0 0 18px rgba(110,240,200,.25),inset 0 1px 0 rgba(255,255,255,.35)}
+#interactive-hero-lobby #lobby-actions>button:first-of-type:hover{background:linear-gradient(180deg,#4cc3a4,#2a8570)}
+#interactive-hero-lobby #lobby-actions>button:last-of-type:not(:first-of-type){background:transparent;border-color:rgba(222,183,104,.45);color:#e9d8ad;box-shadow:none;font-weight:500;min-height:38px;margin-top:4px}
+#interactive-hero-lobby #lobby-actions>button:focus-visible,#interactive-hero-lobby #lobby-shortcuts>button:focus-visible{outline:2px solid #f3d58c;outline-offset:2px}
+#interactive-hero-lobby #lobby-shortcuts{top:64px;animation:lobby-card-in .18s ease-out}
+#interactive-hero-lobby #lobby-notice{border-radius:12px;border:1px solid rgba(222,183,104,.9);background:linear-gradient(170deg,rgba(20,44,46,.97),rgba(8,20,22,.97));padding:10px 18px;box-shadow:0 10px 30px rgba(1,8,10,.6);color:#fbe7b5}
+@keyframes lobby-card-in{from{opacity:0;transform:translate(-50%,-50%) scale(.94)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+#interactive-hero-lobby #lobby-shortcuts{animation-name:lobby-menu-in}
+@keyframes lobby-menu-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#interactive-hero-lobby #lobby-actions,#interactive-hero-lobby #lobby-shortcuts{animation:none}}

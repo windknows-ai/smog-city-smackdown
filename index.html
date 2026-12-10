@@ -1065,14 +1065,22 @@ function syncLobbyLines(){
     p.line = ln; if(ln[0] && p.cls!==ln[0]){ p.cls = ln[0]; applyClass(p); } p.locked = ln.length >= N;
   }
 }
+function pvpRoomCanStart(){
+  return new Set(G.players.filter(p=>!p.netGone).map(p=>RULES.mode===2 ? p.idx%2 : p.idx)).size>=2;
+}
 function startRoom(){
+  if(PVP && NET.role==='host' && NET.room) hostPeers(NET.room.peers(), []);
   syncLobbyLines();
+  if(PVP && NET.role==='host' && (!pvpRoomCanStart() || G.players.some(p=>NET.pvpWaiting.has(p.peer) && !p.locked))) return;
   const N = lineN();
   for(const p of G.players){
     const ln = p.line.slice(); while(ln.length < N) ln.push(pick(CLASS_ORDER.filter(c => !ln.includes(c))));
     p.line = ln; p.cls = ln[0]; applyClass(p); p.locked = true;
   }
   if(!RULES.mode) G.level = LEVEL;
+  if(PVP && NET.role==='host'){
+    for(const p of G.players) NET.pvpWaiting.delete(p.peer);
+  }
   sfx('perk'); if(!RULES.mode && RULES.run) coRunStart(G.players); else newGame('play', G.players);
 }
 function lobbyStep(M){
@@ -1086,6 +1094,7 @@ function lobbyStep(M){
     updateParts(); return;
   }
   if(M.pause || M.esc){ toTitle(); return; }
+  if(!host && NET.pvpSeatPending && !G.players.some(isMe)) return;
   if(M.mode){ LOBBY.sub = 'pick'; sfx('swing'); return; }
   if(host){
     const rows = ruleRows();
@@ -1145,10 +1154,15 @@ function drawLobbyRoom(){
     txt(ready ? 'READY' : 'PICKING…', qx + qw - 20, y + 40, 12, 900, ready ? UI.green : UI.warn, 'right');
   });
   // buttons
-  const picked = myLine().length >= N;
-  btn(450, 452, 230, 38, picked ? (N > 1 ? 'CHANGE LINEUP  (M)' : 'CHANGE FIGHTER  (M)') : (N > 1 ? `NEXT: PICK ${N} FIGHTERS  ▶` : 'NEXT: PICK A FIGHTER  ▶'), !picked, () => menuPress('mode'));
+  const picked = myLine().length >= N, waitingSeat = guest && NET.pvpSeatPending && !G.players.some(isMe);
+  if(waitingSeat) txt(LANG==='zh' ? '观战席：等待空位' : 'SPECTATING: WAITING FOR A SEAT', 565, 476, 13, 800, '#ffe9a8', 'center');
+  else btn(450, 452, 230, 38, picked ? (N > 1 ? 'CHANGE LINEUP  (M)' : 'CHANGE FIGHTER  (M)') : (N > 1 ? `NEXT: PICK ${N} FIGHTERS  ▶` : 'NEXT: PICK A FIGHTER  ▶'), !picked, () => menuPress('mode'));
   if(!picked) txt(guest ? 'Step 2 · the host chose the mode, now pick yours' : 'Step 1 · set the mode and rules  ·  Step 2 · pick fighters', 228, 470, 11, 700, UI.mute, 'center');
   if(guest) txt('Waiting for the host to start…', 820, 476, 13, 700, '#ffe9a8', 'center');
+  else if(PVP && NET.role==='host' && !pvpRoomCanStart())
+    txt(LANG==='zh' ? '等待另一方玩家加入' : 'WAITING FOR AN OPPONENT', 820, 476, 12, 800, '#ffe9a8', 'center');
+  else if(PVP && NET.pvpWaiting.size && G.players.some(p=>NET.pvpWaiting.has(p.peer) && !p.locked))
+    txt(LANG==='zh' ? '等待新入场玩家选角' : 'WAITING FOR NEW FIGHTERS TO PICK', 820, 476, 12, 800, '#ffe9a8', 'center');
   else btn(702, 452, 234, 38, 'START MATCH  ▶', picked, () => startRoom(), picked ? null : {title:'Start now?', col:UI.warn, body:'Players who have not finished picking get random fighters.'});
   if(NET.status) txt(NET.status, 228, 520, 12, 800, UI.warn, 'center');
   else hints(guest ? [[['M'],'fighters'], [['Esc'],'leave']] : [[['↑','↓'],'rule'], [['←','→'],'change'], [['Esc'],'close room']], 520);
@@ -1617,6 +1631,7 @@ function pvpTick(){
   if(V.st==='fight'){
     const sides = new Set(G.players.filter(p => !p.elim).map(pside));
     V.wait = sides.size < 2;
+    if(V.wait && NET.role==='host' && NET.pvpWaiting.size){ netReturnToLobby(); return; }
     if(V.wait){ if(V.t%200===1) popText(W/2, 200, 'WAITING FOR AN OPPONENT…', '#ffe9a8', 20, 150); return; }
     if(V.time>0) V.time--;
     if(V.time===600) popText(W/2, 200, '10 SECONDS!', '#ffb36b', 26, 60);
@@ -10447,9 +10462,10 @@ function simStep(M){
     if(M.start && G.run){ if(RUN.co) coRunStart(G.players); else runNew(G.players[0].cls); return; }
     if(M.start){
       if(G.state==='win' && G.level>=0 && LEVEL < LEVELS.length-1) LEVEL++;
-      newGame('play', MODE!=='solo' ? G.players : null);
+      if(G.pvp && NET.role==='host' && NET.pvpWaiting.size) netReturnToLobby();
+      else newGame('play', MODE!=='solo' ? G.players : null);
     }
-    else if(M.pause && NET.role==='host'){ RUNON = false; LOBBY.sub = 'room'; newGame('lobby', G.players); }
+    else if(M.pause && NET.role==='host') netReturnToLobby();
     else if(M.pause) toTitle();
     updateParts();
     return;
@@ -12288,6 +12304,10 @@ function drawPvpHud(){
   ctx.font='600 11px '+UIF+''; ctx.textAlign='right'; ctx.fillStyle='rgba(255,255,255,0.55)';
   if(NET.role) ctx.fillText(`Room ${NET.code} · Esc ${NET.role==='host' ? 'menu' : 'leaves'}`, W-12, H-8);
   drawBanner();
+  if(netPvpSpectating()){
+    panel(W/2-199, H-48, 398, 30);
+    txt(LANG==='zh' ? '观战中 · 本场结束后返回房间选角' : 'SPECTATING · PICK A FIGHTER AFTER THIS MATCH', W/2, H-28, 12, 900, '#ffe9a8', 'center');
+  }
 }
 function drawTrainingHud(){
   const p = G.players[0], t = G.training;
@@ -14112,8 +14132,13 @@ function installJobsKit(){
 const num = (v, d=0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const str = (v, n=80) => typeof v==='string' ? v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,n) : '';
 const arr = v => Array.isArray(v) ? v : [];
+function netPvpSpectating(){ return NET.role==='guest' && !!G.pvp && !G.players.some(isMe); }
+function netReturnToLobby(){
+  RUNON = false; LOBBY.sub = 'room'; newGame('lobby', G.players);
+  if(NET.room) hostPeers(NET.room.peers(), []);
+}
 function netReset(){
-  Object.assign(NET, {role:null, room:null, code:'', status:'', hostPeer:null, lastS:null, myPeer:null, inSeq:{}, myCounts:{}, rr:[0,0], lastIn:'', cineEpoch:0, cineView:null,
+  Object.assign(NET, {pvpWaiting:new Set(),pvpSeatPending:false,role:null, room:null, code:'', status:'', hostPeer:null, lastS:null, myPeer:null, inSeq:{}, myCounts:{}, rr:[0,0], lastIn:'', cineEpoch:0, cineView:null,
     trees:null, treeSrc:null, stats:null, snapT:0, lastTf:undefined, clk:undefined, pd:4, fxMark:[0,0,0], fxTop:0, sentTrees:-1, seen:-1, lastSnap:0, unsubs:[], pErr:"", waitT0:0, joinedT:0});
   for(const n in DEV) if(n.startsWith('net:')) delete DEV[n];
 }
@@ -14143,10 +14168,16 @@ function hostPeers(peers, left){
     const pr = pe.presence || {};
     if(pr.r !== 'guest') continue;
     const dn = 'net:' + pe.peer;
+    let p = G.players.find(q => q.peer===pe.peer);
+    // A running PvP match owns its roster until results. Only a reserved peer may reconnect.
+    if(!p && G.pvp && G.state!=='lobby'){
+      NET.pvpWaiting.add(pe.peer);
+      continue;
+    }
+    if(!p && NET.pvpWaiting.has(pe.peer) && G.players.length>=MAXP) continue;
     const d = DEV[dn] || (DEV[dn] = mkDev());
     applyNetInput(d, pr, pe.peer);
     if(G.cine){ (G.cinePeers ||= new Map()); continue; }
-    let p = G.players.find(q => q.peer===pe.peer);
     if(p && p.netGone){ p.netGone = 0; if(G.state==='play') popText(W/2, 180, `P${p.idx+1} IS BACK`, p.col.tag, 20, 70); }
     if(!p && ['lobby','play','pause','perk'].includes(G.state)){
       p = addPlayer([dn], 'net', pe.peer);
@@ -14155,6 +14186,7 @@ function hostPeers(peers, left){
     if(p) p.pkRaw = arr(pr.pk).slice(0, 5).map(i => CLS_K[num(i, -1)|0]).filter(Boolean);
   }
   for(const pe of arr(left)){
+    NET.pvpWaiting.delete(pe.peer);
     if(G.cine){ (G.cinePeers ||= new Map()).set(pe.peer,pe); continue; }
     const p = G.players.find(q => q.peer===pe.peer);
     if(!p || G.state==='lobby'){ removeNetPlayer(pe.peer); continue; }
@@ -14441,6 +14473,10 @@ function applySnap(s){
     p.perks = arr(a[38]).slice(0,30).map(i => PERKS[num(i)|0]).filter(Boolean).map(q => q.id);
     return p;
   });
+  if(netPvpSpectating()) NET.pvpSeatPending = true;
+  if(G.state==='lobby' && NET.pvpSeatPending && G.players.some(isMe)){
+    NET.pvpSeatPending = false; MYLINE = []; LOBBY.sub = 'pick'; SEL.i = 0;
+  }
   G.enemies = syncList(G.enemies, s.E, a => { const type = ETK[num(a[1])|0]; if(!type) return null; const e = mkEnemy(type, 1); e.x = num(a[2]); e.y = num(a[3]); e.z = num(a[4]); return e; }, (e, a) => {
     e.nx = num(a[2]); e.ny = num(a[3]); e.nz = num(a[4]); e.face = num(a[5]) < 0 ? -1 : 1;
     e.state = EST[num(a[6])|0] || 'move'; e.t = num(a[7])|0; e.flash = num(a[8])|0; e.squash = num(a[9])|0;
@@ -14525,14 +14561,15 @@ function localPadDev(){
 }
 function sendGuestInput(force){
   if(!NET.room) return;
-  const d = localPadDev();
+  const watching = netPvpSpectating() || (NET.pvpSeatPending && !G.players.some(isMe));
+  const d = watching ? {held:{},pressed:{},runReq:0,runHold:0} : localPadDev();
   let h = 0;
   const edges = !pvpCinematicView(), ce=NET.cineEpoch||0;
   ACTS.forEach((a,i) => { if(d.held[a]) h |= (1<<i); if(edges && d.pressed[a]) NET.myCounts[a] = ((NET.myCounts[a]|0)+1) % 1000; });
   if(edges && d.runReq===-1) NET.rr[0] = (NET.rr[0]+1) % 1000;
   if(edges && d.runReq===1) NET.rr[1] = (NET.rr[1]+1) % 1000;
   const c = ACTS.map(a => NET.myCounts[a]|0);
-  const pk = MYLINE.map(c => CLS_K.indexOf(c));
+  const pk = watching ? [] : MYLINE.map(c => CLS_K.indexOf(c));
   const key = h + '|' + c.join(',') + '|' + NET.rr.join(',') + '|' + d.runHold + '|' + pk.join(',') + '|' + ce;
   if(!force && key === NET.lastIn) return;
   NET.lastIn = key;
