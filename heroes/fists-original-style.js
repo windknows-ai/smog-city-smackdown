@@ -1,6 +1,6 @@
 const NW_SAITAMA=(()=>{
 'use strict';
-const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).get('newKits')==='private-sixteen';
+const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-sixteen','private-eighteen'].includes(new URLSearchParams(location.search).get('newKits'));
 const own=p=>active&&p?.cls==='saitama';
 let registerFx=()=>{};
 if(!active)return {active,own,registerFx};
@@ -167,7 +167,7 @@ function install(){
       const strike=pose(p),cue=pvpCinematicView();
       if(strike)return saPose(strike.b===9?'i_long':'i_near');
       if(p.fistStance||p.state==='ult'||gathering(p))return saPose('i_gather');
-      if(cue?.uid===p.uid&&cue.slot==='beam')return saPose(cue.progress<.61?'w':'f');
+      if(cue&&cue.uid===p.uid&&cue.slot==='beam')return saPose(cue.progress<.61?'w':'f');
       const key=({saOne:'q',saRush:Math.floor(p.t/5)%2?'e_alt':'e',saSide:'r',saAir:p.t<5?'w':'f'})[p.cast];
       return saPose(key);
    };

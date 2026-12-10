@@ -1,6 +1,6 @@
 'use strict';
 const NW_KOBE=(()=>{
- const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-eight','private-ten','private-twelve','private-fourteen','private-sixteen'].includes(new URLSearchParams(location.search).get('newKits'));
+ const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-eight','private-ten','private-twelve','private-fourteen','private-sixteen','private-eighteen'].includes(new URLSearchParams(location.search).get('newKits'));
  const id='kobe', keys=['nwKobeQ','nwKobeE','nwKobeR','nwKobeF'], names=['Pivot Probe','Fadeaway','Bank Shot','Buzzer Pull-up','The Last Possession'];
  const descriptions=['Plant your pivot foot, step to the selected side, then take a short shot.',
  'Lean back and shoot at mid-range; an opponent already tight to your body can smother the shot.',
@@ -136,7 +136,7 @@ const NW_KOBE=(()=>{
  }
  function body(p,cue){
    if(!own(p))return false;
-   const key=cue?.uid===p.uid?(cue.slot==='beam'?(cue.progress<.82?'f_brake':'f_release'):(cue.progress<.63?'i_gather':'i_release'))
+   const key=cue&&cue.uid===p.uid?(cue.slot==='beam'?(cue.progress<.82?'f_brake':'f_release'):(cue.progress<.63?'i_gather':'i_release'))
       :p.state==='ult'?(p.t<11?'i_gather':'i_release')
       :p.state==='cast'?(p.cast===keys[3]&&p.t>=15?'f_release':poseBySkill[p.cast]):null;
    const image=art[key];if(!key||!image?.naturalWidth)return false;

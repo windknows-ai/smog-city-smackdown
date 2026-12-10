@@ -1,6 +1,6 @@
 const NW_HOMELANDER=(()=>{
 'use strict';
-const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).get('newKits')==='private-sixteen';
+const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-sixteen','private-eighteen'].includes(new URLSearchParams(location.search).get('newKits'));
 const own=p=>active&&p?.cls==='homelander';
 let registerFx=()=>{};
 if(!active)return {active,own,registerFx};
