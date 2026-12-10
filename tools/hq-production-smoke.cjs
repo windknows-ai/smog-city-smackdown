@@ -1,0 +1,33 @@
+'use strict';
+const assert=require('node:assert/strict');
+const pp=require('puppeteer-core');
+const root=process.argv[2]||'http://127.0.0.1:54435/';
+(async()=>{const b=await pp.launch({headless:true,executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']});
+try{
+ const p=await b.newPage(),errors=[],failed=[];
+ p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{const u=new URL(r.url());if(r.status()>=400&&/\/lobby\/|\/dungeon-world\//.test(u.pathname))failed.push(u.pathname)});
+ await p.setViewport({width:1400,height:900});
+ await p.evaluateOnNewDocument(()=>{
+  const d=CanvasRenderingContext2D.prototype.drawImage;window.hqProof=new Set();
+  CanvasRenderingContext2D.prototype.drawImage=function(im,...xs){if(this.canvas.id==='lobby-world'&&im?.src)window.hqProof.add(new URL(im.src).pathname);return d.call(this,im,...xs);};
+ });
+ await p.goto(root,{waitUntil:'domcontentloaded'});
+ await p.waitForFunction(()=>!!window.InteractiveHeroLobby&&['splash','title'].includes(G.state));
+ if(await p.evaluate(()=>G.state==='splash'))await p.keyboard.press('Enter');
+ await p.waitForSelector('#interactive-hero-lobby:not([hidden])');
+ const state=await p.evaluate(()=>({hq:InteractiveHeroLobby.snapshot(),n:CLASS_ORDER.length,solo:typeof window.DungeonWorld,attack4:typeof lightShotOf,roster:CLASS_ORDER.slice()}));
+ assert.equal(state.hq.architecture,true);assert.equal(state.n,51);assert.equal(state.solo,'undefined');assert.equal(state.attack4,'function');
+ const assets=['hq-north-aperture','hq-north-arch','hq-command-table','hq-command-city'];
+ await p.waitForFunction(xs=>xs.every(n=>[...window.hqProof].some(u=>u.endsWith(n+'.webp'))),{timeout:15000},assets);
+ const p0=state.hq;await p.keyboard.down('KeyD');await p.waitForFunction(x=>InteractiveHeroLobby.snapshot().x>x+25,{timeout:7000},p0.x);await p.keyboard.up('KeyD');
+ const shortcuts=async()=>{await p.click('#lobby-shortcut-toggle');await p.waitForSelector('#lobby-shortcuts:not([hidden])');};
+ await shortcuts();await p.click('[data-lobby-route=pvp]');await p.waitForSelector('[data-lobby-host]');assert.ok(await p.$('[data-lobby-team]'));assert.ok(await p.$('[data-lobby-join]'));await p.keyboard.press('Escape');
+ await shortcuts();await p.click('[data-lobby-route=archive]');await p.waitForSelector('#lobby-actions:not([hidden])');assert.ok(!(await p.$eval('#lobby-actions',el=>el.textContent)).includes('0 / 0'));await p.keyboard.press('Escape');
+ await shortcuts();await p.click('[data-lobby-route=solo]');await p.waitForSelector('[data-lobby-solo]');assert.equal(await p.$('[data-lobby-connected]'),null);
+ await p.click('[data-lobby-solo]');await p.waitForFunction(()=>G.state==='select'&&G.selMode==='solo');
+ await p.keyboard.press('Enter');await p.waitForFunction(()=>RUNON&&G.state==='play');assert.equal(await p.evaluate(()=>typeof DungeonWorld),'undefined');
+ await p.goto(root,{waitUntil:'domcontentloaded'});if(await p.evaluate(()=>G.state==='splash'))await p.keyboard.press('Enter');await p.waitForSelector('#interactive-hero-lobby:not([hidden])');
+ await shortcuts();await p.click('[data-lobby-route=legacy]');await p.waitForFunction(()=>new URLSearchParams(location.search).get('interactiveLobby')==='0'&&typeof window.InteractiveHeroLobby==='undefined'&&typeof CLASS_ORDER!=='undefined');assert.deepEqual(await p.evaluate(()=>CLASS_ORDER.slice()),state.roster);
+ assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
+ console.log(JSON.stringify({defaultHQ:true,moved:true,layers:assets.length,classicOptOut:true,nativeClassic:true,previewDungeon:false,roster:51,officialA4:true,errors:errors.length,status:'passed'}));
+} finally {await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -10297,6 +10297,7 @@ function toTitle(){
   RUNON = false; INFO = false; netLeave(); MODE = 'solo'; PVP = null; newGame('title');
 }
 function step(){
+  if(window.InteractiveHeroLobby?.sync()){G.frame++;window.InteractiveHeroLobby.tick();clearDevPresses();return;}
   pollPads(); mouseStep();
   const M = Object.assign({}, DEV.menu.pressed);
   try {
@@ -13257,6 +13258,7 @@ function drawUltFx(p, lead=true){
   if(hero?.draw){ ctx.save(); hero.draw(p,tier,k); ctx.restore(); }
 }
 function render(){
+  if(window.InteractiveHeroLobby?.sync()){UIR=[];UIR_PREV=[];window.InteractiveHeroLobby.paint();return;}
   if(typeof ROSTER_PICKER!=='undefined'&&ROSTER_PICKER.sync()){UIR=[];UIR_PREV=[];return;}
   TARGET_MARKS.length=0;
   ctx.setTransform(RS,0,0,RS,0,0);
@@ -14745,5 +14747,41 @@ document.addEventListener('DOMContentLoaded',()=>{
 },{once:true});
 </script>
 <script src="roster-picker.js"></script>
+<script src="dungeon-world/map.js"></script>
+<script src="lobby/records.js"></script>
+<script src="lobby/architecture.js"></script>
+<script src="lobby/finishes.js"></script>
+<script src="lobby/hub.js"></script>
+<script>
+window.InteractiveHeroLobby?.mount({
+ title:()=>G.state==='title'&&!NET.role,
+ audio:(name,power)=>{if(SET.vol<=0)return false;initAudio();sfx(name,power);return !!AC;},
+ language:()=>LANG,
+ seedBalance:()=>META.seeds,
+ defaultHero:()=>SOLO_CLS,
+ validHero:id=>typeof id==='string'&&CLASS_ORDER.includes(id),
+ selectedHero:()=>CLASS_ORDER[SEL.i],
+ heroView:()=>G.state==='select'&&G.selMode==='heroes',
+ exitRoster:()=>{G.state='title';sfx('pickup');},
+ route:(id,hero)=>{
+  if(id==='pvpHost'||id==='pvpTeamHost'||id==='coHost'){
+   if(!ROOM){menuStep({pick2:true});return NET.status;}
+   RULES.mode=id==='coHost'?0:id==='pvpTeamHost'?2:1;
+   menuStep({pick2:true});
+   return;
+  }
+  if(id==='heroes'||id==='training'||id==='solo'){
+   const key={heroes:4,training:7,solo:1}[id];
+   if(id==='solo'&&CLASSES[hero])SOLO_CLS=hero;
+   menuStep({['pick'+key]:true});
+   if(CLASSES[hero])SEL.i=CLASS_ORDER.indexOf(hero);
+   return;
+  }
+  const key={host:'pick2',join:'pick3',settings:'pick5',vault:'pick6',guide:'guide'}[id];
+  if(key){menuStep({[key]:true});if(id==='join'&&G.state==='title')return NET.status;}
+ }
+});
+
+</script>
 </body>
 </html>
