@@ -7159,9 +7159,20 @@ HK.rglance = {at:14, dur:34, ground:true, fn:(p, lv) => { const n = (G.hk||[]).f
   hkFx({kind:'ray', by:p, x:p.x + p.face*30, y:p.y, z:p.z, a:p.face, b:band, life:16, pts:pts.length?pts.slice(0,12):undefined}); sfx('rg-spear'); hkPop(p, n ? `FOREST LANCE +${Math.min(24, 4*n)}` : 'FOREST LANCE!', '#8dffb0'); }};
 HULT.ranger = {pvpStage:pvpPulseStage(9,25),tick:(p, T, fire) => { if(!fire) return;
   for(let i = 0; i < 6; i++) sapling(p, 120 + i*(W - 240)/5, rand(GT + 20, GB - 10), 720);
-  const pts=[];
-  for(const e of autoFoes(p)){ pts.push([e.x,e.y]); e.rooted = Math.max(e.rooted|0, 180); e.stun = Math.max(e.stun|0, 60); }
-  ultHitAll(p, {dmg:20 + 10*(T-1), kb:4, stagger:80, el:'nature'}); healP(p, p.maxHp*0.3); for(let i = 0; i < 12; i++) leaves(rand(40, W-40), rand(GT, GB), 6);
+  const pts=[], victims=autoFoes(p), before=new Map();
+  for(const e of victims){
+    if(e.isP && G.pvp){ before.set(e,trainingTargetInvincible(e)?G.training.damage:e.hp); continue; }
+    pts.push([e.x,e.y]); e.rooted = Math.max(e.rooted|0, 180); e.stun = Math.max(e.stun|0, 60);
+  }
+  ultHitAll(p, {dmg:20 + 10*(T-1), kb:4, stagger:80, el:'nature'});
+  for(const [e,hp] of before){
+    const landed=trainingTargetInvincible(e)?G.training.damage>hp:e.hp<hp;
+    if(!landed)continue;
+    pts.push([e.x,e.y]);
+    if(e.pinUntil>G.frame) e.pinUntil=Math.max(e.pinUntil,G.frame+90);
+    else pinE(e,null,90);
+  }
+  healP(p, p.maxHp*0.3); for(let i = 0; i < 12; i++) leaves(rand(40, W-40), rand(GT, GB), 6);
   rgVisual(p,-13,p.x,p.y,0,{pts:pts.length?pts.slice(0,12):undefined,life:34});sfx('rg-forest'); },
   draw:(p,tier,t)=>RANGER_VIS.ultWorld(ctx,p,t)
 };
