@@ -7171,6 +7171,7 @@ HK.rgbark = {at:4, dur:14, fn:(p, lv) => { const ally = nearbyTeammate(p); if(al
   hkFx({kind:'bark', by:p, x:p.x, y:p.y, life:lv >= 2 ? 240 : 180}); }};
 hkKind('bark', o => { const p = o.by; if(p?.cls==='ranger'){RANGER_VIS.bark(ctx,o);return;} if(p) skillArt('vine-arch',p.x,p.y-p.z-76.5,126,153,artFade(o)); });
 HK.rglance = {at:14, dur:34, ground:true, fn:(p, lv) => { const n = (G.hk||[]).filter(o => o.kind==='sapling').length, band = lv >= 3 ? 46 : 30, d = (lv >= 2 ? 22 : 18) + Math.min(24, 4*n);
+  const edge=p.face>0?W:0; noteSkillGuide(1,Math.min(p.x,edge),p.y,Math.max(p.x,edge),band,0,14);
   const pts=[];
   for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.y - p.y) < band){
     const hp=rgHealth(e),pt=rgBodyPoint(e);hkHit(p, e, {dmg:d, kb:10, stun:30, stagger:lv >= 3 ? 80 : 0, el:'nature', hs:4, shake:6}, p.face);if(rgHealth(e)<hp)pts.push(pt);
