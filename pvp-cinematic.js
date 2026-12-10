@@ -358,11 +358,14 @@ function new18UltCastCounts(){
   if(G.pvp?.st!=='fight'||!DEBUT_ROSTER.length)return null;
   return new Map(G.players.filter(p=>NEW18_IDS.has(p.cls)).map(p=>[p,[G.pvp.stats[p.idx]?.casts[SLOTS.length]||0,p.ultTok]]));
 }
+function new18UltCueMark(p){
+  if(G.pvp?.st==='fight'&&p&&NEW18_IDS.has(p.cls))G.new18UltCue={player:p.idx,uid:p.uid,frame:G.frame};
+}
 function new18UltObserve(before){
   if(!before)return;
   for(const [p,[casts,token]] of before){
     if((G.pvp.stats[p.idx]?.casts[SLOTS.length]||0)<=casts&&p.ultTok===token)continue;
-    G.new18UltCue={player:p.idx,uid:p.uid,frame:G.frame};
+    new18UltCueMark(p);
   }
 }
 function new18UltCuePack(){

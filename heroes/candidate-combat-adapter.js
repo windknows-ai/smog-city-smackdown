@@ -31,6 +31,7 @@ const AUTHORS_COMBAT=(()=>{
    if(!proof)return null;
    const a=allowed.get(source);a.expiry=G.frame+limit;a.source=source;a.reactions=new Map();a.actorFree=!!profiles.get(p.cls)?.actorFree;
    stages.set(G,a);
+   new18UltCueMark(p);
    if(!a.actorFree)clearInput(p);
    for(const q of targets.keys())freeze(q);
    return {proof,targets};

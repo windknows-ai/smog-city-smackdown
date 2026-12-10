@@ -102,7 +102,7 @@ const NW_LIGHT=(()=>{
      if(!r.wait)continue;
      r.wait=false;
      const p=r.by;
-     G.cine={id:++CINE_SEQ,rank:p.idx,player:p.idx,uid:p.uid,slot:'ult',duration:72,elapsed:0,skill:'ult'};
+     new18UltCueMark(p);
      break;
    }
  }

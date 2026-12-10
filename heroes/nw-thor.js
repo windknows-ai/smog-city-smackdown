@@ -258,7 +258,7 @@ const NW_THOR=(()=>{
    const rows=queued();if(rows.some(r=>!r.wait))return;
    const r=rows.find(r=>r.wait);if(!r)return;
    r.wait=false;const p=r.p;
-   G.cine={id:++CINE_SEQ,rank:p.idx,player:p.idx,uid:p.uid,slot:'ult',duration:72,elapsed:0,skill:'ult'};
+   new18UltCueMark(p);
  }
  function freeze(e){
    if(!active||!G.pvp)return false;
