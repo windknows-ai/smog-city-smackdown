@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),Module=require('node:module'),crypto=require('node:crypto');
 const [script,kit,out]=process.argv.slice(2),src=path.resolve(script),root=path.resolve(process.env.NW_TEST_HTTP_ROOT||path.resolve(__dirname,'..')),URL0='http://127.0.0.1:53967',ns=crypto.randomBytes(5).toString('hex');
 const mime={'.html':'text/html','.js':'text/javascript','.webp':'image/webp','.png':'image/png','.css':'text/css','.json':'application/json'};
-assert.ok(['private-six','private-eight','private-ten','private-twelve','private-fourteen','private-sixteen','private-eighteen','racing-source','football-source'].includes(kit)); fs.mkdirSync(out,{recursive:true});
+assert.ok(['private-six','private-eight','private-ten','private-twelve','private-fourteen','private-sixteen','private-eighteen','private-twenty','racing-source','football-source'].includes(kit)); fs.mkdirSync(out,{recursive:true});
 process.env.NW_TEST_KIT=kit;
 process.env.NW_LUFFY_URL=URL0+'/?newKits='+kit;
 process.env.CAP_VISUAL=process.env.DD_VISUAL=process.env.HARRY_VISUAL=process.env.IRON_VISUAL=process.env.STRANGE_VISUAL='1';
@@ -24,7 +24,7 @@ async function page(p){
    const Native=window.WebSocket;
    window.WebSocket=class extends Native {
       constructor(addr,...args){
-        const u=new URL(addr,location.href),rule=kit==='private-eighteen'?/^\/room\/ssm-nw18-[a-z0-9]{4}$/i:kit==='private-sixteen'?/^\/room\/ssm-nw16-[a-z0-9]{4}$/i:kit==='football-source'?/^\/room\/ssm-football23-[a-z0-9]{4}$/i:kit==='private-fourteen'?/^\/room\/ssm-nw14-[a-z0-9]{4}$/i:kit==='private-twelve'?/^\/room\/ssm-nw12-[a-z0-9]{4}$/i:kit==='racing-source'?/^\/room\/ssm-racing23-[a-z0-9]{4}$/i:kit==='private-ten'?/^\/room\/ssm-nw10-[a-z0-9]{4}$/i:kit==='private-eight'?/^\/room\/ssm-nw8-[a-z0-9]{4}$/i:/^\/room\/ssm-nw6-[a-z0-9]{4}$/i;
+        const u=new URL(addr,location.href),rule=kit==='private-twenty'?/^\/room\/ssm-nw20-[a-z0-9]{4}$/i:kit==='private-eighteen'?/^\/room\/ssm-nw18-[a-z0-9]{4}$/i:kit==='private-sixteen'?/^\/room\/ssm-nw16-[a-z0-9]{4}$/i:kit==='football-source'?/^\/room\/ssm-football23-[a-z0-9]{4}$/i:kit==='private-fourteen'?/^\/room\/ssm-nw14-[a-z0-9]{4}$/i:kit==='private-twelve'?/^\/room\/ssm-nw12-[a-z0-9]{4}$/i:kit==='racing-source'?/^\/room\/ssm-racing23-[a-z0-9]{4}$/i:kit==='private-ten'?/^\/room\/ssm-nw10-[a-z0-9]{4}$/i:kit==='private-eight'?/^\/room\/ssm-nw8-[a-z0-9]{4}$/i:/^\/room\/ssm-nw6-[a-z0-9]{4}$/i;
         if(u.protocol!=='wss:'||u.hostname!=='smog-city-relay.smogcity.workers.dev'||!rule.test(u.pathname))throw Error('Unexpected relay path '+u.pathname);
         u.pathname+='-'+ns;super(u.href,...args);
       }

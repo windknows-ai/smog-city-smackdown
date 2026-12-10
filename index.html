@@ -55,6 +55,8 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <script src="heroes/fists-original-style.js"></script>
 <script src="heroes/rock.js"></script>
 <script src="heroes/arnold.js"></script>
+<script src="heroes/nw-light.js"></script>
+<script src="heroes/nw-lao.js"></script>
 <script src="heroes/newton-cinema.js"></script>
 <script src="heroes/ronaldo-cinematic.js"></script>
 <script src="heroes/jensen-art.js"></script>
@@ -589,7 +591,7 @@ function sigReset(p){ p.decoded = null; p.spd = 0; p.paddyStrike = 0; p.pinDash 
   p.actT = -999; p.actBuf = false; p.barrelUntil = 0; p.reflN = 0; p.reflT = 0; p.reflLv = 0; p.paletteSrc=null; p.tileSrc=null; p.jetRecovery=null; p.falconRecovery=null; p.jetX=p.jetY=p.falX=p.falY=undefined; }
 function sigChg(p, k){ const n = (sigOf(p).chg || {})[k] || 0; if(n){ p.chg = p.chg || {}; if(p.chg[k] === undefined) p.chg[k] = n; } return n; }
 function sigDmg(by, e, a, blocked){
-  const S = sigOf(by); let m = NW_CAP.boost(by,a,blocked)*CANDIDATE_RALLY.passDamage(by,a,blocked);
+  const S = sigOf(by); let m = NW_CAP.boost(by,a,blocked)*CANDIDATE_RALLY.passDamage(by,a,blocked)*NW_LAO.boost(by,a,blocked);
   if(S.dmg) m *= S.dmg(by, e, a);
   if(S.dmgEvery && !a.sig && ((by.sigN|0) + 1) % S.every === 0) m *= S.dmgEvery;
   if(by.odT > 0) m *= 1.25;
@@ -598,6 +600,7 @@ function sigDmg(by, e, a, blocked){
   return m;
 }
 function sigHit(by, e, a, d, blocked){
+  if(!G.pvp&&by) NW_LAO.boosted(by,a,d,blocked);
   CANDIDATE_RALLY.passContact(by,a,d,blocked);
   if(a.sig) return;
   if(by.paddyStrike > G.frame && d > 0 && !blocked) by.paddyStrike = 0;
@@ -1463,7 +1466,7 @@ function hitPvPNow(q, a, dir){
   const by = a.by !== undefined ? a.by : ME;
   if(by===q || (by && sameSide(by, q)) || q.hp<=0) return;
   const src = SRC && SRC.p === by ? SRC : null;
-  if(!a.keepHeld && !a.toss && !pvpHittable(q,NW_LUFFY.skip(src)||NW_GIL.skip(src)||NW_KOBE.skip(src)||CANDIDATE_RALLY.canSkip(src)||((NW_RACING.own(by)||NW_FOOTBALL.own(by)||NW_HOMELANDER.own(by)||NW_SAITAMA.own(by))&&AUTHORS_COMBAT.sourceAllows(src,by,q,a))||NW_CAP.bypass(by,a)||NW_IRON.bypass(by,a)||NW_STRANGE.bypass(by,a)||NW_HARRY.bypass(by,a)||NW_DUMBLE.bypass(by,a))) return;
+  if(!a.keepHeld && !a.toss && !pvpHittable(q,NW_LIGHT.skip(src)||NW_LAO.skip(src)||NW_LUFFY.skip(src)||NW_GIL.skip(src)||NW_KOBE.skip(src)||CANDIDATE_RALLY.canSkip(src)||((NW_RACING.own(by)||NW_FOOTBALL.own(by)||NW_HOMELANDER.own(by)||NW_SAITAMA.own(by))&&AUTHORS_COMBAT.sourceAllows(src,by,q,a))||NW_CAP.bypass(by,a)||NW_IRON.bypass(by,a)||NW_STRANGE.bypass(by,a)||NW_HARRY.bypass(by,a)||NW_DUMBLE.bypass(by,a))) return;
   const used = src ? src.used.get(q) || 0 : 0;
   const utility = by && PVP_DPS_UTILITY[by.cls];
   const damageOnly = utility && src && src.slot !== 'ult' && src.slot !== utility;
@@ -1483,7 +1486,7 @@ function hitPvPNow(q, a, dir){
   const before = pvpHealth(q);
   if(!a.keepHeld){
     const hp = q.hp;
-    const result = pvpPreHurt(q, Math.min(dmg * (taunted ? 1.5 : 1) * ultK, left), dir, a.el || elOf(by), by);
+    const result = pvpPreHurt(q, Math.min(dmg * (taunted ? 1.5 : 1) * ultK, left)*NW_LIGHT.weakK(by), dir, a.el || elOf(by), by);
     if(result){
       let lost = hp - q.hp;   // some defences apply their own damage without the normal hit reaction
       if(result === 'hit' && lost > 0){
@@ -1492,7 +1495,7 @@ function hitPvPNow(q, a, dir){
         if(src) src.used.set(q, used + lost);
       }
       recordPvpDamage(q, before, by);
-      NW_CAP.consume(by,a,before-pvpHealth(q),blocked);
+      NW_CAP.consume(by,a,before-pvpHealth(q),blocked); NW_LAO.boosted(by,a,before-pvpHealth(q),blocked);
       return;
     }
   }
@@ -1502,7 +1505,7 @@ function hitPvPNow(q, a, dir){
     dmg *= 1.5; popText(q.x, q.y-q.z-132, 'PUNISHED ×1.5', '#ff5a5a', 20, 44);
   }
   if(src){ dmg = Math.min(dmg * ultK,left,NW_HOMELANDER.own(by)&&a.ult&&Number.isFinite(a.hlChannelLimit)?a.hlChannelLimit:Infinity); src.used.set(q, used + dmg); }
-  dmg = NW_CAP.defend(q,coverDamage(q,dmg),dir);
+  dmg = NW_CAP.defend(q,coverDamage(q,dmg*NW_LIGHT.weakK(by)),dir);
   // One local defensive charge. The attack has already used its normal cast budget.
   const screen=q.cls==='greta'?q.greHold:null;
   if(screen?.by===q&&screen.b===1&&!screen.dead&&screen.t<screen.life&&G.hk.includes(screen)&&dmg>0&&
@@ -1515,7 +1518,7 @@ function hitPvPNow(q, a, dir){
   if(trainingTargetInvincible(q)) G.training.damage += dmg;
   else q.hp -= dmg;
   recordPvpDamage(q, before, by);
-  NW_CAP.consume(by,a,before-pvpHealth(q),blocked);
+  NW_CAP.consume(by,a,before-pvpHealth(q),blocked); NW_LAO.boosted(by,a,before-pvpHealth(q),blocked);
   noteSkillContact(by,q,a,dmg);
   q.hurtF = G.frame;
   if(q.cls==='confucius'&&dmg>.05&&q.renT>G.frame)confWardImpact(q,dir);
@@ -1900,7 +1903,7 @@ const WIDE_PAINT = ['periodic-table-wide','market-chart-wide','economic-moat-wid
   'palette-red','palette-blue','palette-yellow','adaptation-ward','newton-reflection','einstein-photon','noble-gas-trail',
   'reagent-energy','reagent-flow','reagent-nature','reagent-steel','reagent-smog','mystery-blast','mystery-freeze','mystery-health',
   'greta-barricade','lincoln-counter','newton-prism','picasso-masterpiece',
-  'mozart-note-field','turing-code-column','mendeleev-reaction','churchill-rampart','wu-nimbus','wu-staff','wu-basalt','wu-hair-cast','wu-double-rush','wu-heaven-raise','wu-heaven-slam',...DEBUT_ROSTER.filter(({id})=>!NW_LUFFY.own({cls:id})&&!NW_GIL.own({cls:id})&&!NW_KOBE.own({cls:id})&&!NW_RACING.own({cls:id})&&!CANDIDATE_RALLY.idOf({cls:id})&&!NW_FOOTBALL.own({cls:id})&&!NW_HOMELANDER.own({cls:id})&&!NW_SAITAMA.own({cls:id})&&!['rock','arnold'].includes(id)).map(({id})=>'debut-'+id)];
+  'mozart-note-field','turing-code-column','mendeleev-reaction','churchill-rampart','wu-nimbus','wu-staff','wu-basalt','wu-hair-cast','wu-double-rush','wu-heaven-raise','wu-heaven-slam',...DEBUT_ROSTER.filter(({id})=>!NW_LUFFY.own({cls:id})&&!NW_GIL.own({cls:id})&&!NW_KOBE.own({cls:id})&&!NW_RACING.own({cls:id})&&!CANDIDATE_RALLY.idOf({cls:id})&&!NW_FOOTBALL.own({cls:id})&&!NW_HOMELANDER.own({cls:id})&&!NW_SAITAMA.own({cls:id})&&!['rock','arnold','lightyagami','laojun'].includes(id)).map(({id})=>'debut-'+id)];
 WIDE_PAINT.push(...['cart','slip','sash','seat','tablet','gate','bell','poses'].map(k=>'confucius-'+k));
 for(const key of WIDE_PAINT){ const im = new Image(); im.src='fx/'+key+'.webp'; FXI[key]=im; }
 function drawWidePaint(key, x, y, maxW, maxH, opacity=1, angle=0, facing=1){
@@ -2144,7 +2147,7 @@ function updateMols(){
     }
     m.x += m.vx; m.y += m.vy; m.x = clamp(m.x, 10, W-10);
     if(p.hp>0 && d < (m.suck?26:34)){
-      m.dead = true; G.captured[m.kind]++; if(G.run && ++RUN.gas % 10 === 0) RUN.cr++; const gv = (hasPerk('credit', p)?4:2) + (hasPerk('magnet', p)?1:0); gainMeter(p, gv); G.score += 60; sfx('absorb');
+      m.dead = true; G.captured[m.kind]++; NW_LAO.purified(p); if(G.run && ++RUN.gas % 10 === 0) RUN.cr++; const gv = (hasPerk('credit', p)?4:2) + (hasPerk('magnet', p)?1:0); gainMeter(p, gv); G.score += 60; sfx('absorb');
       for(const q of G.players) if(q!==p && q.hp>0) gainMeter(q, gv*0.6);   // the whole squad shares captured gas
       if(hasPerk('photo', p)){ restoreHp(p, 2*HEAL_K); for(const k in p.cds) if(p.cds[k] > 0) p.cds[k] = Math.max(0, p.cds[k] - 24); }
       popText(m.x, m.y-10, '+'+GASES[m.kind].label, '#8ff5ff', 14, 30);
@@ -2282,7 +2285,7 @@ function spawn(type, add=false){
 function releaseToken(e){ if(e.token){ e.token = false; G.tokens = Math.max(0, G.tokens-1); } }
 // how many monsters may attack at once; the squad faces more of them every wave
 function tokCap(b){ return Math.max(1, b + dif().tok + (G.waves ? nP() + Math.floor((dIdx()+2)/3) : 0)); }
-function eDmg(e, base){ let k = (e.dmgK || 1)*(e.tariffT > G.frame ? 0.85 : 1)*(e.berserkOn ? 1.25 : 1);
+function eDmg(e, base){ let k = NW_LIGHT.weakK(e)*(e.dmgK || 1)*(e.tariffT > G.frame ? 0.85 : 1)*(e.berserkOn ? 1.25 : 1);
   if(hasAf(e, 'vamp') && e.hp > 0 && !e.dead) restoreHp(e, e.maxHp*0.04); if(G.run) k *= 1.1*runDmgK(); else if(G.waves) k *= 1.25 + 0.15*(nP()-1) + 0.1*dIdx(); return base*k*dif().dmg; }
 function startWindup(e, move){
   e.state = 'windup'; e.t = 0; e.move = move || null;
@@ -2918,6 +2921,7 @@ function updateEnemy(e){
         if(T.boss) bossMove(e, p);
         if(T.boss && e.move==='sweep'){ G.shake=8; sfx('heavy'); }
         if(e.type==='brute'){ G.shake = Math.max(G.shake,4); dust(e.x,e.y,4); }
+        NW_LIGHT.enemy(e);
         if(MSP[e.move]) monFire(e, p);
       }
       break;
@@ -3016,6 +3020,7 @@ function startDash(mx){
   p.state='dash'; p.t=0; p.dashDir = mx || p.face; p.face = p.dashDir;
   p.dashY = p.inp.held.up?-1:p.inp.held.down?1:0; p.sy = 0.85; sfx('swing');
   { const S = sigOf(p); if(S.dash) S.dash(p); }
+  NW_LIGHT.violated(p,'dash');
   return true;
 }
 function doJump(mx){ const p=ME; p.state='jump'; p.t=0; p.vz=11*(sigOf(p).jump||1); p.vx = p.vx*0.8 + mx*1.5; p.airAtks=0; p.jumps=1; p.sy=1.28; sfx('jump'); dust(p.x,p.y,4); }
@@ -3269,6 +3274,7 @@ function trySkills(){
       for(const e of G.enemies) if(!e.dead && Math.abs(e.x-p.x)<420 && Math.random()<0.75){ e.tgt = p; e.tauntT = 200; }
       return; }
     if(G.run && !(runSk(p)[k] > 0)){ popText(p.x, p.y-p.z-110, 'LOCKED · BUY AT THE SHOP', '#ffe08a', 15, 40); sfx('warn'); continue; }
+    if(k==='beam'&&(!NW_LIGHT.canF(p)||!NW_LAO.readyF(p)))continue;
     const slot = SLOTS.indexOf(k), s = C.sk[slot], id = s[0], cost = s[3] || 0;
     if(pinned(p) && (HK[id]?.move || SKTYPE[id]==='MOVE')) continue;
     if(GROUND_ONLY.has(id) && p.z>0){ popText(p.x, p.y-p.z-110, 'GROUND ONLY', '#ffe08a', 15, 30); sfx('warn'); continue; }
@@ -3296,6 +3302,7 @@ function trySkills(){
     }
     NW_CAP.captureF(p,id);
     p.state='cast'; p.cast=id; p.t=0; p.running=false; p.castF = G.frame; sfx('sk_' + id); p.srcTok = mkSrc(p, k); if(p.srcTok){ p.srcTok.cast = id; p.srcTok.f = G.frame; }
+    if(k==='beam')NW_LIGHT.violated(p,'beam');
     heroFxPulse(p);
     p.recall = HK[id] && HK[id].recall ? {k, t:G.frame} : null;
     if(p.recall){
@@ -3310,7 +3317,7 @@ function trySkills(){
 const NW_F_RECOVERY = new Set(['captain','ironman','doctorstrange','harrypotter','dumbledore','luffy']);
 function privateFRecoveryEnd(p,c,end){
   if(classOf(p).sk[3][0]!==c) return end;
-  const active=c==='rkDrop'&&p.cls==='rock'?12:c==='arLift'&&p.cls==='arnold'?13:NW_HOMELANDER.own(p)?14:NW_SAITAMA.own(p)?5:NW_FOOTBALL.own(p)?(c==='fbFeint'?11:4):CANDIDATE_RALLY.idOf(p)?(c==='nwLinF'?5:4):NW_RACING.own(p)?(c==='rcLock'?19:7):NW_KOBE.own(p)?15:NW_GIL.own(p)?5:NW_F_RECOVERY.has(p.cls)?HK[c]?.at:Infinity; // Verstappen steers through 19; Kobe fires after the brake
+  const active=c==='nwLightF'&&NW_LIGHT.own(p)?5:c==='nwLaoF'&&NW_LAO.own(p)?4:c==='rkDrop'&&p.cls==='rock'?12:c==='arLift'&&p.cls==='arnold'?13:NW_HOMELANDER.own(p)?14:NW_SAITAMA.own(p)?5:NW_FOOTBALL.own(p)?(c==='fbFeint'?11:4):CANDIDATE_RALLY.idOf(p)?(c==='nwLinF'?5:4):NW_RACING.own(p)?(c==='rcLock'?19:7):NW_KOBE.own(p)?15:NW_GIL.own(p)?5:NW_F_RECOVERY.has(p.cls)?HK[c]?.at:Infinity; // Verstappen steers through 19; Kobe fires after the brake
   return active<end ? active+Math.floor((end-active)/4) : end;
 }
 function castTick(p){ const S = p.srcTok; return srcRun(S && S.cast === p.cast && S.f === p.castF ? S : null, () => castTick0(p)); }
@@ -3740,7 +3747,7 @@ function updatePlayer(p){
   if(p.barrierT>0 && --p.barrierT<=0) p.barrier = 0;
   if(hasPerk('solar', p) && p.hp>0 && G.frame%60===0) gainMeter(p, 2, true);
   CANDIDATE_RALLY.prepInput(p);
-  NW_LUFFY.tend(p); NW_LUFFY.input(p); NW_KOBE.input(p);
+  NW_LUFFY.tend(p); NW_LUFFY.input(p); NW_KOBE.input(p); NW_LIGHT.input(p); NW_LAO.input(p);
   if(p.hp>0&&p.buf.ult>0&&ultCmdState(p)&&NW_CAP.releaseInput(p))take('ult');
   if(p.hp>0 && p.state==='qte') qteTick(p);
   else if(p.hp>0 && p.buf.ult>0 && ultCmdState(p)){
@@ -10071,7 +10078,8 @@ function simStep(M){
     for(const k in p.cds) if(p.cds[k]>0) p.cds[k]--;
     if(p.tauntBuff>0) p.tauntBuff--;
   }
-  for(const p of G.players){ if((NW_RACING.active||NW_FOOTBALL.active||NW_HOMELANDER.active||NW_SAITAMA.active)&&AUTHORS_COMBAT.freeze(p))continue; if(NW_LUFFY.freeze(p)||NW_GIL.freeze(p)||NW_KOBE.freeze(p)||CANDIDATE_RALLY.freeze(p)){for(const k in p.buf)p.buf[k]=0;continue;} THEME_P = p.state==='ult' || p.state==='cast' ? p : null; updatePlayer(p); }
+  for(const p of G.players){ if((NW_RACING.active||NW_FOOTBALL.active||NW_HOMELANDER.active||NW_SAITAMA.active)&&AUTHORS_COMBAT.freeze(p))continue; if(NW_LUFFY.freeze(p)||NW_GIL.freeze(p)||NW_KOBE.freeze(p)||CANDIDATE_RALLY.freeze(p)||NW_LIGHT.freeze(p)){for(const k in p.buf)p.buf[k]=0;continue;} THEME_P = p.state==='ult' || p.state==='cast' ? p : null; updatePlayer(p); NW_LIGHT.after(p); }
+  NW_LIGHT.launch();
   THEME_P = null;
   ME = G.players[0];
   const ts = G.slow>0 ? 0.3 : 1; if(G.slow>0) G.slow--;
@@ -11029,6 +11037,8 @@ function loadWalk(){ for(const id in SPRWM) for(let j = 0; j < 4; j++){ const im
 const SPRM = {"biden":[[0.499,1,0],[0.539,0.98,0],[0.339,0.884,0]],"brucelee":[[0.474,1,0],[0.504,0.974,0],[0.488,0.988,0]],"carney":[[0.412,1,0],[0.512,1,0],[0.362,0.95,0]],"confucius":[[0.486,1,0],[0.466,1.119,0],[0.319,0.89,0]],"curie":[[0.481,1,0],[0.523,0.96,0],[0.33,0.923,0]],"mozart":[[0.501,1,0],[0.526,1.079,0],[0.333,0.897,0]],"darwin":[[0.418,1,0],[0.452,1.119,-0.003],[0.33,0.931,-0.003]],"davinci":[[0.45,1,0],[0.392,0.932,0],[0.313,0.872,0]],"einstein":[[0.412,1,0],[0.456,1.026,0],[0.32,0.93,0]],"greta":[[0.408,1,0],[0.499,1.325,0],[0.432,0.812,0.001]],"leijun":[[0.462,1,0],[0.453,1.045,0],[0.334,0.933,-0.001]],"mrbeast":[[0.406,1,0],[0.514,0.982,-0.002],[0.341,0.936,-0.002]],"musk":[[0.384,1,0],[0.357,0.951,0.002],[0.306,0.908,0.002]],"newton":[[0.468,1,0],[0.549,1.09,-0.002],[0.341,0.863,-0.002]],"picasso":[[0.428,1,0],[0.493,0.982,0.004],[0.299,0.888,0.004]],"ponyma":[[0.499,1,0],[0.519,1.165,0],[0.347,0.921,0]],"ranger":[[0.45,1,0],[0.478,1.071,0],[0.319,0.897,0]],"ronaldo":[[0.476,1,0],[0.723,0.998,-0.002],[0.368,0.998,-0.002]],"shakespeare":[[0.437,1,0],[0.556,1.122,0],[0.31,0.897,0]],"tesla":[[0.439,1,0],[0.499,1.177,-0.002],[0.319,0.91,-0.002]],"trump":[[0.41,1,0],[0.457,1.424,0],[0.485,0.868,0]],"jackma":[[0.423,1,0],[0.548,0.996,0.002],[0.356,0.929,0]],"bolt":[[0.499,1,0],[0.409,0.782,0.002],[0.375,0.847,0]],"churchill":[[0.499,1,0],[0.493,0.992,0],[0.452,0.985,0]],"edison":[[0.469,1,0],[0.499,1.22,0],[0.296,0.895,-0.003]],"gates":[[0.463,1,0],[0.499,1.082,0],[0.423,0.968,-0.007]],"jensen":[[0.478,1,0],[0.547,1.014,0],[0.401,0.964,0]],"jobs":[[0.499,1,0],[0.478,0.978,0],[0.455,0.899,0]],"lincoln":[[0.438,1,0],[0.542,0.994,0],[0.368,0.954,0]],"mendeleev":[[0.533,1,0],[0.511,1.29,0],[0.303,0.846,-0.003]],"turing":[[0.407,1,0],[0.432,1.291,0],[0.293,0.912,0]],"vangogh":[[0.451,1,0],[0.492,0.975,0.003],[0.326,0.918,0.003]],"yuan":[[0.379,1,0],[0.492,1.013,0.002],[0.328,0.93,0.007]],"washington":[[0.43,1,0],[0.463,0.997,0],[0.335,0.952,0]],"earhart":[[0.5,1,0],[0.531,0.951,0],[0.292,0.924,0.008]],"buffett":[[0.476,1,0],[0.49,1,0],[0.405,0.982,0]],"naiwa":[[0.499,1,0],[0.499,0.997,0],[0.439,0.992,0]]}, SPRK = {};
 // Each painted frame carries its own horizontal pivot, relative height and baseline offset.
 const DEBUT_SPRITE_META = {
+  ...(NW_LIGHT.active?{lightyagami:[[.508,1,.009375],[.427,1,.009375],[.350,1,.009375],[.439,1,.009375],[.494,1,.009375],[.519,1,.009375],[.433,1,.009375]]}:{}),
+  ...(NW_LAO.active?{laojun:[[.54,1,.00625],[.521,1,.00625],[.58,1,.00625],[.52,1,.00625],[.569,1,.00625],[.533,1,.00625],[.554,1,.00625]]}:{}),
   ...(ROCK?{rock:[[.52,1,0],[.52,.97,0],[.51,1.01,0],[.5,.98,0],[.52,1,0],[.48,.97,0],[.48,.96,0]]}:{}),
   ...(ARNOLD?{arnold:[[.51,1,0],[.55,.98,0],[.51,1.01,0],[.51,.98,0],[.50,1,0],[.47,.97,0],[.49,.91,0]]}:{}),
   ...(DEBUT_BY_ID.saitama?{saitama:[[0.652,1,0.009375],[0.587,1,0.009375],[0.693,1,0.009375],[0.504,1,0.009375],[0.56,1,0.009375],[0.645,1,0.009375],[0.509,1,0.009375]]}:{}),
@@ -11197,6 +11207,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const bodyS = () => { ctx.save(); ctx.scale(fl, 1); ctx.translate(0, bob); ctx.scale(1, br); sprite(im, -ax, -h, w, h); ctx.restore(); };
   const bodyK = f => { const M = KM[f], im2 = KF[f], h2 = SPR_H*M[1], w2 = im2.width*h2/im2.height; sprite(im2, -M[0]*w2, -h2 + M[2]*SPR_H, w2, h2); };
   const bodyBase = () => {
+    if(!ghost&&(NW_LIGHT.body(p,pvpCinematicView())||NW_LAO.body(p,pvpCinematicView())))return;
     if(!ghost&&(CANDIDATE_RALLY.body(p,pvpCinematicView())||NW_LUFFY.body(p,pvpCinematicView())||NW_GIL.body(p,pvpCinematicView())||NW_KOBE.body(p,pvpCinematicView())))return;
     if(!ghost&&p.cls==='musk'&&MUSK_ART.pose(ctx,p,bob))return;
     if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
@@ -11329,7 +11340,7 @@ function drawStatusFx(e){
   if(!mask) return;
   const h = e.isP && sprOf(e) ? 120 : fh(e), w = Math.max(18, fw(e)*0.56);
   const x = e.x, y = e.y-e.z, phase = G.frame*0.12, pulse = 0.5 + Math.sin(phase)*0.5;
-  if(mask & S.root) paintFx('status-control', 0, x, y-8, w*2.75, 33, 0.92, Math.sin(phase)*0.025);
+  if(mask & S.root&&!NW_LIGHT.ownsRoot(e)) paintFx('status-control', 0, x, y-8, w*2.75, 33, 0.92, Math.sin(phase)*0.025);
   if(mask & S.ice) paintFx('status-control', 1, x, y-h*0.43, w*2.85, h*1.02, 0.64+pulse*0.12);
   if(mask & S.stun) paintFx('status-control', 2, x+Math.sin(phase)*6, y-h-5, w*2.08, 24, 0.96, Math.cos(phase)*0.15);
   const palette = (mask >> PAL_SHIFT)&7, adaptation=(mask >> ADAPT_SHIFT)&7, reflections=(mask >> REFLECT_SHIFT)&7;
@@ -11839,7 +11850,7 @@ function drawPanel(p, x, y){
     ctx.fillStyle = p.col.tag; ctx.beginPath(); ctx.roundRect(x-6, y+4, 3.5, 64, 2); ctx.fill(); }
   ctx.font='900 13px '+UIF+''; ctx.textAlign='left'; ctx.fillStyle=p.col.tag; ctx.fillText(`P${p.idx+1}${me?' · YOU':''}`, x, y+10);
   const pw = ctx.measureText(`P${p.idx+1}${me?' · YOU':''}`).width;
-  ctx.font='900 11px '+UIF+''; ctx.fillStyle=C.col; ctx.fillText(shortName(p.cls), x+pw+8, y+10);
+  ctx.font='900 11px '+UIF+''; ctx.fillStyle=C.col; ctx.fillText(NW_LAO.own(p)&&LANG==='zh'?L(C.name):shortName(p.cls), x+pw+8, y+10);
   ctx.font='600 10px '+UIF+''; ctx.fillStyle='rgba(255,255,255,0.6)'; ctx.textAlign='right'; ctx.fillText(`E ${Math.floor(p.meter)}`, x+210, y+10);
   if(p.hp<=0 && G.pvp) bar(x, y+16, 210, 12, 0, '#ff4a3a', '#ffb03a', 'K.O.');
   else if(p.hp<=0) bar(x, y+16, 210, 12, p.out ? 0 : p.revive/REV_NEED, '#7dff9b', '#e0ff6a', p.out ? 'OUT — back after this wave' : `DOWN — revive within ${bleedLeft(p)}s`);
@@ -13032,7 +13043,7 @@ function render(){
   if(inGame && G.state==='play') drawHUD();
   if(inGame&&!RALLY_ART.title(battleCue)&&battleCue){
     const p=G.players.find(p=>p.uid===battleCue.uid);
-    if(!NW_LUFFY.title(p,battleCue)&&!NW_GIL.title(p,battleCue)&&!NW_KOBE.title(p,battleCue))drawPvpSkillName(battleCue);
+    if(!NW_LUFFY.title(p,battleCue)&&!NW_GIL.title(p,battleCue)&&!NW_KOBE.title(p,battleCue)&&!NW_LIGHT.title(p,battleCue)&&!NW_LAO.title(p,battleCue))drawPvpSkillName(battleCue);
   }
   drawOverlay();
   drawTip();
@@ -13606,7 +13617,7 @@ hkKind('md-catalyst',o=>MEND_ART.catalyst(ctx,o),true);
 hkKind('md-reaction',o=>MEND_ART.reaction(ctx,o));
 hkKind('md-reaction-hit',o=>MEND_ART.hit(ctx,o),true);
 const ETK = Object.keys(ET), PRK = ['can','tire','barrel'], GSK = ['CO2','CH4','NO2'], CST = ['gale','root','vac','beam','taunt','slam','guard','charge','crush','bloom','garden','pollen','regrow','sunbeam','turbine','orb','photon','freeze','cyclone','cage','sink','blink','kunai','smoke','clone','turret','shock','drone','emp'], SKK = ['gale','root','vac','beam'];
-for(const c of DEBUT_ROSTER) if(!['captain','ironman','doctorstrange','harrypotter','dumbledore','luffy','gilgamesh','kobe','hamilton','verstappen','lindan','leechongwei','neymar','haaland','homelander','saitama','rock','arnold'].includes(c.id)) for(const [id] of CLASSES[c.id].sk) if(!CST.includes(id)) CST.push(id);
+for(const c of DEBUT_ROSTER) if(!['captain','ironman','doctorstrange','harrypotter','dumbledore','luffy','gilgamesh','kobe','hamilton','verstappen','lindan','leechongwei','neymar','haaland','homelander','saitama','rock','arnold','lightyagami','laojun'].includes(c.id)) for(const [id] of CLASSES[c.id].sk) if(!CST.includes(id)) CST.push(id);
 // Append legacy Ronaldo poses without renumbering any previously published cast ID.
 CST.push('crstep','crknuckle','crsiu','crbicycle');
 // Append only: stable indices for all legacy/debut casts; Confucius uses its own guest pose timelines.
@@ -13709,7 +13720,7 @@ async function netHost(){
   const code = genCode();
   MODE = 'host'; syncPVP(); newGame('lobby'); LOBBY.sub = 'room'; LOBBY.row = 0; MYLINE = []; SEL.i = 0; NET.role = 'host'; NET.code = code; NET.status = 'Opening room…';
   try {
-    const r = await ROOM.join((ROCK&&ARNOLD?'ssm-nw18-':NW_HOMELANDER.active&&NW_SAITAMA.active?'ssm-nw16-':NW_FOOTBALL.active?'ssm-nw14-':CANDIDATE_RALLY.active?'ssm-nw12-':NW_RACING.active?'ssm-nw10-':NW_GIL.active&&NW_KOBE.active?'ssm-nw8-':NW_LUFFY.integrated?'ssm-nw6-':NW_LUFFY.active?'ssm-luffy23-':'ssm-') + code.toLowerCase());
+    const r = await ROOM.join((NW_LIGHT.active&&NW_LAO.active?'ssm-nw20-':ROCK&&ARNOLD?'ssm-nw18-':NW_HOMELANDER.active&&NW_SAITAMA.active?'ssm-nw16-':NW_FOOTBALL.active?'ssm-nw14-':CANDIDATE_RALLY.active?'ssm-nw12-':NW_RACING.active?'ssm-nw10-':NW_GIL.active&&NW_KOBE.active?'ssm-nw8-':NW_LUFFY.integrated?'ssm-nw6-':NW_LUFFY.active?'ssm-luffy23-':'ssm-') + code.toLowerCase());
     if(NET.role!=='host' || NET.code!==code){ r.leave().catch(()=>{}); return; }
     NET.room = r; NET.status = '';
     NET.unsubs.push(r.onPeers(ch => hostPeers(ch.peers, ch.left), err => { NET.status = 'Room connection lost (' + str(err && err.code, 30) + ')'; }));
@@ -13897,7 +13908,7 @@ async function netJoin(code){
   LOBBY.sub = 'room'; MYLINE = []; SEL.i = 0;
   NET.role = 'guest'; NET.code = code; NET.status = 'Connecting…'; NET.waitT0 = performance.now();
   try {
-    const r = await (ROOM.joinGuest ? ROOM.joinGuest((ROCK&&ARNOLD?'ssm-nw18-':NW_HOMELANDER.active&&NW_SAITAMA.active?'ssm-nw16-':NW_FOOTBALL.active?'ssm-nw14-':CANDIDATE_RALLY.active?'ssm-nw12-':NW_RACING.active?'ssm-nw10-':NW_GIL.active&&NW_KOBE.active?'ssm-nw8-':NW_LUFFY.integrated?'ssm-nw6-':NW_LUFFY.active?'ssm-luffy23-':'ssm-') + code.toLowerCase()) : ROOM.join((ROCK&&ARNOLD?'ssm-nw18-':NW_HOMELANDER.active&&NW_SAITAMA.active?'ssm-nw16-':NW_FOOTBALL.active?'ssm-nw14-':CANDIDATE_RALLY.active?'ssm-nw12-':NW_RACING.active?'ssm-nw10-':NW_GIL.active&&NW_KOBE.active?'ssm-nw8-':NW_LUFFY.integrated?'ssm-nw6-':NW_LUFFY.active?'ssm-luffy23-':'ssm-') + code.toLowerCase()));
+    const r = await (ROOM.joinGuest ? ROOM.joinGuest((NW_LIGHT.active&&NW_LAO.active?'ssm-nw20-':ROCK&&ARNOLD?'ssm-nw18-':NW_HOMELANDER.active&&NW_SAITAMA.active?'ssm-nw16-':NW_FOOTBALL.active?'ssm-nw14-':CANDIDATE_RALLY.active?'ssm-nw12-':NW_RACING.active?'ssm-nw10-':NW_GIL.active&&NW_KOBE.active?'ssm-nw8-':NW_LUFFY.integrated?'ssm-nw6-':NW_LUFFY.active?'ssm-luffy23-':'ssm-') + code.toLowerCase()) : ROOM.join((NW_LIGHT.active&&NW_LAO.active?'ssm-nw20-':ROCK&&ARNOLD?'ssm-nw18-':NW_HOMELANDER.active&&NW_SAITAMA.active?'ssm-nw16-':NW_FOOTBALL.active?'ssm-nw14-':CANDIDATE_RALLY.active?'ssm-nw12-':NW_RACING.active?'ssm-nw10-':NW_GIL.active&&NW_KOBE.active?'ssm-nw8-':NW_LUFFY.integrated?'ssm-nw6-':NW_LUFFY.active?'ssm-luffy23-':'ssm-') + code.toLowerCase()));
     if(NET.role!=='guest' || NET.code!==code){ r.leave().catch(()=>{}); return; }
     NET.room = r; NET.status = 'Looking for the host…'; NET.joinedT = performance.now();
     NET.unsubs.push(r.onPeers(ch => guestPeers(ch.peers, ch.left), err => { NET.status = 'Room connection lost (' + str(err && err.code, 30) + ')'; }));
@@ -14427,6 +14438,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // Pair preview wires append experimental IDs only after the canonical DOM registrations.
 document.addEventListener('DOMContentLoaded',()=>{for(const [kit,char] of [[NW_CAP,'captain'],[NW_IRON,'ironman'],[NW_STRANGE,'doctorstrange'],[NW_HARRY,'harrypotter'],[NW_DUMBLE,'dumbledore'],[NW_LUFFY,'luffy'],[NW_GIL,'gilgamesh'],[NW_KOBE,'kobe']])if(kit.active){kit.registerFx();for(const [id] of CLASSES[char].sk)if(!CST.includes(id))CST.push(id);}if(NW_RACING.active){NW_RACING.registerFx();for(const role of ['hamilton','verstappen'])for(const [id] of CLASSES[role].sk)if(!CST.includes(id))CST.push(id);}if(CANDIDATE_RALLY.active){CANDIDATE_RALLY.registerFx();for(const role of ['lindan','leechongwei'])for(const [id] of CLASSES[role].sk)if(!CST.includes(id))CST.push(id);}if(NW_FOOTBALL.active){NW_FOOTBALL.registerFx();for(const role of ['neymar','haaland'])for(const [id] of CLASSES[role].sk)if(!CST.includes(id))CST.push(id);}for(const [kit,role] of [[NW_HOMELANDER,'homelander'],[NW_SAITAMA,'saitama']])if(kit.active){kit.registerFx();for(const [id] of CLASSES[role].sk)if(!CST.includes(id))CST.push(id);}},{once:true});
 document.addEventListener('DOMContentLoaded',()=>{ROCK?.wire();ARNOLD?.wire();},{once:true});
+document.addEventListener('DOMContentLoaded',()=>{for(const [kit,id] of [[NW_LIGHT,'lightyagami'],[NW_LAO,'laojun']])if(kit.active){kit.registerFx();for(const [k] of CLASSES[id].sk)if(!CST.includes(k))CST.push(k);}},{once:true});
 </script>
 </body>
 </html>

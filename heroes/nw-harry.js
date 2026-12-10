@@ -1,7 +1,7 @@
 /* Loopback-only candidate; no licensed portrait or combat-body substitute. */
 const NW_HARRY=(()=>{
  'use strict';
- const ID='harrypotter', active=['localhost','127.0.0.1'].includes(location.hostname)&&[ID,'private-four','private-five','private-six','private-eight','private-ten','private-twelve','private-fourteen','private-sixteen','private-eighteen'].includes(new URLSearchParams(location.search).get('newKits'));
+ const ID='harrypotter', active=['localhost','127.0.0.1'].includes(location.hostname)&&[ID,'private-four','private-five','private-six','private-eight','private-ten','private-twelve','private-fourteen','private-sixteen','private-eighteen','private-twenty'].includes(new URLSearchParams(location.search).get('newKits'));
  if(active)(globalThis.SMOG_DEBUT||=[]).push({roster:[{id:ID,name:'HARRY POTTER',zh:'哈利·波特',roleIndex:2,arch:'control',hp:100,dmg:1,armor:1,col:'#b395ef',
   title:'READ THE NEXT SPELL',field:'Counter Casting',bio:'Read the first blockable small bolt and choose where to return a spell.',el:'energy',look:{body:'#303052',trim:'#bb8df8',legs:'#302a43'}}],install(){}});
  const slots={q:'hpDisarm',e:'hpPetrify',r:'hpWard',f:'hpStag'};

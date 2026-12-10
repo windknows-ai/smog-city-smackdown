@@ -1,6 +1,6 @@
 'use strict';
 const NW_KOBE=(()=>{
- const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-eight','private-ten','private-twelve','private-fourteen','private-sixteen','private-eighteen'].includes(new URLSearchParams(location.search).get('newKits'));
+ const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-eight','private-ten','private-twelve','private-fourteen','private-sixteen','private-eighteen','private-twenty'].includes(new URLSearchParams(location.search).get('newKits'));
  const id='kobe', keys=['nwKobeQ','nwKobeE','nwKobeR','nwKobeF'], names=['Pivot Probe','Fadeaway','Bank Shot','Buzzer Pull-up','The Last Possession'];
  const descriptions=['Plant your pivot foot, step to the selected side, then take a short shot.',
  'Lean back and shoot at mid-range; an opponent already tight to your body can smother the shot.',
