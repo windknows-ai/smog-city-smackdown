@@ -31,11 +31,13 @@ const stations={
 // Extra solid furniture (circles).
 const solids=[
  {x:735,y:440,r:80},{x:910,y:440,r:80},{x:822,y:470,r:70},{x:822,y:300,r:24},{x:740,y:300,r:30},{x:905,y:300,r:30}, // holo table, sofa
- {x:760,y:632,r:40},{x:890,y:632,r:40},{x:992,y:612,r:12},                                     // desk wings
+ {x:760,y:632,r:40},{x:890,y:632,r:40},{x:905,y:578,r:12},                                     // desk wings
  {x:1440,y:645,r:22},{x:1515,y:668,r:20},{x:1235,y:735,r:18},                // targets, bag, bench
  {x:563,y:390,r:16},{x:1083,y:390,r:16},{x:578,y:625,r:14},{x:1066,y:625,r:14}  // atrium planters
 ];
 const command={x:822,y:440,r:0};
+// Where each station's name plate sits (world px), just below the thing you use.
+const labels={solo:[822,262],pvp:[1395,236],vault:[470,248],heroes:[350,432],archive:[1300,488],relics:[395,742],training:[1305,690],settings:[822,676]};
 // Props cut from concept.png: sx,sy,sw,sh crop (also where it is drawn), foot = sort y.
 const props=[
  {id:'sofa',c:[628,236,385,92],foot:318},
@@ -60,7 +62,7 @@ const material=(x,y)=>x<560&&y>600?'walnut':x>1060&&y>600?'rubber':y<300&&x>1080
 const imgs={};
 function load(name){if(!imgs[name]){const i=new Image();i.decoding='async';i.src='lobby/art/v3/'+name+'.webp';imgs[name]=i;}return imgs[name];}
 const ok=i=>i&&i.complete&&i.naturalWidth>0;
-let cut=null,fore=null;
+let cut=null,fore=null,occ=null;
 function feathered(src,[sx,sy,sw,sh],f=10){
  const c=document.createElement('canvas');c.width=sw;c.height=sh;const x=c.getContext('2d');
  x.drawImage(src,sx,sy,sw,sh,0,0,sw,sh);
@@ -82,32 +84,65 @@ function ready(){
  if(!ok(c)||!ok(b))return false;
  if(!cut)cut=props.map(o=>({...o,img:feathered(c,o.c)}));
  if(!fore&&ok(f))fore=keyed(f);
+ const o=load('occlude');if(!occ&&ok(o))occ=occluder(c,o);
  return true;
+}
+// Occlusion: occlude.webp marks prop pixels. Each prop pixel gets the foot (lowest y) of its vertical run,
+// and is redrawn over an actor whose feet are above that foot, so actors walk behind furniture correctly.
+function occluder(conceptImg,maskImg){
+ const W=1644,H=957,g=im=>{const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,W,H);return x.getImageData(0,0,W,H).data;};
+ const col=g(conceptImg),m=g(maskImg),foot=new Uint16Array(W*H);
+ for(let x=0;x<W;x++){let f=0;for(let y=H-1;y>=0;y--){const i=y*W+x;if(m[i*4+3]>127){if(!f)f=y;foot[i]=f;}else f=0;}}
+ // footprint collision only for compact furniture; big pieces keep their hand-placed circles
+ const solid=new Uint8Array(W*H);
+ for(const p of props)if(FOOTPRINT.includes(p.id)){const [sx,sy,sw,sh]=p.c;for(let y=sy;y<sy+sh;y++)for(let x=sx;x<sx+sw;x++)solid[y*W+x]=1;}
+ const tmp=document.createElement('canvas');
+ return {W,H,col,foot,solid,tmp};
+}
+function cover(ctx,box,y){
+ if(!occ)return;const {W,H,col,foot,tmp}=occ;
+ const x0=Math.max(0,Math.floor(box[0])),y0=Math.max(0,Math.floor(box[1])),x1=Math.min(W,Math.ceil(box[2])),y1=Math.min(H,Math.ceil(box[3]));
+ const w=x1-x0,h=y1-y0;if(w<=0||h<=0)return;
+ let any=false;const id=new ImageData(w,h),d=id.data;
+ for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const i=(y0+yy)*W+x0+xx;if(foot[i]>y){const k=(yy*w+xx)*4;d[k]=col[i*4];d[k+1]=col[i*4+1];d[k+2]=col[i*4+2];d[k+3]=255;any=true;}}
+ if(!any)return;
+ if(tmp.width<w||tmp.height<h){tmp.width=Math.max(w,tmp.width);tmp.height=Math.max(h,tmp.height);}
+ const t=tmp.getContext('2d');t.clearRect(0,0,tmp.width,tmp.height);t.putImageData(id,0,0);
+ ctx.drawImage(tmp,0,0,w,h,x0,y0,w,h);
+}
+// Furniture footprint: the bottom band of every prop silhouette is solid, so feet cannot enter furniture
+// while walking behind or in front of it stays free.
+const BAND=24,FOOTPRINT=['desk','cases','relictable','statues','dummy','targets','bag','bench','rack','lab','tanks'];
+function blocked(x,y,r=0){
+ if(!occ)return false;const {W,H,foot,solid}=occ;
+ for(const dx of [-r*.7,0,r*.7]){const px=Math.round(x+dx),py=Math.round(y);if(px<0||py<0||px>=W||py>=H)continue;const i=py*W+px,f=foot[i];if(f&&solid[i]&&f-py<=BAND)return true;}
+ return false;
 }
 function glow(ctx,x,y,r,color,a){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'rgba(0,0,0,0)');ctx.save();ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);ctx.restore();}
 // actors: [{y, draw()}] from hub (player, NPCs). nearest: station highlighted.
 function paint(ctx,t,actors,nearest,reduce){
  if(!ready()){ctx.fillStyle='#0b1a1b';ctx.fillRect(0,0,1644,957);return;}
- ctx.drawImage(imgs.base,0,0,1644,957);
+ ctx.drawImage(occ?imgs.concept:imgs.base,0,0,1644,957);
  const pulse=reduce?0:Math.sin(t*.05);
- const list=cut.map(o=>({y:o.foot,draw(){
+ // With the occluder the full painting is the background; without it fall back to y-sorted crops.
+ const list=occ?[]:cut.map(o=>({y:o.foot,draw(){ctx.drawImage(o.img,o.c[0],o.c[1]);}}));
+ for(const o of cut){
   if(o.glow){const [x,y,r,col]=o.glow;glow(ctx,x,y,r,col,.75+.2*pulse);}
-  ctx.drawImage(o.img,o.c[0],o.c[1]);
   if(o.portal&&!reduce){ // living vortex: re-draw the swirl with a slow screen-blend wobble
    ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.22+.1*pulse;
    ctx.translate(822,95);ctx.rotate(Math.sin(t*.02)*.05);ctx.drawImage(o.img,-102,-95);ctx.restore();
    glow(ctx,822,120,120,'rgba(80,255,220,.35)',.6+.25*pulse);
   }
- }}));
+ }
  if(fore)list.push({y:236,draw(){ctx.drawImage(fore.rail.c,0,fore.rail.y);}});
- for(const a of actors)list.push(a);
+ for(const a of actors)list.push(occ&&a.box?{y:a.y,draw(){a.draw();cover(ctx,a.box,a.y);}}:a);
  list.sort((a,b)=>a.y-b.y);
- if(nearest)glow(ctx,nearest.x,nearest.y-20,90,'rgba(106,255,206,.35)',.7+.2*pulse);
+ if(nearest)glow(ctx,nearest.x,nearest.y-20,90,'rgba(106,255,206,.35)',.55+.2*pulse);
  for(const o of list)o.draw();
  if(fore)ctx.drawImage(fore.front.c,0,fore.front.y);
 }
 window.HqV3=Object.freeze({
  floor:{w:1644,h:957,floorRects},stations,walls:[],command,research:[],arenaFixtures:[],civicFixtures:[],
- solids,spawn,materialAt:material,paint,v3:true,view:{w:1100,h:640}
+ solids,spawn,labels,blocked,materialAt:material,paint,v3:true,view:{w:1100,h:640}
 });
 })();
