@@ -16,3 +16,7 @@ The adapter permits only the racing attack source with matching actor, cast proo
 - Native linked A/B observed authoritative trailing recovery Hamilton release 7, cast exit 18→9 (11→2 post-release frames, −81.8%); Verstappen movement/active hit through frame 19, cast exit 23→20 (4→1 post-active frames, −75%). Identical QERFI linked values and casting phases. Final paired Canvas check observed zero late F poses after the cast on either browser; F body presentation ends when that cast is no longer active, while launched world effects remain independently visible, preserving truthful visual footprint.
 - Logs, exact registry snapshots, and actual Canvas/game captures on D: Dot-QA/new23-private-ten. Browser HTTP aborts outside localhost, including relay TURN; only uniquely namespaced private WebSocket transport is permitted.
 - Not final art, mobile, WAN or human acceptance. Did not change the prior shared progression/HQ, old-role codes or production. Automatic special-test totals should not be read as complete roster readiness.
+
+## Prior-eight regression
+
+All eight existing private kits completed their linked suites against the integrated private-ten runtime: Gilgamesh, Kobe, Luffy, Iron Man, Doctor Strange, and Harry Potter in paired rooms; Captain America and Dumbledore with four Chromium contexts and their existing group support and expiry checks. Static default/nonloopback, prior modes and ten additions checks passed separately. The final racing body-pose assertion is scoped exclusively to Hamilton and Verstappen.
