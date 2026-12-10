@@ -1,0 +1,2697 @@
+{
+ "rows": [
+  {
+   "id": "ranger",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 19,
+     "states": "cast/jump/land/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 10,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 55,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 357,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Vine Swing",
+    "Seed Bomb",
+    "Bark Armour",
+    "Forest Lance"
+   ],
+   "ult": "OVERNIGHT FOREST"
+  },
+  {
+   "id": "musk",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 92,
+     "states": "cast/jump/land/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 74,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 70,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 443,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Jetpack",
+    "Falcon Rocket",
+    "Heat Tiles",
+    "Starlink"
+   ],
+   "ult": "STARSHIP"
+  },
+  {
+   "id": "mrbeast",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 11,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 43,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 89,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 256,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Cash Dash",
+    "Mystery Box",
+    "#TeamTrees",
+    "Last to Leave"
+   ],
+   "ult": "MILLION-DOLLAR CHALLENGE"
+  },
+  {
+   "id": "greta",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 35,
+     "states": "cast/idle/walk"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 20,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 68,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 220,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "The March",
+    "How Dare You!",
+    "Hold the Line",
+    "Global Climate Strike"
+   ],
+   "ult": "FRIDAYS FOR FUTURE"
+  },
+  {
+   "id": "carney",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 4,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 36,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 20,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 146,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Capital Flight",
+    "Maple Coin",
+    "Reserves",
+    "Carbon Price"
+   ],
+   "ult": "BUSINESS CYCLE"
+  },
+  {
+   "id": "leijun",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 42,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 101,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 63,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 616,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Xiaomi SU7",
+    "Chip Storm",
+    "Fast Charge",
+    "Mi Ecosystem"
+   ],
+   "ult": "LAUNCH EVENT"
+  },
+  {
+   "id": "ronaldo",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 14,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 100,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 974,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Step-Over",
+    "Knuckleball",
+    "SIUUU!",
+    "Bicycle Kick"
+   ],
+   "ult": "BALLON D'OR"
+  },
+  {
+   "id": "jackma",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 105,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 62,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 175,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Express Delivery",
+    "Shopping Cart",
+    "Escrow",
+    "Open Sesame"
+   ],
+   "ult": "GLOBAL SHOPPING FESTIVAL"
+  },
+  {
+   "id": "ponyma",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 18,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 57,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 45,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 241,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Video Call",
+    "Red Packet Rain",
+    "Firewall",
+    "@Everyone"
+   ],
+   "ult": "READ, NO REPLY"
+  },
+  {
+   "id": "trump",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 18,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 61,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 9971,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 403,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Bulldozer",
+    "Gavel Boomerang",
+    "Build the Wall",
+    "You're Fired!"
+   ],
+   "ult": "THE TOWER"
+  },
+  {
+   "id": "biden",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 22,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 860,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Amtrak",
+    "Ice Cream",
+    "Run It Back",
+    "Infrastructure Bill"
+   ],
+   "ult": "HIGH-SPEED RAIL"
+  },
+  {
+   "id": "newton",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 78,
+     "states": "cast/idle/walk"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 61,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 8,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 69,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 1205,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Inertia",
+    "Prism",
+    "Third Law",
+    "Universal Gravitation"
+   ],
+   "ult": "THE APPLE TREE"
+  },
+  {
+   "id": "einstein",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 24,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 7,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Spacetime Jump",
+    "Light-Speed Ball",
+    "Time Dilation",
+    "Time Rewind"
+   ],
+   "ult": "RELATIVITY"
+  },
+  {
+   "id": "darwin",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/jump/land/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 20,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 33,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 330,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Finch Lift",
+    "Finch Flock",
+    "Natural Selection",
+    "Survival of the Fittest"
+   ],
+   "ult": "EVOLUTION"
+  },
+  {
+   "id": "davinci",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 18,
+     "states": "cast/idle/walk"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 28,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 143,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 22,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 452,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Ornithopter",
+    "Giant Crossbow",
+    "Armoured Car",
+    "Vitruvian Man"
+   ],
+   "ult": "THE LAST SUPPER"
+  },
+  {
+   "id": "picasso",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 14,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 9,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 47,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 962,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Smear",
+    "Cubism",
+    "Palette",
+    "Guernica"
+   ],
+   "ult": "MASTERPIECE"
+  },
+  {
+   "id": "curie",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 129,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 82,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 50,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 354,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Isotope Hop",
+    "Polonium Flask",
+    "Lead Apron",
+    "Radium Burst"
+   ],
+   "ult": "TWO NOBEL PRIZES"
+  },
+  {
+   "id": "tesla",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 9,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 220,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 120,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 91,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 1460,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Wireless Transmission",
+    "Coil Arc",
+    "Faraday Cage",
+    "Death Ray"
+   ],
+   "ult": "WARDENCLYFFE TOWER"
+  },
+  {
+   "id": "mozart",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 25,
+     "states": "cast/idle/walk"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 61,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 63,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 344,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Rondo",
+    "The Magic Flute",
+    "Serenade",
+    "Requiem"
+   ],
+   "ult": "JUPITER SYMPHONY"
+  },
+  {
+   "id": "shakespeare",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 51,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 63,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 9,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 54,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 214,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Exit, Pursued by a Bear",
+    "Sharp Tongue",
+    "The Tempest",
+    "To Be, or Not to Be"
+   ],
+   "ult": "ALL THE WORLD'S A STAGE"
+  },
+  {
+   "id": "brucelee",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 7,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 63,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 24,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 412,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Inch Step",
+    "One-Inch Punch",
+    "Jeet Kune Do",
+    "Dragon's Fury"
+   ],
+   "ult": "WAY OF THE DRAGON"
+  },
+  {
+   "id": "confucius",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 21,
+     "states": "cast/idle/walk"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 27,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 13,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Travels in an Ox Cart",
+    "Bamboo Slips",
+    "Benevolence",
+    "Teaching for All"
+   ],
+   "ult": "GREAT HARMONY"
+  },
+  {
+   "id": "mendeleev",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 52,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 80,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 201,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Noble Gas",
+    "Reagent",
+    "Catalyst",
+    "Chemical Reaction"
+   ],
+   "ult": "THE PERIODIC TABLE"
+  },
+  {
+   "id": "edison",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 12,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 28,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 212,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Phonograph",
+    "Light Bulb",
+    "DC Grid",
+    "A Thousand Failures"
+   ],
+   "ult": "LIGHT UP THE CITY"
+  },
+  {
+   "id": "bolt",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 11,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 8,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 21,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 162,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Starting Blocks",
+    "Relay Baton",
+    "To Di World",
+    "Dip at the Line"
+   ],
+   "ult": "9.58"
+  },
+  {
+   "id": "lincoln",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 9,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 85,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 734,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Long Stride",
+    "Gettysburg Address",
+    "Honest Abe",
+    "Split the Rail"
+   ],
+   "ult": "UNITED WE STAND"
+  },
+  {
+   "id": "earhart",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 12,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 47,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 114,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Loop the Loop",
+    "Signal Flare",
+    "Into the Clouds",
+    "Solo Atlantic"
+   ],
+   "ult": "AROUND THE WORLD"
+  },
+  {
+   "id": "vangogh",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 17,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 19,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 12,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 173,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 337,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Wheatfield with Crows",
+    "Sunflowers",
+    "Starry Night",
+    "The Vortex"
+   ],
+   "ult": "THE STARRY NIGHT"
+  },
+  {
+   "id": "turing",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 25,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 243,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "The Imitation Game",
+    "Enigma",
+    "The Bombe",
+    "Halting Problem"
+   ],
+   "ult": "TURING MACHINE"
+  },
+  {
+   "id": "jobs",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 57,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 971,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Slide to Unlock",
+    "Keynote",
+    "Reality Distortion Field",
+    "Simplicity"
+   ],
+   "ult": "ONE MORE THING…"
+  },
+  {
+   "id": "gates",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 10,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 52,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 99,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Windows",
+    "Blue Screen",
+    "Vaccine",
+    "Forced Update"
+   ],
+   "ult": "SYSTEM RESTART"
+  },
+  {
+   "id": "jensen",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 49,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 48,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 94,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Jacket Roll",
+    "GPU Array",
+    "Liquid Cooling",
+    "Ray Tracing"
+   ],
+   "ult": "SUPERCOMPUTER"
+  },
+  {
+   "id": "churchill",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 61,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 25,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 53,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 216,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Bulldog Charge",
+    "V for Victory",
+    "Never Surrender",
+    "Blood, Toil, Tears and Sweat"
+   ],
+   "ult": "THEIR FINEST HOUR"
+  },
+  {
+   "id": "yuan",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 31,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 67,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 300,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Transplanting",
+    "Sickle Sweep",
+    "Hybrid Vigour",
+    "Harvest"
+   ],
+   "ult": "RICE FIELDS EVERYWHERE"
+  },
+  {
+   "id": "washington",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 44,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 17,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 270,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 287,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Crossing the Delaware",
+    "Founding Sword",
+    "Valley Forge",
+    "Artillery Volley"
+   ],
+   "ult": "CONTINENTAL ARMY"
+  },
+  {
+   "id": "buffett",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 24,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 9,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 96,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 145,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Buy the Dip",
+    "Cherry Coke",
+    "Economic Moat",
+    "Mr. Market"
+   ],
+   "ult": "BERKSHIRE HATHAWAY"
+  },
+  {
+   "id": "naiwa",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 7,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 6,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 51,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 176,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Frog Leap",
+    "Tongue Lash",
+    "Spilled Milk",
+    "Mega Croak"
+   ],
+   "ult": "MILK FLOOD"
+  },
+  {
+   "id": "qin",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 42,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 37,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 433,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Bronze Edict",
+    "Terracotta Sentinel",
+    "Jade Carapace",
+    "Wall of Standards"
+   ],
+   "ult": "IMPERIAL ARRAY"
+  },
+  {
+   "id": "yuanzhang",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 30,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 42,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 316,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Supply Signal",
+    "Shared Rations",
+    "Rally Banner",
+    "Granary Camp"
+   ],
+   "ult": "HONGWU MUSTER"
+  },
+  {
+   "id": "lubu",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 36,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 55,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 116,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 299,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Crimson Charge",
+    "Sky Sweep",
+    "Flying Tempo",
+    "Break the Line"
+   ],
+   "ult": "SKY-SPLITTING STANDARD"
+  },
+  {
+   "id": "guanyu",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 45,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 16,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 79,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 164,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Crossing Step",
+    "Jade Crescent",
+    "Oath Ward",
+    "Crescent Gate"
+   ],
+   "ult": "JADE DRAGON PASS"
+  },
+  {
+   "id": "hawking",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 44,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 47,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 96,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 362,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Gravity Lens",
+    "Orbital Well",
+    "Information Screen",
+    "Hawking Radiation"
+   ],
+   "ult": "EVENT HORIZON"
+  },
+  {
+   "id": "wright",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 17,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 78,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 516,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Crosswind Glide",
+    "Rally Checkpoint",
+    "Wing Warp",
+    "Controlled Flight"
+   ],
+   "ult": "KITTY HAWK RELAY"
+  },
+  {
+   "id": "altman",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 44,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 91,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 553,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Rapid Prototype",
+    "Assistant Loop",
+    "Sandbox",
+    "Demo Day"
+   ],
+   "ult": "PUBLIC BETA"
+  },
+  {
+   "id": "oppenheimer",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 51,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 64,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 136,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 506,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Starlight Thread",
+    "Orbital Pattern",
+    "Quiet Nebula",
+    "Nova Pulse"
+   ],
+   "ult": "BIRTH OF A STAR"
+  },
+  {
+   "id": "naruto",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 28,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 49,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 111,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 448,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Shadow Team",
+    "Rasengan",
+    "Substitution Feint",
+    "Wind Shuriken"
+   ],
+   "ult": "Nine-Tails Rampage"
+  },
+  {
+   "id": "gojo",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 42,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 60,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 98,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 427,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Lapse: Blue",
+    "Reversal: Red",
+    "Infinity",
+    "Hollow Purple"
+   ],
+   "ult": "Unlimited Void"
+  },
+  {
+   "id": "wukong",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 42,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 60,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 73,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 388,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Cloud Vault",
+    "Golden Staff",
+    "Stone Skin",
+    "Seventy-Two Changes"
+   ],
+   "ult": "Havoc in Heaven"
+  },
+  {
+   "id": "zeus",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 57,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 38,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 27,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 95,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 724,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Thunderbolt",
+    "Rolling Thunder",
+    "Cloud Step",
+    "Storm Circuit"
+   ],
+   "ult": "Wrath of Olympus"
+  },
+  {
+   "id": "odin",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 13,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 37,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 65,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 552,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Huginn and Muninn",
+    "Runic Gate",
+    "All-Father’s Aegis",
+    "Gungnir"
+   ],
+   "ult": "Twilight of the Gods"
+  },
+  {
+   "id": "mbappe",
+   "new18": false,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 7,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 26,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 6,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 53,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 128,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Pace Cut",
+    "Wall Pass",
+    "Press Trap",
+    "Top Corner"
+   ],
+   "ult": "THE ONE-TWO"
+  },
+  {
+   "id": "luffy",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 12,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 10,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": false,
+     "dmg": 0,
+     "states": "idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Rubber Reach",
+    "Rebound Cannon",
+    "Rubber Balloon",
+    "Anchor Stamp"
+   ],
+   "ult": "Boundman"
+  },
+  {
+   "id": "gilgamesh",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 24,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": false,
+     "dmg": 0,
+     "states": "idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 0,
+     "states": "ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Open the Treasury",
+    "Flank Spear",
+    "Golden Armor",
+    "Early Recall"
+   ],
+   "ult": "Return to the Treasury"
+  },
+  {
+   "id": "kobe",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 14,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 25,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": false,
+     "dmg": 0,
+     "states": "idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Pivot Probe",
+    "Fadeaway",
+    "Bank Shot",
+    "Buzzer Pull-up"
+   ],
+   "ult": "The Last Possession"
+  },
+  {
+   "id": "hamilton",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 9,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 5,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 18,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 0,
+     "states": "ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Safety Car",
+    "Pit Stop",
+    "Team Radio",
+    "Wet-weather Line"
+   ],
+   "ult": "Team Relay"
+  },
+  {
+   "id": "verstappen",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 20,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 8,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 0,
+     "states": "ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Late Braking",
+    "Inside Line",
+    "Back to the Racing Line",
+    "Seal the Apex"
+   ],
+   "ult": "Shadow Lap"
+  },
+  {
+   "id": "lindan",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 14,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 8,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 23,
+     "states": "cast/jump/land/idle"
+    },
+    "ult": {
+     "fired": false,
+     "dmg": 0,
+     "states": "idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Rear-Court Press",
+    "Net Drop",
+    "Backhand Block",
+    "Jumping Cross Smash"
+   ],
+   "ult": "The Decisive Shot"
+  },
+  {
+   "id": "leechongwei",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 4,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 4,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 0,
+     "states": "ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Low Lift",
+    "Baseline Clear",
+    "Recovery Sidestep",
+    "Return This Rally"
+   ],
+   "ult": "This Rally Is Still Alive"
+  },
+  {
+   "id": "neymar",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 4,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 46,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Stepover",
+    "Outside Boot",
+    "Rainbow Flick",
+    "Dummy and Finish"
+   ],
+   "ult": "Samba Solo"
+  },
+  {
+   "id": "haaland",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 8,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 8,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 15,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Curved Run",
+    "One-touch Finish",
+    "Layoff and Follow",
+    "Far Post"
+   ],
+   "ult": "Box Predator"
+  },
+  {
+   "id": "homelander",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 21,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 13,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 21,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 4,
+     "states": "ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Change Altitude",
+    "Heat Tap",
+    "Steel Body",
+    "Thermal Vent"
+   ],
+   "ult": "Live from Above"
+  },
+  {
+   "id": "saitama",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 3,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 36,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 0,
+     "states": "ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Normal Punch",
+    "Consecutive Normal Punches",
+    "One Step Aside",
+    "Air Punch"
+   ],
+   "ult": "Seriously, One Punch"
+  },
+  {
+   "id": "rock",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 10,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 12,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 109,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Shoulder Check",
+    "Whip Rebound",
+    "Ring Veteran",
+    "Samoan Drop"
+   ],
+   "ult": "The People’s Elbow"
+  },
+  {
+   "id": "arnold",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 59,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 98,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 765,
+     "states": "qte/ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Spotter Check",
+    "Blocking Mark",
+    "Sandbag Station",
+    "Heavy Lift"
+   ],
+   "ult": "FINAL TAKE"
+  },
+  {
+   "id": "lightyagami",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 8,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 8,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": false,
+     "dmg": 0,
+     "states": "idle"
+    },
+    "ult": {
+     "fired": false,
+     "dmg": 0,
+     "states": "idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Write the Name",
+    "Tear a Decoy Page",
+    "Cross Out the Exit",
+    "Rewrite the Page"
+   ],
+   "ult": "The Last Rule"
+  },
+  {
+   "id": "laojun",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 13,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 5,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 35,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": false,
+     "dmg": 0,
+     "states": "idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Solar Pill",
+    "Lunar Pill",
+    "Taiji Fire Shift",
+    "Open the Kiln"
+   ],
+   "ult": "Violet-Gold Furnace"
+  },
+  {
+   "id": "zhugeliang",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 6,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 16,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 11,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 14,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 0,
+     "states": "ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Wooden Ox",
+    "Twin Standards",
+    "Borrow the East Wind",
+    "Wind-fed Fire"
+   ],
+   "ult": "Eight Gates"
+  },
+  {
+   "id": "thor",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 11,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 6,
+     "states": "cast/jump/land/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 23,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": false,
+     "dmg": 0,
+     "states": "idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Mjolnir",
+    "Step to the Hammer",
+    "Hammer Guard",
+    "Storm Return"
+   ],
+   "ult": "Thunder-Forged Armor"
+  },
+  {
+   "id": "tyson",
+   "new18": true,
+   "slots": {
+    "gale": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "root": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "vac": {
+     "fired": true,
+     "dmg": 0,
+     "states": "cast/idle"
+    },
+    "beam": {
+     "fired": true,
+     "dmg": 16,
+     "states": "cast/idle"
+    },
+    "ult": {
+     "fired": true,
+     "dmg": 0,
+     "states": "ult/idle"
+    }
+   },
+   "nan": 0,
+   "names": [
+    "Slip and Left Hook",
+    "Inside Swing",
+    "Body Probe",
+    "Weight Transfer"
+   ],
+   "ult": "You Throw First"
+  }
+ ],
+ "shared": [],
+ "errs": []
+}
