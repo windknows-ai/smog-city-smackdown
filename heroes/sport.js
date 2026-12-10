@@ -162,13 +162,15 @@
       }});
       cue('stop');
     }};
-    HK.mbappFinish={at:2,dur:30,ground:true,fn:(p,lv)=>{
+    const finishTell = 21;
+    // The lane starts ticking on its spawn frame, after the fighter update.
+    HK.mbappFinish={at:2,dur:30,activeEnd:2+finishTell-1,ground:true,fn:(p,lv)=>{
       const x=p.x,y=p.y,d=p.face,len=lv>=3?470:370,band=lv>=3?51:39;
       hkFx({kind:'mbapp-lane',by:p,x,y,a:d,b:band,r:len,life:30,pvpRound:round(),tick:o=>{
         if(!usable(o)){o.dead=true;return;}
         if(o.z)return;
         if(o.by.state!=='cast'||o.by.cast!=='mbappFinish'){o.dead=true;return;}
-        if(o.t!==21)return;
+        if(o.t!==finishTell)return;
         const boosted=o.by.mbFinish>G.frame;
         o.by.mbFinish=0;
         // A spectator can distinguish a fired shot from a cancelled wind-up on the same wire.
