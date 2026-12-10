@@ -62,9 +62,27 @@ const art=require('./nw-light-linked-art.cjs');const assert=require('node:assert
   await h.keyboard.up('ArrowLeft');
   await seed(420);await key(g,'i'); // don't violate the next published rule
   await both(()=>G.hk.some(o=>o.kind==='nw-light-paper'&&o.r===6&&o.by?.cls==='lightyagami'));
+  const edge=await h.evaluate(()=>{
+    const paper=()=>G.hk.filter(o=>o.kind==='nw-light-paper'&&o.r===6&&o.by?.cls==='lightyagami').map(o=>({age:o.t,life:o.life,dead:!!o.dead}));
+    window.lightExitTrace=[];const old=NW_LIGHT.violated;
+    NW_LIGHT.violated=function(q,k){
+      const r=old(q,k);
+      if(q===G.players[0]&&k==='dash')lightExitTrace.push({frame:G.frame,hp:q.hp,paper:paper(),judgment:G.hk.some(o=>o.kind==='nw-light-paper'&&o.r===9)});
+      return r;
+    };
+    return {frame:G.frame,hp:G.players[0].hp,paper:paper()};
+  });
   await both(()=>!G.hk.some(o=>o.kind==='nw-light-paper'&&[6,7,9].includes(o.r))&&!pvpCinematicView());
-  await key(h,'l');
-  await both(()=>G.players[0].x<410);
+  const vanished=await h.evaluate(()=>({frame:G.frame,hp:G.players[0].hp}));
+  await h.bringToFront();
+  await h.keyboard.down('ArrowLeft');
+  try{
+    await key(h,'l');
+    // Aim explicitly. Direction-free dashes may follow the last input instead of screen left.
+    await h.waitForFunction(()=>G.players[0].dashStock===1,{timeout:4000});
+    await both(()=>G.players[0].x<410);
+  }finally{await h.keyboard.up('ArrowLeft');}
+  console.log('Light rule expiration trace',JSON.stringify({edge,vanished,dash:await h.evaluate(()=>lightExitTrace)}));
   assert.deepEqual(await Promise.all([h,g].map(p=>p.evaluate(()=>[G.players[0].hp,!!pvpCinematicView()]))),[[400,false],[400,false]]);
   console.log('Light cleanup: judgment releases movement, unviolated rule expires, later dash never recaptures');
   await art.exportArt(h,"host");await art.exportArt(g,"guest");assert.deepEqual(errs,[]);console.log('PASS linked Light QERFI keyboard and native dash/F violations, same snapshots/cues',values);

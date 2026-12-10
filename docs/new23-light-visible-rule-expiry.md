@@ -1,0 +1,7 @@
+# Light Yagami: a new violation requires an active displayed rule
+
+The exact `de69f03` two-client run passed both native I violations while the rule was active, but the unmodified game allowed a new dash judgment just after the warning object had disappeared. With the directed physical dash test, baseline trace: warning age 5 at frame 322, no warning and HP 400 at frame 467, real L processed at 468 with no warning but queued a new judgment; both peers eventually reached 374.4 HP. The earlier direction-free harness timeout is separate and no clean pass is credited from it.
+
+The hero-specific rule record now points to its own already-painted warning object and opens a new violation only inside the exclusive budget, in the same game/round, while that object remains live. It does not change pending judgments, damage, timing, energy, movement, PvP network protocol or any other hero.
+
+On the isolated fix, the unviolated warning was gone at frame 466, the real dash was spent and moved at frame 467, no new judgment, both peers remained 400 HP. The valid displayed-rule dash and F violations each still queued a delayed 25.6 judgment after marker retirement and linked matching I cues. Q 6.4, R crossing adds 6.4, E 6.4, F 12.8; all reached existing actual Canvas pose/FX on both. Position recovery after judgment and native directed dash were also rechecked. Evidence: `Dot-QA/new23-final-art-backed/light-trace` (red) and `light-fixed` (green). This is isolated, not a deployment or visual approval.

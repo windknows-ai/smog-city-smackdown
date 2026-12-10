@@ -59,7 +59,7 @@ const NW_LIGHT=(()=>{
  function setRule(p,q,kind){
    const state=m(p),record={by:p,q,kind,until:G.frame+150,game:G,round:round(),done:false};
    state.rule=record;
-   fx(p,kind==='dash'?'ruleD':'ruleF',150,pos(q),null,{tg:q,tick(o){if(!alive(q)||state.rule!==record||record.done){o.dead=true;return;}o.x=q.x;o.y=q.y;o.z=q.z||0;}});
+   record.marker=fx(p,kind==='dash'?'ruleD':'ruleF',150,pos(q),null,{tg:q,tick(o){if(!alive(q)||state.rule!==record||record.done){o.dead=true;return;}o.x=q.x;o.y=q.y;o.z=q.z||0;}});
  }
  function input(p){
    if(!own(p)||p.buf.ult<=0||!alive(p)||!ultCmdState(p))return;
@@ -73,7 +73,10 @@ const NW_LIGHT=(()=>{
  }
  function violated(q,kind){
    if(!active||!alive(q))return;
-   const cand=G.players.filter(own).map(p=>m(p).rule).filter(r=>r?.q===q&&!r.done&&r.until>=G.frame&&r.kind===kind&&alive(r.by));
+   // Only the still-visible rule can accept a new violation. Pending judgments
+   // have their own timeline and intentionally survive the marker's retirement.
+   const cand=G.players.filter(own).map(p=>m(p).rule).filter(r=>r?.q===q&&!r.done&&r.kind===kind&&alive(r.by)&&
+     r.game===G&&r.round===round()&&G.frame<r.until&&r.marker&&!r.marker.dead&&r.marker.t<r.marker.life&&G.hk?.includes(r.marker));
    for(const r of cand){
      r.done=true;
      if(!fits(r.by,q)||G.pvp&&!pvpHittable(q,true))continue;
