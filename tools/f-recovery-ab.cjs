@@ -60,13 +60,13 @@ const server=http.createServer((req,res)=>{
    return [a,b];
  }
  function until(test){for(let i=0;i<350;i++){if(test())return;step();}throw Error('special deadline');}
- for(const [k,dx,roll] of [['proc',95,0],['one',95,.9],['whiff',600,.9]]){
+ for(const [k,dx,roll] of [['proc',95,0],['one',95,.9],['whiff',600,.9],['lateEntry',600,0]]){
    const [a,b]=setup('jobs',dx); const H=HK.jbcut, after=SIG.jobs.afterCast, calls=[];
    H.fn=(p,l,repeated)=>{calls.push([G.frame-a.castF,!!repeated]);return hit(p,l,repeated);};
    function hit(p,l,repeated){return origFn(p,l,repeated);}
    const origFn=jobsFn;
    SIG.jobs.afterCast=(p,id)=>{const rng=Math.random;Math.random=()=>roll;try{return after(p,id)}finally{Math.random=rng;}};
-   const hp=b.hp;try{press('beam');until(()=>a.state==='cast'&&a.cast==='jbcut');until(()=>a.state!=='cast');special.jobs[k]={end:G.frame-a.castF,calls,damage:hp-b.hp};}finally{H.fn=origFn;SIG.jobs.afterCast=after;}
+   const hp=b.hp;try{press('beam');until(()=>a.state==='cast'&&a.cast==='jbcut');if(k==='lateEntry'){until(()=>G.frame-a.castF>=20);b.x=450;}until(()=>a.state!=='cast');special.jobs[k]={end:G.frame-a.castF,calls,damage:hp-b.hp};}finally{H.fn=origFn;SIG.jobs.afterCast=after;}
  }
  for(const k of ['beam','vac']){
   const [a]=setup('musk',450);press(k);until(()=>a.state==='cast');until(()=>a.state!=='cast');
@@ -107,6 +107,7 @@ const server=http.createServer((req,res)=>{
  assert.deepEqual(b.special.jobs.proc.calls,[[12,false],[28,true]]);
  assert.deepEqual(b.special.jobs.one.calls,[[12,false]]);
  assert.equal(b.special.jobs.whiff.damage,0);
+ assert.deepEqual(b.special.jobs.lateEntry.calls,[[12,false],[28,true]]);assert.ok(b.special.jobs.lateEntry.damage>0 && b.special.jobs.lateEntry.end===28);
  assert.equal(a.special.musk.beam,10);assert.equal(b.special.musk.beam,2);
  assert.equal(b.special.musk.vac,a.special.musk.vac);
  assert.equal(a.special.teslaMovement,0);assert.ok(b.special.teslaMovement>0,'move input works during the eliminated tail');
