@@ -1582,6 +1582,7 @@ function pvpKO(q, by, dir){
   sfx('ko'); popText(q.x, q.y-q.z-120, 'K.O.!', '#ff5a5a', 42, 70);
 }
 function pvpRound(){
+  G.pvpFStops=null;G.pvpFStopFrame=null;
   const V = G.pvp;
   V.st='intro'; V.t=0; V.time = RULES.time ? RULES.time*60 : -1; V.win=-1; V.bombT = 420; V.canT = 0;
   G.proj=[]; G.zones=[]; G.roots=[]; G.hk=[]; G.pickups=[]; G.bhz=[]; G.truck=null; G.truckT=720; G.slow=0; G.tstop=0;
@@ -3257,6 +3258,37 @@ function throwProp(){
   p.carry = null; p.state='throw'; p.t=0; sfx('throw');
 }
 
+// F holds only opposing player actors, not the battle clock or world effects.
+// A cast is authoritative only after trySkills accepts and pays for it. The
+// resume/commit tick keeps native player order; the first F body tick may hold.
+function beginPvpFStop(p,slot){
+  if(slot!=='beam'||G.pvp?.st!=='fight'||!p.srcTok)return;
+  (G.pvpFStops??=[]).push({p,cast:p.cast,frame:G.frame,source:p.srcTok,round:G.pvp.round,
+    targets:new Set(G.players.filter(q=>!sameSide(p,q)&&live(q)&&!q.out&&!q.elim&&!q.netGone))});
+}
+function livePvpFStops(){
+  if(!G.pvpFStops?.length)return [];
+  if(G.state!=='play'||G.pvp?.st!=='fight'){G.pvpFStops=[];return [];}
+  G.pvpFStops=G.pvpFStops.filter(s=>s.round===G.pvp.round&&G.players.includes(s.p)&&
+    live(s.p)&&!s.p.out&&!s.p.elim&&!s.p.netGone&&s.p.state==='cast'&&s.p.cast===s.cast&&
+    s.p.castF===s.frame&&s.p.srcTok===s.source);
+  return G.pvpFStops;
+}
+function pvpFStopHas(p,stages){
+  // Two already-committed F casters must not deadlock each other. This cannot
+  // admit a new command: the original same-tick commitments have already paid.
+  if(!stages.length||stages.some(s=>s.p===p)||!live(p)||p.out||p.elim||p.netGone||p.state==='ult'||p.state==='qte')return false;
+  return stages.some(s=>s.targets.has(p)&&!sameSide(s.p,p));
+}
+function preparePvpFStopFrame(){
+  const stages=livePvpFStops();
+  G.pvpFStopFrame=stages.length?new Set(G.players.filter(p=>pvpFStopHas(p,stages))):null;
+}
+function clearPvpFInput(p){
+  p.inp.held={};p.inp.runHold=0;p.runPend=0;
+  for(const k in p.buf)p.buf[k]=0;
+}
+
 /* ---- skills ---- */
 function canCast(p=ME, t=p.t){
   if(['idle','walk','land','jump','charge'].includes(p.state)) return true;
@@ -3295,6 +3327,7 @@ function trySkills(){
       if(chM){ p.chg[k]--; if(p.cds[k]<=0){ p.cds[k] = cd; p.cdMax[k] = cd; } } else { p.cds[k] = cd; p.cdMax[k] = cd; }
     }
     p.state='cast'; p.cast=id; p.t=0; p.running=false; p.castF = G.frame; sfx('sk_' + id); p.srcTok = mkSrc(p, k); if(p.srcTok){ p.srcTok.cast = id; p.srcTok.f = G.frame; }
+    beginPvpFStop(p,k);
     heroFxPulse(p);
     p.recall = HK[id] && HK[id].recall ? {k, t:G.frame} : null;
     if(p.recall){
@@ -3703,6 +3736,7 @@ function updateRevive(p){
 function updatePlayer(p){
   const lock=lockUltStagePose(p,true);
   if(lock===true)return;
+  if(G.pvpFStopFrame?.has(p)&&live(p)&&!p.netGone){clearPvpFInput(p);return;}
   // Ronaldo holds XYZ/commands, not the normal expiration of other defenses.
   // Continue existing prone/landing recovery on its own vertical clock.
   if(lock&&p.state==='down'){
@@ -10422,6 +10456,10 @@ function simStep(M){
   if(G.training?.versus) trainingOpponentInput();
   if(G.pvp && G.pvp.st!=='fight') for(const p of G.players){ p.inp.held = {}; p.inp.runHold = 0; p.runPend = 0; for(const k in p.buf) p.buf[k] = 0; }
 
+  // A stopped fighter cannot queue another global cue. Do not preempt the
+  // original resume/commit tick: its newly paid F is not registered yet.
+  const fStages=livePvpFStops();
+  if(fStages.length)for(const p of G.players)if(pvpFStopHas(p,fStages))clearPvpFInput(p);
   if(!cinStep && pvpCinematicStart()) return;
   G.shake *= 0.86; if(G.shake<0.3) G.shake = 0;
   if(G.flash>0) G.flash = Math.max(0, G.flash-0.06);
@@ -10434,7 +10472,9 @@ function simStep(M){
     for(const k in p.cds) if(p.cds[k]>0) p.cds[k]--;
     if(p.tauntBuff>0) p.tauntBuff--;
   }
+  preparePvpFStopFrame();
   for(const p of G.players){ THEME_P = p.state==='ult' || p.state==='cast' ? p : null; updatePlayer(p); }
+  G.pvpFStopFrame=null;
   THEME_P = null;
   ME = G.players[0];
   const ts = G.slow>0 ? 0.3 : 1; if(G.slow>0) G.slow--;
