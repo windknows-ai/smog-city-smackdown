@@ -1582,7 +1582,7 @@ function doSub(p){
   for(const q of G.players) if(q.held===p){ q.held = null; q.state='idle'; q.t=0; }
   if(t){ p.x = clamp(t.x - t.face*62, 30, W-30); p.y = t.y; p.face = t.x>=p.x ? 1 : -1; t.pc = 0; }
   p.z = 0; p.vx = 0; p.vy = 0; p.vz = 0; p.state='land'; p.t=0; p.inv = 24; p.stun = 0; p.juggle = 0; p.rooted = 0; p.cbD = 0; p.brk = false;
-  p.subCd = 300; p.pinUntil = 0;
+  p.subCd = 300; p.pinUntil = 0; p.pvpSkillStunUntil=0;
   smogPuff(old.x, old.y, 12); dust(old.x, old.y+30, 6);
   for(let i=0;i<8;i++) G.parts.push({type:'spark', x:old.x+rand(-10,10), y:old.y+rand(-30,10), vx:rand(-3,3), vy:rand(-4,0), life:20, max:20, color:'#a0784a', w:5});
   leaves(p.x, p.y-40, 10); sfx('dodge');
@@ -3942,7 +3942,7 @@ function updatePlayerBody(p){
     case 'qte': p.vx *= 0.7; p.vy *= 0.7; break;
     case 'hurt':
       p.vx *= 0.85; p.vy *= 0.85;
-      if(p.t >= (G.pvp ? Math.max(12, (p.stun||34)*0.5) : 20) && !(G.pvp && p.z>0)){ p.state='idle'; p.t=0; p.stun=0; p.juggle=0; }
+      if(p.t >= (G.pvp ? Math.max(12, (p.stun||34)*0.5) : 20) && !(G.pvp && (p.z>0||p.pvpSkillStunUntil>G.frame))){ p.state='idle'; p.t=0; p.stun=0; p.juggle=0; }
       break;
     case 'held': p.vx = 0; p.vy = 0; if(p.carry) dropCarry(p); if(p.t>150){ p.state='idle'; p.t=0; } break;
     case 'down':
@@ -4073,6 +4073,7 @@ function skillLevels(cls, i){
 }
 // PvE upgrades describe nominal effects. PvP previews use the level-I branch and the live rules.
 I18N.s['A thorn burst roots a grounded fighter for 1.5 s on a clean hit.']='荆棘爆发干净命中地面角色时，定身 1.5 秒。';
+I18N.s['Push and stun a fighter for 1.5 s on a clean frontal hit. Guard and dodge prevent the fear effect.']='正面干净命中时推开对手并眩晕 1.5 秒。格挡或闪避可阻止恐惧效果。';
 const PVP_SKILL_COPY = {
   rgseed:'A thorn burst roots a grounded fighter for 1.5 s on a clean hit.',
   cnreserve:'Spend 25 energy to gain a 20 HP shield. The reserve grows while the shield holds.',
@@ -4101,6 +4102,7 @@ const PVP_SKILL_COPY = {
   rgbark:'Heal a nearby teammate for 3.12 HP, then take 60% less damage for 3 s and counter with splinters.',
   mbtrees:'Plant trees that heal nearby teammates. The trees only block monster projectiles.',
   mbcash:'Dash and drop 3 bills that each restore 1.04 HP when picked up.',
+  grhowdare:'Push and stun a fighter for 1.5 s on a clean frontal hit. Guard and dodge prevent the fear effect.',
   grhold:'Halve one frontal hit for 0.75 s. Throws and ultimates bypass it.',
   jmescrow:'Avoid incoming damage for 3 s, then heal for 13% of the damage put in escrow.',
   pmfire:'A firewall lasts 4 s, nudging and damaging fighters that touch it. It does not stop player projectiles.',
@@ -5206,10 +5208,12 @@ function hkCounterTarget(p, range, by){
   if(!by) return hkNear(p, p.x, p.y, range);
   return actualCounterSource(p,by) && Math.hypot(by.x - p.x, (by.y - p.y)*1.6) < Math.min(range, AUTO_TARGET_RANGE) ? by : null;
 }
-function stunP(q, T){ if(!q || !q.isP || q.hp <= 0 || q.brk || ['down','ult','qte'].includes(q.state)) return;
+function stunP(q, T, dedicated=false){ if(!q || !q.isP || q.hp <= 0 || q.brk || ['down','ult','qte'].includes(q.state)) return;
   if(q.state==='cast' || q.state==='charge' || q.state==='atk') releaseCast(q);
   q.state = 'hurt'; q.t = 0; q.stun = Math.max(q.stun|0, T); q.vx = 0; q.running = false;
-  q.hardStun = G.frame + Math.max(12, q.stun*0.5); }
+  const duration=Math.max(12,q.stun*.5,dedicated&&G.pvp?90:0);
+  if(dedicated&&G.pvp)q.pvpSkillStunUntil=Math.max(q.pvpSkillStunUntil||0,G.frame+duration);
+  q.hardStun = Math.max(G.frame+duration,q.pvpSkillStunUntil||0); }
 /* PvP damage caps: Q/E/R deal at most 10 to each opponent per cast, F at most 20, an ult at most 35.
    Everything a cast leaves behind (zones, projectiles, effects) carries the cast's source, so lingering damage counts too. */
 let SRC = null, TICKOBJ = null;     // TICKOBJ: the lingering effect or zone whose periodic tick is running
@@ -7302,8 +7306,8 @@ HK.grmarch = {at:1, dur:96, move:true, fn:() => {}, tick:(p, t, lv) => {
   if(t === 1) hkPop(p, 'THE MARCH!', '#ffd84a');
 }};
 HK.grhowdare = {at:8, dur:24, fn:(p, lv) => { const T = lv >= 2 ? 180 : 120;
-  for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < GRETA_VIS.E_X && Math.abs(e.y - p.y) < GRETA_VIS.E_Y){ hkHit(p, e, {dmg:6, kb:6, stun:10, el:'nature'}, p.face); if(lv >= 3){ e.fearK = 1.25; mark(e, 'fearT', T); }
-    if(e.isP){ e.face = p.face; e.x = clamp(e.x + p.face*40, 20, W-20); stunP(e, 50); } else hkFx({kind:'fear', by:p, x:e.x, y:e.y, a:p.face, life:T, tg:e, tick:o => { const t = o.tg; if(!live(t)){ o.dead = true; return; } t.x = clamp(t.x + o.a*2.2, 20, W-20); t.face = o.a; t.stun = Math.max(t.stun|0, 4); t.state = 'hurt'; o.x = t.x; o.y = t.y; }}); }
+  for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < GRETA_VIS.E_X && Math.abs(e.y - p.y) < GRETA_VIS.E_Y){ const hp=e.hp,guarded=e.isP&&e.guard>0&&p.face===-e.face; hkHit(p, e, {dmg:6, kb:6, stun:10, el:'nature'}, p.face); if(lv >= 3){ e.fearK = 1.25; mark(e, 'fearT', T); }
+    if(e.isP){ if(!guarded&&e.hp>0&&e.hp<hp&&!e.brk&&e.state==='hurt'){ e.face = p.face; e.x = clamp(e.x + p.face*40, 20, W-20); stunP(e, 50, true); } } else hkFx({kind:'fear', by:p, x:e.x, y:e.y, a:p.face, life:T, tg:e, tick:o => { const t = o.tg; if(!live(t)){ o.dead = true; return; } t.x = clamp(t.x + o.a*2.2, 20, W-20); t.face = o.a; t.stun = Math.max(t.stun|0, 4); t.state = 'hurt'; o.x = t.x; o.y = t.y; }}); }
   GRETA_VIS.fx(p,2,p.x,p.y,24); sfx('gr-call'); hkPop(p, 'HOW DARE YOU!', '#ffd84a'); }};
 hkKind('fear',o=>o.by?.cls==='greta'?GRETA_VIS.fear(ctx,o):skillProp(o,'space-warp',43,36,97,artFade(o),0,-o.a),true);
 HK.grhold = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 240 : 180;

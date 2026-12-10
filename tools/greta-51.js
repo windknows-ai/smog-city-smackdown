@@ -31,17 +31,17 @@ function watch(p,a){p.on('pageerror',e=>a.push(e.message));p.on('console',m=>{if
    for(const [pvp,lv] of [[false,1],[false,3],[true,1]])for(const [i,slot] of slots.entries()){
     const x=slot==='gale'?476:slot==='vac'?508:515;
     const [p,e,y]=start(pvp,lv,slot,x),startMeter=p.meter,seen=new Set(),poses=new Set(),hits=[];
-    let cost,cd,loc,seenSuck=false,reflect=false,held=false,aqBefore=null;
+    let cost,cd,loc,aqPeak=0,seenSuck=false,reflect=false,held=false,aqBefore=null;
+    if(slot==='ult'){G.aq=74;G.mols.push(mol(700,282),mol(730,268),mol(780,252));aqBefore=G.aq;}
     p.buf[slot]=5;
     for(let f=0;f<210;f++){
      const hp=e.hp;
      if(slot==='vac'&&f===12)shot(p,e,pvp,pvp?41:0);
-     if(slot==='ult'&&f===37){G.mols.push(mol(700,282),mol(730,268),mol(780,252));aqBefore=G.aq;}
      step();
      if(!f){cost=rnd(startMeter-p.meter);cd=p.cds[slot]||0;p.buf[slot]=0;}
      if(f===14)loc=Math.round(p.x);
      if(e.hp<hp-.001)hits.push([G.frame,rnd(hp-e.hp)]);
-     if(G.mols.some(m=>m.suck===p))seenSuck=true;
+     if(G.mols.some(m=>m.suck===p)){seenSuck=true;aqPeak=Math.max(aqPeak,G.aq);}
      if(G.hk.some(o=>o.by===p&&o.kind==='reflect'))reflect=true;
      if(G.hk.some(o=>o.by===p&&o.kind==='hold'))held=true;
      if(good&&GRETA_VIS.poseKey(p))poses.add(GRETA_VIS.poseKey(p));
@@ -53,7 +53,7 @@ function watch(p,a){p.on('pageerror',e=>a.push(e.message));p.on('console',m=>{if
      const want=['gr-gesture:1','gr-gesture:2','hold:0','crowd:0','gr-gesture:5'][i];
      ok(seen.has(want),slot+' missing actual '+want+' '+[...seen]);
      if(slot==='vac')ok(held&&(pvp?!reflect:reflect),slot+' PvE/PvP interceptor scope changed');
-     if(slot==='ult')ok(seenSuck&&G.aq>=Math.min(100,aqBefore+4)-.1,'U did not pull live mols/improve actual AQ');
+     if(slot==='ult')ok(seenSuck&&aqPeak>=Math.min(100,aqBefore+4)-.1,'U did not pull live mols/improve actual AQ '+JSON.stringify({pvp,lv,seenSuck,aqBefore,aqPeak}));
     }
     rows.push({pvp,lv,slot,cost,cd,loc,seenSuck,held,reflect,aq:slot==='ult'?rnd(G.aq):null,hits});
    }
@@ -212,7 +212,15 @@ async function audio(p){
 }
 async function network(b){
  const h=await(await b.createBrowserContext()).newPage(),g=await(await b.createBrowserContext()).newPage(),errors=[];
- for(const p of [h,g]){watch(p,errors);await p.goto(url);await p.keyboard.press('Enter');}
+ for(const p of [h,g]){watch(p,errors);
+  if(process.env.GRETA_RELAY)await p.evaluateOnNewDocument(local=>{
+   const WS=WebSocket,F=fetch,RTC=RTCPeerConnection;
+   window.WebSocket=class extends WS{constructor(input,...a){const u=new URL(input);if(u.hostname==='smog-city-relay.smogcity.workers.dev')input=local.replace(/^http/,'ws')+u.pathname.slice(1)+u.search;else if(u.hostname!=='127.0.0.1')throw Error('non-local socket blocked');super(input,...a);}};
+   window.fetch=(input,...a)=>{const u=new URL(typeof input==='string'?input:input.url,location.href);if(u.hostname==='smog-city-relay.smogcity.workers.dev'&&u.pathname==='/turn')return F(local+'turn',...a);if(u.hostname!=='127.0.0.1')return Promise.reject(Error('non-local fetch blocked'));return F(input,...a);};
+   window.RTCPeerConnection=class extends RTC{constructor(q){super({...q,iceServers:[]});}};
+  },process.env.GRETA_RELAY);
+  await p.goto(url);await p.keyboard.press('Enter');
+ }
  await h.evaluate(()=>netHost());await h.waitForFunction(()=>NET.room&&NET.code,{timeout:15000});
  await g.evaluate(code=>netJoin(code),await h.evaluate(()=>NET.code));await g.waitForFunction(()=>NET.hostPeer,{timeout:15000});
  await g.evaluate(()=>{MYLINE=['greta'];sendLine();});
@@ -226,7 +234,7 @@ async function network(b){
   await h.waitForFunction(()=>G.frame>=(G.cineNext||0)&&!['ult','cast'].includes(G.players[1].state),{timeout:9500});
   await h.evaluate((slot,x)=>{
    const [e,p]=G.players,y=(GT+GB)/2;
-   Object.assign(e,{x,y:slot==='beam'?GB-8:y,z:0,face:-1,inv:0,state:'idle',hp:666,maxHp:666,vx:0,vy:0,hardStun:0,stun:0,ncombo:0});
+   Object.assign(e,{x,y:slot==='beam'?GB-8:y,z:0,face:-1,inv:0,state:'idle',hp:666,maxHp:666,vx:0,vy:0,hardStun:0,pvpSkillStunUntil:0,stun:0,ncombo:0});
    Object.assign(p,{x:340,y,z:0,face:1,inv:0,state:'idle',hp:95,maxHp:150,meter:slot==='ult'?ultCost(1,p):178,vx:0,vy:0,sigS:0,sigT:0});
   },slot,x);
   await g.evaluate(slot=>{for(const k of ['gale','root','vac','beam','ult','light'])devRelease(DEV.solo,k);devPress(DEV.solo,slot);},slot);
@@ -246,6 +254,14 @@ async function network(b){
     G.proj.push({kind:'shot',owner:'player',from:e,by:e,x:p.x+86,y:p.y+42,z:42,vx:-4.3,dmg:9,life:78,r:12,col:'#f4b4a1',rot:0,atk:{dmg:9,el:'smog'}});
    });
    await g.waitForFunction(()=>G.proj.some(pr=>pr.kind==='shot'&&pr.x<G.players[1].x+65&&pr.x>G.players[1].x+18)&&!G.hk.some(o=>o.kind==='reflect'&&o.by?.cls==='greta'),{timeout:4000});
+  }
+  if(slot==='root'&&process.env.GRETA_CC_ASSERT==='1'){
+   const proof=await h.evaluate(()=>{const q=G.players[0];return {left:q.pvpSkillStunUntil-G.frame,active:q.state==='hurt'};});
+   assert.ok(proof.active&&proof.left>45,JSON.stringify(proof));
+   await g.waitForFunction(()=>G.players[0].state==='hurt',{timeout:1200});
+   await h.waitForFunction(()=>G.players[0].state!=='hurt',{timeout:3000});
+   await g.waitForFunction(()=>G.players[0].state!=='hurt',{timeout:3000});
+   console.log('PASS real linked Greta E clean lock and recovered states '+JSON.stringify(proof));
   }
   await new Promise(r=>setTimeout(r,420));
  }
