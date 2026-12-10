@@ -1,14 +1,14 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),pp=require('puppeteer-core');
-const [hq,shared,gil,kobe,eight,out]=process.argv.slice(2).map(x=>path.resolve(x));
-const opts=[['hq',hq,53960,''],['shared-normal',shared,53960,''],['six',shared,53967,'private-six'],['gil',gil,53192,'gil'],['kobe',kobe,53188,'kobe'],['eight-off',eight,53967,''],['eight-six',eight,53967,'private-six'],['eight',eight,53967,'private-eight'],['eight-nonlocal',eight,53967,'private-eight']];
+const [hq,shared,gil,kobe,eight,ten,out]=process.argv.slice(2).map(x=>path.resolve(x));
+const opts=[['hq',hq,53960,''],['shared-normal',shared,53960,''],['six',shared,53967,'private-six'],['gil',gil,53192,'gil'],['kobe',kobe,53188,'kobe'],['eight-off',eight,53967,''],['eight-six',eight,53967,'private-six'],['eight',eight,53967,'private-eight'],['eight-nonlocal',eight,53967,'private-eight'],['ten-off',ten,53967,''],['ten-six',ten,53967,'private-six'],['ten-eight',ten,53967,'private-eight'],['ten',ten,53967,'private-ten'],['ten-nonlocal',ten,53967,'private-ten']];
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png'};
 const keeps=(old,next)=>assert.deepEqual(next.slice(0,old.length),old);
 (async()=>{
  const b=await pp.launch({headless:true,executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe'}),sets={};
  try{
  for(const [label,root,port,flag] of opts){
-   const p=await b.newPage(),err=[],origin='http://'+(label==='eight-nonlocal'?'candidate.invalid':'127.0.0.1')+':'+port;
+   const p=await b.newPage(),err=[],origin='http://'+(label.endsWith('-nonlocal')?'candidate.invalid':'127.0.0.1')+':'+port;
    p.on('pageerror',e=>err.push(e.message));
    await p.setRequestInterception(true);
    p.on('request',async r=>{
@@ -25,6 +25,10 @@ const keeps=(old,next)=>assert.deepEqual(next.slice(0,old.length),old);
    await p.close();
  }
  fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,JSON.stringify(sets,null,2));
+ assert.deepEqual(sets.ten.fighters.slice(59),['hamilton','verstappen']);
+ assert.deepEqual(sets.ten.cls.slice(59),['hamilton','verstappen']);
+ assert.deepEqual(sets.ten.effect.slice(278),['race-authored','race-ground']);
+ assert.deepEqual(sets.ten.cast.slice(254),['rcPacer','rcPit','rcRadio','rcRain','rcBrake','rcInside','rcReturn','rcLock']);
  const base=sets['shared-normal'],pub=sets.hq,six=sets.six;
  assert.deepEqual([base.fighters.length,base.cls.length,base.effect.length,base.cast.length],[51,51,266,222]);
  assert.deepEqual([six.fighters.length,six.cls.length,six.effect.length,six.cast.length],[57,57,276,246]);
@@ -35,6 +39,7 @@ const keeps=(old,next)=>assert.deepEqual(next.slice(0,old.length),old);
  for(const a of ['fighters','effect','cast','cls']){
    assert.deepEqual(pub[a],base[a]); assert.deepEqual(sets['eight-off'][a],base[a]); assert.deepEqual(sets['eight-six'][a],six[a]); assert.deepEqual(sets['eight-nonlocal'][a],base[a]); keeps(six[a],sets.eight[a]);
    if(a==='fighters'||a==='cls')assert.deepEqual(six[a].filter(k=>base[a].includes(k)),base[a]);else keeps(base[a],six[a]);
+   assert.deepEqual(sets['ten-off'][a],base[a]); assert.deepEqual(sets['ten-six'][a],six[a]); assert.deepEqual(sets['ten-eight'][a],sets.eight[a]); assert.deepEqual(sets['ten-nonlocal'][a],base[a]); keeps(sets.eight[a],sets.ten[a]);
    const suffix=sets.eight[a].slice(six[a].length);assert.equal(new Set(suffix).size,suffix.length); for(const id of suffix)assert.ok(!six[a].includes(id),a+':'+id);
  }
  for(const [key,cls,fx,casts] of [['gil','gilgamesh','nw-gil-treasury',['nwGilQ','nwGilE','nwGilR','nwGilF']],['kobe','kobe','nw-kobe-shot',['nwKobeQ','nwKobeE','nwKobeR','nwKobeF']]]) {

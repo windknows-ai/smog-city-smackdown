@@ -1,7 +1,7 @@
 'use strict';
 const NW_LUFFY=(()=>{
  const local=['127.0.0.1','localhost'].includes(location.hostname), kit=new URLSearchParams(location.search).get('newKits');
- const integrated=local&&location.port==='53967'&&['private-six','private-eight'].includes(kit), active=integrated||(local&&location.port==='53190'&&kit==='luffy');
+ const integrated=local&&location.port==='53967'&&['private-six','private-eight','private-ten'].includes(kit), active=integrated||(local&&location.port==='53190'&&kit==='luffy');
  const id='luffy',keys=['nwLuffyQ','nwLuffyE','nwLuffyR','nwLuffyF'];
  const names=['Rubber Reach','Rebound Cannon','Rubber Balloon','Anchor Stamp','Boundman'];
  const desc=['Reach a chosen anchor and reel yourself toward it. Each target crossed can be hit once.',

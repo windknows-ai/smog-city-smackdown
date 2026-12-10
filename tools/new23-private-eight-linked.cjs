@@ -1,8 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),Module=require('node:module'),crypto=require('node:crypto');
-const [script,kit,out]=process.argv.slice(2),src=path.resolve(script),root=path.resolve(__dirname,'..'),URL0='http://127.0.0.1:53967',ns=crypto.randomBytes(5).toString('hex');
+const [script,kit,out]=process.argv.slice(2),src=path.resolve(script),root=path.resolve(process.env.NW_TEST_HTTP_ROOT||path.resolve(__dirname,'..')),URL0='http://127.0.0.1:53967',ns=crypto.randomBytes(5).toString('hex');
 const mime={'.html':'text/html','.js':'text/javascript','.webp':'image/webp','.png':'image/png','.css':'text/css','.json':'application/json'};
-assert.ok(['private-six','private-eight'].includes(kit)); fs.mkdirSync(out,{recursive:true});
+assert.ok(['private-six','private-eight','private-ten','racing-source'].includes(kit)); fs.mkdirSync(out,{recursive:true});
 process.env.NW_TEST_KIT=kit;
 process.env.NW_LUFFY_URL=URL0+'/?newKits='+kit;
 process.env.CAP_VISUAL=process.env.DD_VISUAL=process.env.HARRY_VISUAL=process.env.IRON_VISUAL=process.env.STRANGE_VISUAL='1';
@@ -10,7 +10,7 @@ process.env.NW_LINKED_SHOTS=out;
 const pp=require('puppeteer-core'),launch=pp.launch.bind(pp);
 async function page(p){
  const nav=p.goto.bind(p);
- p.goto=async (_old,...args)=>{return nav(URL0+(String(_old).includes('?newKits=')?'/?newKits='+kit:'/'),...args);};
+ p.goto=async (_old,...args)=>{return nav(URL0+(/[?&](?:newKits|debut)=/.test(String(_old))?(kit==='racing-source'?'/?debut=racing':'/?newKits='+kit):'/'),...args);};
  await p.setRequestInterception(true);
  p.on('request',async r=>{
    if(r.url().startsWith('data:'))return r.continue();
@@ -24,7 +24,7 @@ async function page(p){
    const Native=window.WebSocket;
    window.WebSocket=class extends Native {
       constructor(addr,...args){
-        const u=new URL(addr,location.href),rule=kit==='private-eight'?/^\/room\/ssm-nw8-[a-z0-9]{4}$/i:/^\/room\/ssm-nw6-[a-z0-9]{4}$/i;
+        const u=new URL(addr,location.href),rule=kit==='racing-source'?/^\/room\/ssm-racing23-[a-z0-9]{4}$/i:kit==='private-ten'?/^\/room\/ssm-nw10-[a-z0-9]{4}$/i:kit==='private-eight'?/^\/room\/ssm-nw8-[a-z0-9]{4}$/i:/^\/room\/ssm-nw6-[a-z0-9]{4}$/i;
         if(u.protocol!=='wss:'||u.hostname!=='smog-city-relay.smogcity.workers.dev'||!rule.test(u.pathname))throw Error('Unexpected relay path '+u.pathname);
         u.pathname+='-'+ns;super(u.href,...args);
       }
@@ -45,5 +45,43 @@ if(process.env.NW_NEW23_MIXED==='1'){
 }
 if(src.endsWith('nw-gil-online.js')){
   js=js.replace("await seed(420);await key('q');","await seed(420);await key('f');await new Promise(r=>setTimeout(r,180));a.deepEqual(await Promise.all([h,g].map(p=>p.evaluate(()=>({cue:!!seen.beam,meter:G.players[1].meter})))),[{cue:false,meter:160},{cue:false,meter:160}]);await key('q');");
+}
+if(src.endsWith('racing-training.cjs')&&kit==='private-ten'){
+ js=js.replace("CLASS_ORDER.filter(k=>!['hamilton','verstappen'].includes(k))","CLASS_ORDER.filter(k=>!DEBUT_BY_ID[k])");
+}
+if(src.endsWith('racing-linked.cjs')){
+ js=js.replace('  await connect();',`  await connect();
+  await host.evaluate(()=>{
+    window.raceRecovery={};
+    const orig=castTick0;
+    castTick0=function(p){
+      const k=p.cast, f=p.state==='cast'&&['rcRain','rcLock'].includes(k), tick=p.t;
+      const v=orig(p);
+      if(f&&p.state!=='cast')raceRecovery[k]=tick;
+      return v;
+    };
+  });`);
+ js=js.replace('  assert.deepEqual(errors,[]);',`
+  const rec=await host.evaluate(()=>raceRecovery);
+  assert.deepEqual(rec,globalThis.raceBaseline?{rcRain:18,rcLock:23}:{rcRain:9,rcLock:20});
+  console.log('RACE_F_EXIT',rec);
+  assert.deepEqual(errors,[]);
+ `);
+ if(kit==='private-ten'){
+   js=js.replace("window.racePainted=new Set();","window.racePainted=new Set();window.raceIdleF=0;").replace("if(i instanceof HTMLImageElement&&i.src.includes('/racing-art/'))racePainted.add(new URL(i.src).pathname);",`
+         if(i instanceof HTMLImageElement&&i.src.includes('/racing-art/')){
+           const asset=new URL(i.src).pathname;racePainted.add(asset);
+           if(this.canvas.id==='c'&&asset.endsWith('/f.webp')&&typeof G!=='undefined'&&G.pvp?.st==='fight'&&!pvpCinematicView()){
+             const role=asset.split('/').at(-2),p=G.players.find(p=>p.cls===role);
+             if(p&&(p.state!=='cast'||!['rcRain','rcLock'].includes(p.cast)))raceIdleF++;
+           }
+         }
+   `);
+   js=js.replace('  const rec=await host.evaluate(()=>raceRecovery);',`
+     assert.deepEqual(await Promise.all(pages.map(p=>p.evaluate(()=>raceIdleF))),[0,0]);
+     const rec=await host.evaluate(()=>raceRecovery);
+   `);
+ }
+ globalThis.raceBaseline=kit==='racing-source';
 }
 const m=new Module(src,module);m.filename=src;m.paths=Module._nodeModulePaths(path.dirname(src));m._compile(js,src);

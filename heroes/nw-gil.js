@@ -1,6 +1,6 @@
 'use strict';
 const NW_GIL=(()=>{
- const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).get('newKits')==='private-eight';
+ const active=location.port==='53967'&&['127.0.0.1','localhost'].includes(location.hostname)&&['private-eight','private-ten'].includes(new URLSearchParams(location.search).get('newKits'));
  const id='gilgamesh',keys=['nwGilQ','nwGilE','nwGilR','nwGilF'];
  const names=['Open the Treasury','Flank Spear','Golden Armor','Early Recall','Return to the Treasury'];
  const descriptions=['Launch a sword down a straight lane. The sword remains where it lands.',
