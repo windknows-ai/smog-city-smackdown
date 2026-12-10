@@ -48,12 +48,49 @@ const shoot=async s=>{
  }else if(Math.abs(e.y-s.y)<66&&Math.abs(e.x-s.x)<310&&!s.cd.gale)await p.keyboard.press('q');
  await wait(140);
 };
+const fightBoss=async s=>{
+ // Read the same warning rectangle drawn to the player. Move with keys before
+ // committing to the next valve; do not repeat blind attacks inside a warning.
+ const b=s.puriBoss;
+ if(!b||!s.es.length){await wait(95);return;}
+ const inside=(x,y)=>!!b.area&&x>=b.area.x&&x<b.area.x+b.area.w&&y>=b.area.y&&y<b.area.y+b.area.h;
+ const left=s.es.find(e=>e.k==='left'),right=s.es.find(e=>e.k==='right'),body=s.es.find(e=>e.k==='body');
+ const attack=b.kind==='push'?right:b.kind==='pull'?left:
+  [left,right].filter(Boolean).sort((a,c)=>Math.hypot(a.x-s.x,a.y-s.y)-Math.hypot(c.x-s.x,c.y-s.y))[0];
+ let target=left||right?attack:body,want;
+ if(b.kind==='sweep'&&left&&right){
+  want={x:s.x,y:b.area.y-24};target=null;
+ }else if(!target){
+  want={x:b.kind==='push'?2750:2663,y:2202};
+ }else{
+  const side=target.k==='right'?-1:target.k==='left'?1:(s.x>target.x?1:-1);
+  want={x:target.x+side*46,y:target.y};
+  if(inside(want.x,want.y)){
+   if(b.kind==='sweep'){want.y=s.y<b.area.y+b.area.h*.5?b.area.y-18:b.area.y+b.area.h+18;}
+   else want.x=b.kind==='push'?2750:2663;
+   target=null;
+  }
+ }
+ const moveKey=(d,a,b)=>tap(d>0?a:b,Math.min(170,Math.max(26,Math.abs(d)*3)));
+ if(inside(s.x,s.y)&&b.kind!=='sweep'&&Math.abs(want.x-s.x)>13)await moveKey(want.x-s.x,'ArrowRight','ArrowLeft');
+ else if(Math.abs(want.y-s.y)>13)await moveKey(want.y-s.y,'ArrowDown','ArrowUp');
+ else if(Math.abs(want.x-s.x)>14)await moveKey(want.x-s.x,'ArrowRight','ArrowLeft');
+ else if(target&&!inside(s.x,s.y)){
+  const dx=target.x-s.x;
+  if(s.face*dx<0)await tap(dx>0?'ArrowRight':'ArrowLeft',25);
+  if(!s.cd.gale)await p.keyboard.press('q');
+  else if(!s.cd.root)await p.keyboard.press('e');
+  else if(!s.cd.beam&&s.meter>=50&&!left&&!right)await p.keyboard.press('f');
+  else await p.keyboard.press('j');
+ }
+ await wait(75);
+};
 const clear=async id=>{
  for(let k=0;k<(id==='boss'?310:155);k++){
   const s=await read();if(k%10===0)console.log(id,JSON.stringify(fmt(s)));
   if(s.cleared.includes(id)){console.log('CLEAR',id,JSON.stringify(fmt(s)));return;}
   if(s.hp<=0||s.state==='over'||s.state==='lose'){throw Error('KO '+JSON.stringify(fmt(s)));}
-  await shoot(s);
+  if(id==='boss')await fightBoss(s);else await shoot(s);
  }throw Error('combat timed out '+id);
 };
 const start=await read();
