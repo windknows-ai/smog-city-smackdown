@@ -23,4 +23,3 @@ All changes are role-local. No deployment, legacy-player behavior outside MrBeas
 | 15 | Not run | Human cross-device/WAN play excluded. |
 | 16 | Verified scoped | Onset at simulation frame 32, PvP expiration 90 ticks later; target remained in hurt through tick 89 even after ordinary hit at +20. Dual Chrome observed status at 88 ticks remaining. PvE stayed 120. Does not count automatic hit flinch, stagger, or cut-in lock. |
 | 17 | Verified scoped | Self pickup/healing from Q and R measured in one-fighter training for both modes (2.08 PvP and 5.2 PvE in sample); E/F/I have opponent or item paths without teammate. Real solo campaign entry loaded MrBeast, non-PvP, in play; full campaign progression not exercised. |
-
