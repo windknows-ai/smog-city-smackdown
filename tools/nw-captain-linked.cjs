@@ -9,10 +9,10 @@ const base=process.env.CAP_ORIGIN||'http://127.0.0.1:53217/';
   for(let j=0;j<4;j++){
    const p=await(await b.createBrowserContext()).newPage();pages.push(p);p.on('pageerror',e=>errs.push(e.stack));
    if(process.env.CAP_VISUAL)await p.evaluateOnNewDocument(()=>{
-    window.capWardDraws=0;
+    window.capWardDraws=0;window.capTeamDraws=0;
     const draw=CanvasRenderingContext2D.prototype.drawImage;
     CanvasRenderingContext2D.prototype.drawImage=function(img,...args){
-     if(img?.src?.endsWith('/fx/captain-team-ward.webp')&&img.naturalWidth>0)window.capWardDraws++;
+     if(img?.src?.endsWith('/fx/captain-team-ward.webp')&&img.naturalWidth>0){window.capWardDraws++;if(args[3]===104&&this.globalAlpha>.04)window.capTeamDraws++;}
      return draw.call(this,img,...args);
     };
    });
@@ -54,7 +54,7 @@ const base=process.env.CAP_ORIGIN||'http://127.0.0.1:53217/';
   await press(h,'e');await w(h,()=>NW_CAP.hasBonus(G.players[2]));
   await all(()=>G.players[0].x>332);
   const E=await shared();
-  if(process.env.CAP_VISUAL)await Promise.all(pages.map(p=>p.evaluate(()=>{window.capWardDraws=0;})));
+  if(process.env.CAP_VISUAL)await Promise.all(pages.map(p=>p.evaluate(()=>{window.capWardDraws=0;window.capTeamDraws=0;})));
   await seed(428,350);await press(h,'r');await all(()=>G.players[2].barrier===12);
   const R=await shared();
   if(process.env.CAP_VISUAL)await all(()=>window.capWardDraws>0);
@@ -65,7 +65,7 @@ const base=process.env.CAP_ORIGIN||'http://127.0.0.1:53217/';
   await w(h,()=>NW_CAP.releasing(G.players[0]));
   await all(()=>G.hk.some(o=>o.kind==='cap-defence'&&o.b===24));
   if(process.env.CAP_VISUAL){
-   await Promise.all(pages.map(p=>p.evaluate(()=>{window.capWardDraws=0;})));
+   await Promise.all(pages.map(p=>p.evaluate(()=>{window.capWardDraws=0;window.capTeamDraws=0;})));
    await all(()=>window.capWardDraws>0);
    if(process.env.CAP_SCREEN){
     await h.screenshot({path:process.env.CAP_SCREEN+'-host.png'});
@@ -76,8 +76,24 @@ const base=process.env.CAP_ORIGIN||'http://127.0.0.1:53217/';
   await all(()=>Math.abs(G.players[3].x-495)<3);
   await press(h,'i');await all(()=>Math.abs(G.players[1].hp-282)<.2&&G.players[3].hp===300);
   const I=await shared();
+  // A separate paid cast is left alone: the timed defensive line should not emit the manual damage wave.
+  await w(h,()=>['idle','walk'].includes(G.players[0].state));
+  await seed(428,251,770);
+  const prev=await h.evaluate(()=>pst(G.players[0]).casts[4]);
+  const seen=await Promise.all(pages.map(p=>p.evaluate(()=>window.capTeamDraws)));
+  await press(h,'i');
+  await all(()=>G.hk.some(o=>o.kind==='cap-defence'&&o.b===24&&o.life===210));
+  if(process.env.CAP_VISUAL)await Promise.all(pages.map((p,j)=>w(p,n=>window.capTeamDraws>n,seen[j])));
+  await all(()=>!G.hk.some(o=>o.kind==='cap-defence'&&o.life===210));
+  assert.equal(await h.evaluate(()=>NW_CAP.releasing(G.players[0])),false,'expired ward still recastable');
+  const draws=await Promise.all(pages.map(p=>p.evaluate(()=>window.capTeamDraws)));
+  await new Promise(r=>setTimeout(r,340));
+  assert.deepEqual(await Promise.all(pages.map(p=>p.evaluate(()=>window.capTeamDraws))),draws,'expired ward still renders');
+  const expiry=await shared();
+  assert.ok(expiry.every(row=>row[1]===300&&row[3]===300),'expiry itself emits a hit');
+  assert.equal(await h.evaluate(()=>pst(G.players[0]).casts[4]),prev+1,'ward paid once');
   assert.deepEqual(errs,[]);
-  console.log(JSON.stringify({Q,E,R,F,I,counts:pages.length,network:'4 real Chromium peers, native relay'}));
+  console.log(JSON.stringify({Q,E,R,F,I,expiry,teamDraws:draws.map((n,j)=>n-seen[j]),counts:pages.length,network:'4 real Chromium peers, native relay'}));
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
 
