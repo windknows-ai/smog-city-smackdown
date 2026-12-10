@@ -7,9 +7,9 @@ const LOBBY_KEY='ssm_interactive_hero', POS_KEY='ssm_interactive_position', vw=1
 const floor={w:vw,h:vh,floorRects:[{x:74,y:74,w:1332,h:704}]};
 const stations=[
  {id:'heroes',x:746,y:342,r:44,w:146,a:'hero-terminal',old:'kiosk',en:'Hero archive',zh:'英雄殿堂',enSub:'Browse and select a fighter',zhSub:'查看档案并选择出战英雄'},
- {id:'solo',x:746,y:156,r:51,w:176,a:'pve-portal',old:'portal',en:'Purification portal',zh:'净化任务传送门',enSub:'Prepare a Solo run or join a team',zhSub:'准备单人冒险或前往联机'},
- {id:'relay',x:443,y:355,r:45,w:150,a:'relay-console',old:'kiosk',en:'Communications',zh:'联机通讯台',enSub:'Host or join a room',zhSub:'创建或加入联机房间'},
- {id:'pvp',x:1058,y:217,r:55,w:184,a:'pvp-gate',old:'gate',en:'Arena access',zh:'竞技场入口',enSub:'Use the original PvP room and rules',zhSub:'进入原有竞技房间及规则'},
+ {id:'solo',x:746,y:156,r:51,w:176,a:'pve-portal',old:'portal',en:'Purification portal',zh:'净化任务传送门',enSub:'Start a solo dungeon run',zhSub:'进入单人地下城'},
+ {id:'relay',x:443,y:355,r:45,w:150,a:'relay-console',old:'kiosk',en:'Communications',zh:'联机通讯台',enSub:'Join by code or host legacy co-op',zhSub:'输入房间码或创建旧版合作房'},
+ {id:'pvp',x:1058,y:217,r:55,w:184,a:'pvp-gate',old:'gate',en:'Arena access',zh:'竞技场入口',enSub:'Host a PvP room',zhSub:'创建 PvP 竞技房间'},
  {id:'training',x:1119,y:590,r:42,w:105,a:'training-dummy',old:'valve',en:'Training wing',zh:'训练区域',enSub:'Open the full training camp',zhSub:'进入现有完整训练营'},
  {id:'vault',x:421,y:167,r:52,w:164,a:'seed-chamber',old:'filtration',en:'Seed institute',zh:'种子研究中心',enSub:'Access the existing Seed Vault',zhSub:'进入原有种子仓库'},
  {id:'archive',x:1148,y:385,r:43,w:143,a:'archive-terminal',old:'kiosk',en:'Monster records',zh:'怪物档案馆',enSub:'Encounter and defeat records from the connected dungeon',zhSub:'查看连通地下城里的遭遇及击败记录'},
@@ -20,7 +20,7 @@ const furnishings=[{x:207,y:531,r:33,a:'bench',w:138},{x:1257,y:459,r:34,a:'benc
 const staticProps=[{x:190,y:245,r:42,a:'pipes',w:132},{x:1280,y:136,r:40,a:'pipes',w:124},{x:205,y:640,r:43,a:'reactor',w:130},{x:1260,y:655,r:37,a:'filtration',w:132},{x:948,y:453,r:31,a:'lamp',w:68},{x:565,y:481,r:31,a:'lamp',w:68}];
 const obstacles=stations.concat(staticProps,furnishings,{x:801,y:648,r:21});
 const dividers=[{x:229,y:500,w:215,h:32},{x:224,y:272,w:166,h:28},{x:1038,y:507,w:195,h:32},{x:1228,y:273,w:168,h:29}];
-const labels={menu:['Shortcuts','快捷菜单'],legacy:['Classic menu','旧版菜单'],vault:['Open Seed Vault','打开种子仓库'],return:['Back','返回'],use:['Use this fighter','使用当前英雄'],interact:['Interact','交互'],move:['Move','移动'],dash:['Dash','冲刺'],title:['Smog City · Purification HQ','雾霾城 · 净化总部'],keys:['WASD / arrows · move   L · dash   X · interact   H · guide','WASD / 方向键移动　L 冲刺　X 交互　H 教学'],host:['Host','建房'],join:['Join by code','输入房间码'],solo:['Solo preparation','单人准备'],team:['Co-op rooms','联机合作'],guide:['Guide','教学'],linked:['Connected dungeon preview','连通地下城试玩'],locked:['Not connected yet','尚未接入']};
+const labels={menu:['Shortcuts','快捷菜单'],legacy:['Classic menu','旧版菜单'],vault:['Open Seed Vault','打开种子仓库'],return:['Back','返回'],use:['Use this fighter','使用当前英雄'],interact:['Interact','交互'],move:['Move','移动'],dash:['Dash','冲刺'],title:['Smog City · Purification HQ','雾霾城 · 净化总部'],keys:['WASD / arrows · move   L · dash   X · interact   H · guide','WASD / 方向键移动　L 冲刺　X 交互　H 教学'],host:['Host legacy co-op','创建旧版合作房'],pvpHost:['Host PvP','创建 PvP 房'],join:['Join by code','输入房间码'],solo:['Classic solo (separate)','经典单人（独立模式）'],guide:['Guide','教学'],linked:['Play solo dungeon','开始单人地下城'],locked:['Not connected yet','尚未接入']};
 const baseSpawn={x:747,y:474}, held=new Set(), assets=new Map(), sprites=new Map();
 const pos={...baseSpawn};let approach=false,adapter,root,c,ctx,popup,notice,name,menu,head,control,toggle,apply,modal,touch,hero='',lastDir=[1,0],dash=0,dashCool=0,progress=0,vx=0,vy=0,walking=false,shown=false,nearest=null,returning=false,rosterPick=false,joystick=null,joy=null,cam=null,stepTime=0,fade=0,lang='',redirected=false;
 const tr=k=>labels[k][adapter.language()==='zh'?1:0], loc=(o,sub=false)=>adapter.language()==='zh'?(sub?o.zhSub:o.zh):(sub?o.enSub:o.en);
@@ -65,9 +65,16 @@ function showModal(which){
  modal.dataset.kind=which;modal.replaceChildren();
  const s=stations.find(o=>o.id===which);
  const title=document.createElement('strong');title.textContent=loc(s);modal.append(title);
+ const zh=adapter.language()==='zh';
+ const hints={
+  solo:zh?'这个传送门只进入单人地下城，不需要建房。':'This portal is for solo dungeon runs. No room is required.',
+  pvp:zh?'这里创建 PvP 房。要加入朋友的房间，请去联机通讯台输入房间码。':'Host a PvP match here. Use Communications to join a friend by room code.',
+  relay:zh?'可以输入房间码加入，或创建旧版合作房。新地下城本版仅支持单人。':'Join a room by code or host legacy co-op here. The new dungeon is solo only.'
+ };
+ if(hints[which]){const hint=document.createElement('p');hint.textContent=hints[which];modal.append(hint);}
  if(which==='archive'||which==='relics')recordsPanel(which);
  if(which==='vault'){
-  const zh=adapter.language()==='zh',balance=adapter.seedBalance();
+  const balance=adapter.seedBalance();
   const amount=document.createElement('p'),scope=document.createElement('p');
   amount.dataset.lobbySeedBalance=String(balance);
   amount.textContent=zh?'现有种子：'+balance:'Available seeds: '+balance;
@@ -75,11 +82,13 @@ function showModal(which){
   scope.textContent=zh?'使用原种子仓库的真实余额和升级。仓库升级适用于经典冒险，不带入独立的连通地下城预览。':'The original vault balance and upgrades apply to classic runs, not the connected dungeon preview.';
   modal.append(amount,scope);
  }
- const opts=which==='archive'||which==='relics'?[]:which==='solo'?[['solo','lobbySolo',()=>launch('solo')],['linked','lobbyConnected',()=>openDungeon()],['team','lobbyTeam',()=>showModal('relay')]]:
+ const opts=which==='archive'||which==='relics'?[]:which==='solo'?[['linked','lobbyConnected',()=>openDungeon()],['solo','lobbySolo',()=>launch('solo')]]:
  which==='vault'?[['vault','lobbyVault',()=>launch('vault')]]:which==='settings'?[['settings','lobbySettings',()=>launch('settings')],['guide','lobbyGuide',()=>launch('guide')]]:
- [['host','lobbyHost',()=>launch(which==='pvp'?'pvpHost':'host')],['join','lobbyJoin',()=>launch('join')]];
+ which==='pvp'?[['pvpHost','lobbyHost',()=>launch('pvpHost')],['join','lobbyJoin',()=>showModal('relay')]]:
+ [['join','lobbyJoin',()=>launch('join')],['host','lobbyHost',()=>launch('coHost')]];
  for(const [label,field,action] of opts)modal.append(button(labels[label]?tr(label):loc(s),field,'true',action));
  modal.append(button(tr('return'),null,null,()=>{modal.hidden=true;}));modal.hidden=false;menu.hidden=true;syncPrompt();
+ if(which==='solo')modal.querySelector('[data-lobby-connected]').focus({preventScroll:true});
 }
 function activate(id){
  if(!shown||progress)return;
@@ -157,6 +166,11 @@ function direction(){
 }
 function dodge(){if(dashCool||!modal.hidden||!menu.hidden||progress)return;[vx,vy]=direction()||lastDir;dash=9;dashCool=30;}
 function handle(e){
+ // The native game handler prevents default Enter/Space activation on all menus.
+ if(shown&&e.type==='keydown'&&(e.code==='Enter'||e.code==='Space')&&!modal.hidden&&
+    e.target instanceof HTMLButtonElement&&modal.contains(e.target)){
+  e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)e.target.click();return;
+ }
  if(e.type==='keydown'&&e.code==='Enter'&&rosterPick&&adapter.heroView()&&e.target===document.body){applyHero();e.preventDefault();e.stopImmediatePropagation();return;}
  if(!known.has(e.code))return;
  // Let native keyup clear a key that originally went down in a destination screen.

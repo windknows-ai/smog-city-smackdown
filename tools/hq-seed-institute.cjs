@@ -79,7 +79,8 @@ const server=http.createServer((req,res)=>{
  assert.equal(await p.evaluate(()=>RUN.cr),0,'no permanent bonus leaks into isolated connected preview');
  assert.equal(await p.evaluate(()=>DungeonWorld.snapshot().seed),2);
  await screenshot('hq-connected-preview-no-meta-perks');
- await Promise.all([p.waitForNavigation({waitUntil:'domcontentloaded'}),p.click('#lobby-return-from-preview')]);
+ await p.click('#lobby-return-from-preview');
+  await Promise.all([p.waitForNavigation({waitUntil:'domcontentloaded'}),p.click('[data-lobby-return-confirm]')]);
  await p.waitForFunction(()=>['splash','title'].includes(G.state));if(await p.evaluate(()=>G.state==='splash'))await key('Enter');await showHQ();
  assert.deepEqual(await balance(),{seeds:0,lv:1},'native balance intact across preview return');
  assert.deepEqual(errors,[]);

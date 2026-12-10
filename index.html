@@ -14646,9 +14646,9 @@ window.InteractiveHeroLobby?.mount({
  heroView:()=>G.state==='select'&&G.selMode==='heroes',
  exitRoster:()=>{G.state='title';sfx('pickup');},
  route:(id,hero)=>{
-  if(id==='pvpHost'){
-   if(ROOM){if(!RULES.mode)RULES.mode=1;netHost();}
-   else menuStep({pick2:true});
+  if(id==='pvpHost'||id==='coHost'){
+   if(id==='coHost')RULES.mode=0;else if(!RULES.mode)RULES.mode=1;
+   menuStep({pick2:true});
    return;
   }
   if(id==='heroes'||id==='training'||id==='solo'){
@@ -14666,12 +14666,30 @@ if(SOLO_DUNGEON&&new URLSearchParams(location.search).get('fromInteractiveLobby'
  document.addEventListener('DOMContentLoaded',()=>{
   const css=document.createElement('link');css.rel='stylesheet';css.href='lobby/hub.css';document.head.append(css);
   const back=document.createElement('button');back.type='button';back.id='lobby-return-from-preview';back.textContent=LANG==='zh'?'返回英雄基地':'Return to HQ';
-  back.onclick=()=>{
+  const goBack=()=>{
    const u=new URL(location.href);
    u.searchParams.delete('soloDungeon');u.searchParams.delete('fromInteractiveLobby');
    u.searchParams.set('interactiveLobby','1');location.assign(u);
   };
-  document.body.append(back);
+  const confirmation=document.createElement('dialog');confirmation.id='lobby-return-confirm';
+  const warning=document.createElement('p'),cancel=document.createElement('button'),leave=document.createElement('button');
+  warning.id='lobby-return-warning';confirmation.setAttribute('aria-labelledby',warning.id);
+  warning.textContent=LANG==='zh'?'返回总部会结束本次单人地下城，本局不保存。':'Returning to HQ ends this solo dungeon run. This run is not saved.';
+  cancel.type=leave.type='button';cancel.dataset.lobbyReturnCancel='';leave.dataset.lobbyReturnConfirm='';
+  cancel.textContent=LANG==='zh'?'继续游戏':'Keep playing';leave.textContent=LANG==='zh'?'退出并返回总部':'End run and return';
+  let pausedGame=null;
+  confirmation.addEventListener('keydown',e=>e.stopPropagation());
+  confirmation.addEventListener('close',()=>{
+   if(pausedGame===G&&G.state==='pause')G.state='play';
+   pausedGame=null;back.focus({preventScroll:true});
+  });
+  cancel.onclick=()=>confirmation.close();leave.onclick=goBack;confirmation.append(warning,cancel,leave);
+  back.onclick=()=>{
+   if(!window.DungeonWorld?.active()){goBack();return;}
+   if(G.state==='play'){pausedGame=G;G.state='pause';}
+   confirmation.showModal();cancel.focus();
+  };
+  document.body.append(back,confirmation);
  },{once:true});
 }
 </script>
