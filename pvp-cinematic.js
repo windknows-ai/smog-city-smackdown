@@ -32,12 +32,12 @@ function cineDuration(p, slot){
 // this check never writes skill state, cooldowns, hp, stats, or energy.
 function cineIntent(p){
   if(p.hp<=0||p.elim||p.out||p.netGone) return null;
-  if(!NW_RACING.own(p)&&CANDIDATE_RALLY.canCue(p)&&NW_LUFFY.canCue(p)&&NW_KOBE.canCue(p)&&p.buf.ult>1&&!(typeof NW_CAP!=='undefined'&&NW_CAP.releasing(p))&&!(typeof NW_IRON!=='undefined'&&NW_IRON.needsDevice(p,'ult'))&&!NW_HARRY.canContinue(p,'ult')&&!NW_STRANGE.recast(p)&&ultCmdState(p)&&p.meter>=NW_LUFFY.price(p,ultCost(1,p))) return 'ult';
+  if(!NW_RACING.own(p)&&!NW_FOOTBALL.own(p)&&CANDIDATE_RALLY.canCue(p)&&NW_LUFFY.canCue(p)&&NW_KOBE.canCue(p)&&p.buf.ult>1&&!(typeof NW_CAP!=='undefined'&&NW_CAP.releasing(p))&&!(typeof NW_IRON!=='undefined'&&NW_IRON.needsDevice(p,'ult'))&&!NW_HARRY.canContinue(p,'ult')&&!NW_STRANGE.recast(p)&&ultCmdState(p)&&p.meter>=NW_LUFFY.price(p,ultCost(1,p))) return 'ult';
   if(p.buf.beam<=1||!canCast(p, p.t+1)||!NW_GIL.canF(p)) return null;
   const nextFrame=G.frame+1, noCooldown=G.training?.noCooldown;
   const C=classOf(p), S=sigOf(p);
   for(const [i,k] of SLOTS.entries()){
-    if(p.buf[k]<=1||NW_STRANGE.requiresPair(p,k)||NW_DUMBLE.noPoint(p,k)) continue;
+    if(p.buf[k]<=1||(NW_FOOTBALL.own(p)&&!AUTHORS_COMBAT.canSkill(p,k))||NW_STRANGE.requiresPair(p,k)||NW_DUMBLE.noPoint(p,k)) continue;
     if(NW_HARRY.canContinue(p,k))return null;
     const s=C.sk[i], id=s[0], h=HK[id];
     if(typeof NW_IRON!=='undefined'&&NW_IRON.needsDevice(p,k))continue;
@@ -136,7 +136,7 @@ function drawPvpSkillName(cue){
   if(!p)return;
   const hero=classOf(p), ult=cue.slot==='ult', title=L(ult?hero.ult:hero.sk[3]?.[1]);
   if(!title)return;
-  if(NW_RACING.own(p)&&CINE_PROFILE[p.cls]?.paintTitle?.(p,title,cue))return;
+  if((NW_RACING.own(p)||NW_FOOTBALL.own(p))&&CINE_PROFILE[p.cls]?.paintTitle?.(p,title,cue))return;
   MOVE_TITLE_ART.paint(ctx,p.cls,title,cue,{training:!!G.training,players:G.players.length,zh:LANG==='zh'});
 }
 

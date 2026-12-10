@@ -2,15 +2,15 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),Module=require('node:module'),crypto=require('node:crypto');
 const [script,kit,out]=process.argv.slice(2),src=path.resolve(script),root=path.resolve(process.env.NW_TEST_HTTP_ROOT||path.resolve(__dirname,'..')),URL0='http://127.0.0.1:53967',ns=crypto.randomBytes(5).toString('hex');
 const mime={'.html':'text/html','.js':'text/javascript','.webp':'image/webp','.png':'image/png','.css':'text/css','.json':'application/json'};
-assert.ok(['private-six','private-eight','private-ten','private-twelve','racing-source'].includes(kit)); fs.mkdirSync(out,{recursive:true});
+assert.ok(['private-six','private-eight','private-ten','private-twelve','private-fourteen','racing-source','football-source'].includes(kit)); fs.mkdirSync(out,{recursive:true});
 process.env.NW_TEST_KIT=kit;
 process.env.NW_LUFFY_URL=URL0+'/?newKits='+kit;
 process.env.CAP_VISUAL=process.env.DD_VISUAL=process.env.HARRY_VISUAL=process.env.IRON_VISUAL=process.env.STRANGE_VISUAL='1';
-process.env.NW_LINKED_SHOTS=out;process.env.RALLY_SHOTS=out;process.env.NW_TEST_ART_OUT=out;
+process.env.NW_LINKED_SHOTS=out;process.env.RALLY_SHOTS=out;process.env.FB_SHOTS=out;process.env.NW_TEST_ART_OUT=out;
 const pp=require('puppeteer-core'),launch=pp.launch.bind(pp);
 async function page(p){
  const nav=p.goto.bind(p);
- p.goto=async (_old,...args)=>{return nav((new URL(_old,URL0).hostname==='candidate.invalid'?URL0.replace('127.0.0.1','candidate.invalid'):URL0)+(/[?&](?:newKits|debut)=/.test(String(_old))?(kit==='racing-source'?'/?debut=racing':'/?newKits='+kit):'/'),...args);};
+ p.goto=async (_old,...args)=>{return nav((new URL(_old,URL0).hostname==='candidate.invalid'?URL0.replace('127.0.0.1','candidate.invalid'):URL0)+(/[?&](?:newKits|debut)=/.test(String(_old))?(kit==='racing-source'?'/?debut=racing':kit==='football-source'?'/?debut=football':'/?newKits='+kit):'/'),...args);};
  await p.setRequestInterception(true);
  p.on('request',async r=>{
    if(r.url().startsWith('data:'))return r.continue();
@@ -24,7 +24,7 @@ async function page(p){
    const Native=window.WebSocket;
    window.WebSocket=class extends Native {
       constructor(addr,...args){
-        const u=new URL(addr,location.href),rule=kit==='private-twelve'?/^\/room\/ssm-nw12-[a-z0-9]{4}$/i:kit==='racing-source'?/^\/room\/ssm-racing23-[a-z0-9]{4}$/i:kit==='private-ten'?/^\/room\/ssm-nw10-[a-z0-9]{4}$/i:kit==='private-eight'?/^\/room\/ssm-nw8-[a-z0-9]{4}$/i:/^\/room\/ssm-nw6-[a-z0-9]{4}$/i;
+        const u=new URL(addr,location.href),rule=kit==='football-source'?/^\/room\/ssm-football23-[a-z0-9]{4}$/i:kit==='private-fourteen'?/^\/room\/ssm-nw14-[a-z0-9]{4}$/i:kit==='private-twelve'?/^\/room\/ssm-nw12-[a-z0-9]{4}$/i:kit==='racing-source'?/^\/room\/ssm-racing23-[a-z0-9]{4}$/i:kit==='private-ten'?/^\/room\/ssm-nw10-[a-z0-9]{4}$/i:kit==='private-eight'?/^\/room\/ssm-nw8-[a-z0-9]{4}$/i:/^\/room\/ssm-nw6-[a-z0-9]{4}$/i;
         if(u.protocol!=='wss:'||u.hostname!=='smog-city-relay.smogcity.workers.dev'||!rule.test(u.pathname))throw Error('Unexpected relay path '+u.pathname);
         u.pathname+='-'+ns;super(u.href,...args);
       }
@@ -67,7 +67,7 @@ if(src.endsWith('racing-linked.cjs')){
   console.log('RACE_F_EXIT',rec);
   assert.deepEqual(errors,[]);
  `);
- if(kit==='private-ten'||kit==='private-twelve'){
+ if(kit==='private-ten'||kit==='private-twelve'||kit==='private-fourteen'){
    js=js.replace("window.racePainted=new Set();","window.racePainted=new Set();window.raceIdleF=0;").replace("if(i instanceof HTMLImageElement&&i.src.includes('/racing-art/'))racePainted.add(new URL(i.src).pathname);",`
          if(i instanceof HTMLImageElement&&i.src.includes('/racing-art/')){
            const asset=new URL(i.src).pathname;racePainted.add(asset);
@@ -86,5 +86,37 @@ if(src.endsWith('racing-linked.cjs')){
 }
 if(src.endsWith('nw-rally-browser.js')&&kit==='private-twelve'){
  js=js.replace('await p.evaluate(()=>CLASS_ORDER.length),53','await p.evaluate(()=>CLASS_ORDER.length),63');
+}
+if(src.endsWith('football-linked.cjs')){
+ process.argv[2]=URL0+'/';
+ const pick=process.env.FOOTBALL_CASES||'all';
+ const slice=({all:'',primary:'.slice(0,10)',receiveF:'.slice(10,11)',receiveI:'.slice(11)',receive:'.slice(10)'})[pick];
+ assert.notEqual(slice,undefined);
+ if(slice){js=js.replace('  ]){','  ]'+slice+'){');}
+ if(pick==='primary'){
+   js=js.replace("  const out=[];",`  const out=[];
+   await host.evaluate(()=>{
+     globalThis.footballFExit={};
+     const real=castTick0;
+     castTick0=function(p){
+       const c=p.cast,t=p.t,isF=p.state==='cast'&&['fbFeint','fbFar'].includes(c);
+       const r=real(p);
+       if(isF&&p.state!=='cast')footballFExit[c]=t;
+       return r;
+     };
+   });`);
+   js=js.replace("  assert.deepEqual(errors,[]);",`
+     const rec=await host.evaluate(()=>footballFExit);
+     assert.deepEqual(rec,{fbFeint:13,fbFar:7});console.log('FOOTBALL_F_EXIT',rec);
+     assert.deepEqual(errors,[]);
+   `);
+ }
+ if(pick!=='all'&&pick!=='primary'){
+    js=js.replace("for(const role of ['neymar','haaland'])for(const f of ['ball','trail','impact','plaque'])","for(const role of ['haaland'])for(const f of (process.env.FOOTBALL_CASES==='receiveI'?['trail','impact','plaque']:['ball','trail','impact','plaque']))");
+ }
+}
+if(src.endsWith('football-training.cjs')){
+ process.argv[2]=URL0+'/';
+ if(kit==='private-fourteen')js=js.replace("page.evaluate(()=>CLASS_ORDER.filter(k=>k!=='neymar'&&k!=='haaland'))","page.evaluate(base=>CLASS_ORDER.filter(k=>base.includes(k)),baseline)");
 }
 const m=new Module(src,module);m.filename=src;m.paths=Module._nodeModulePaths(path.dirname(src));m._compile(js,src);
