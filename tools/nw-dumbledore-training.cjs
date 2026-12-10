@@ -23,6 +23,30 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  const read=()=>page.evaluate(()=>{const p=G.players[0],e=G.training.target;return {hp:e.hp,self:p.hp,x:p.x,m:p.meter,b:p.barrier||0,frame:G.frame,stop:G.tstop||0,hitstop:G.hitstop||0,cine:G.cine?.slot??null,
   fx:G.hk.filter(o=>o.kind==='dd-phoenix').map(o=>[o.px,o.x,o.r,o.t]),proj:G.proj.some(o=>o.owner==='enemy')};});
  await init(false);
+ // Real inputs with no hearth must not spend energy or play F presentation.
+ for(const slot of ['r','f']){
+  const initial=await read();
+  await tap(slot,30);
+  const denied=await read();
+  assert.equal(denied.m,initial.m,slot+' charged without a hearth');
+  assert.equal(denied.hp,initial.hp,slot+' damaged without a hearth');
+  assert.equal(denied.x,initial.x,slot+' moved without a hearth');
+  assert.equal(denied.cine,null);
+  assert.deepEqual(denied.fx,[]);
+ }
+ await tap('e',27);
+ assert.ok((await read()).fx.some(row=>row[0]===1));
+ await ticks(805);
+ assert.ok(!(await read()).fx.some(row=>row[0]===1),'expired hearth still visible');
+ await set(350);
+ const afterExpiry=await read();
+ await tap('f',30);
+ const expiredDenied=await read();
+ assert.equal(expiredDenied.m,afterExpiry.m,'expired hearth charged F');
+ assert.equal(expiredDenied.hp,afterExpiry.hp,'expired hearth admitted F');
+ assert.deepEqual(expiredDenied.fx,[]);
+ await init(false);
+ assert.deepEqual((await read()).fx,[],'training reset retained prior state');
  const start=await read();await tap('q',27);const q=await read();assert.ok(q.hp<400&&q.self>start.self);
  await set(414);await tap('e',27);const e=await read();assert.ok(e.hp<400&&e.fx.some(row=>row[0]===1));
  await set(322);await tap('r',25);const r=await read();assert.ok(r.hp<400&&r.x===412&&r.b===8);
@@ -50,6 +74,6 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await ticks(13);const caseResult=await read();assert.equal(caseResult.hp<400,dodge,JSON.stringify(caseResult));
  }
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({Q:q.hp,E:e.hp,R:r.hp,F:f.hp,departureReduction:kd,heal:end.self-hp0,exit:end.x,shield:end.b,smog:true,noTimeStop:i.stop,priorProjectile:i.proj,FdashAndRange:true}));
+ console.log(JSON.stringify({Q:q.hp,E:e.hp,R:r.hp,F:f.hp,departureReduction:kd,heal:end.self-hp0,exit:end.x,shield:end.b,smog:true,noTimeStop:i.stop,priorProjectile:i.proj,FdashAndRange:true,missingHearthRejected:true,expiredHearthRejected:true,trainingResetClean:true}));
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());
