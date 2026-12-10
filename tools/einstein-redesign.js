@@ -45,19 +45,19 @@ const url=process.argv[2]||'http://127.0.0.1:51935/';
     e.hp=800;for(let j=0;j<190;j++){e.x=700;e.y=p.y;step();}
     const fStats=[paid,fr,timer,captured,e.hp<800,!G.cine];
     [p,e]=reset(mode);p.meter=ultCost(1,p);startUlt();const up=pose(p,'relativity');
-    for(let j=0;j<80&&!G.tstop&&!G.esDelay;j++)step();
-    const t=mode?G.tstop:G.esDelay?.left,raw=kind('es-relativity');const inv=p.inv>150&&!!raw;
+    for(let j=0;j<80&&(mode?p.state==='ult':!G.tstop&&!G.esDelay);j++)step();
+    const t=G.esDelay?.left,raw=kind('es-relativity');const inv=mode?e.hp<820&&!!kind('es-release'):p.inv>150&&!!raw;
     let modeCheck=false;
     if(!mode){
       const oldHp=e.hp, before=e.t;hkHit(p,e,{dmg:10,el:'energy',kb:0,stun:0,hs:0});
       const stored=e.tsD>0&&e.hp===oldHp;run(16);
       modeCheck=stored&&e.t>before&&!G.cine&&!G.tstop;
     }else{
-      const oldX=p.x,ehp=e.hp;devPress(DEV.solo,'right');run(38);devRelease(DEV.solo,'right');
-      modeCheck=p.x>oldX&&e.hp===ehp&&!G.cine;
+      const ehp=e.hp;run(80);
+      modeCheck=p.state==='idle'&&e.hp===ehp&&!G.cine&&!G.ultStage;
     }
     run(230);
-    const u=[up,t>=179,inv,modeCheck,G.tstop===0&&!G.esDelay,e.hp<820,!G.cine];
+    const u=[up,mode?!t:t>=179,inv,modeCheck,G.tstop===0&&!G.esDelay,e.hp<820,!G.cine];
     results.push({mode,q,es,r,f:fStats,u});
    }
    return results;
@@ -83,7 +83,8 @@ const url=process.argv[2]||'http://127.0.0.1:51935/';
   if(process.env.EI_NET==='1'){
    const host=await newPage(true),guest=await newPage(true),pages=[host,guest];
    for(const page of pages)await page.evaluate(()=>{
-    const x=CINE_ART.einstein;window.eiProof={rows:[],audio:[]};
+    const x=CINE_ART.einstein,release=HKD['es-release'].draw;window.eiProof={rows:[],audio:[],release:[]};
+    HKD['es-release'].draw=(o)=>{eiProof.release.push([G.frame,o.by?.idx]);return release(o);};
     CINE_ART.einstein=(p,c,g)=>{eiProof.rows.push([c.id,c.slot,c.progress,G.frame,G.players.map(p=>p.hp)]);return x(p,c,g);};
     CINE_ART.einstein.sound=(c,p)=>{eiProof.audio.push(c.id);return x.sound(c,p);};
     if(typeof CINE_F_LOCAL!=='undefined'){
@@ -97,15 +98,15 @@ const url=process.argv[2]||'http://127.0.0.1:51935/';
    await host.evaluate(()=>{MYLINE=['einstein'];sendLine();RULES.mode=1;RULES.fmt=1;RULES.haz=0;syncPVP();});
    await new Promise(r=>setTimeout(r,800));await host.evaluate(()=>startRoom());
    for(const page of pages)await page.waitForFunction(()=>G.pvp?.st==='fight'&&G.players[0]?.cls==='einstein'&&G.players[1]?.cls==='einstein',{timeout:20000});
-   for(const [slot,i,fx] of [['gale',1,'es-fold'],['root',1,'light'],['vac',1,'es-frame'],['beam',1,'rewind'],['ult',0,'es-relativity']]){
+   for(const [slot,i,fx,protectedDefender] of [['gale',1,'es-fold'],['root',1,'light'],['vac',1,'es-frame'],['beam',1,'rewind'],['ult',0,'es-release'],['ult',1,'es-release'],['ult',1,null,true]]){
     await host.waitForFunction(()=>G.frame>=(G.cineNext||0));
-    await host.evaluate((slot,id)=>{
+    await host.evaluate((slot,id,protectedDefender)=>{
      const y=(GT+GB)/2;G.hk=[];G.truck=null;G.hitstop=0;G.pvp.chaos=false;
      for(const [j,p] of G.players.entries()){
-      Object.assign(p,{x:j?530:420,y,z:0,vz:0,vx:0,vy:0,face:j?-1:1,inv:0,state:'idle',t:0,hp:650,maxHp:650,pinUntil:0,meter:j===id?(slot==='ult'?ultCost(1,p):170):0,ultCool:0,ultRecovery:0});
+      Object.assign(p,{x:j?530:420,y,z:0,vz:0,vx:0,vy:0,face:j?-1:1,inv:protectedDefender&&j!==id?250:0,state:'idle',t:0,hp:650,maxHp:650,pinUntil:0,meter:j===id?(slot==='ult'?ultCost(1,p):170):0,ultCool:0,ultRecovery:0});
       p.cds[slot]=0;p.buf[slot]=0;
      }
-    },slot,i);
+    },slot,i,protectedDefender);
     if(slot==='vac')await host.evaluate(()=>{
      const actual=step, proof=window.eiRootProof={applied:null,free:null,recovered:null};
      step=function(...args){
@@ -121,17 +122,35 @@ const url=process.argv[2]||'http://127.0.0.1:51935/';
       return output;
      };
     });
-    if(slot==='vac')await guest.keyboard.press('r');
+    if(slot==='ult')for(const page of pages)await page.evaluate(()=>{eiProof.release=[];});
+    if(slot==='ult')await host.evaluate(i=>{
+     const actual=step;
+     window.eiThaw=null;
+     step=function(...args){
+      const before=G.cine?.slot==='ult'&&G.cine.player===i&&G.cine.id,
+       beforeFrame=G.frame,target=G.players[1-i],beforeHp=target?.hp, x=target?.x;
+      const ret=actual.apply(this,args);
+      if(before&&!G.cine){
+       window.eiThaw={frame:beforeFrame,next:G.frame,beforeHp,hp:target.hp,x,nextX:target.x,tstop:G.tstop,
+        activeStage:!!G.ultStage,impact:G.hk.some(o=>o.kind==='es-release'&&o.by===G.players[i])};
+       step=actual;
+      }
+      return ret;
+     };
+    },i);
+    if(slot==='ult')await pages[i].keyboard.press('i');
+    else if(slot==='vac')await guest.keyboard.press('r');
     else await pages[i].evaluate(s=>devPress(DEV.solo,s),slot);
     if(slot==='beam'||slot==='ult'){
      const id=await host.waitForFunction((s,i)=>G.cine?.slot===s&&G.cine.player===i&&G.cine.id,{timeout:10000},slot,i).then(x=>x.jsonValue());
+     if(protectedDefender)await pages[1-i].keyboard.down('ArrowRight');
      for(const page of pages){
       await page.waitForFunction(id=>eiProof.rows.some(x=>x[0]===id&&x[2]>.74),{timeout:10000},id);
       const q=await page.evaluate(id=>({rows:eiProof.rows.filter(x=>x[0]===id),audio:eiProof.audio.filter(x=>x===id).length}),id);
       assert.equal(q.audio,1);assert.ok(q.rows.every(r=>r[3]===q.rows[0][3]&&r[4].every(h=>h===650)));
      }
     }
-    await guest.waitForFunction((k,i)=>G.hk.some(o=>o.kind===k&&o.by===G.players[i]),{timeout:14000},fx,i);
+    if(fx)await guest.waitForFunction((k,i)=>G.hk.some(o=>o.kind===k&&o.by===G.players[i]),{timeout:14000},fx,i);
     if(slot==='vac'){
      await guest.waitForFunction(()=>Boolean(G.players[0]?.netStatus&STATUS_FX.root),{timeout:4500});
      await host.waitForFunction(()=>window.eiRootProof?.free!==null,{timeout:6000});
@@ -147,10 +166,24 @@ const url=process.argv[2]||'http://127.0.0.1:51935/';
        hitPvP(e,{by:a,id:'L1',dmg:12,el:'energy',chip:true},1);},i);
      await guest.waitForFunction(i=>G.hk.some(o=>o.kind==='es-replay'&&o.by===G.players[i]),{timeout:10000},i);
     }else if(slot==='ult'){
-     await guest.evaluate(()=>devPress(DEV.solo,'right'));
-     await host.waitForFunction(i=>!pvpCinematicView()&&G.tstop>100&&G.players[1-i].x>531,{timeout:5000},i);
-     await guest.evaluate(()=>devRelease(DEV.solo,'right'));
-     await guest.waitForFunction(i=>G.players[1-i].hp<650&&G.hk.some(o=>o.kind==='es-release'),{timeout:10000},i);
+     await host.waitForFunction(()=>!!eiThaw,{timeout:6000});
+     const thaw=await host.evaluate(()=>eiThaw);
+     assert.equal(thaw.next,thaw.frame+1,JSON.stringify(thaw));
+     assert.equal(thaw.beforeHp,650);
+     assert.ok(Math.abs(thaw.hp-(protectedDefender?650:622))<1e-6,JSON.stringify(thaw));
+     assert.equal(thaw.tstop,0);assert.equal(thaw.activeStage,false);assert.equal(thaw.impact,!protectedDefender);
+     await guest.waitForFunction((i,hp,impact)=>!pvpCinematicView()&&Math.abs(G.players[1-i].hp-hp)<.06&&
+       G.hk.some(o=>o.kind==='es-release'&&o.by===G.players[i])===impact,{timeout:5000},i,thaw.hp,thaw.impact);
+     if(protectedDefender){
+      assert.equal(thaw.x,thaw.nextX,'defender moved during reserved release frame');
+      const firstMove=await host.waitForFunction((i,x)=>G.players[1-i].x>x&&G.frame,{timeout:3000},i,thaw.x).then(x=>x.jsonValue());
+      assert.ok(firstMove<=thaw.next+6,'protected defender had no new movement lock after thaw');
+      await pages[1-i].keyboard.up('ArrowRight');
+      console.log('PASS real protected defender movement and no hit on either peer '+JSON.stringify({...thaw,firstMove}));
+     }else{
+      const painted=await Promise.all(pages.map(p=>p.waitForFunction(i=>eiProof.release.find(a=>a[1]===i),{timeout:5000},i).then(x=>x.jsonValue())));
+      console.log('PASS Einstein I actual thaw, synced impact and real draw, caster seat '+(i+1)+' '+JSON.stringify({...thaw,painted}));
+     }
     }else if(slot==='root'){
      await guest.waitForFunction(i=>G.players[1-i].hp<650,{timeout:8000},i);
     }

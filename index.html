@@ -2995,11 +2995,14 @@ function startUlt(tier){
   if(G.pvp && p.meter<cost) return;
   if(G.pvp) pst(p).casts[SLOTS.length]++;
   p.state='ult'; p.t=0; p.ultTok = mkSrc(p, 'ult'); p.ultTier = tier; p.meter = Math.max(0, p.meter - cost);
-  if(G.pvp)beginUltStage(p);
+  const einstein=G.pvp&&p.cls==='einstein', cue=G.ultStageCue;
+  const einsteinThaw=einstein&&cue?.caster===p&&cue.uid===p.uid&&cue.round===G.pvp.round&&G.frame===cue.frame+1;
+  if(einstein&&!einsteinThaw) p.ultTok.anchors=captureUltStage(p).anchors;
+  else if(G.pvp)beginUltStage(p);
   p.ultCool = G.training?.noCooldown ? 0 : 360;
   sfx(p.cls==='shakespeare'?'sk-curtain-rise':p.cls==='brucelee'?'bl-duel':p.cls==='naiwa'?'fg-pull-cork':'ult_' + archOf(p)); p.ultBeams = null; p.running = false; p.qte = null;
   if(G.pvp){
-    const staged=!!p.ultTok?.stage;
+    const staged=einstein||!!p.ultTok?.stage;
     if(p.cls!=='jobs')popText(W/2,160,LANG==='zh'?`P${p.idx+1} 大招${staged?'':'：离开攻击范围！'}`:
       `P${p.idx+1} ULTIMATE${staged?'':': MOVE OUT OF RANGE!'}`,p.col.tag,24,50);sfx('warn');
   }
@@ -3007,6 +3010,7 @@ function startUlt(tier){
   dropCarry(p);
   ultTierFx(p, tier);
   heroFxPulse(p, true);
+  if(einsteinThaw)releaseEinsteinPvp(p);
 }
 function ultDur(p){ return p.ultTok?.stage?.profile.recoveryAt ?? (78 + ((p.ultTier||1)-1)*14); }
 function ultHitAll(p, a, filter){
@@ -3025,7 +3029,7 @@ function ultImpactFlash(strength=.18){ return CINE_MOTION.matches?0:Math.min(.23
 function ultTick0(){
   const p = ME, T = p.ultTier || 1, c = archOf(p);
   const fireAt=p.ultTok?.stage?.profile.fireAt??42,fire = p.t===fireAt, volley = p.t>fireAt && (p.t-fireAt)%14===0 && (p.t-fireAt)/14 < T;
-  if(fire){
+  if(fire&&!(G.pvp&&p.cls==='einstein')){
     const recordOnly=p.cls==='einstein'&&!G.pvp;
     if(!recordOnly){G.proj = G.proj.filter(pr => pr.owner!=='enemy');G.hitstop=14;}
     G.flash = ultImpactFlash(recordOnly?.14:HULT[p.cls]?.impactFlash?.()); G.shake = 18 + T*3; sfx('ultfire', T*0.3);
@@ -4090,7 +4094,7 @@ function matchUltimateTiers(cls, versus, p=null, scale=1){
     if(lock) effect = L('PvP uses only tier I and spends only one tier of energy.');
     else if(versus && cls==='einstein'){
       const damage = previewNumber(neutralPvpHit(cls, 4, 48, scale));
-      effect = LANG==='zh' ? `演出后战斗继续，3 秒后爆发，造成 ${damage} 点中立伤害（未计被动和防御）。` : `Combat continues after the intro. The burst lands after 3 s for ${damage} neutral damage before passives and defence.`;
+      effect = LANG==='zh' ? `演出解冻时，对开招锁定的对手造成 ${damage} 点中性伤害，未计被动和防御。` : `When combat resumes, the burst hits opponents locked at opening for ${damage} neutral damage before passives and defence.`;
     } else if(versus && cls==='shakespeare'){
       const damage = previewNumber(neutralPvpHit(cls, 4, 30, scale));
       effect = L(`Stun marked fighters, then spotlight them one by one for ${damage} neutral damage before passives and defence.`);
@@ -6501,21 +6505,34 @@ HK.esrewind={at:10,dur:22,fn:(p,lv)=>{
   sfx('es-rewind');hkPop(p,'TIME REWIND · 3 s','#ffd84a');
 }};
 hkKind('rewind',o=>EIN_ART.rewind(ctx,o));
-HULT.einstein={tick:(p,T,fire)=>{
+function releaseEinsteinPvp(p){
+  srcRun(p.ultTok,()=>{
+    // This was an arena-wide burst; snapshot the original opposing roster
+    // through the cinematic only, without introducing a new geometric radius.
+    for(const e of foes(p))if(live(e)){
+      const old=esHealth(e);
+      hkHit(p,e,{dmg:48,kb:8,knockdown:true,ult:true,noMeter:true,el:'energy',hs:6,shake:8});
+      if(esHealth(e)<old)esView('es-release',p,e,{px:p.x,py:p.y-p.z-60,life:28});
+    }
+    closeUltStage(p);
+    G.flash=ultImpactFlash(.19);sfx('es-replay');popText(W/2,200,'TIME RESUMES','#ffd84a',34,60);
+  });
+}
+HULT.einstein={
+ pvpStage:{contains:()=>true,fireAt:42,recoveryAt:42,lockFrames:2},
+ tick:(p,T,fire)=>{
   if(!fire)return;
   const duration=180+30*(T-1);
-  if(G.pvp){G.tstop=duration;G.tstopBy=p;}
-  else G.esDelay={by:p,left:duration};
   p.state='idle';p.t=0;p.inv=Math.max(p.inv,duration);
-  hkFx({kind:'es-relativity',by:p,x:p.x,y:p.y,a:G.pvp?1:0,life:duration});
-  if(G.pvp)hkFx({kind:'tsrel',by:p,life:G.tstop,end:o=>{
-    for(const e of foes(o.by))if(live(e)){
-      const old=esHealth(e);hkHit(o.by,e,{dmg:48,kb:8,knockdown:true,ult:true,noMeter:true,el:'energy',hs:6,shake:8});
-      if(esHealth(e)<old)esView('es-release',o.by,e,{px:o.by.x,py:o.by.y-o.by.z-60,life:28});
-    }
-    popText(W/2,200,'TIME RESUMES','#ffd84a',34,60);
-  }});
-  sfx('es-ult');popText(W/2,200,G.pvp?'3 s UNTIL RELEASE':'RECORDING HITS','#ffd84a',38,82);
+  if(G.pvp){
+    G.proj=G.proj.filter(pr=>pr.owner!=='enemy');
+    // A cast without a cut-in keeps its normal native wind-up.
+    if(!p.ultTok?.stage)releaseEinsteinPvp(p);
+    return;
+  }
+  G.esDelay={by:p,left:duration};
+  hkFx({kind:'es-relativity',by:p,x:p.x,y:p.y,a:0,life:duration});
+  sfx('es-ult');popText(W/2,200,'RECORDING HITS','#ffd84a',38,82);
 }};
 function settleEinsteinDamage(p){
   let n=0;

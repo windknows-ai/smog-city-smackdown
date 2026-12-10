@@ -9,6 +9,8 @@ const [url,old]=process.argv.slice(2);if(!url||!old)throw Error('usage: einstein
    const out=await p.evaluate(isNew=>{
     const report=[];
     for(const tier of [1,2,3,4,5])for(const miss of [false,true]){
+     let seed=0xe10000+tier*2+Number(miss);
+     Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
      toTitle();startTraining('einstein',false);G.training.collapsed=true;
      const [a]=G.players,e=G.training.target,probe=spawn('gob',true),y=(GT+GB)/2;
      Object.assign(a,{x:380,y,face:1,inv:0,meter:ultCost(tier,a)});
@@ -41,6 +43,7 @@ const [url,old]=process.argv.slice(2);if(!url||!old)throw Error('usage: einstein
    assert.deepEqual(errors,[]);await p.close();return out;
   }
   const [before,after]=[await run(old,false),await run(url,true)];
+  assert.deepEqual(after,before,"seeded Einstein PvE candidate diverges from exact gameplay base");
   for(let i=0;i<10;i++){
    const o=before[i],a=after[i];
    assert.equal(a.initial[1],0);assert.equal(a.initial[2],179+30*(a.tier-1));assert.ok(a.initial[5]&&a.during[3],'enemy shot removed');
