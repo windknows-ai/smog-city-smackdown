@@ -431,6 +431,7 @@ const ATK = {
   A3:{dur:24,a0:4,a1:10,range:74,zr:62,dmg:9, kb:10,knockdown:true,hs:9,shake:7,air:true,arc:2},
   AS:{dur:80,a0:7,a1:80,range:60,zr:80,dmg:10,spike:true,hs:9,shake:8,air:true,arc:5},
 };
+ATK.L4 = {...ATK.L3}; // shot-only fourth light; the original L3 melee remains in place
 for(const k in ATK) ATK[k].id = k;
 const ARCS = {1:[-2.3,0.5], '-1':[0.9,-1.5], 2:[-2.6,0.75], 3:[1.3,-1.95], 4:[0.1,0.1], 5:[1.1,1.5], 6:[-2.9,0.65], 7:[0.5,0.5]};
 const SK = {gale:{cd:330}, root:{cd:480}, vac:{cd:390}, beam:{cd:420, cost:50}};
@@ -663,14 +664,23 @@ function fireShot(p, sub, a, heavy){
     atk:Object.assign({}, a, {dmg:a.dmg*(sub === 'wave' ? 0.7 : 0.88), air:false, multi:false, id:a.id + '*'})});
   muzzle(p.x + p.face*30, p.y - p.z - 46, col); fxRec(['f', R1(p.x + p.face*30), R1(p.y - p.z - 46), col]);
 }
+function lightShotOf(p){
+  const st = styleOf(p);
+  return FIN[p.cls] || (st === 'kick' ? 'ball' : isShooter(p) ? st : null) || (p.odT > 0 ? 'wave' : null);
+}
 function fireBasic(p, a){
+  if(a.id === 'L4'){
+    const shot = lightShotOf(p);
+    if(shot) fireShot(p, shot, ATK.L3, shot === 'wave' || isShooter(p));
+    return;
+  }
+  // Do not change heavy attacks; earlier ground and airborne lights never shoot.
+  if(!['H','HC','AS'].includes(a.id)) return;
   const st = styleOf(p);
   if(p.odT > 0 && !a.air) fireShot(p, 'wave', a, true);
-  if(FIN[p.cls] && (a.id === 'L3' || a.id === 'HC')) fireShot(p, FIN[p.cls], a, a.id === 'HC');
-  if(!st || st === 'fist') return;
-  if(st === 'kick'){ if(['L3','H','HC','A3'].includes(a.id)) fireShot(p, 'ball', a, a.id === 'HC'); return; }
-  if(a.id === 'SL' || a.id === 'DA' || a.id === 'AS') return;
-  fireShot(p, st, a, a.id === 'HC' || a.id === 'L3');
+  if(FIN[p.cls] && a.id === 'HC') fireShot(p, FIN[p.cls], a, true);
+  if(!st || st === 'fist' || a.id === 'AS') return;
+  fireShot(p, st === 'kick' ? 'ball' : st, a, a.id === 'HC');
 }
 function shotStep(pr){
   pr.rot += 0.25*Math.sign(pr.vx);
@@ -3734,10 +3744,11 @@ function updatePlayer(p){
         if(a.id==='AS'){ p.vz = -13; p.vx = p.face*4; }
       }
       if(a.id==='AS' && p.t<a.a0) p.vz = 1.2;
-      if(p.t>=a.a0 && p.t<=a.a1) doHitbox(a);
+      if(a.id!=='L4' && p.t>=a.a0 && p.t<=a.a1) doHitbox(a);
       const canChain = p.t >= a.a1 + (p.hitConfirm?0:5);
       if(canChain){
-        if(p.buf.light>0 && a.next){ take('light'); startAtk(a.next); break; }
+        const next = a.next || (a.id==='L3' && lightShotOf(p) ? 'L4' : null);
+        if(p.buf.light>0 && next){ take('light'); startAtk(next); break; }
         if(p.buf.heavy>0 && !a.air && (a.id==='L1'||a.id==='L2'||a.id==='L3'||a.id==='SL')){ take('heavy'); startAtk('H'); break; }
         if(p.buf.heavy>0 && a.air && a.id!=='AS'){ take('heavy'); startAtk('AS'); break; }
         if((a.id==='H'||a.id==='SL') && p.hitConfirm && p.buf.jump>0){ take('jump'); p.state='jump'; p.t=0; p.vz=12.8; p.airAtks=0; p.jumps=1; p.vx=p.face*1.4; p.sy=1.3; sfx('jump'); popText(p.x,p.y-120,'LAUNCH!','#b6ffcf',18,30); break; }
@@ -10898,10 +10909,10 @@ function drawPlayer(p, ghost, locked=false){
     const sty = ghost ? null : styleOf(p), bare = sty==='fist' || sty==='kick', shoot = sty && !bare;
     const act = !ghost && p.state==='atk' && p.t>=p.atk.a0-1 && p.t<=p.atk.a1+4;
     if(shoot && p.state==='atk') ang = -0.15;
-    const punch = bare && act && !(sty==='kick' && ['L3','H','HC','A3'].includes(p.atk.id));
+    const punch = bare && act && p.atk.id!=='L4' && !(sty==='kick' && ['L3','H','HC','A3'].includes(p.atk.id));
     if(punch) fxDraw('impact', 36, -60+bob, 34, 34, p.t, classOf(p).col, 0.85);
     const hx = punch ? 30 : 7, hyy = (punch ? -60 : -48)+bob, Ln = bare ? 0 : shoot ? 4 : L.weapon==='blade' || L.weapon==='nunchaku' ? 30 : 64;
-    if(shoot && act) fxDraw('flare', hx+18, hyy-4, 46, 46, 0, classOf(p).col, 0.7);
+    if(shoot && act && ['L4','H','HC'].includes(p.atk.id)) fxDraw('flare', hx+18, hyy-4, 46, 46, 0, classOf(p).col, 0.7);
     if(!shoot && !bare && !ghost && p.state==='atk' && p.t>=p.atk.a0-1 && p.t<=Math.min(p.atk.a1,p.atk.a0+8)+3){
       const S = ARCS[p.atk.arc], a0 = S[0], anti = S[1] < S[0], La = 64;
       const alpha = p.t<=p.atk.a1 ? 0.75 : 0.3, sc = classOf(p).col || '#96ffbe';
@@ -11072,7 +11083,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   }
   if(fr){
     sk = 0; bob = 0; br = 1;
-    if(st==='atk'){ const a = p.atk; rot = fr===1 ? -0.05 : a.id==='L2' ? -0.05 : (a.id==='L3' || a.id==='HC') ? 0.1 : 0.04; dx = fr===1 ? -4 : 5 + (a.dmg >= 10 ? 7 : 0); if(a.slide) rot = -0.3; if(a.id==='AS') rot = 0.35; }
+    if(st==='atk'){ const a = p.atk; rot = fr===1 ? -0.05 : a.id==='L2' ? -0.05 : (['L3','L4','HC'].includes(a.id)) ? 0.1 : 0.04; dx = fr===1 ? -4 : 5 + (a.dmg >= 10 ? 7 : 0); if(a.slide) rot = -0.3; if(a.id==='AS') rot = 0.35; }
     else if(st==='charge'){ rot = -0.03 + Math.sin(p.t*0.9)*0.015; dx = -2 + Math.sin(p.t*1.7); }
     else if(st==='dash'){ rot = 0.12; }
     else if(p.cast==='debutWuVault'&&p.z>0){rot=.13;dx=1;}

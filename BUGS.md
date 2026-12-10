@@ -91,6 +91,9 @@
 
 ## 平衡调整（不是 bug，记在这里方便查）
 
+- 12-10: Old 51, isolated candidate only: existing light-attack projectiles move to the fourth grounded press (one shot). Previous melee hitboxes, heavy shots and skill projectiles are unchanged.
+
+
 - 12-08 卡尼 R 显式标注消耗 30 能量和初始 20 点护盾；实测 0 或 29.9 不能放，30 能放。训练营的无限能量仍按用户设置。
 
 - 12-08 PvP：原有实际回血量 ×0.8，护盾、练习重置和升级附赠生命不变。达尔文 F 新增 18 点护盾（4 秒）；孔子 F 眩晕 1→1.5 秒、易伤 3→4 秒；卡尼、马化腾、黄仁勋低收益 F 提升，伤害型 F 保留原预警与范围。指定角色数值和雷军 SU7 行程按实测校准，PvE 不变。
