@@ -10,7 +10,7 @@ process.env.NW_LINKED_SHOTS=out;process.env.RALLY_SHOTS=out;process.env.FB_SHOTS
 const pp=require('puppeteer-core'),launch=pp.launch.bind(pp);
 async function page(p){
  const nav=p.goto.bind(p);
- p.goto=async (_old,...args)=>{return nav((new URL(_old,URL0).hostname==='candidate.invalid'?URL0.replace('127.0.0.1','candidate.invalid'):URL0)+(/[?&](?:newKits|debut)=/.test(String(_old))?(kit==='racing-source'?'/?debut=racing':kit==='football-source'?'/?debut=football':'/?newKits='+kit+(process.env.THOR_VISUAL_DRAFT==='1'?'&thorArtDraft=1':'')+(process.env.NW_NEW18_ART_QUERY==='1'?'&new18ArtReview=1&thorHopReview=1&thorStormReview=1&thorThrowReview=1&thorSupportReview=1&tysonReadyReview=1&tysonEReview=1&tysonRReview=1&tysonFReview=1&tysonIReview=1&tysonBasicReview=1':'')):'/'),...args);};
+ p.goto=async (_old,...args)=>{if(src.endsWith('thor-i-gait-linked.cjs')){const u=new URL(_old,URL0);assert.equal(u.origin,URL0);return nav(u.href,...args);}return nav((new URL(_old,URL0).hostname==='candidate.invalid'?URL0.replace('127.0.0.1','candidate.invalid'):URL0)+(/[?&](?:newKits|debut)=/.test(String(_old))?(kit==='racing-source'?'/?debut=racing':kit==='football-source'?'/?debut=football':'/?newKits='+kit+(process.env.THOR_VISUAL_DRAFT==='1'?'&thorArtDraft=1':'')+(process.env.NW_NEW18_ART_QUERY==='1'?'&new18ArtReview=1&thorHopReview=1&thorStormReview=1&thorThrowReview=1&thorSupportReview=1&tysonReadyReview=1&tysonEReview=1&tysonRReview=1&tysonFReview=1&tysonIReview=1&tysonBasicReview=1':'')):'/'),...args);};
  await p.setRequestInterception(true);
  p.on('request',async r=>{
    if(r.url().startsWith('data:'))return r.continue();

@@ -8,6 +8,7 @@ let n=0,n304=0,paths={};
 const rewrite=(cfg.rewrites||[]).map(r=>[new RegExp('^'+r.source.replace(':asset(','(')+'$'),r.destination]);
 const known=new Map();
 http.createServer((q,s)=>{
+ if(process.env.SMOG_OFFLINE_REVIEW==='1')s.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'self'");
  let u;
  try{u=decodeURIComponent(new URL(q.url,'http://localhost').pathname)}catch{s.writeHead(400).end();return;}
  if(u==='/__count'){s.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});s.end(JSON.stringify({n,n304,paths}));return;}

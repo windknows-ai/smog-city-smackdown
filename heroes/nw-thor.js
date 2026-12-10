@@ -32,6 +32,45 @@ const NW_THOR=(()=>{
  if(hopDraft)for(const [key,file] of [['launch','thor-e-launch-review.webp'],['hop','thor-air-hop-review.webp'],['land','thor-e-land-review.webp']]){
    const im=new Image();im.decoding='async';im.src='spr/'+file;art[key]=im;
  }
+ const ultimateDraft=review&&reviewParams.get('thorUltimateReview')==='1';
+ const gaitDraft=review&&reviewParams.get('thorGaitReview')==='1';
+ for(const [enabled,key,file] of [[ultimateDraft,'thunder','thor-i-thunder-review.webp'],[gaitDraft,'gait','thor-gait-review.webp']]){
+   if(!enabled)continue;
+   const im=new Image();im.decoding='async';im.src='spr/'+file;art[key]=im;
+ }
+ const thunderCells={reserve:[0,0,620,578,341,568],bare:[620,0,641,578,337,568],charge:[0,578,624,663,333,640],burst:[550,578,711,663,400,634]};
+ const gaitCells={holdA:[0,0,594,640,322,633],holdB:[594,0,605,640,332,631],bareA:[0,640,594,672,332,647],bareB:[594,640,605,672,337,649]};
+ function lateDraft(p,g,h){
+   const calm=p.state==='idle'&&p.z<1&&Math.hypot(p.vx||0,p.vy||0)<.4;
+   let pose,cell,key,bob=0;
+   if(calm&&ultimateDraft&&ready(art.thunder)){
+     const row=G.hk?.find(o=>o.kind==='nw-thor-hammer'&&o.by?.uid===p.uid&&!o.dead&&(o.r===flags.release||o.r===flags.reserve));
+     if(row?.r===flags.release&&Math.hypot(p.x-row.x,p.y-row.y)<.75&&row.t<28){
+       if(!G.hk?.some(o=>airAway(o,p)))pose=row.t<20?'charge':'burst';
+     }else if(row?.r===flags.reserve&&row.t<15){
+       pose=G.hk?.some(o=>airAway(o,p))?'bare':'reserve';
+     }
+     if(pose){key='thunder';cell=thunderCells[pose];}
+   }
+   if(!cell&&gaitDraft&&ready(art.gait)&&p.state==='walk'&&p.z<1&&!p.running){
+     const stride=Math.sin(p.cyc||0),lead=stride>=0?'A':'B';
+     const away=G.hk?.some(o=>airAway(o,p));
+     cell=gaitCells[(away?'bare':'hold')+lead];key='gait';bob=-1.6*Math.abs(stride);
+   }
+   if(!cell)return false;
+   const [x,y,w,k,ax,foot]=cell,s=h/(key==='gait'?625:565);
+   const dx=-ax*s,dy=-foot*s+bob;
+   // The compact lower atlas row interleaves cape and boot padding.
+   // Keep every authored pixel belonging to the current figure, not its neighbor.
+   if(pose==='charge'||pose==='burst'){
+     const n=pose==='charge',v=502*s;
+     g.save();g.beginPath();
+     g.rect(dx,dy,(n?550:w)*s,v);
+     g.rect(dx+(n?0:74)*s,dy+v,(n?w:w-74)*s,k*s-v);
+     g.clip();g.drawImage(art[key],x,y,w,k,dx,dy,w*s,k*s);g.restore();
+   }else g.drawImage(art[key],x,y,w,k,dx,dy,w*s,k*s);
+   return true;
+ }
  const supportDraft=review&&reviewParams.get('thorSupportReview')==='1';
  if(supportDraft){
    const im=new Image();im.decoding='async';im.src='spr/thor-er-support-review.webp';art.support=im;
@@ -115,7 +154,7 @@ const NW_THOR=(()=>{
  }
  function bodyDraft(p,g,h){
    if(!own(p))return false;
-   if(supportPose(p,g,h)||throwPose(p,g,h)||stormPose(p,g,h))return true;
+   if(supportPose(p,g,h)||throwPose(p,g,h)||stormPose(p,g,h)||lateDraft(p,g,h))return true;
    if(hopDraft&&p.state==='cast'&&p.cast===keys[1]&&G.hk?.some(o=>airAway(o,p))){
      const landing=p.z<1&&G.hk.some(o=>o.kind==='nw-thor-hammer'&&o.r===flags.hop&&o.px===50&&o.by?.uid===p.uid&&!o.dead&&o.t>=13&&o.t<19);
      const im=landing?art.land:p.z>18?art.hop:p.z<1&&p.t<HK[keys[1]].at?art.launch:null;
