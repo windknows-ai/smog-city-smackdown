@@ -230,7 +230,7 @@ async function clock(b){
    },type);
    if(!['beam','ult'].includes(type))assert.equal(result.cue,false,'unexpected Altman freeze '+type);
    else{
-    assert.equal(result.reduced,reduced);assert.equal(result.frames,type==='ult'?109:56);assert.equal(result.duration,result.frames);
+    assert.equal(result.reduced,reduced);assert.equal(result.frames,type==='ult'?109:80);assert.equal(result.duration,result.frames);
     assert.equal(result.cost,type==='ult'?120:50);
     if(type==='beam')assert.deepEqual([result.screen,result.globalTransform],[0,0],'F must retain background and camera');
     const needed=type==='ult'?(reduced?['pose-release','beta-release']:['pose-release','cards','beta-patch','beta-release']):['cards','rig',...(result.local?['pose-arm']:[])];
@@ -267,7 +267,7 @@ async function online(b){
   if(freeze){
    for(const p of [host,guest])await p.waitForFunction(slot=>pvpCinematicView()?.slot===slot&&G.players[0].hp===650,{timeout:9000},slot);
    const c=await guest.evaluate(()=>({draw:typeof CINE_ART.altman,duration:pvpCinematicView().duration}));
-   assert.deepEqual(c,{draw:'function',duration:slot==='ult'?109:56});
+   assert.deepEqual(c,{draw:'function',duration:slot==='ult'?109:80});
   }
   await guest.waitForFunction(({slot,mode})=>G.hk.some(o=>o.by?.cls==='altman'&&(slot==='vac'?o.kind==='new-screen'&&o.b===mode:o.kind==='new-grid'&&o.a===mode)),{timeout:9000},{slot,mode});
   if(slot==='beam'){

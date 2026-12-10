@@ -236,7 +236,7 @@
       p.hawLane=null;
       view(mode.horizon,p,x,y,{r,a:p.face,life:195,tick:o=>{
         if(!live(p))return;
-        if(o.t<180)for(const q of foes(p))if(Math.hypot(q.x-x,(q.y-y)*1.85)<=r&&!pinned(q)&&q.z<18&&Math.abs(q.x-x)>12)
+        if(o.t<180)for(const q of foes(p))if(Math.hypot(q.x-x,(q.y-y)*1.85)<=r&&!pinned(q)&&!hasWakeArmor(q)&&q.z<18&&Math.abs(q.x-x)>12)
           q.vx=clamp(q.vx+(x-q.x)*.06*(G.pvp?.65:1),-3.6,3.6);
         if(o.t===180){
           hkArea(p,x,y,r,{dmg:54+11*(T-1),el:'energy',kb:6,stun:17,ult:true,noMeter:true},null,r*.54);

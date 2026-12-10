@@ -697,7 +697,7 @@
       gojoField('gojoBlue',p,x,y,110,63,24,tier(l,14,3),{six:'B',kb:0},o=>{
         const paths=[];
         // Deliberately preserve the original order and the stricter center check after damage.
-        for(const e of foes(p))if(live(e)&&Math.hypot((e.x-x)/110,(e.y-y)/63)<1){
+        for(const e of foes(p))if(live(e)&&!hasWakeArmor(e)&&Math.hypot((e.x-x)/110,(e.y-y)/63)<1){
           paths.push([e.x,e.y]);e.x=clamp(e.x+(x-e.x)*.34,32,W-32);e.y=clamp(e.y+(y-e.y)*.34,GT,GB);
         }
         o.pts=paths;sfx('gojo-blue-fold');

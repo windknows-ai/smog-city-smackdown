@@ -143,7 +143,7 @@ const url=process.argv[2]||'http://127.0.0.1:52135/',base=process.argv.find(s=>s
     const during=snap(),time=pvpCinematicView()?.progress;let i=0;while(G.cine&&i++<150)step();
     return {slot,pre,accept,during,time,info:[info?.slot,info?.duration],end:snap()};
   }));
-  for(const it of holds){assert.deepEqual(it.info,[it.slot,it.slot==='beam'?49:101]);assert.deepEqual(it.pre,it.accept);assert.deepEqual(it.pre,it.during);assert.ok(it.time>0&&it.end[0]===it.pre[0]+1&&it.end[6]===1);}
+  for(const it of holds){assert.deepEqual(it.info,[it.slot,it.slot==='beam'?73:101]);assert.deepEqual(it.pre,it.accept);assert.deepEqual(it.pre,it.during);assert.ok(it.time>0&&it.end[0]===it.pre[0]+1&&it.end[6]===1);}
   const clip=await p.evaluate(()=>{
     if(typeof CINE_F_LOCAL==='undefined')return null;
     const {p}=flightFixture('beam',true,1);step();for(let i=0;i<23;i++)step();

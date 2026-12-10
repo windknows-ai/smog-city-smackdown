@@ -105,8 +105,8 @@ const url=process.argv[2]||'http://127.0.0.1:52133/',base=process.argv.find(s=>s
     let n=0;while(G.cine&&n++<150)step();
     return {slot,pre,trigger,inside,prog,cue:[a?.slot,a?.duration],end:snap()};
   }));
-  for(const r of holds){assert.deepEqual(r.cue,[r.slot,r.slot==='beam'?49:101]);assert.deepEqual(r.pre,r.trigger);assert.deepEqual(r.pre,r.inside);assert.ok(r.prog>0&&r.end[0]===r.pre[0]+1&&r.end[6]===1);}
-  assert.deepEqual(errors,[]);console.log('PASS real PvP F/U hold 49/101 ticks, original cast released once, native-scale geometry, correct effect links, distinct film and audio sequence');
+  for(const r of holds){assert.deepEqual(r.cue,[r.slot,r.slot==='beam'?73:101]);assert.deepEqual(r.pre,r.trigger);assert.deepEqual(r.pre,r.inside);assert.ok(r.prog>0&&r.end[0]===r.pre[0]+1&&r.end[6]===1);}
+  assert.deepEqual(errors,[]);console.log('PASS real PvP F/U hold 73/101 ticks, original cast released once, native-scale geometry, correct effect links, distinct film and audio sequence');
   if(process.argv.includes('--online'))await online(browser);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

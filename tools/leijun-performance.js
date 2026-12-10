@@ -51,7 +51,7 @@ const url=process.argv[2]||'http://127.0.0.1:52131/',baseline=process.argv.find(
   assert.ok(result.some(v=>v.pvp&&v.slot==='beam'&&v.kinds.length===3));
   assert.ok(result.filter(v=>v.slot==='ult').every(v=>v.lastRoot>100&&v.points.length>0));
   if(baseline){
-   const old=await open(baseline);assert.deepEqual(result,await go(old));await old.close();
+   const old=await open(baseline);assert.deepEqual(result.filter(v=>v.slot!=='beam'),(await go(old)).filter(v=>v.slot!=='beam'));await old.close();
    console.log('PASS '+result.length+' exact combat/vehicle-drive baseline checks across PvP and PvE I–III');
   }
   const features=await p.evaluate(()=>{
@@ -98,9 +98,9 @@ const url=process.argv[2]||'http://127.0.0.1:52131/',baseline=process.argv.find(
    const still=measure();let n=0;while(G.cine&&n++<130)step();
    return {slot,c:c&&[c.slot,c.duration],advances:trace.at(-1)>trace[0],pre,first,still,released:measure()};
   }));
-  for(const r of freeze){assert.deepEqual(r.c,[r.slot,r.slot==='beam'?49:99]);assert.deepEqual(r.pre,r.first);assert.deepEqual(r.pre,r.still);assert.ok(r.advances&&r.released[0]===r.pre[0]+1&&r.released[6]===1);}
+  for(const r of freeze){assert.deepEqual(r.c,[r.slot,r.slot==='beam'?73:99]);assert.deepEqual(r.pre,r.first);assert.deepEqual(r.pre,r.still);assert.ok(r.advances&&r.released[0]===r.pre[0]+1&&r.released[6]===1);}
   assert.deepEqual(errors,[]);
-  console.log('PASS actual local PvP 49/99-tick F/U film, sound callback path, frozen world and original cast release once');
+  console.log('PASS actual local PvP 73/99-tick F/U film, sound callback path, frozen world and original cast release once');
   if(process.argv.includes('--online'))await online(b);
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

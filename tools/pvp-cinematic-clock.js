@@ -96,6 +96,16 @@ const url=process.argv[2]||'http://127.0.0.1:8765/index.html';
      expect(!view()&&G.frame===f+1&&a.state==='cast','mixed-version guest must not freeze normal combat');
      NET.role=null;
    }
+   for(const longF of [false,true]){
+     const[a,b]=train();
+     NET.role='host';b.peer='protocol-v1-guest';NET.inSeq[b.peer]={cv:CINE_VERSION,longF};
+     press('solo','beam');step();
+     const cue=view(), expected=longF?44:20;
+     expect(cue?.duration===expected,'host did not honor the guest F duration capability');
+     cineReceive(cinePack(),cue?.id);
+     expect(NET.cineView?.duration===expected,'guest refused the correct cue duration');
+     NET.role=null;
+   }
    return fail;
   });
   assert.deepEqual(fail,[]);assert.deepEqual(errors,[]);
@@ -130,6 +140,7 @@ async function checkOnline(browser){
    },slot);
    await guest.evaluate(slot=>{devRelease(DEV.solo,slot);devPress(DEV.solo,slot);},slot);
    for(const p of [host,guest])await p.waitForFunction(s=>pvpCinematicView()?.slot===s&&pvpCinematicView()?.player===1,{timeout:7500},slot);
+   for(const p of [host,guest])assert.equal(await p.evaluate(()=>pvpCinematicView()?.duration),slot==='beam'?73:97);
    const view1=await host.evaluate(()=>[G.frame,G.pvp.time,G.players[0].hp,G.players[1].meter,pvpCinematicView().id]);
    const gv1=await guest.evaluate(()=>[G.frame,G.players[0].hp,pvpCinematicView().id,pvpCinematicView().progress]);
    await guest.evaluate(()=>{devRelease(DEV.solo,'gale');devPress(DEV.solo,'gale');});

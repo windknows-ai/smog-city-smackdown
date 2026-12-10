@@ -114,7 +114,7 @@ const url=process.argv[2]||'http://127.0.0.1:51961/',base=process.argv.find(s=>s
       });
     });
     for(const a of real){
-      assert.deepEqual(a.cue,[a.slot,a.slot==='beam'?49:97]);assert.deepEqual(a.pre,a.first);assert.deepEqual(a.pre,a.held);
+      assert.deepEqual(a.cue,[a.slot,a.slot==='beam'?73:97]);assert.deepEqual(a.pre,a.first);assert.deepEqual(a.pre,a.held);
       assert.ok(a.advances&&a.damaged&&a.released[0]===a.pre[0]+1&&a.released[6]===1);
       assert.equal(a.released[3],a.slot==='beam'?a.pre[3]-50:0);
     }

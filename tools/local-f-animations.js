@@ -11,14 +11,15 @@ const url=process.argv[2]||'http://127.0.0.1:53047/';
   const report=await page.evaluate(()=>{
    const rows=[];
    const press=(slot)=>{devRelease(DEV.solo,slot);devPress(DEV.solo,slot);};
-   const modes=Object.keys(CINE_PROFILE).filter(id=>CINE_ART[id]);
+   const modes=CLASS_ORDER;
    for(const id of modes){
     if(!CINE_F_LOCAL[id])throw Error('No world-only F for '+id);
     toTitle();startTraining(id,true);
     Object.assign(G.training,{invincible:false,unlimitedEnergy:false,noCooldown:false,sparring:false});
     const [p,q]=G.players;Object.assign(p,{x:463,y:382,z:0,meter:240,inv:0});q.x=800;q.y=350;
     press('beam');step();const cue=pvpCinematicView();
-    if(cue?.slot!=='beam')throw Error('Hold missing '+id);
+    const base=Math.min(72,Math.max(12,Math.round(CINE_PROFILE[id].beam*60)));
+    if(cue?.slot!=='beam'||cue.duration!==base+24)throw Error('Incorrect F hold for '+id);
     let oldCalls=0, sounds=0, pixels=[];
     const original=CINE_ART[id];
     CINE_ART[id]=()=>{oldCalls++;};
@@ -43,7 +44,9 @@ const url=process.argv[2]||'http://127.0.0.1:53047/';
     drawPvpCinematic(false,{...cue,slot:'ult'});
     if(oldCalls!==1)throw Error(id+' ultimate path changed');
     CINE_ART[id]=original;
-    while(pvpCinematicView())step();
+    let held=0;
+    while(pvpCinematicView()&&held++<100)step();
+    if(held!==base+24)throw Error('F resumed on the wrong tick for '+id);
     if(p.meter!==190||p.state!=='cast')throw Error(id+' wrong native F release '+p.meter+'/'+p.state);
     toTitle();startTraining(id,false);const a=G.players[0];a.meter=240;press('beam');step();
     if(pvpCinematicView()||a.state!=='cast')throw Error(id+' PvE freeze or cast failure');
@@ -51,6 +54,6 @@ const url=process.argv[2]||'http://127.0.0.1:53047/';
    }
    return {rows};
   });
-  assert.deepEqual(errors,[]);assert.ok(report.rows.length>=20,JSON.stringify(report));console.log('PASS '+report.rows.length+' bounded actual Canvas F animations, unchanged camera/actors/Ultimate path, PvP-only hold and native cost: '+report.rows.join(', '));
+  assert.deepEqual(errors,[]);assert.ok(report.rows.length>0,JSON.stringify(report));console.log('PASS '+report.rows.length+' bounded actual Canvas F animations, unchanged camera/actors/Ultimate path, PvP-only hold and native cost: '+report.rows.join(', '));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

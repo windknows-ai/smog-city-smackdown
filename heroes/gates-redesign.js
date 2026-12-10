@@ -59,6 +59,7 @@ const GATES_ART=(()=>{
     }
     if(w.a>=3)for(const e of foes(w.by)){
      if(!live(e)||bossy(e)||Math.abs(e.x-w.x)>=26||Math.abs(e.y-w.y)>=24||G.frame-(e.winF||-99)<=60)continue;
+     if(hasWakeArmor(e))continue;
      e.winF=G.frame;transfer(w,out,e,false,false);
      if(e.isP)stunP(e,60);else{e.stun=Math.max(e.stun|0,60);e.state='hurt';e.t=0;}
     }
