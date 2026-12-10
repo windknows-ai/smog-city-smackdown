@@ -2,6 +2,7 @@
 (function(){
 'use strict';
 const A=window.DungeonMap, V=window.DungeonScene;
+const PLAYER_RADIUS=11;
 const RANKS=['gale','root','vac','beam'];
 const growthOwner='local', growthKeys={Q:'gale',E:'root',R:'vac',F:'beam'}, growthSlots=Object.keys(growthKeys);
 // No approved reward schedule yet. Loopback-only developer fixtures are not
@@ -268,7 +269,7 @@ function slide(o,prev,r,bounds,anchor,watchEntry=false){
  o.x=x;o.y=y;S.legal.set(o,[x,y]);return true;
 }
 function bound(p,prev){
- const ok=slide(p,prev,11,room(S.fighting),null,true);
+ const ok=slide(p,prev,PLAYER_RADIUS,room(S.fighting),null,true);
  if(ok&&p.state==='dash'&&p.t>0&&!(p.t%2)&&prev){
   const dx=p.x-prev[0],dy=p.y-prev[1],n=Math.hypot(dx,dy);
   if(n>1){
@@ -548,11 +549,14 @@ function enterAt(x,y){
  const r=A.roomAt(S.map,x,y);
  if(!r)return false;
  S.rooms[r.id].visited=true;
- const inset=46;
- if(!S.fighting&&!S.rooms[r.id].clear&&S.encounters[r.id]&&x-r.x>inset&&r.x+r.w-x>inset&&y-r.y>inset&&r.y+r.h-y>inset){
-  S.current=r.id;trigger(r);return true;
- }
- return false;
+ if(S.fighting||S.rooms[r.id].clear||!S.encounters[r.id])return false;
+ // Lock only once the entire player is inside and clear of every closing
+ // doorway. A blanket wall inset leaves a passable strip around the room.
+ const radius=PLAYER_RADIUS;
+ if(x<r.x+radius||x>r.x+r.w-radius||y<r.y+radius||y>r.y+r.h-radius)return false;
+ const doors=entryDoors().filter(d=>d.room===r.id);
+ if(!A.canStand(S.map,x,y,radius,doors))return false;
+ S.current=r.id;trigger(r);return true;
 }
 function input(){const p=G.players[0];if(!p)return;p.buf.jump=0;delete p.inp.held.jump;
  if(S.transition?.kind==='exit'){p.inp.held={};for(const k in p.buf)p.buf[k]=0;}
