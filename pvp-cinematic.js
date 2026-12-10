@@ -32,13 +32,14 @@ function cineDuration(p, slot){
 // this check never writes skill state, cooldowns, hp, stats, or energy.
 function cineIntent(p){
   if(p.hp<=0||p.elim||p.out||p.netGone) return null;
-  if(p.buf.ult>1&&!(typeof NW_CAP!=='undefined'&&NW_CAP.releasing(p))&&ultCmdState(p)&&p.meter>=ultCost(1,p)) return 'ult';
+  if(p.buf.ult>1&&!(typeof NW_CAP!=='undefined'&&NW_CAP.releasing(p))&&!(typeof NW_IRON!=='undefined'&&NW_IRON.needsDevice(p,'ult'))&&ultCmdState(p)&&p.meter>=ultCost(1,p)) return 'ult';
   if(p.buf.beam<=1||!canCast(p, p.t+1)) return null;
   const nextFrame=G.frame+1, noCooldown=G.training?.noCooldown;
   const C=classOf(p), S=sigOf(p);
   for(const [i,k] of SLOTS.entries()){
     if(p.buf[k]<=1) continue;
     const s=C.sk[i], id=s[0], h=HK[id];
+    if(typeof NW_IRON!=='undefined'&&NW_IRON.needsDevice(p,k))continue;
     if(p.pinUntil>nextFrame&&(h?.move||SKTYPE[id]==='MOVE')) continue;
     if(GROUND_ONLY.has(id)&&p.z>0) continue;
     // A recast/recall is a continuation of an existing action, not a new cinematic.

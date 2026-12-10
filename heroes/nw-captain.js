@@ -3,7 +3,7 @@
 const NW_CAP=(()=>{
  'use strict';
  const ID='captain', active=(location.hostname==='127.0.0.1'||location.hostname==='localhost')&&
-  new URLSearchParams(location.search).get('newKits')==='captain';
+  ['captain','captain-iron'].includes(new URLSearchParams(location.search).get('newKits'));
  const roster={id:ID,name:'CAPTAIN AMERICA',zh:'美国队长',roleIndex:0,arch:'warrior',hp:116,dmg:.99,armor:.91,col:'#729fea',
   title:'HOLD THE LINE',field:'Team Cover / Vibranium',bio:'Throw the shield out to take space, then bring it back to protect an ally.',
   el:'steel',look:{body:'#244878',trim:'#b63438',legs:'#253954',weapon:'shield',boot:'#563135',eye:'#26324a'}};
@@ -231,9 +231,12 @@ const NW_CAP=(()=>{
   HK[K.f]={at:12,dur:31,fn:fCast};
   HULT[ID]={tick:ult,impactFlash:()=>.09};
   CINE_PROFILE[ID]={beam:.56,ult:1.18};
-  for(const [kind,key] of [['cap-shield','shield'],['cap-defence','defence'],['cap-sweep','sweep']])hkKind(kind,o=>visual(o,key),true);
   Object.assign(I18N.s,{'Vibranium Return':'振金回旋','Follow My Lead':'跟我上','Get Behind Me':'到我身后','Shield Counter':'借盾反打','Hold This Line':'守住这条线','Mutual Cover':'互相掩护'});
  }
- return {active,own,register,onStart,captureF,releasing,releaseInput,bypass,defend,shieldAbsorbed,boost,consume,hasBonus:by=>!!activeBuff(by)};
+ function registerFx(){
+  if(!active)return;
+  for(const [kind,key] of [['cap-shield','shield'],['cap-defence','defence'],['cap-sweep','sweep']])hkKind(kind,o=>visual(o,key),true);
+ }
+ return {active,own,register,registerFx,onStart,captureF,releasing,releaseInput,bypass,defend,shieldAbsorbed,boost,consume,hasBonus:by=>!!activeBuff(by)};
 })();
 

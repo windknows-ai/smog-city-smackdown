@@ -9,7 +9,7 @@ const near=(a,b,t=.1)=>assert.ok(Math.abs(a-b)<t,JSON.stringify({a,b,t}));
   const page=await browser.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>0;});
-  await page.goto(origin+'?newKits=captain');
+  await page.goto(origin+'?newKits='+(process.env.NW_TEST_KIT||'captain'));
   const init=async(v=true)=>page.evaluate(v=>{
    startTraining('captain',v);G.training.invincible=false;G.training.allyHp=100;spawnTrainingAlly();
    let p=G.players[0], enemy=G.training.target, ally=G.players.find(x=>x!==p&&x!==enemy);
@@ -28,7 +28,7 @@ const near=(a,b,t=.1)=>assert.ok(Math.abs(a-b)<t,JSON.stringify({a,b,t}));
    return {p:{x:p.x,hp:p.hp,cd:p.cds,m:p.meter,state:p.state},e:{x:e.x,hp:e.hp,state:e.state},ally:{x:a.x,bar:a.barrier,hp:a.hp,bonus:NW_CAP.hasBonus(a)},fx:(G.hk||[]).filter(x=>x.kind.startsWith('cap-')).map(x=>[x.kind,x.x,x.y,x.b]),cine:G.cine?.slot,pool:NW_CAP.releasing(p)};
   });
   const scoped=await init();
-  assert.deepEqual(scoped,{count:52,skills:['capreturn','capcover','capguard','capcounter'],ult:155,pveUlt:155});
+  assert.deepEqual(scoped,{count:process.env.NW_TEST_KIT==='captain-iron'?53:52,skills:['capreturn','capcover','capguard','capcounter'],ult:155,pveUlt:155});
   // Returning segment is the only one that awards the graze; an enemy is hurt once.
   await tap('q',19);const go=await info();assert.equal(go.ally.bar,0);assert.ok(go.e.hp<300);
   await ticks(40);const back=await info();assert.equal(back.ally.bar,7);near(back.e.hp,go.e.hp);

@@ -1,0 +1,33 @@
+'use strict';
+const assert=require('node:assert/strict'),pp=require(process.env.SOLO_PUPPETEER||'puppeteer-core');
+const base=process.env.CAP_ORIGIN||'http://127.0.0.1:53927/';
+(async()=>{
+ const b=await pp.launch({executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--host-resolver-rules=MAP candidate.invalid 127.0.0.1','--no-proxy-server']});
+ try {
+  const p=await b.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+  const read=async url=>{
+   assert.equal((await p.goto(url,{waitUntil:'domcontentloaded'})).status(),200);
+   return p.evaluate(()=>({ids:ROSTER.map(r=>r.id),classOrder:CLASS_ORDER.slice(),fx:HKK.slice(),late:HK_LATE.slice(),skills:CST.slice(),
+    sample:Object.fromEntries(['ranger','musk','tesla','wukong'].map(id=>[id,CLASSES[id]?.sk?.map(skill=>skill.slice(0,3))])),
+    kit:[NW_CAP.active,NW_IRON.active]}));
+  };
+  const old=await read(base);
+  assert.equal(old.ids.length,51);assert.deepEqual(old.kit,[false,false]);
+  const both=await read(base+'?newKits=captain-iron');
+  assert.deepEqual(both.kit,[true,true]);assert.equal(both.ids.length,53);
+  const added=id=>id==='captain'||id==='ironman';
+  assert.deepEqual(both.ids.filter(id=>!added(id)),old.ids);
+  assert.deepEqual(both.classOrder.filter(id=>!added(id)),old.classOrder);
+  const effects=['cap-shield','cap-defence','cap-sweep','iron-device','iron-line'];
+  assert.deepEqual(both.fx.slice(0,old.fx.length),old.fx);
+  assert.deepEqual(both.fx.slice(old.fx.length).sort(),effects.slice().sort());
+  assert.deepEqual(both.late,old.late);assert.deepEqual(both.skills.slice(0,old.skills.length),old.skills);
+  assert.deepEqual(both.skills.slice(old.skills.length),['capreturn','capcover','capguard','capcounter','ironRelay','ironAnchor','ironPlate','ironCross']);
+  assert.deepEqual(both.sample,old.sample);
+  const publicHost=base.replace('127.0.0.1','candidate.invalid');
+  assert.notEqual(publicHost,base);
+  assert.deepEqual(await read(publicHost+'?newKits=captain-iron'),old);
+  assert.deepEqual(errors,[]);
+  console.log(JSON.stringify({old:old.ids.length,pair:both.ids.length,legacyEffectCodes:old.fx.length,newEffects:effects,nonLoopback:51}));
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

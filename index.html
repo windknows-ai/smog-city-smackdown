@@ -15,6 +15,7 @@ canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 <div id="wrap"><canvas id="c" width="960" height="540"></canvas></div>
 <script src="move-title-art.js"></script>
 <script src="pvp-cinematic.js"></script>
+<script src="heroes/nw-ironman.js"></script>
 <script src="heroes/f-local-art.js"></script>
 <script src="heroes/imperial.js"></script>
 <script src="heroes/lubu-redesign.js"></script>
@@ -1429,7 +1430,7 @@ function pvpPreHurt(q, dmg, dir, el, by){
 function hitPvP(q, a, dir){
   const by = a.by !== undefined ? a.by : ME;
   if(by===q || (by && sameSide(by, q)) || q.hp<=0) return;
-  if(!a.keepHeld && !a.toss && !pvpHittable(q,NW_CAP.bypass(by,a))) return;
+  if(!a.keepHeld && !a.toss && !pvpHittable(q,NW_CAP.bypass(by,a)||NW_IRON.bypass(by,a))) return;
   const src = SRC && SRC.p === by ? SRC : null;
   const used = src ? src.used.get(q) || 0 : 0;
   const utility = by && PVP_DPS_UTILITY[by.cls];
@@ -2997,6 +2998,7 @@ function startUlt(tier){
   if(p.held){ p.held.state='hurt'; p.held.t=0; p.held.stun=10; p.held=null; }
   dropCarry(p);
   NW_CAP.onStart(p);
+  NW_IRON.start(p);
   ultTierFx(p, tier);
   heroFxPulse(p, true);
 }
@@ -3019,7 +3021,7 @@ function ultTick0(){
   const fire = p.t===42, volley = p.t>42 && (p.t-42)%14===0 && (p.t-42)/14 < T;
   if(fire){
     const recordOnly=p.cls==='einstein'&&!G.pvp;
-    if(!recordOnly&&!NW_CAP.own(p)){G.proj = G.proj.filter(pr => pr.owner!=='enemy');G.hitstop=14;}
+    if(!recordOnly&&!NW_CAP.own(p)&&!NW_IRON.own(p)){G.proj = G.proj.filter(pr => pr.owner!=='enemy');G.hitstop=14;}
     G.flash = ultImpactFlash(recordOnly?.14:HULT[p.cls]?.impactFlash?.()); G.shake = 18 + T*3; sfx('ultfire', T*0.3);
   }
   if(HULT[p.cls]) HULT[p.cls].tick(p, T, fire, volley);
@@ -3234,6 +3236,8 @@ function trySkills(){
     const chM = sigChg(p, k);
     if(!noCooldown && (chM ? p.chg[k]<=0 : p.cds[k]>0)){ popText(p.x, p.y-p.z-110, 'RECHARGING…', '#ffe08a', 15, 30); sfx('warn'); continue; }
     if(cost && p.meter < cost){ popText(p.x, p.y-p.z-110, `NEED ${cost} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); continue; }
+    if(NW_IRON.needsDevice(p,k)){NW_IRON.noDevice(p);continue;}
+    NW_IRON.captureF(p,k);
     if(G.pvp) pst(p).casts[slot]++;
     p.meter -= cost;
     const lv = hkSlotLv(p, k);
@@ -3652,6 +3656,7 @@ function updatePlayer(p){
     p.x = Number.isFinite(p.okX) ? p.okX : W/2; p.y = Number.isFinite(p.okY) ? p.okY : (GT+GB)/2; p.z = 0; p.vx = 0; p.vy = 0; p.vz = 0;
   } else { p.okX = p.x; p.okY = p.y; }
   ME = p;
+  if(NW_IRON.lock(p))return;
   const pinX = p.x, pinY = p.y;
   const limitedMovement = G.pvp || G.training;
   if(p.z<=0 && p.vz<=0) p.extraJumpChain = false;
@@ -3684,6 +3689,7 @@ function updatePlayer(p){
   else if(p.hp>0 && p.buf.ult>0 && ultCmdState(p)){
     take('ult');
     if(G.run && !RUN.ult){ popText(p.x, p.y-p.z-110, 'ULT LOCKED · BEAT 1-5', '#ffe08a', 15, 40); sfx('warn'); }
+    else if(NW_IRON.needsDevice(p,'ult'))NW_IRON.noDevice(p);
     else if(p.meter < ultCost(1, p)){ popText(p.x, p.y-p.z-110, `NEED ${ultCost(1, p)} ENERGY`, '#ffe08a', 15, 35); sfx('warn'); }
     else if(G.pvp) startUlt(1);
     else {
@@ -9669,6 +9675,7 @@ for(const c of DEBUT_ROSTER){
 // Append only: the effect index is part of the host/guest snapshot protocol.
 hkKind('confucius-act',drawConfuciusAct,true);
 NW_CAP.register();
+NW_IRON.register();
 for(const [id, K] of HKQ) hkHeroNow(id, K);
 for(const [id, t] of Object.entries({"tesla":["Every 3rd hit chains lightning: keep the combo going.","Plant the Coil, then walk so the arc sweeps through the crowd.","Charge the Death Ray when foes line up in your lane."],"curie":["Every hit adds radiation; Radium Burst cashes it all in.","Drop a Polonium Flask where foes are walking.","Irradiated foes infect their neighbours when they die."],"musk":["After any skill, press it again within 3 s to recover it.","Recover the Falcon Rocket: the booster lands on the same spot.","Heat Tiles soak a hit, then explode: raise them, then dive in."],"leijun":["The SU7 crosses the whole lane: line foes up first.","Fast Charge resets your slowest skill.","The ecosystem fights for you: drop it, then keep moving."],"brucelee":["Perfect-dodge for three +50% hits.","Jeet Kune Do: block right as the hit comes, then counter.","One-Inch Punch goes through a whole line."],"darwin":["The same element can't hurt you the same way forever.","Finch Flock heals you for part of its damage.","Survival of the Fittest weeds out every weak foe at once."]})) if(CLASSES[id]) CLASSES[id].tips = t;
 function gatherInputs(acceptEdges=true){
@@ -10037,6 +10044,7 @@ function simStep(M){
   if(G.comboPop>0) G.comboPop--;
 
   if(G.banner>0) G.banner--;
+  if(G.pvp&&NW_IRON.active)for(const p of G.players)NW_IRON.lock(p);
   const alive = G.enemies.length;
   if(G.training) trainingTick();
   else if(G.pvp) pvpTick();
@@ -13506,7 +13514,7 @@ hkKind('md-catalyst',o=>MEND_ART.catalyst(ctx,o),true);
 hkKind('md-reaction',o=>MEND_ART.reaction(ctx,o));
 hkKind('md-reaction-hit',o=>MEND_ART.hit(ctx,o),true);
 const ETK = Object.keys(ET), PRK = ['can','tire','barrel'], GSK = ['CO2','CH4','NO2'], CST = ['gale','root','vac','beam','taunt','slam','guard','charge','crush','bloom','garden','pollen','regrow','sunbeam','turbine','orb','photon','freeze','cyclone','cage','sink','blink','kunai','smoke','clone','turret','shock','drone','emp'], SKK = ['gale','root','vac','beam'];
-for(const c of DEBUT_ROSTER) for(const [id] of CLASSES[c.id].sk) if(!CST.includes(id)) CST.push(id);
+for(const c of DEBUT_ROSTER) if(c.id!=='captain'&&c.id!=='ironman') for(const [id] of CLASSES[c.id].sk) if(!CST.includes(id)) CST.push(id);
 // Append legacy Ronaldo poses without renumbering any previously published cast ID.
 CST.push('crstep','crknuckle','crsiu','crbicycle');
 // Append only: stable indices for all legacy/debut casts; Confucius uses its own guest pose timelines.
@@ -14323,5 +14331,9 @@ document.addEventListener('DOMContentLoaded',()=>{
 },{once:true});
 </script>
 <script src="roster-picker.js"></script>
+<script>
+// Pair preview wires append experimental IDs only after the canonical DOM registrations.
+document.addEventListener('DOMContentLoaded',()=>{NW_CAP.registerFx();NW_IRON.registerFx();for(const kit of [NW_CAP,NW_IRON])if(kit.active)for(const [id] of CLASSES[kit===NW_CAP?'captain':'ironman'].sk)if(!CST.includes(id))CST.push(id);},{once:true});
+</script>
 </body>
 </html>

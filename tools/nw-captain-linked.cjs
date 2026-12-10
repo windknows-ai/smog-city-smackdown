@@ -16,7 +16,7 @@ const base=process.env.CAP_ORIGIN||'http://127.0.0.1:53217/';
      return draw.call(this,img,...args);
     };
    });
-   await p.goto(base+'?newKits=captain');await p.keyboard.press('Enter');
+   await p.goto(base+'?newKits='+(process.env.NW_TEST_KIT||'captain'));await p.keyboard.press('Enter');
   }
   const [h,attacker,squad,other]=pages;
   const w=(p,f,...args)=>p.waitForFunction(f,{timeout:18000,polling:45},...args);
