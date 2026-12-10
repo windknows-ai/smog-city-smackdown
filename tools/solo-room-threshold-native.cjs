@@ -4,8 +4,8 @@
 const assert=require('node:assert/strict');
 const pp=require(process.env.SOLO_PUPPETEER||'puppeteer-core');
 const F=require('../dungeon-world/biome-floor');
-const base=process.env.PURIFICATION_PREVIEW||'http://127.0.0.1:54428';
 const repro=process.argv.includes('--repro');
+const base=process.env.PURIFICATION_PREVIEW||(repro?'http://127.0.0.1:54428':'http://127.0.0.1:58999');
 const make=seed=>F.make(F.makeRun(seed,[['C1-T01'],['C2-T01'],['C3-T01']]),1,1,{composition:{fight:3,elite:1,shop:1,chest:1}});
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 (async()=>{
