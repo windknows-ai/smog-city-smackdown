@@ -2538,6 +2538,12 @@ function bossSummon(e, n){
   for(let i=0;i<n;i++){ const a = spawn(pick(['gob','blob','drone']), true); a.x = clamp(e.x + rand(-160,160), 60, W-60); a.y = clamp(e.y + rand(-60,60), GT+15, GB); smogPuff(a.x, a.y-30, 10); }
   popText(e.x, e.y-e.T.h-50, 'CALLS FOR BACKUP!', '#ffb36b', 22, 60);
 }
+function dungeonGolemCue(e){
+  if(e.type !== 'golem' || !window.DungeonWorld?.active()) return null;
+  if(e.move === 'slam') return LANG === 'zh' ? '离开冲击横线！' : 'STEP OFF THE LINE!';
+  if(e.move === 'quake') return LANG === 'zh' ? '冲刺穿过震波！' : 'DASH THROUGH THE RING!';
+  return null;
+}
 function bossMove(e, p){
   { const D = BOSSDEF[e.type]; if(D && D.move && D.move(e, p, e.move)) return; }
   const alive = G.players.filter(q => q.hp>0);
@@ -2555,7 +2561,7 @@ function bossMove(e, p){
     }
   } else if(e.move==='quake'){
     G.shake = 20; sfx('boom'); dust(e.x, e.y, 24);
-    popText(e.x, e.y-e.T.h-50, 'GROUND QUAKE — JUMP!', '#ffcf9a', 22, 60);
+    popText(e.x, e.y-e.T.h-50, dungeonGolemCue(e) || 'GROUND QUAKE — JUMP!', '#ffcf9a', 22, 60);
     G.bhz.push({k:'quake', x:e.x, y:e.y, t:0, life:66, r:0, hits:new Set()});
     if(e.mega || e.enraged) G.bhz.push({k:'quake', x:e.x, y:e.y, t:-24, life:66, r:0, hits:new Set()});
   } else if(e.move==='summon') bossSummon(e, 2);
@@ -11799,7 +11805,7 @@ function drawEnemy(e){
     const s = e.T.boss ? 34 : 24;
     ctx.fillStyle = (e.t>>2)%2 ? '#ff3b3b' : '#ffe04a'; ctx.font = `900 ${s}px ${UIF}`; ctx.textAlign='center';
     ctx.fillText('!', e.x, e.y-e.z-e.T.h-14);
-    if(e.T.boss){ ctx.font='700 13px '+UIF+''; ctx.fillText({slam:'JUMP!', quake:'JUMP!', rain:'MOVE!', spew:'DODGE!', charge:'LEAVE THE LANE!', summon:'BACKUP!'}[e.move] || 'DODGE!', e.x, e.y-e.z-e.T.h-46); }
+    if(e.T.boss){ ctx.font='700 13px '+UIF+''; ctx.fillText(dungeonGolemCue(e) || {slam:'JUMP!', quake:'JUMP!', rain:'MOVE!', spew:'DODGE!', charge:'LEAVE THE LANE!', summon:'BACKUP!'}[e.move] || 'DODGE!', e.x, e.y-e.z-e.T.h-46); }
   }
   if(!e.T.boss && !e.dead){
     const by = e.y-e.z-e.T.h-10;
