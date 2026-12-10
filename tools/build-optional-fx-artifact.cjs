@@ -12,7 +12,7 @@ const files=new Map();function collect(dir,rel=''){
  const kids=fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0);
  for(const ent of kids){const sub=rel+ent.name,abs=path.join(dir,ent.name);
   if(ent.isDirectory()&&(rel||include.has(ent.name)))collect(abs,sub+'/');
-  else if(ent.isFile()&&staticExt.test(ent.name)&&sub!=='vercel.json')files.set(sub,fs.readFileSync(abs));
+  else if(ent.isFile()&&staticExt.test(ent.name)&&sub!=='vercel.json'&&!/^lobby\/art\/v3\/[^/]+\.png$/.test(sub))files.set(sub,fs.readFileSync(abs));
  }
 }
 collect(src);
