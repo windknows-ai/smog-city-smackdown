@@ -30,7 +30,7 @@ const stations={
 };
 // Extra solid furniture (circles).
 const solids=[
- {x:735,y:440,r:80},{x:910,y:440,r:80},{x:822,y:470,r:70},{x:822,y:300,r:24},{x:740,y:300,r:30},{x:905,y:300,r:30}, // holo table, sofa
+ {x:735,y:440,r:80},{x:910,y:440,r:80},{x:822,y:470,r:70},// holo table (sofa uses its footprint)
  {x:760,y:632,r:40},{x:890,y:632,r:40},{x:905,y:578,r:12},                                     // desk wings
  {x:1440,y:645,r:22},{x:1515,y:668,r:20},{x:1235,y:735,r:18},                // targets, bag, bench
  {x:563,y:390,r:16},{x:1083,y:390,r:16},{x:578,y:625,r:14},{x:1066,y:625,r:14}  // atrium planters
@@ -100,19 +100,20 @@ function occluder(conceptImg,maskImg){
  return {W,H,col,foot,solid,tmp};
 }
 function cover(ctx,box,y){
- if(!occ)return;const {W,H,col,foot,tmp}=occ;
+ if(!occ)return 0;const {W,H,col,foot,tmp}=occ;
  const x0=Math.max(0,Math.floor(box[0])),y0=Math.max(0,Math.floor(box[1])),x1=Math.min(W,Math.ceil(box[2])),y1=Math.min(H,Math.ceil(box[3]));
- const w=x1-x0,h=y1-y0;if(w<=0||h<=0)return;
- let any=false;const id=new ImageData(w,h),d=id.data;
- for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const i=(y0+yy)*W+x0+xx;if(foot[i]>y){const k=(yy*w+xx)*4;d[k]=col[i*4];d[k+1]=col[i*4+1];d[k+2]=col[i*4+2];d[k+3]=255;any=true;}}
- if(!any)return;
+ const w=x1-x0,h=y1-y0;if(w<=0||h<=0)return 0;
+ let any=0;const id=new ImageData(w,h),d=id.data;
+ for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const i=(y0+yy)*W+x0+xx;if(foot[i]>y){const k=(yy*w+xx)*4;d[k]=col[i*4];d[k+1]=col[i*4+1];d[k+2]=col[i*4+2];d[k+3]=255;any++;}}
+ if(!any)return 0;
  if(tmp.width<w||tmp.height<h){tmp.width=Math.max(w,tmp.width);tmp.height=Math.max(h,tmp.height);}
  const t=tmp.getContext('2d');t.clearRect(0,0,tmp.width,tmp.height);t.putImageData(id,0,0);
  ctx.drawImage(tmp,0,0,w,h,x0,y0,w,h);
+ return any;
 }
 // Furniture footprint: the bottom band of every prop silhouette is solid, so feet cannot enter furniture
 // while walking behind or in front of it stays free.
-const BAND=24,FOOTPRINT=['desk','cases','relictable','statues','dummy','targets','bag','bench','rack','lab','tanks'];
+const BAND=24,FOOTPRINT=['sofa','desk','cases','relictable','statues','dummy','targets','bag','bench','rack','lab','tanks'];
 function blocked(x,y,r=0){
  if(!occ)return false;const {W,H,foot,solid}=occ;
  for(const dx of [-r*.7,0,r*.7]){const px=Math.round(x+dx),py=Math.round(y);if(px<0||py<0||px>=W||py>=H)continue;const i=py*W+px,f=foot[i];if(f&&solid[i]&&f-py<=BAND)return true;}
@@ -135,7 +136,7 @@ function paint(ctx,t,actors,nearest,reduce){
   }
  }
  if(fore)list.push({y:236,draw(){ctx.drawImage(fore.rail.c,0,fore.rail.y);}});
- for(const a of actors)list.push(occ&&a.box?{y:a.y,draw(){a.draw();cover(ctx,a.box,a.y);}}:a);
+ for(const a of actors)list.push(occ&&a.box?{y:a.y,draw(){a.draw();if(cover(ctx,a.box,a.y)>60&&a.ghost){ctx.save();ctx.globalAlpha=.42;a.ghost();ctx.restore();}}}:a);
  list.sort((a,b)=>a.y-b.y);
  if(nearest)glow(ctx,nearest.x,nearest.y-20,90,'rgba(106,255,206,.35)',.55+.2*pulse);
  for(const o of list)o.draw();
