@@ -4,7 +4,7 @@
 
 | 编号 | 主题 | 普通 / 精英 / 小 Boss / 大 Boss | 设计文件 | 素材 | 开发 | 测试 | 部署 | 验收 |
 |---|---|---|---|---|---|---|---|---|
-| C1-T01 | 地下净化站 | 8 / 6 / 4 / 2 | [第1章](dungeon-design/chapter-1.md) | 未开始 | 未开始 | 未测试 | 未部署 | 未验收 |
+| C1-T01 | 地下净化站 | 8 / 6 / 4 / 2 | [第1章](dungeon-design/chapter-1.md) | 9/20 独立待机图，另有部分动作 | 首个可玩样板与 B01 | seed 2 键盘通关通过 | 未部署 | 样板仍待完整验收 |
 | C1-T02 | 变异森林 | 8 / 6 / 4 / 2 | [第1章](dungeon-design/chapter-1.md) | 未开始 | 未开始 | 未测试 | 未部署 | 未验收 |
 | C1-T03 | 废弃垃圾处理场 | 8 / 6 / 4 / 2 | [第1章](dungeon-design/chapter-1.md) | 未开始 | 未开始 | 未测试 | 未部署 | 未验收 |
 | C1-T04 | 废弃地铁站 | 8 / 6 / 4 / 2 | [第1章](dungeon-design/chapter-1.md) | 未开始 | 未开始 | 未测试 | 未部署 | 未验收 |
@@ -42,3 +42,24 @@
 
 ## 掉落与经济
 最终概率、数量、商品价值均未定。试作可以验证接口与动画，不能把临时开发目录写入正式余额与战利品。讨论稿见 [掉落与商店](dungeon-design/economy-discussion.md)。
+
+
+### C1-T01 B01 keyboard-only candidate verification
+
+- Gameplay commit `aea275a8471ceba6deda0b28dd87ec6e7a9d05b1`, seed 2, loopback opt-in `?soloDungeon=1&soloDungeonPurification=1&soloDungeonPurificationBoss=1&seed=2`. Served index and runtime SHA-256 matched the clean checkout. This dedicated preview uses the first biome's stage-5 layout and a fixed Boss choice; no new balancing or drop rule was activated.
+- Real Chromium key input and passive game-state reads only. Wukong entered as normal, defeated both waves and offspring in the two required battle rooms, entered the Boss room through the door, broke both 28-HP valves, triggered the low-HP phase, and reduced the 502-HP core below zero. Fight 1 cleared at game frame 1530; fight 2 at 2678; Boss at 5115. Real drops brought credits from 35 to 57 and energy from 9 to 59 near the exit. The portal prompt appeared and G produced the completion state at frame 5251 with 0.2 HP. No planted damage, forced death, location write, or teleporter fixture.
+- Reproduce with `node tools/solo-purification-natural.cjs` while serving the candidate on loopback port 54390. Set `SOLO_PUPPETEER` to a Puppeteer Core module path if it is not locally installed; `PURIFICATION_PREVIEW` and `CHROME_PATH` optionally override the local server and Chrome location. Browser timing and native drops can differ, so assertions check outcomes rather than exact frames or credit total.
+- Scope: one isolated seed-2 route and one hero; no claim of full chapter replay, economy sign-off, other seeds, multiplayer, physical device, or production readiness.
+- Optional-branch replay: `node tools/solo-purification-natural.cjs --optional`. Wukong opened the chest with G and collected 20 CR and 28 energy, cleared both elite waves and both waves of one regular room, then reached the shop via the registered corridor. The native first-aid offer charged 30 CR (57 to 27) and raised HP from 68.3984 to 132.0984; the committed receipt reported one heal of 63.7 HP. No forced spend or inventory changes. The first probe reached the correct offer but waited for the wrong test icon; corrected the harness to recognize native `aid` plus `buy`, not game code.
+- Fresh replay using the repository harness also exited 0 without state writes, with Boss cleared at frame 5554 and G completion at 5720. Both valves were broken and phase 2 ran; credits were 41 to 59 and energy 4 to 54 near exit, with 38.2 HP remaining. Together this is two native successes on the same fixed seed; it does not broaden the seed or playable-theme coverage.
+
+### C1-T01 N01 rendering slice
+- The ordinary-room melee slot now displays the existing original Mud Scraper idle, windup and active assets. Distinct transparent crop pivots keep the tracks on the ground. The legacy Goblin's AI, timing, HP, collision, damage and drops remain unchanged; the designed sludge-clearing speed lane is not implemented.
+- Repro: `node tools/solo-purification-n01.cjs`. Native Chromium walked into a room and observed original WebP draws at actual move, windup and attack states. Logged HP 28, damage 7, windup 22 and active 8 unchanged. Legacy Solo did not fetch these Purification assets. This is a local visual slice, not a full original creature, full theme, or production sign-off.
+
+
+### Same-build Purification integration
+- Gameplay checkpoint `44f13a1ac4103d7a838bc823c31b4425e868a4ec` on `prototype/purification-pilot-integrated`: combines `f775cc8` (N01), `de7c272` (animated exit), and `188f7c6` (C panel native Ultimate tiers). No automatic release. Verified loopback index, runtime, scene and overview SHA-256 against this checkout.
+- On that checkpoint: portal motion drew locked / boot / charge / ready / idle / exit, with stable chassis and reduced-motion appearance; native input test opened the cleared portal with G. C native growth validated locked I, then native Tier II via QTE without spending a skill point; the C character overview, growth overview, overview+progression bridge, pure progression, and N01 three-pose checks passed. The portal test uses an assisted clear; growth and overview bridge tests seed selected fixtures. The C/Escape, growth overview, and overview+progression commands take the explicit integrated loopback URL; their historic defaults point at older builds and are not valid integration evidence.
+- Same-build seed-2 main and optional routes passed with native keyboard and no gameplay state writes. Main: cleared both battle rooms and B01 (both valves, second phase), collected rewards (43 to 65 CR, 50 to 100 EN), pressed G and finished at frame 5105 with 93.8 HP. The first automated attempt died inside the Boss telegraphs; only the harness was adjusted to respond to the real warning rectangles, with the exact same running game code. Optional: chest, both elite waves and a regular room cleared; shop medkit charged 63 to 33 CR and healed 108.216 to 140 HP, with a committed +31.784 receipt.
+- Repro: `node tools/solo-purification-natural.cjs [--optional]` with `PURIFICATION_PREVIEW` set to the loopback port hosting the integrated checkout. No wider chapter, alternative seeds, economy, multiplayer, or physical-device acceptance is implied.

@@ -111,6 +111,10 @@ function donePortal(){
  u.searchParams.delete('interactiveLobby');
  u.searchParams.set('soloDungeon','1');
  u.searchParams.set('fromInteractiveLobby','1');
+ if(u.searchParams.get('hqCampaignPreview')==='1'){
+  u.searchParams.set('soloDungeonPurification','1');
+  u.searchParams.set('soloDungeonCampaign','1');
+ }
  location.assign(u);
 }
 function resetInputs(){held.clear();joy=null;joystick=null;dash=0;walking=false;if(control)control.firstElementChild.style.transform='';}

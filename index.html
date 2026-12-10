@@ -63,7 +63,11 @@ const SOLO_ROOM_SAMPLE = new URLSearchParams(location.search).get('soloRooms')==
 const SOLO_ROUTE_SAMPLE = SOLO_ROOM_SAMPLE || new URLSearchParams(location.search).get('soloRoutes')==='1';
 const SOLO_CONNECTED = new URLSearchParams(location.search).get('soloConnected')==='1';
 const SOLO_DUNGEON = new URLSearchParams(location.search).get('soloDungeon')==='1';
-const soloRouteKey = key => SOLO_DUNGEON ? key + '_dungeon_sample' : SOLO_CONNECTED ? key + '_connected_sample' : SOLO_ROOM_SAMPLE ? key + '_district_sample' : SOLO_ROUTE_SAMPLE ? key + '_street_sample' : key;
+const SOLO_PURIFICATION = SOLO_DUNGEON && new URLSearchParams(location.search).get('soloDungeonPurification')==='1' &&
+ ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+const SOLO_PURIFICATION_B01 = SOLO_PURIFICATION && new URLSearchParams(location.search).get('soloDungeonPurificationBoss')==='1';
+const SOLO_DUNGEON_CAMPAIGN = SOLO_PURIFICATION && new URLSearchParams(location.search).get('soloDungeonCampaign')==='1';
+const soloRouteKey = key => SOLO_PURIFICATION ? key + '_purification_sample' : SOLO_DUNGEON ? key + '_dungeon_sample' : SOLO_CONNECTED ? key + '_connected_sample' : SOLO_ROOM_SAMPLE ? key + '_district_sample' : SOLO_ROUTE_SAMPLE ? key + '_street_sample' : key;
 try{ for(const key of ((SOLO_ROUTE_SAMPLE || SOLO_CONNECTED || SOLO_DUNGEON) ? [] : ['ssm_run','ssm_run_best','ssm_solo','ssm_meta'])){ const v = localStorage.getItem(key); if(v && v.includes('"messi"')) localStorage.setItem(key, v.split('"messi"').join('"earhart"')); } }catch(e){}
 'use strict';
 /* =========================================================
@@ -2321,18 +2325,22 @@ function hitEnemy(e, a, dir){
   if((G.tstop > 0 || G.esDelay) && !a.tsRel){ e.tsD = (e.tsD||0) + dmg; e.flash = 7; if(by) sigHit(by, e, a, dmg); G.combo++; G.comboT = 120; popText(e.x + rand(-10, 10), e.y-e.z-T.h-10, Math.round(dmg) + '', '#ffd84a', 14, 200, 0); return; }
   const protectedTarget = trainingTargetInvincible(e);
   if(protectedTarget) G.training.damage += dmg;
-  else e.hp -= dmg;
+  else {
+    const hp = e.hp;
+    e.hp -= dmg;
+    if(dmg>0&&TICKOBJ&&window.DungeonWorld?.active())DungeonWorld.augmentContact?.(by,e,TICKOBJ,a,Math.max(0,hp-Math.max(0,e.hp)));
+  }
   noteSkillContact(by,e,a,dmg);
   e.flash = 7; e.squash = 8;
   if(a.pin && dmg > 0) pinE(e, a.pin);
-  if(by) sigHit(by, e, a, dmg);
+  if(by&&!a.dungeonAugment) sigHit(by, e, a, dmg);
   if(!(e.shield>0)) e.face = -dir;
   releaseToken(e);
   G.combo++; G.comboT = 120; G.comboPop = 8; G.maxCombo = Math.max(G.maxCombo, G.combo);
   if(G.combo===10 || G.combo===25 || G.combo===50 || G.combo===100) sfx('combo');
-  if(hasPerk('compost') && G.combo%10===0){ for(const p of alivePlayers()){ const hp = restoreHp(p, 3); gainMeter(p, 12, true); popText(p.x, p.y-p.z-120, `COMPOST +${previewNumber(hp)} HP +12 ⚡`, '#9bd35a', 18); } }
+  if(!a.dungeonAugment && hasPerk('compost') && G.combo%10===0){ for(const p of alivePlayers()){ const hp = restoreHp(p, 3); gainMeter(p, 12, true); popText(p.x, p.y-p.z-120, `COMPOST +${previewNumber(hp)} HP +12 ⚡`, '#9bd35a', 18); } }
   if(!a.noMeter && by) gainMeter(by, a.dmg*0.26);
-  if(by && by.hp>0 && hasPerk('mycelium', by)) restoreHp(by, dmg*0.04*HEAL_K);
+  if(by && by.hp>0 && !a.dungeonAugment && hasPerk('mycelium', by)) restoreHp(by, dmg*0.04*HEAL_K);
   G.score += Math.round(dmg*10*(1+G.combo*0.1));
   const big = a.dmg >= 10;
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
@@ -2340,7 +2348,7 @@ function hitEnemy(e, a, dir){
   sparks(e.x, e.y-e.z-T.h*0.5, dir, big?16:8, big);
   if(by && by.cls && THEME[by.cls] && !a.ult && !a.toss && G.frame - (by.mpopT||-99) > 5){ by.mpopT = G.frame; motifBurst(e.x, e.y-e.z-T.h*0.55, big ? 3 : 1, THEME[by.cls]); }
   popText(e.x+rand(-10,10), e.y-e.z-T.h-6, Math.round(dmg)+'', big?'#ffd84a':(by && nP()>1 ? by.col.tag : '#ffffff'), big?24:17, 35, -1.6);
-  emitGas(e, big ? 2 : (Math.random()<0.45 ? 1 : 0));
+  if(!a.dungeonAugment)emitGas(e, big ? 2 : (Math.random()<0.45 ? 1 : 0));
   if((T.armor || e.mini) && e.stagger<=0 && !a.ult){
     e.poise -= a.dmg * (a.breaker?3:1);
     e.vx += dir*0.6;
@@ -3012,6 +3020,7 @@ function startUlt(tier){
   if(pvePolicy() && p.pveUltCD>0) return;
   if(G.pvp) pst(p).casts[SLOTS.length]++;
   p.state='ult'; p.t=0; p.ultTok = mkSrc(p, 'ult'); p.ultTier = tier; p.meter = Math.max(0, p.meter - cost);
+  if(!G.pvp&&window.DungeonWorld?.active())p.dungeonLastUltTier=tier;
   p.ultCool = G.training?.noCooldown ? 0 : 360;
   if(pvePolicy()) p.pveUltCD = PVE_CD_EXTRA;
   sfx(p.cls==='shakespeare'?'sk-curtain-rise':p.cls==='brucelee'?'bl-duel':p.cls==='naiwa'?'fg-pull-cork':'ult_' + archOf(p)); p.ultBeams = null; p.running = false; p.qte = null;
@@ -5207,7 +5216,7 @@ function bossTick(){
   for(const e of G.enemies){ const D = BOSSDEF[e.type]; if(D && D.tick && !e.dead) D.tick(e); }
 }
 function bossDraw(e){ const D = BOSSDEF[e.type]; if(D && D.draw) D.draw(e); }
-const bossName = b => (BOSSDEF[b.type] && b.type!=='golem') ? BOSSDEF[b.type].name : b.mega ? 'MEGA GOLEM' : G.run ? 'SMOG GOLEM' : 'LANDFILL GOLEM';
+const bossName = b => b._puriName || ((BOSSDEF[b.type] && b.type!=='golem') ? BOSSDEF[b.type].name : b.mega ? 'MEGA GOLEM' : G.run ? 'SMOG GOLEM' : 'LANDFILL GOLEM');
 function bossFrac(b){ if(b.type==='stack'){ const s = G.enemies.filter(o => o.type==='stack'); let h = 0, m = 0; for(const o of s){ m += o.maxHp; h += o.dead || o.ko ? 0 : Math.max(0, o.hp); } return m ? h/m : 0; } return Math.max(0, b.hp/b.maxHp); }
 // a smokestack only really falls when the other two are down too
 function stackKill(e){
@@ -11612,9 +11621,10 @@ function tintOf(im, col){
   x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
   TINTC.set(k, c); return c;
 }
-function drawMonSprite(e, im){
+function drawMonSprite(e, im, pose=null){
   const T = e.T, t = e.anim, st = e.state, src = MON_SRC[e.type] || e.type;
-  const h = MON_H[e.type] || T.h*1.2, k = h/im.height, w = im.width*k, ax = (MSPRA[src] !== undefined ? MSPRA[src] : 0.5)*w;
+  const k=pose?.k??((MON_H[e.type] || T.h*1.2)/im.height), h=im.height*k, w=im.width*k;
+  const ax=pose?pose.anchorX*k:(MSPRA[src] ?? 0.5)*w, foot=pose?pose.footY*k:h;
   ctx.save();
   const hop = e.walking && st==='move' && !e.dead && !T.fly ? -Math.abs(Math.sin(t*0.25))*4 : 0;
   ctx.translate(e.x, e.y - e.z + hop);
@@ -11636,8 +11646,8 @@ function drawMonSprite(e, im){
     if(T.fly) rot += Math.sin(t*0.1)*0.08 + (st==='attack' ? 0.4 : 0);
   }
   ctx.translate(dx, 0); ctx.rotate(rot); ctx.scale(sx, sy);
-  ctx.drawImage(im, -ax, -h, w, h);
-  const ov = (col, al) => { ctx.globalAlpha = al; ctx.drawImage(tintOf(im, col), -ax, -h, w, h); ctx.globalAlpha = 1; };
+  ctx.drawImage(im, -ax, -foot, w, h);
+  const ov = (col, al) => { ctx.globalAlpha = al; ctx.drawImage(tintOf(im, col), -ax, -foot, w, h); ctx.globalAlpha = 1; };
   if(e.flash > 0) ov('#ffffff', 0.75);
   else if(st==='windup' && (t>>2)%2===0) ov(e.move==='heal' ? '#6aff7a' : '#ff3030', e.move==='fuse' ? 0.55 : 0.3);
   else if(e.enraged) ov('#ff2a1a', 0.18 + 0.08*Math.sin(t*0.2));
@@ -11650,7 +11660,8 @@ function drawMonSprite(e, im){
 }
 function drawEnemy(e){
   if(e.type==='tent'){ drawTent(e); return; }
-  if(e.ko){ ctx.save(); ctx.globalAlpha = 0.35; const im = monSpr(e); if(im) drawMonSprite(e, im); ctx.restore(); if(G.frame % 6 === 0) smogPuff(e.x + rand(-20, 20), e.y-e.T.h, 2); txt(Math.ceil(e.koT/60) + 's', e.x, e.y-e.T.h-20, 14, 900, '#ffb33a', 'center'); return; }
+  const pose=window.DungeonWorld?.purificationPose?.(e);
+  if(e.ko){ ctx.save(); ctx.globalAlpha = 0.35; const im = pose?.im || monSpr(e); if(im) drawMonSprite(e, im, pose); ctx.restore(); if(G.frame % 6 === 0) smogPuff(e.x + rand(-20, 20), e.y-e.T.h, 2); txt(Math.ceil(e.koT/60) + 's', e.x, e.y-e.T.h-20, 14, 900, '#ffb33a', 'center'); return; }
   const T = e.T, t = e.anim;
   if(e.type==='shaman' && e.state==='windup' && e.move==='heal' && !e.dead){   // green beams to the monsters it is about to heal
     const f = clamp(e.t/66, 0, 1);
@@ -11678,8 +11689,8 @@ function drawEnemy(e){
     ctx.fillStyle = `rgba(255,90,210,${0.24+0.1*Math.sin(t*0.15)})`; ctx.beginPath(); ctx.ellipse(e.x, e.y, T.w*0.9, 12, 0, 0, 7); ctx.fill();
     ctx.font='900 15px '+UIF+''; ctx.textAlign='center'; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.6)'; if(visible){ const x = labelX('★ ELITE'); ctx.strokeText('★ ELITE', x, statusY); ctx.fillStyle='#ff9df0'; ctx.fillText('★ ELITE', x, statusY); }
   }
-  const MS = monSpr(e);
-  if(MS) drawMonSprite(e, MS);
+  const MS = pose?.im || monSpr(e);
+  if(MS) drawMonSprite(e, MS, pose);
   else if(MON_SRC[e.type] || e.type==='shaman' || e.type==='bomber'){   // simple stand-ins until the sprites load
     ctx.fillStyle = e.flash > 0 ? '#fff' : e.type==='shaman' ? '#3a6a3a' : e.type==='bomber' ? '#e0b020' : '#6a5a8a';
     ctx.beginPath(); ctx.ellipse(e.x, e.y - e.z - T.h*0.45, T.w*0.5, T.h*0.5, 0, 0, 7); ctx.fill();
@@ -14632,6 +14643,15 @@ document.addEventListener('DOMContentLoaded',()=>{
 <script src="dungeon-world/scene.js"></script>
 <script src="dungeon-world/character-overview.js"></script>
 <script src="lobby/records.js"></script>
+<script src="dungeon-world/progression.js"></script>
+<script src="dungeon-world/hero-augment-sample.js"></script>
+<script>
+const loadPurificationScript=name=>new Promise((resolve,reject)=>{
+ const s=document.createElement('script');s.src='dungeon-world/'+name+'.js';s.onload=resolve;s.onerror=reject;document.head.append(s);
+});
+const soloPurificationReady=SOLO_PURIFICATION?Promise.all([loadPurificationScript('biome-floor'),
+ (SOLO_PURIFICATION_B01||SOLO_DUNGEON_CAMPAIGN)?loadPurificationScript('purification-b01'):null]):null;
+</script>
 <script src="dungeon-world/runtime.js"></script>
 <script src="lobby/hub.js"></script>
 <script>
@@ -14668,9 +14688,10 @@ if(SOLO_DUNGEON&&new URLSearchParams(location.search).get('fromInteractiveLobby'
   const back=document.createElement('button');back.type='button';back.id='lobby-return-from-preview';back.textContent=LANG==='zh'?'返回英雄基地':'Return to HQ';
   const goBack=()=>{
    const u=new URL(location.href);
-   u.searchParams.delete('soloDungeon');u.searchParams.delete('fromInteractiveLobby');
+   for(const key of ['soloDungeon','soloDungeonCampaign','soloDungeonPurification','fromInteractiveLobby'])u.searchParams.delete(key);
    u.searchParams.set('interactiveLobby','1');location.assign(u);
   };
+  window.returnToInteractiveLobby=()=>{goBack();return true;};
   const confirmation=document.createElement('dialog');confirmation.id='lobby-return-confirm';
   const warning=document.createElement('p'),cancel=document.createElement('button'),leave=document.createElement('button');
   warning.id='lobby-return-warning';confirmation.setAttribute('aria-labelledby',warning.id);

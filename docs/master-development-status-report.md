@@ -563,3 +563,14 @@ $1102/102 首轮；修复已阶段上线 |
 ### D32: Real monster archive and collection receipts
 - Opt-in `3e64e3f`: the archive lists only six actual monsters from this lobby branch's current dungeon preview, unknown until native encounter. Spawn and actual defeat counted separately. Collection records committed pickup/shop receipts, not opening a chest or failed checkout; no automatic gear on a new run.
 - Real Chromium proved encounter/reveal and hit/defeat, delayed energy pickup, failed checkout exclusion, successful heal receipt, safe route back, and mobile emulation. Separate two-profile test hosted and joined the existing native room. Full match and shared lobby roaming, 420/15-stage connection, device and final acceptance remain open. No deployment.
+### D28: Solo growth native prototype verified; purification map started
+- Isolated `9bb9ff3` includes real pickup settlement, C-panel transactions, native Q rank/cooldown, shop-scroll sync, no heal on max-HP increases, timed buff pause/expiry, three-choice deferral/resume, retained run state across a native portal (fixture-assisted prior boss clear), and new-run reset. Chromium native and UI adapter suites passed; legacy map/C, pickup and healing previously regressed without new behavior. Controlled fixtures are loopback/opt-in and are not drop values or production assets.
+- No final augment combat effects, native I rank, online PvE loot rule, or release candidate. Purification independent random floor and Boss deck development now underway in its own map files; full theme encounters and complete run recording still gated by playable integration. No production change.
+
+### D29: Purification layout and chapter-deck data slice
+- Independent seeded generator validated 1,000 seeds × 15 floors, 60 hero-radius walkability and closed Boss door samples, per-door seam sampling, x-3 shop/reward constraint, no-repeat small Boss deck and two possible chapter bosses. Compared 259 legacy inputs against their previous JSON/floor rectangle outputs; old map regression also passed.
+- This is topology and selection data only. No runtime routing, rates or economy, monster implementation, playable fight or production deployment.
+
+### D31: Two-hero PvE E augmentation sample
+- One opt-in single-player E slot each, not all skills. Native Chromium covered both E baselines plus all six injected choices via actual reward UI and casts. Wukong: delayed staff echo, small shield, bounded Q refund. Tesla: one adjacent-target bridge, slow, bounded F refund. Extra damage is nonrecursive, yields no extra meter, and cannot cross closed rooms or occlusion gates. Native growth/core regressions passed.
+- Prototype-only values, no default loot, no new finished art, no PvP/online acceptance, no production deployment.
