@@ -6892,11 +6892,11 @@ hkHero('mozart', {heal:true, ult:'JUPITER SYMPHONY', ud:MZ_ULT_TEXT,
 HK.mzrondo = {at:1, dur:62, move:true, fn:p => { p.castBeat = onBeat(); }, tick:(p, t, lv) => {
   const n = lv >= 3 ? 4 : 3, k = Math.floor((t - 1)/15); if(k >= n){ p.z = 0; return; }
   const f = ((t - 1) % 15)/15; p.z = Math.sin(Math.PI*f)*40; p.vx = p.face*6;
-  if((t - 1) % 15 === 14){ p.z = 0; hkArea(p, p.x, p.y, 90, {dmg:(lv >= 2 ? 7 : 5)*mzK(p), kb:5, stun:20, el:'flow'}); MOZART_ART.gesture(p,1,p.x,p.y,19,{b:+p.castBeat}); sfx('mz-foot'); }
+  if((t - 1) % 15 === 14){ p.z = 0; hkArea(p, p.x, p.y, 90, {dmg:(lv >= 2 ? 7 : 5)*mzK(p), kb:5, stun:20, el:'flow'},e=>e.z<=44); MOZART_ART.gesture(p,1,p.x,p.y,19,{b:+p.castBeat}); sfx('mz-foot'); }
 }};
 HK.mzflute = {at:6, dur:22, fn:(p, lv) => { p.castBeat = onBeat(); const n = lv >= 2 ? 7 : 5, phrase=mzK(p), charmed=new WeakMap();
   for(let i = 0; i < n; i++) hkFx({kind:'note', by:p, x:p.x + p.face*20, y:p.y, z:60, a:p.face, b:i*0.7, life:80 + i*3, tick:o => { if(o.t < o.b*6){ o.x = o.by.x + o.a*20; return; } o.x += o.a*9; o.z = 60 + Math.sin(o.t*0.25 + o.b)*30; o.hit = o.hit || new Set();
-    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 10 && Math.abs(e.y - o.y) < 36){ o.hit.add(e); const v=MOZART_ART.vitality(e),hp=e.hp; hkHit(o.by, e, {dmg:6*phrase, kb:2, stun:lv >= 3 ? Math.max(50,(charmed.get(e)||0)-G.frame) : 14, el:'flow', hs:1, shake:1}, o.a); if(MOZART_ART.vitality(e)<v){if(lv>=3&&!e.isP&&!bossy(e)&&!e.ko&&e.state==='hurt'&&e.hp<hp&&!charmed.has(e)){charmed.set(e,G.frame+90);e.stun=Math.max(e.stun||0,90);} MOZART_ART.gesture(o.by,2,e.x,e.y,17,{a:o.a,z:e.z});sfx('mz-comet');} } }});
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 10 && Math.abs(e.y - o.y) < 36 && e.z<=o.z+18){ o.hit.add(e); const v=MOZART_ART.vitality(e),hp=e.hp; hkHit(o.by, e, {dmg:6*phrase, kb:2, stun:lv >= 3 ? Math.max(50,(charmed.get(e)||0)-G.frame) : 14, el:'flow', hs:1, shake:1}, o.a); if(MOZART_ART.vitality(e)<v){if(lv>=3&&!e.isP&&!bossy(e)&&!e.ko&&e.state==='hurt'&&e.hp<hp&&!charmed.has(e)){charmed.set(e,G.frame+90);e.stun=Math.max(e.stun||0,90);} MOZART_ART.gesture(o.by,2,e.x,e.y,17,{a:o.a,z:e.z});sfx('mz-comet');} } }});
   sfx('mz-flute'); hkPop(p, p.castBeat ? 'THE MAGIC FLUTE · ON BEAT!' : 'THE MAGIC FLUTE!', '#ff9de0'); }};
 hkKind('note',o=>o.by?.cls==='mozart'?MOZART_ART.projectile(ctx,o):drawIco('note',o.x,o.y-(o.z||0),34,0,1,artFade(o,2,5)),true);
 HK.mzserenade = {at:4, dur:12, fn:(p, lv) => { p.castBeat = onBeat(); p.serT = (lv >= 2 ? 240 : 180)*(p.castBeat ? 1.3 : 1) | 0; p.serLv = lv; p.serField = {}; sfx('mz-violin'); hkPop(p, 'SERENADE', '#ff9de0');
