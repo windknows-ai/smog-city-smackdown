@@ -9,7 +9,7 @@ const NW_LUFFY=(()=>{
  'Inflate your torso, gain a 12 HP shield, and burst against nearby enemies.',
  'Tap F to hook a nearby landing point. Tap again to stomp there in place, or hold forward to drag your body to the point and land on it.',
  'Enter a four-second shielded form. Aim and tap I twice to bounce to new positions. Tap I again to commit a single directional landing punch.'];
- const cache=new WeakMap(), art={}, round=()=>G.pvp?.round;
+ const cache=new WeakMap(), heard=new WeakMap(), art={}, round=()=>G.pvp?.round;
  const own=p=>active&&p?.cls===id;
  const s=p=>{let o=cache.get(p);if(o?.game!==G||o.round!==round()){o={game:G,round:round()};cache.set(p,o);}return o;};
  const pos=p=>({x:p.x,y:p.y,z:p.z||0,face:p.face===-1?-1:1});
@@ -108,13 +108,13 @@ const NW_LUFFY=(()=>{
       const cost=ultCost(1,p);
       if(p.ultCool>0||p.meter<cost||G.run&&!RUN?.ult)return;
       p.meter-=cost;p.ultCool=G.training?.noCooldown?0:360;supportBarrier(p,12);if(G.pvp)pst(p).casts[SLOTS.length]++;
-      m.form={until:G.frame+240,hops:0};const form=m.form;
+      sfx('lu-form');m.form={until:G.frame+240,hops:0};const form=m.form;
       fx(p,'bounce',240,pos(p),null,{px:1,py:1,tick(f){if(m.form!==form||!eligible(p))f.dead=true;f.x=p.x;f.y=p.y;f.z=p.z||0;}});
       return;
    }
    if(m.form.hops>=2||m.bounce&&!m.bounce.dead&&m.bounce.t<m.bounce.life-1)return;
    if(m.form.until-G.frame<19)return;
-   m.form.hops++;
+   m.form.hops++;sfx('lu-bounce');
    m.bounce=travel(p,pick(p,116,63),18,'bounce',{hop:46,form:m.form});
  }
  function freeze(p){
@@ -130,47 +130,72 @@ const NW_LUFFY=(()=>{
  const ownedLiving=eligible;
  function install(){
    HK[keys[0]]={at:4,dur:23,move:true,fn(p){
-     const origin=pos(p),anchor=pick(p,142,49),hit=new Set();
+     const origin=pos(p),anchor=pick(p,142,49),hit=new Set();sfx('lu-reel');
      fx(p,'arm',28,origin,anchor);
      travel(p,anchor,13,'bounce',{casting:true,sample(a,b){for(const e of foes(p))if(!hit.has(e)&&e.z<62&&gap(e,a,b)<=40){hit.add(e);strike(p,e,5.6);}}});
    }};
    HK[keys[1]]={at:5,dur:20,fn(p){
      const m=s(p),o=pos(p),reach=132+(m.recoil?.until>=G.frame?m.recoil.len:0),q=at(o,reach,getY(p)*30);
      m.recoil=null;
-     fx(p,'rebound',20,o,q,{px:reach,py:24,tick(f){if(f.t===8)for(const e of foes(p))if(e.z<60&&gap(e,o,q)<=33)strike(p,e,7,{kb:10,stun:15});}});
+     fx(p,'rebound',20,o,q,{px:reach,py:24,tick(f){if(f.t===8){sfx('lu-rebound');for(const e of foes(p))if(e.z<60&&gap(e,o,q)<=33)strike(p,e,7,{kb:10,stun:15});}}});
    }};
    HK[keys[2]]={at:4,dur:22,fn(p){
-     supportBarrier(p,12);
+     supportBarrier(p,12);sfx('lu-inflate');
      const p0=pos(p);fx(p,'balloon',35,p0,null,{tick(f){f.x=p.x;f.y=p.y;f.z=p.z;if(f.t===4)for(const e of foes(p))if(e.z<61&&box(e,p0,61,37))strike(p,e,2.8);}});
    }};
    HK[keys[3]]={at:4,dur:16,fn(p){
      const m=s(p),q=pick(p,98,47),node={q,until:G.frame+83};
-     m.anchor=node;
-     fx(p,'anchor',84,pos(p),q,{tick(f){if(m.anchor!==node||!eligible(p))f.dead=true;}});
+     m.anchor=node;sfx('lu-anchor');
+     fx(p,'anchor',84,pos(p),q,{px:61,py:36,tick(f){if(m.anchor!==node||!eligible(p))f.dead=true;}});
    },recall(p){
       const m=s(p),node=m.anchor;if(!node)return false;m.anchor=null;
       const q=node.q,o=pos(p),pull=getX(p)===(Math.sign(q.x-p.x)||p.face)&&!guarded(p);
-      if(pull)travel(p,q,11,'stamp',{casting:true});
-      fx(p,'stamp',28,o,q,{px:61,py:36,tick(f){if(f.t===(pull?13:9))for(const e of foes(p))if(e.z<65&&box(e,q,61,36))strike(p,e,12.6,{kb:7,stun:16});}});
+      if(pull)travel(p,q,11,'bounce',{casting:true});
+      sfx(pull?'lu-reel':'lu-stamp-ready');
+      fx(p,'stamp',28,o,q,{px:61,py:36,tick(f){if(f.t===(pull?13:9)){sfx('lu-stamp');for(const e of foes(p))if(e.z<65&&box(e,q,61,36))strike(p,e,12.6,{kb:7,stun:16});}}});
    },rk:1};
    HULT[id]={tick(p){const a=s(p).strike;if(!a?.started)return;
      if(p.t===1)fx(p,'punch',32,a.o,a.q,{px:a.rx,py:a.ry});
      if(p.t!==20||a.done)return;
-     a.done=true;
+     a.done=true;sfx('lu-finish');
      const targets=G.pvp?(a.rows||[]).filter(r=>G.players.includes(r.q)&&r.q.uid===r.uid&&!r.q.netGone&&pvpHittable(r.q,true)).map(r=>r.q):foes(p).filter(e=>e.z<66&&box(e,a.q,a.rx,a.ry));
      for(const q of targets)strike(p,q,23.8,{ult:true,kb:10,stun:23,knockdown:true});
    }};
    hkHero(id,{ult:names[4],ud:desc[4],sig:{unit:100,ownsShieldPaint:()=>!!art.balloon?.naturalWidth,paintWardFallback:shield,name:'Rubber Resilience',desc:'One incoming projectile deals 20% less damage, once every eight seconds.',authoredCastPulse:()=>true},
       sk:keys.map((k,i)=>[k,names[i],[420,510,660,840][i]/CD_K,i===3?50:0,desc[i],i===2?'DEFENSE':'DAMAGE',['Authored rubber action.','Rubber action.','Rubber action.']])});
    CINE_PROFILE[id]={beam:.62,ult:1.2};
-   CINE_F_LOCAL[id]=CINE_ART[id]=(p,cue)=>{
-      const t=cue.progress,ult=cue.slot==='ult',y=p.y-(p.z||0);
-      draw('bounce',p.x+(p.face||1)*(ult?9:21),y-(ult?32:16),ult?88:79,ult?48:37,0,Math.min(1,.2+t*4)*(1-.27*t),p.face);
+   CINE_F_LOCAL[id]=(p,cue)=>{
+      const t=cue.progress,d=p.face||1,y=p.y-(p.z||0),a=Math.min(1,.2+t*4)*(1-.27*t);
+      draw('leg',p.x+d*(34+26*t),y-23,55+58*t,46,-.19*d,a,d);
+      draw('bounce',p.x+d*14,y-13,73,32,0,.63*a,d);
    };
+   CINE_ART[id]=(p,cue)=>{
+      const t=cue.progress,d=p.face||1,y=p.y-(p.z||0),a=Math.min(1,.2+t*4)*(1-.23*t);
+      draw('bounce',p.x-d*28,y-29,110+28*t,50,0,.72*a,d);
+      if(t>=.55)draw('punch',p.x+d*(51+45*t),y-61,143+42*t,76,0,a,d);
+   };
+   CINE_ART[id].sound=cue=>{if(AC?.state==='running')sfxX(cue.slot==='beam'?'lu-cine-anchor':'lu-cine-bound',1);};
+   Object.assign(HERO_SFX,{
+      sk_nwLuffyQ:()=>tone('triangle',220,552,.14,.14,0,.10),
+      sk_nwLuffyE:()=>tone('triangle',177,375,.17,.14,0,.08),
+      sk_nwLuffyR:()=>tone('sine',142,284,.17,.14,0,.10),
+      sk_nwLuffyF:()=>tone('triangle',550,237,.13,.13,0,.08),
+      'lu-reel':()=>{tone('triangle',510,171,.18,.15,0,.10);noise(.12,.11,1600,1.2,'bandpass',.02,.10,710);},
+      'lu-rebound':()=>{tone('triangle',270,92,.12,.20);noise(.08,.20,875,1.1,'bandpass');},
+      'lu-inflate':()=>{tone('sine',140,430,.22,.17);noise(.16,.14,840,1.1,'bandpass',.02,.07,1600);},
+      'lu-anchor':()=>{tone('triangle',345,190,.13,.15);tone('sine',125,81,.10,.16,.025);},
+      'lu-stamp-ready':()=>tone('triangle',276,417,.10,.17),
+      'lu-stamp':()=>{tone('sine',160,57,.16,.25);noise(.13,.21,810,.9,'bandpass',0,.16);},
+      'lu-form':()=>{tone('triangle',109,408,.28,.18,0,.27);tone('sine',206,419,.24,.13,.035,.12);},
+      'lu-bounce':()=>tone('triangle',480,130,.23,.17,0,.17),
+      'lu-finish':()=>{tone('triangle',173,48,.22,.23,0,.16);noise(.18,.26,1270,.8,'bandpass',0,.17,560);},
+      'lu-cine-anchor':()=>tone('triangle',370,188,.20,.14,0,.10),
+      'lu-cine-bound':()=>{tone('sine',134,302,.31,.15,0,.16);tone('triangle',207,504,.23,.14,.13,.20);},
+   });
  }
  const frames={};
  function loadMedia(){
-   for(const k of ['q','e','r','f_gather','f_stamp','i_bounce','i_land']){
+   for(const k of ['q','e','r','f_gather','f_stamp','i_bounce','i_land','hook','knee','heavy']){
      const img=new Image();img.decoding='async';img.src='spr/luffy_'+k+'.webp';frames[k]=img;
    }
    for(const k of ['arm','leg','rebound','balloon','bounce','punch','impact','plaque']){
@@ -179,7 +204,7 @@ const NW_LUFFY=(()=>{
  }
  function shield(p){return draw('balloon',p.x-(p.face||1)*39,p.y-(p.z||0)-62,51,82,0,.51,p.face);}
  function immune(p){return own(p)&&p.state==='ult'&&draw('bounce',p.x,p.y-(p.z||0)-11,78,34,0,.5,p.face);}
- const optical={q:[.31,1.05],e:[.321,.86],r:[.485,.96],f_gather:[.402,1.01],f_stamp:[.24,.84],i_bounce:[.364,1.04],i_land:[.37,1.12]};
+ const optical={q:[.31,1.05],e:[.321,.86],r:[.485,.96],f_gather:[.402,1.01],f_stamp:[.24,.84],i_bounce:[.364,1.04],i_land:[.37,1.12],jab:[.46,1],hook:[.53,1],knee:[.45,1],heavy:[.44,1]};
  const crop={};
  function draw(k,x,y,w,h,angle=0,alpha=1,flip=1){
    const im=art[k];if(!im?.naturalWidth)return false;
@@ -191,13 +216,15 @@ const NW_LUFFY=(()=>{
  function body(p,cue){
    if(!own(p))return false;
    const local=cue?.uid===p.uid?cue:null;
-   let key=local?.slot==='beam'?'f_gather':local?.slot==='ult'?(local.progress<.68?'i_bounce':'i_land'):null;
+   let key=local?.slot==='beam'?'f_gather':local?.slot==='ult'&&p.state==='ult'?(local.progress<.34?'i_bounce':'i_land'):null;
    if(!key){
-     if(p.state==='ult')key='i_land';
+     if(p.state==='atk'&&p.atk&&!p.atk.air&&p.t>=p.atk.a0&&p.t<=p.atk.a1+8)
+       key=({L1:'jab',L2:'hook',L3:'knee',H:'heavy',HC:'heavy'})[p.atk.id];
+     else if(p.state==='ult')key='i_land';
      else if(p.state==='cast')key={nwLuffyQ:'q',nwLuffyE:'e',nwLuffyR:'r',nwLuffyF:'f_gather',recall:'f_stamp'}[p.cast];
      else if(!['down','held','out','hurt'].includes(p.state)&&G.hk?.some(o=>o.by?.uid===p.uid&&o.r===modes.bounce&&o.px===1))key='i_bounce';
    }
-   const im=frames[key];if(!im?.naturalWidth)return false;
+   const im=key==='jab'?SPRK[id]?.[2]:frames[key];if(!im?.naturalWidth)return false;
    const [ax,scale]=optical[key]||[.5,1];const h=SPR_H*scale,w=h*im.naturalWidth/im.naturalHeight;
    ctx.drawImage(im,-w*ax,-h*.990625,w,h);return true;
  }
@@ -227,6 +254,10 @@ const NW_LUFFY=(()=>{
  }
  function title(p,cue){
    if(!own(p)||!cue||!art.plaque?.naturalWidth)return false;
+   if(cue.scoped&&p.state==='ult'&&AC?.state==='running'){
+     const key=cue.uid+':'+cue.frame;
+     if(heard.get(G)!==key){heard.set(G,key);sfxX('lu-cine-bound',1);}
+   }
    const x=G.training?252:240,y=G.training?160:150,f=clamp(Math.min(cue.progress*9,(1-cue.progress)*10),0,1),cx=x-(1-f)*24;
    if(f>0){draw('plaque',cx,y,cue.slot==='ult'?326:272,90,0,f);ctx.save();ctx.globalAlpha=f;ctx.font='800 22px system-ui';ctx.fillStyle='#fff2ca';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(L(names[cue.slot==='ult'?4:3]),cx,y,216);ctx.restore();}
    return true;
