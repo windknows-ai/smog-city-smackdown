@@ -22,6 +22,7 @@ async function load(b,u,view){
  await p.setViewport({width:1200,height:675});
  await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>1;});
  await p.goto(u,{waitUntil:'load'});
+ await p.evaluate(()=>warmCombatFighter('altman'));
  await p.waitForFunction(()=>CLASSES.altman&&ART.altman&&SPR.altman,{timeout:13000,polling:75});
  if(view)await p.evaluate(async assets=>{
   for(const k of assets){
