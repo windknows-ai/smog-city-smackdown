@@ -4110,7 +4110,8 @@ const PVP_SKILL_COPY = {
   rgseed:'A thorn burst roots a grounded fighter for 1.5 s on a clean hit.',
   cnreserve:'Spend 30 energy to gain a 20 HP shield. The reserve grows while the shield holds.',
   tpwire:'Leap to a fighter in range with lightning. Its lock-on is shorter in PvP.',
-  tpcage:'Stand inside a cage that shocks fighters and briefly roots on the first clean hit.',
+  tpcoil:'Plant a coil. Its arc can root each fighter once for 1.5 s on a clean hit.',
+  tpcage:'Carry a cage that shocks fighters and roots each once for 1.5 s on a clean hit.',
   ljsu7:'Drive through fighters in your lane, knocking them back without launching them.',
   ljeco:'A robot vacuum, a fan and a smart speaker fight for 2 s. The fan damages fighters without pulling them.',
   ljcharge:'Restore 5.2 HP over 2 s, then reset whichever of Q or E has the longer remaining cooldown.',
@@ -5538,10 +5539,14 @@ function tsPath(p,a,pts,life=17){
   if(!pts.length) return;
   hkFx({kind:'ts-path',by:p,x:pts[0][0],y:pts[0][1],a,pts,life});
 }
-function tsHit(p,e,a,fx,dir){
-  const hp=e.hp;
+function tsHit(p,e,a,fx,dir,bind){
+  const hp=e.hp,hitDir=dir||(e.x>=p.x?1:-1);
+  const clean=bind&&!(e.isP&&e.guard>0&&hitDir===-e.face)&&!(e.barrier>0||e.tileHp>0||e.shield>0);
   hkHit(p,e,a,dir);
-  if(e.hp<hp)hkFx({kind:'ts-contact',by:p,x:e.x,y:e.y-(e.z||0)-fh(e)*.53,a:fx,life:13});
+  if(e.hp<hp){
+    if(clean)pinE(e,bind,90,90);
+    hkFx({kind:'ts-contact',by:p,x:e.x,y:e.y-(e.z||0)-fh(e)*.53,a:fx,life:13});
+  }
 }
 HK.tpwire = {at:4, dur:20, fn:(p, lv) => {
   let x = p.x, y = p.y; const hit = new Set(), pts=[];
@@ -5584,7 +5589,7 @@ HK.tpcoil = {at:8,dur:20,tick:(p,t)=>{
         const L2=(x2-x1)**2+(y2-y1)**2||1,f=clamp(((e.x-x1)*(x2-x1)+(e.y-y1)*(y2-y1))/L2,0,1),xx=x1+(x2-x1)*f,yy=y1+(y2-y1)*f;
         if(Math.hypot(e.x-xx,(e.y-yy)*1.4) < 30+fw(e)*.3 && Math.hypot(x2-x1,y2-y1)<520){
           const hp=e.hp;
-          tsHit(q,e,{dmg:4,stun:18,kb:0,pin:o,el:'energy',hs:0,shake:0},2);
+          tsHit(q,e,{dmg:4,stun:18,kb:0,el:'energy',hs:0,shake:0},2,undefined,o);
           if(e.hp<hp)pts.push([xx,yy-15],[e.x,e.y-(e.z||0)-46]);
           break;
         }
@@ -5604,7 +5609,7 @@ HK.tpcage = {at:2, dur:14, fn:(p, lv) => {
     const pts=[];
     for(const e of foes(q))if(live(e)&&Math.abs(e.x-q.x)<(e.isP?95:70)+fw(e)*.4&&Math.abs(e.y-q.y)<(e.isP?55:40)){
       // Native chip and root limits do not become PvP invulnerability.
-      tsHit(q,e,{dmg:4,kb:e.isP?0:7,stun:14,chip:e.isP,pin:o,el:'energy',hs:0,shake:0},3);
+      tsHit(q,e,{dmg:4,kb:e.isP?0:7,stun:14,chip:e.isP,el:'energy',hs:0,shake:0},3,undefined,o);
       pts.push([q.x,q.y-q.z-57],[e.x,e.y-(e.z||0)-50]);
     }
     if(pts.length){tsPath(q,3,pts,12);sfx('ts-bite');}
@@ -5660,14 +5665,20 @@ HULT.tesla = {pvpStage:pvpPulseStage(12,28),tick:(p,T,fire)=>{
 }};
 hkKind('tower',o=>TS_ART.towerGround(ctx,o));
 HKD.tower.foreground=o=>TS_ART.towerFront(ctx,o);
+for(const [en,zh] of [
+  ['Plant a coil. Its arc can root each fighter once for 1.5 s on a clean hit.','布置线圈。电弧干净命中时可让每名敌方角色定身 1.5 秒，每次布置对同一人只生效一次。'],
+  ['Carry a cage that shocks fighters and roots each once for 1.5 s on a clean hit.','携带能电击对手的护笼。干净命中时可让每名对手定身 1.5 秒，每次开启对同一人只生效一次。'],
+  ['A 6 s arc wall deals 4 damage every 0.43 s and roots each ordinary foe once for 1.5 s on a clean hit.','线圈电弧持续 6 秒，每 0.43 秒造成 4 点伤害。每名普通敌人首次干净命中时被定身 1.5 秒。'],
+  ['A 2 s cage shocks foes and roots each ordinary foe once for 1.5 s on a clean hit; PvE grants invulnerability and pushes foes.','护笼持续 2 秒，电击附近敌人。每名普通敌人首次干净命中时被定身 1.5 秒；PvE 中施法者无敌，并能推开敌人。']
+]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
 hkHero('tesla', {ult:'WARDENCLYFFE TOWER', ud:'Raise a fixed radio tower. It seeks nearby foes on every pulse for 8 s.',
   sk:[
     ['tpwire','Wireless Transmission',390,0,'Leap to a foe with lightning; locks on from a shorter distance in PvP','MOVE',
       ['ride the lightning to the nearest foe (9 damage), zapping foes on the path','reaches farther (560 in PvE) and hits harder (11)','chains on to a second foe after the first']],
     ['tpcoil','Coil Arc',480,0,'Plant a coil. Hold Up or Down on release to angle the tether into a different lane.','CONTROL',
-      ['a 6 s arc wall between you and the coil, 4 damage every 0.43 s','lasts 8 s','a second arc spins around the coil like a lighthouse']],
+      ['A 6 s arc wall deals 4 damage every 0.43 s and roots each ordinary foe once for 1.5 s on a clean hit.','lasts 8 s','a second arc spins around the coil like a lighthouse']],
     ['tpcage','Faraday Cage',540,0,'Carry a cage that shocks and briefly roots on the first clean hit. Invulnerability is PvE-only.','SHIELD',
-      ['2 s cage shocks foes and briefly roots once per foe; PvE grants invulnerability and pushes foes','lasts 2.5 s','the cage discharges when it ends: 14 damage around you']],
+      ['A 2 s cage shocks foes and roots each ordinary foe once for 1.5 s on a clean hit; PvE grants invulnerability and pushes foes.','lasts 2.5 s','the cage discharges when it ends: 14 damage around you']],
     ['tpray','Death Ray',420,50,'Charge, then fire a beam across the whole street','DAMAGE',
       ['a screen-wide beam: 26 damage, staggers bosses','a thicker beam','the beam lingers and keeps burning for 0.8 s']]]});
 
