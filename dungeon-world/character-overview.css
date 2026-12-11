@@ -80,3 +80,41 @@
 @keyframes overview-offer-arrive{from{transform:translateY(4px);opacity:.4}to{transform:translateY(0);opacity:1}}
 @media(max-width:540px){#dngCharacterSheet .overview-growth-offer{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){#dngCharacterSheet .overview-growth-reward .overview-growth-item{animation:none}}
+
+/* ===== 2026-12-10 restyle: hero accent, stat tiles, roster-like portrait, quiet scrollbars ===== */
+#dngCharacterSheet{--hero:#7fd6b4;--panel:#14222a;--line:#2c4249;border:1px solid color-mix(in srgb,var(--hero) 45%,#3d5a5c);background:linear-gradient(180deg,#0f1c23,#0a1419);box-shadow:0 30px 110px #000c,0 0 0 1px #0006,inset 0 1px 0 #ffffff10}
+#dngCharacterSheet .overview-top{position:relative;padding:16px 22px;background:linear-gradient(100deg,color-mix(in srgb,var(--hero) 22%,#14242c) 0,#13222a 46%,#101d24 100%);border-bottom:1px solid color-mix(in srgb,var(--hero) 35%,var(--line))}
+#dngCharacterSheet .overview-top::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,var(--hero),transparent 60%)}
+#dngCharacterSheet .overview-top small{color:color-mix(in srgb,var(--hero) 55%,#cfe2dc);letter-spacing:.18em}
+#dngCharacterSheet h2{letter-spacing:.02em;text-shadow:0 2px 14px #0008}
+#dngCharacterSheet .overview-close{background:#1a3038;border-color:color-mix(in srgb,var(--hero) 50%,#58787a);transition:background .15s,border-color .15s}
+#dngCharacterSheet .overview-close:hover{background:color-mix(in srgb,var(--hero) 25%,#1a3038);border-color:var(--hero)}
+#dngCharacterSheet .overview-body{gap:14px;padding:14px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--hero) 45%,#2a3e44) transparent}
+#dngCharacterSheet .overview-body::-webkit-scrollbar{width:8px}
+#dngCharacterSheet .overview-body::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--hero) 45%,#2a3e44);border-radius:8px}
+#dngCharacterSheet .overview-card{background:linear-gradient(180deg,#16262e,#111d24);border-color:var(--line);box-shadow:inset 0 1px 0 #ffffff0a}
+#dngCharacterSheet .overview-card h3{display:flex;align-items:center;gap:8px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+#dngCharacterSheet .overview-card h3::before{content:'';width:4px;height:16px;border-radius:2px;background:var(--hero)}
+/* identity: portrait framed like the roster */
+#dngCharacterSheet .overview-portrait{max-height:340px;object-fit:cover;object-position:50% 12%;aspect-ratio:3 / 4;border-radius:10px;border:1px solid color-mix(in srgb,var(--hero) 40%,#2c4249);background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--hero) 38%,#1c2c33) 0,#0e171d 70%)}
+#dngCharacterSheet [data-overview-section=identity]>h4{font-size:24px;margin:12px 0 4px;color:#fff;letter-spacing:.02em}
+#dngCharacterSheet [data-overview-section=identity] .overview-lookup{border-left:3px solid var(--hero);background:color-mix(in srgb,var(--hero) 8%,#0f1a20);padding:10px 12px;border-radius:6px}
+#dngCharacterSheet [data-overview-section=identity] .overview-lookup strong{color:color-mix(in srgb,var(--hero) 60%,#fff)}
+/* live stats: tiles instead of one long list */
+#dngCharacterSheet .overview-core .overview-values{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin:0}
+#dngCharacterSheet .overview-core .overview-values>div{grid-column:span 3;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;gap:3px;padding:8px 10px;border:1px solid #273c43;border-radius:8px;background:#0f1a20}
+#dngCharacterSheet .overview-core .overview-values>div:nth-child(-n+3){grid-column:span 2;background:linear-gradient(160deg,color-mix(in srgb,var(--hero) 16%,#0f1a20),#0f1a20);border-color:color-mix(in srgb,var(--hero) 35%,#273c43)}
+#dngCharacterSheet .overview-core .overview-values dt{font-size:11.5px;line-height:1.3}
+#dngCharacterSheet .overview-core .overview-values dd{text-align:left;font-size:15px;font-variant-numeric:tabular-nums}
+#dngCharacterSheet .overview-core .overview-values>div:nth-child(-n+3) dd{font-size:19px}
+/* skills: keys look like the HUD buttons */
+#dngCharacterSheet .overview-skill{border-color:#2f474d;background:#0f1a20;transition:border-color .15s}
+#dngCharacterSheet .overview-skill:hover,#dngCharacterSheet .overview-skill[open]{border-color:color-mix(in srgb,var(--hero) 55%,#2f474d)}
+#dngCharacterSheet .overview-skill summary kbd{min-width:30px;height:30px;display:grid;place-items:center;padding:0;font:900 14px/1 system-ui,sans-serif;color:#fff;background:linear-gradient(180deg,color-mix(in srgb,var(--hero) 45%,#2a3a40),#121c21);border:1px solid color-mix(in srgb,var(--hero) 70%,#3c5358);border-radius:7px;box-shadow:inset 0 1px 0 #ffffff26}
+#dngCharacterSheet .overview-skill[data-locked=true] summary kbd{background:#141c20;border-color:#3a4a4f;color:#7d8d90}
+#dngCharacterSheet .overview-skill-name strong{font-size:15px}
+#dngCharacterSheet .overview-current{border-left-color:var(--gold);background:#2a2618}
+/* effects column */
+#dngCharacterSheet [data-overview-section=effects] h4{font-size:13px;letter-spacing:.06em;color:#dfeee6;padding-bottom:5px;border-bottom:1px solid var(--line)}
+#dngCharacterSheet [data-overview-section=effects] h4+p{color:var(--quiet);font-style:italic;font-size:12.5px}
+#dngCharacterSheet .overview-core .overview-values>div:nth-child(n+4):last-child:nth-child(even){grid-column:span 6}

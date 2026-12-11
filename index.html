@@ -12770,8 +12770,9 @@ function drawSkillRow(p, x0, y, s, gap, big){
     ctx.beginPath(); ctx.roundRect(x,y,s,s,6); ctx.stroke();
     ctx.textAlign='center'; ctx.fillStyle = ready ? '#fff' : 'rgba(255,255,255,0.45)';
     const k = keys[i];
+    const dngRow = big && window.DungeonWorld?.active();   // dungeon: energy cost line on top, key in the middle, name at the bottom
     if(big){
-      ctx.font='900 16px '+UIF+''; ctx.fillText(k, x+s/2, y+19);
+      if(dngRow){ ctx.font='900 14px '+UIF; ctx.fillText(k, x+s/2, y+24); } else { ctx.font='900 16px '+UIF+''; ctx.fillText(k, x+s/2, y+19); }
       let lf = 9.5; ctx.font='600 9.5px '+UIF+''; while(lf > 6.5 && ctx.measureText(b[1]).width > s-4){ lf -= 0.5; ctx.font = '600 '+lf+'px '+UIF; } ctx.fillStyle = ready ? '#cfe' : 'rgba(200,230,220,0.45)'; ctx.fillText(b[1], x+s/2, y+s-5, s-4);
     } else { ctx.font = `900 ${k.length>1?10:13}px ${UIF}`; ctx.fillText(k, x+s/2, y+s/2+5); }
     if(G.run && RUN && (RUN.co || p===G.players[0])){ const L = b[0]==='ult' ? (RUN.ult ? 1 : 0) : SLOTS.includes(b[0]) ? (runSk(p)[b[0]]|0) : -1;
@@ -12781,6 +12782,7 @@ function drawSkillRow(p, x0, y, s, gap, big){
         ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = Math.max(1.2, r*0.3); ctx.beginPath(); ctx.arc(cx, cy - r*0.3, r*0.55, Math.PI, 0); ctx.stroke();
         ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.beginPath(); ctx.roundRect(cx - r*0.8, cy - r*0.3, r*1.6, r*1.15, 1.5); ctx.fill(); }
       else if(L>0 && b[0]!=='ult'){ ctx.fillStyle='#ffd84a'; ctx.font=`900 ${big?10:8}px ${UIF}`; ctx.textAlign='right'; ctx.fillText(ROMAN[L], x+s-3, y+(big?11:9)); } }
+    if(dngRow && SLOTS.includes(b[0]) && !(G.run && RUN && !(runSk(p)[b[0]]|0))){ const cost = b[2]||0; ctx.textAlign='left'; ctx.font='800 7.5px '+UIF; ctx.fillStyle = cost>p.meter ? '#ff9a8a' : ready ? '#e4fff4' : 'rgba(220,240,232,0.6)'; ctx.fillText(cost+' EN', x+4, y+10); }
     const time = b[0]==='ult' ? p.pveUltCD : p.netPvECd?.[SLOTS.indexOf(b[0])] ?? p.cds[b[0]];
     if(pvePolicy() && big && time>0){ctx.fillStyle='#daf5ed';ctx.font='800 9px '+UIF;ctx.textAlign='right';ctx.fillText(Math.ceil(time/60)+'s',x+s-3,y+10);}
     const ch = p.chg && p.chg[b[0]];

@@ -413,6 +413,7 @@ function show(trigger){
  opener=trigger;
  dialog=document.createElement('dialog');
  dialog.id='dngCharacterSheet';
+ { const p=G.players[0],c=p&&classOf(p); if(c?.col)dialog.style.setProperty('--hero',c.col); }   // hero accent colour (2026-12-10 restyle)
  dialog.lang='zh-Hans';
  dialog.setAttribute('aria-labelledby','dngOverviewTitle');
  const top=add(dialog,'header','','overview-top');
