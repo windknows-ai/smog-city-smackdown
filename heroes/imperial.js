@@ -17,7 +17,7 @@
   copy:{
     qiSentinel:'A marked sentinel strikes the same circle twice.',
     qiJade:'Gain a 13 HP shield for 2.5 s.',
-    qiWall:'Gain a 10 HP shield. The wall lasts 1.2 s and pins each enemy briefly on first contact.',
+    qiWall:'Gain a 10 HP shield. The flag line remains for 1.2 s; first eligible contact roots that foe for 1.5 s.',
     zyRation:'Restore up to 3.6 HP to yourself and the nearest ally in reach.',
     zyBanner:'You and the nearest ally in reach gain a 7 HP shield for 2.5 s.',
     zyCamp:'Raise a camp for 3 s. It heals allies inside and strikes opponents twice.',
@@ -49,7 +49,7 @@
     ['Gain a 16 HP shield.','获得 16 点护盾。'],
     ['Gain a 19 HP shield.','获得 19 点护盾。'],
     ['Gain a 22 HP shield.','获得 22 点护盾。'],
-    ['Shield and brief single pin per target.','获得护盾，旗墙首次接触时短暂禁锢每个目标。'],
+    ['Shield and one 1.5 s root per eligible target.','获得护盾，旗墙首次接触时短暂禁锢每个目标。'],
     ['Wider wall.','扩大旗墙范围。'],
     ['Wall lasts longer.','旗墙持续更久。'],
     ['A 0.4 s warning, then damage.','预警 0.4 秒后造成伤害。'],
@@ -124,7 +124,7 @@
     ['Crossing Step','过关步'],['Jade Crescent','青龙月牙'],['Oath Ward','桃园誓护'],['Crescent Gate','封关'],
     ['A marked sentinel strikes the same circle twice.','标记区域内的兵马俑对同一范围攻击两次。'],
     ['Gain a 13 HP shield for 2.5 s.','获得持续 2.5 秒的 13 点护盾。'],
-    ['Gain a 10 HP shield. The wall lasts 1.2 s and pins each enemy briefly on first contact.','获得 10 点护盾；旗墙持续 1.2 秒，首次接触时短暂定住对手。'],
+    ['Gain a 10 HP shield. The flag line remains for 1.2 s; first eligible contact roots that foe for 1.5 s.','获得 10 点护盾；旗墙持续 1.2 秒；首次有效接触使该对手定身 1.5 秒。'],
     ['Restore up to 3.6 HP to yourself and the nearest ally in reach.','你与范围内最近的队友各恢复最多 3.6 点生命。'],
     ['You and the nearest ally in reach gain a 7 HP shield for 2.5 s.','你和附近最近队友获得持续 2.5 秒的 7 点护盾。'],
     ['Raise a camp for 3 s. It heals allies inside and strikes opponents twice.','设营 3 秒；营内友军回血，营内对手受到两次攻击。'],
@@ -245,6 +245,8 @@
       return true;
     };
     const qinAudio={
+      'qin-basic-light':()=>{tone('triangle',710,338,.095,.14);noise(.09,.14,2350,1.35,'bandpass');},
+      'qin-basic-heavy':()=>{tone('triangle',265,91,.16,.22);noise(.18,.23,1150,1.2,'bandpass');},
       'qin-seal':()=>{tone('triangle',440,164,.14,.32);tone('sine',1110,930,.11,.13,.024);noise(.08,.20,1900,1.3);},
       'qin-clay':()=>{noise(.18,.30,420,1.6,'bandpass',0,.04,710);tone('sine',123,48,.22,.35,.024);},
       'qin-jade':()=>{arp([932,1175,1568],.036,.21,.13,'triangle',0,.37);},
@@ -435,6 +437,15 @@
 
     HKD['qi-circle'].foreground=qinCourtHalberd;
 
+    const qinHeavy=a=>['H','HC','AS'].includes(a.id);
+    function qinBasic(p){
+      const a=p.atk;if(p.state!=='atk'||!a||p.t<a.a0||p.t>a.a1+3)return;
+      const heavy=qinHeavy(a),u=in01((p.t-a.a0)/Math.max(2,a.a1-a.a0+2)),d=p.face;
+      // Existing painted jade fragments only; never a copy of Qin's held weapon or body.
+      for(let i=0;i<(heavy?3:2);i++)qinProp('qin-jade',1,p.x+d*((heavy?57:43)+i*13+u*9),
+        p.y-p.z-(heavy?52:68)+i*11+u*(i-1)*12,heavy?24:15,heavy?20:13,
+        (1-u)*(heavy?.67:.48),d*(.19+i*.2+u*.25),d);
+    }
     hkHero('qin',{
       ult:'IMPERIAL ARRAY',ud:'Gain a shield. Three staggered attacks hit the marked court.',
       sig:{name:'Hold the Court',desc:'Standing still for 1.25 s reduces incoming damage by 18% until you move.',
@@ -444,12 +455,13 @@
         // Ownership travels with the authoritative barrier, not the transient effect list.
         qinShieldBits(p){const o=qinOwnedWard(p);return o?((o.z===QIN_JADE?1:2)<<QIN_SKIN_SHIFT)|(Math.min(13,p.barrierT|0)<<QIN_FADE_SHIFT):0;},
         ownsShieldPaint:p=>!!qinWardSkin(p),
-        paintArmour:qinArmour},
+        paintArmour:qinArmour,basicPaint:qinBasic,
+        basicSound:a=>qinHeavy(a)?'qin-basic-heavy':'qin-basic-light'},
       sk:[
         sk('qiEdict','Bronze Edict',320,0,'Strike the lane in front with a bronze seal.','DAMAGE','A short straight lane is struck.','Reach increased.','Strikes harder.'),
         sk('qiSentinel','Terracotta Sentinel',470,0,'Set a stone sentinel to claim nearby space.','SUMMON','Two strikes in a visible circle.','The circle grows.','Adds a third strike.'),
         sk('qiJade','Jade Carapace',570,0,'Raise a jade barrier.','SHIELD','Gain a 16 HP shield.','Gain a 19 HP shield.','Gain a 22 HP shield.'),
-        sk('qiWall','Wall of Standards',540,50,'Raise a shield and close the lane with a line of standards.','ZONE','Shield and brief single pin per target.','Wider wall.','Wall lasts longer.')
+        sk('qiWall','Wall of Standards',540,50,'Raise a shield and close the lane with a line of standards.','ZONE','Shield and one 1.5 s root per eligible target.','Wider wall.','Wall lasts longer.')
       ],tips:['Hold position to reduce incoming damage.','Place the sentinel ahead of the enemy.']
     });
     const qinWardFx=new WeakMap(),qinWindFx=new WeakMap();
@@ -499,7 +511,10 @@
       },
       fn:(p,l)=>{
         const r=l>=2?265:220;
-        hkLine(p,p.x,p.y,p.face,r,36,atk(12+2*l));
+        // The low painted seal never reaches a fighter far over the lane.
+        const a=atk(12+2*l),from=p.x-p.face*(G.pvp?PT.w*.5:0),to=p.x+p.face*r;
+        noteSkillGuide(1,Math.min(from,to),p.y,Math.max(from,to),36,0);
+        for(const e of foes(p).slice())if(live(e)&&Math.abs(e.z-p.z)<=52&&(e.x-p.x)*p.face>-fw(e)*.5&&(e.x-p.x)*p.face<r&&Math.abs(e.y-p.y)<36)hkHit(p,e,a,p.face);
         endQinWind(p);
         hkFx({kind:'qi-lane',by:p,x:p.x,y:p.y,r,a:p.face,b:36,z:QIN_EDICT_HIT,life:19});
         qinSound('qin-seal','break');
@@ -509,7 +524,7 @@
       const r=l>=2?138:113;
       hkFx({kind:'qi-sentinel',by:p,x:ahead(p,166),y:p.y,r,b:36,a:p.face,z:QIN_TERRACOTTA,life:l>=3?151:111,tick:o=>{
         if(!QIN_SENTINEL_BEATS.includes(o.t))return;
-        hkArea(o.by,o.x,o.y,o.r-16,atk(l>=3?11:9,{stun:17}),null,o.b);qinSound('qin-clay','heavy');
+        hkArea(o.by,o.x,o.y,o.r-16,atk(l>=3?11:9,{stun:17}),e=>e.z<=56,o.b);qinSound('qin-clay','heavy');
       }});
     }};
     HK.qiJade={at:5,dur:17,fn:(p,l)=>{
@@ -521,7 +536,7 @@
       endQinWind(p);
       qinWard(p,G.pvp?10:12+3*l,165,QIN_WARD);
       hkFx({kind:'qi-lane',by:p,x:p.x,y:p.y,r:l>=2?290:245,a:p.face,b:42,z:QIN_FLAGS,life:G.pvp?72:96+24*l,tick:o=>{
-        for(const e of foes(o.by))if(live(e)&&insideLane(o,e)&&pinE(e,o,24,72)){
+        for(const e of foes(o.by))if(live(e)&&insideLane(o,e)&&pinE(e,o,90,90,true)){
           hkFx({kind:'qi-sentinel',by:o.by,tg:e,x:e.x,y:e.y,z:QIN_CAUGHT,life:14});
           qinSound('qin-trap','hit',.33);
         }

@@ -704,6 +704,7 @@ function lightShotOf(p){
   return FIN[p.cls] || (st === 'kick' ? 'ball' : isShooter(p) ? st : null) || (p.odT > 0 ? 'wave' : null);
 }
 function fireBasic(p, a){
+  if(p.cls==='qin')sfx(sigOf(p).basicSound(a));
   if(p.cls==='churchill')sfx(CC_CIVIC.heavy(a)?'cc-basic-heavy':'cc-basic-light');
   if(p.cls==='lincoln')sfx(LINCOLN_BATTLE.heavy(a)?'lincoln-basic-heavy':'lincoln-basic-light');
   if(p.cls==='confucius')sfx(['H','HC','AS'].includes(a.id)?'cf_basic_heavy':'cf_basic_light');
@@ -12109,8 +12110,9 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   }
   if(!ghost&&p.cls==='lincoln')LINCOLN_BATTLE.basic(p);
   if(!ghost&&p.cls==='churchill')CC_CIVIC.basic(p);
+  if(!ghost&&p.cls==='qin')sigOf(p).basicPaint?.(p);
   // attack trails: textured slash for weapons, impact bursts for fists and kicks
-  if(p.cls!=='churchill' && p.cls!=='lincoln' && p.cls!=='mozart' && p.cls!=='confucius' && !blBasic && !jbBasic && !gtBasic && !fgBasic && !gretaBasic && !trumpBasic && !bidenBasic && !skBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
+  if(p.cls!=='qin' && p.cls!=='churchill' && p.cls!=='lincoln' && p.cls!=='mozart' && p.cls!=='confucius' && !blBasic && !jbBasic && !gtBasic && !fgBasic && !gretaBasic && !trumpBasic && !bidenBasic && !skBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
     const a = p.atk, sty = styleOf(p), big = a.id==='HC' ? 1.35 : 1, al = p.t <= a.a1 ? 0.95 : 0.4;
     ctx.save(); ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
     if(!sty){
