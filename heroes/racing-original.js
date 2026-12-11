@@ -235,9 +235,10 @@ function install(){
  }};
  HK.rcRain={at:7,dur:18,fn:p=>{
    const a=aim(p),o=stay(p,p.rcPit)?p.rcPit:p,points=layLine(o.x,o.y,a.d,a.s,184,32);
-   const proof=AUTHORS_COMBAT.issue(p,SRC,'beam','rcRain'),seen=new Set();
-   face(p,a.d);pose(p,'f',16);visualRoad(p,points,18,true);
-   tracks(p,points,15,(v,x,y)=>{strike(p,e=>tube(e,x,y,24),13,{slot:'F',proof,seen,kb:5});if(v.t%4===0)effect(p,9,v.x,v.y,18,{b:2,a:v.a});});
+   const proof=AUTHORS_COMBAT.issue(p,SRC,'beam','rcRain'),seen=new Set(),radius=24;
+   face(p,a.d);pose(p,'f',16);
+   effect(p,10,o.x,o.y,18,{a:radius,pts:points});
+   tracks(p,points,15,(v,x,y)=>{strike(p,e=>tube(e,x,y,radius),13,{slot:'F',proof,seen,kb:5});if(v.t%4===0)effect(p,9,v.x,v.y,18,{b:2,a:v.a});});
  }};
  const face=(p,d)=>{p.face=d||p.face;};
  HULT.hamilton={draw(){},tick(p){
