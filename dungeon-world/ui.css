@@ -9,3 +9,17 @@
 .dng-campaign-picker .dngHeroes button:focus-visible{outline:2px solid #c4f3d4;outline-offset:1px}
 
 .dng-overlay article>button{margin:4px 5px}
+/* Campaign picker: Solo Roster rules (role groups, filter tabs, role glyph) — 2026-12-10 */
+.dng-campaign-picker article{width:min(94vw,780px)}
+.dng-campaign-picker .dngRoles{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:4px 0 8px}
+.dng-campaign-picker .dngRoles button{padding:5px 12px;font-size:12px;border-color:color-mix(in srgb,var(--role,#719a8c) 70%,transparent);color:var(--role,#f5fff6)}
+.dng-campaign-picker .dngRoles button[aria-pressed=true]{background:var(--role,#c4f3d4);color:#10202a;border-color:transparent}
+.dng-campaign-picker .dngHeroes{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));overflow-x:hidden;overflow-y:auto;align-items:stretch}
+.dng-campaign-picker .dngHeroes button{display:flex;flex-direction:column;gap:5px;padding:4px 4px 6px;border-color:color-mix(in srgb,var(--role,#719a8c) 55%,#1d3a44);box-shadow:inset 0 -3px 0 var(--role,#719a8c)}
+.dng-campaign-picker .dngHeroes button[hidden]{display:none}
+.dng-campaign-picker .dngHeroes img{width:100%;height:auto;aspect-ratio:1 / 1;object-fit:cover;border-radius:4px;flex:none}
+.dng-campaign-picker .dngHeroes span{display:flex;align-items:center;justify-content:center;gap:4px;min-height:2.4em;width:100%;overflow:hidden;font-size:11px;line-height:1.2;overflow-wrap:anywhere}
+.dng-campaign-picker .dngHeroes span i{font-style:normal;color:var(--role);flex:none}
+.dng-campaign-picker .dngHeroes button{position:relative}
+.dng-campaign-picker .dngHeroes span{overflow-wrap:normal;word-break:keep-all;font-size:10.5px;letter-spacing:-.01em}
+.dng-campaign-picker .dngHeroes span i{position:absolute;left:7px;top:7px;width:18px;height:18px;display:grid;place-items:center;border-radius:4px;background:rgba(10,20,26,.82);font-size:11px}

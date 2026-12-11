@@ -933,16 +933,29 @@ function boot(){
  const title=campaign?(zh?'选择出战英雄':'Choose your fighter'):'地下净化站';
  const desc=campaign?(zh?'单人净化行动 · 三章十五关':'Solo Purification · 3 chapters, 15 stages')
   :SOLO_PURIFICATION_B01?'双铜阀 Boss 专项预览 · 非 Boss 房仍使用原版敌人。':SOLO_PURIFICATION?'单层地图验证 · 临时使用原版敌人。':'沿连续走廊探索。保留原版招式，无普通跳跃。';
- overlay.innerHTML='<article><small>SMOG CITY SMACKDOWN / SOLO</small><h2></h2><p></p><div class="dngHeroes"></div><p id="dngLoading">准备场景素材…</p></article>';
+ overlay.innerHTML='<article><small>SMOG CITY SMACKDOWN / SOLO</small><h2></h2><p></p>'+(campaign?'<div class="dngRoles" role="group"></div>':'')+'<div class="dngHeroes"></div><p id="dngLoading">准备场景素材…</p></article>';
  overlay.querySelector('h2').textContent=title;overlay.querySelector('p').textContent=desc;
  const list=overlay.querySelector('.dngHeroes'),choices=[];
  list.setAttribute('aria-label',zh?'可选英雄':'Available fighters');
- for(const id of campaign?CLASS_ORDER:['wukong','tesla']){
+ // Campaign picker follows the Solo Roster rules (2026-12-10): heroes grouped by role in PICK_ORDER, role filter tabs, role glyph + colour, face-centred crop.
+ const ROLE_GLYPH=['✚','✦','⌘','⬟'];
+ for(const id of campaign?PICK_ORDER.map(i=>CLASS_ORDER[i]):['wukong','tesla']){
   const b=document.createElement('button'),im=document.createElement('img'),label=document.createElement('span');
   b.type='button';b.dataset.dungeonHero=id;b.disabled=true;b.onclick=()=>begin(id);
-  im.src='art/'+id+'.webp';im.alt='';im.draggable=false;if(campaign)im.loading='lazy';
-  label.textContent=campaign?L(CLASSES[id].name):id==='wukong'?'孙悟空':'特斯拉';
+  im.src='art/'+id+'.webp';im.alt='';im.draggable=false;
+  if(campaign){
+   const role=pickRole(id),[fx,fy]=FACE[id]||(id==='washington'?[.51,.09]:[.5,.16]);
+   im.loading='lazy';im.style.objectPosition=(fx*100).toFixed(0)+'% '+Math.max(1,Math.min(38,(fy-.10)*160)).toFixed(1)+'%';
+   b.dataset.role=role;b.style.setProperty('--role',PICK_ROLES[role].color);b.title=L(CLASSES[id].name)+' · '+L(PICK_ROLES[role].label);
+   const glyph=document.createElement('i');glyph.textContent=ROLE_GLYPH[role];glyph.setAttribute('aria-hidden','true');label.append(glyph,L(CLASSES[id].name));
+  }else label.textContent=id==='wukong'?'孙悟空':'特斯拉';
   b.append(im,label);list.append(b);choices.push(b);
+ }
+ if(campaign){
+  const bar=overlay.querySelector('.dngRoles');bar.setAttribute('aria-label',zh?'按定位筛选':'Filter by role');
+  const tabs=[-1,0,1,2,3].map(r=>{const t=document.createElement('button');t.type='button';t.dataset.filter=r;t.textContent=r<0?(zh?'全部':'All'):(ROLE_GLYPH[r]+' '+L(PICK_ROLES[r].label));if(r>=0)t.style.setProperty('--role',PICK_ROLES[r].color);bar.append(t);return t;});
+  const setFilter=r=>{for(const t of tabs)t.setAttribute('aria-pressed',String(+t.dataset.filter===r));for(const b of choices)b.hidden=r>=0&&+b.dataset.role!==r;list.scrollTop=0;};
+  for(const t of tabs)t.onclick=()=>setFilter(+t.dataset.filter);setFilter(-1);
  }
  document.body.append(overlay);
  Promise.all([V.ready,soloPurificationReady,puriArtReady]).then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});

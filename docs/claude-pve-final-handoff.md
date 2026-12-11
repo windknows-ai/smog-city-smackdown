@@ -118,3 +118,4 @@
 - **地牢闪避限制**：index.html `startDash` 里 `PVE_DASH_MAX=2` / `PVE_DASH_CD=105`（只在 DungeonWorld 激活时）。测试 `node tools/dungeon-dash-limit.cjs`（端口写死 8775）。
 - **最大生命上限**：runtime.js `MAXHP_CAP_K=2.2` / `maxHpCap` / `capMaxHp`（每帧在地牢 tick 里夹住）；`solo-dungeon-campaign.cjs` 里最终层保底的期望值改成 275/150。
 - **房间怪物数 / 精英**：runtime.js `ROOM_SIZE`、`ELITE_HP_K=2`（`spawnWave` 里标精英后加血）、`trigger` 里精英数 = min(4, ceil(总数/2))，`roomLootK` 跟着用同一个精英数；`solo-campaign-room-contract.cjs` 断言改成按章节的数量范围。
+- **地牢选人页**：runtime.js `boot()` 里战役模式用 `PICK_ORDER`/`pickRole`/`PICK_ROLES`/`FACE`（和 roster-picker.js 同一套规则），样式在 ui.css 末尾；测试 `node tools/dungeon-picker-roles.cjs`（端口写死 8775，截图在 tools 目录的 shots/）。
