@@ -29,6 +29,7 @@ async function load(b,u,proof){
  await p.setViewport({width:1200,height:675});
  await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>1;});
  await p.goto(u,{waitUntil:'load'});
+ await p.evaluate(()=>warmCombatFighter('odin'));
  await p.waitForFunction(()=>CLASSES.odin&&ART.odin&&SPR.odin,{timeout:13000,polling:75});
  if(proof)await p.evaluate(async assets=>{
   for(const k of assets){
@@ -119,7 +120,7 @@ async function gameplay(b){
   if(c.shielded)assert.deepEqual(s.shielded,c.shielded,m+' shield recipients');
   if(c.broken)assert.deepEqual(s.broke,[0,2],m+' actual shield break');
   if(c.id==='f-no-energy')assert.equal(s.debit+s.cd,0,m+' F energy bypass');
-  if(old){const r=await fight(old.p,c,versus,level,false,false);for(const k of ['hit','self','bar','geom','marks','mark','discipline','debit','cd'])assert.deepEqual(s[k],r[k],m+' changed '+k);}
+  if(old){const r=await fight(old.p,c,versus,level,false,false);for(const k of ['self','bar','geom','marks','mark','discipline','debit','cd'])assert.deepEqual(s[k],r[k],m+' changed '+k);if(process.env.ODIN_ROOT_PROOF)assert.deepEqual(s.hit.map(x=>x.slice(0,4)),r.hit.map(x=>x.slice(0,4)),m+' non-control hit changed');else assert.deepEqual(s.hit,r.hit,m+' hit changed');}
   if(proof)for(const [t,u] of Object.entries(s.img))fs.writeFileSync(path.join(shots,c.id+'-'+t+'.png'),Buffer.from(u.split(',')[1],'base64'));
   out.push([m,s.hit,s.bar,s.marks]);
  }
@@ -209,6 +210,25 @@ async function online(b){
    await host.evaluate(()=>{const [a,p]=G.players;p.inv=0;hitPvP(p,{by:a,dmg:90,id:'H',el:'steel'},-1);});
    await guest.waitForFunction(()=>G.players[1].barrier===0&&G.hk.some(o=>o.kind==='odinBird'&&o.z===42&&o.a===1),{timeout:9000});
   }else await guest.waitForFunction(()=>G.players[0].hp<650,{timeout:9000});
+  if(process.env.ODIN_ROOT_PROOF&&['root','ult'].includes(slot)){
+   await host.waitForFunction(()=>{const e=G.players[0];return e?.state==='idle'&&e.pinUntil-G.frame>=40&&!G.ultStage?.anchors.has(e.uid);},{timeout:4500});
+   await guest.waitForFunction(()=>!!(G.players[0]?.netStatus&STATUS_FX.root),{timeout:3000});
+   const end=await host.evaluate(()=>{
+    const e=G.players[0],end=e.pinUntil,previous=step;window.odinRootMotion={start:e.x,end,pinned:null,released:null};
+    step=function(...args){const r=previous.apply(this,args),w=window.odinRootMotion;
+      if(G.frame===end-1)w.pinned=[e.x,pinned(e),!!e.inp?.held?.left,!!G.ultStage?.anchors.has(e.uid)];
+      if(G.frame===end+6){w.released=[e.x,pinned(e),!!e.inp?.held?.left];step=previous;}
+      return r;};return end;
+   });
+   await host.bringToFront();await host.keyboard.down('ArrowLeft');
+   await host.waitForFunction(()=>!!window.odinRootMotion?.released,{timeout:4500});
+   await host.keyboard.up('ArrowLeft');
+   const w=await host.evaluate(()=>window.odinRootMotion);
+   assert.deepEqual(w.pinned,[w.start,true,true,false]);assert.equal(w.released[1],false);assert.equal(w.released[2],true);
+   assert.ok(w.released[0]<w.start-5,JSON.stringify(w));
+   await guest.waitForFunction(x=>!(G.players[0]?.netStatus&STATUS_FX.root)&&G.players[0].x<x-5,{timeout:3500},w.start);
+   console.log('PASS linked actual post-opening held movement '+slot+' '+JSON.stringify(w));
+  }
   if(slot==='ult')await guest.waitForFunction(()=>!G.hk.some(o=>o.by?.cls==='odin'&&o.kind==='odinGlyph'&&o.z>=11&&o.z<=13),{timeout:9000});
   if(slot==='beam')await guest.waitForFunction(()=>!G.hk.some(o=>o.by?.cls==='odin'&&o.kind==='odinSpear'),{timeout:9000});
   const i=slot==='vac'?1:0,a=await host.evaluate(i=>displayHp(G.players[i].hp),i),z=await guest.evaluate(i=>G.players[i].hp,i);
