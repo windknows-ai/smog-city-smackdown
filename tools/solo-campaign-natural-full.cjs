@@ -68,7 +68,7 @@ async function enterFromHQ(tag){
  await p.waitForSelector('#smog-roster:not([hidden]) .roster-card[data-hero='+hero+']',{timeout:20000});
  await shot(tag+'-pick');
  await p.click('#smog-roster .roster-card[data-hero='+hero+']');
- await Promise.all([p.waitForNavigation({timeout:25000}),p.keyboard.press('Enter')]);
+ await Promise.all([p.waitForNavigation({timeout:25000}),p.click('#smog-roster .roster-cta')]);
  await p.waitForFunction(()=>typeof G!=='undefined'&&G.state==='play'&&window.DungeonWorld?.active(),{timeout:30000});
 }
 // ---------- dungeon ----------
