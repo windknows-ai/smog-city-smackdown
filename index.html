@@ -693,7 +693,7 @@ function fireShot(p, sub, a, heavy){
     life:heavy ? 34 : 26, pierce:!!heavy, hitE:new Map(), col, rot:0,
     atk:Object.assign({}, a, {dmg:a.dmg*(sub === 'wave' ? 0.7 : 0.88), air:false, multi:false, id:a.id + '*'}),
     // Only the named native projectile branches may confirm the attack that fired them.
-    shotConfirm:p.state==='atk'&&p.atk&&((p.cls==='musk'&&sub==='rocket')||(p.atk.id==='L4'&&((p.cls==='ronaldo'&&sub==='ball')||(p.cls==='einstein'&&sub==='atom'))))?
+    shotConfirm:p.state==='atk'&&p.atk&&((p.cls==='musk'&&sub==='rocket')||(p.atk.id==='L4'&&((p.cls==='ronaldo'&&sub==='ball')||(p.cls==='einstein'&&sub==='atom')))||(p.cls==='tesla'&&sub==='volt'&&['L4','H','HC'].includes(p.atk.id)))?
       {owner:p,cls:p.cls,attack:p.atk,frame:p.lastAtkF,dir:p.face}:null});
   muzzle(p.x + p.face*30, p.y - p.z - 46, col); fxRec(['f', R1(p.x + p.face*30), R1(p.y - p.z - 46), col]);
 }
@@ -3222,7 +3222,8 @@ function qteEnd(p, perfect, miss){
 
 function doHitbox(a){
   const p = ME, cz = p.z + 38, R = a.range * (sigOf(p).reachK || 1) * (hasPerk('reach', p) ? 1.25 : 1) * (styleOf(p)==='kick' ? 1.1 : styleOf(p)==='fist' ? 0.9 : 1);
-  const ranged = isShooter(p) && !(p.cls==='davinci'&&['L1','L2','L3'].includes(a.id)) && a.id!=='SL' && a.id!=='DA' && a.id!=='AS';
+  const teslaStaff=p.cls==='tesla'&&['L1','L2','L3'].includes(a.id);
+  const ranged = isShooter(p) && !teslaStaff && !(p.cls==='davinci'&&['L1','L2','L3'].includes(a.id)) && a.id!=='SL' && a.id!=='DA' && a.id!=='AS';
   for(const e of (ranged ? [] : foes(p))){
     if(e.dead || e.state==='held') continue;
     const last = p.hitMap.get(e);
@@ -3231,8 +3232,14 @@ function doHitbox(a){
     if(dx < -e.T.w*0.3 || dx > R + e.T.w*0.5) continue;
     if(Math.abs(e.y-p.y) > 26 + (e.T.boss?22:0)) continue;
     if(Math.abs(e.z+e.T.h*0.5 - cz) > a.zr + e.T.h*0.3) continue;
-    p.hitMap.set(e, G.frame); p.hitConfirm = true;
-    hitEnemy(e, a, p.face);
+    p.hitMap.set(e, G.frame);
+    if(teslaStaff){
+      const hp=e.hp,clean=!(e.guard>0&&p.face===-e.face)&&!(e.barrier>0||e.tileHp>0||e.shield>0);
+      hitEnemy(e,a,p.face);
+      if(clean&&e.hp<hp){p.hitConfirm=true;sfx('ts-bite');}
+    }else{
+      p.hitConfirm=true;hitEnemy(e,a,p.face);
+    }
     if(a.air && p.airAtks<=7 && a.id!=='AS') p.vz = Math.max(p.vz, 2.4);
   }
   for(const pr of G.proj){
@@ -5666,6 +5673,7 @@ HULT.tesla = {pvpStage:pvpPulseStage(12,28),tick:(p,T,fire)=>{
 hkKind('tower',o=>TS_ART.towerGround(ctx,o));
 HKD.tower.foreground=o=>TS_ART.towerFront(ctx,o);
 for(const [en,zh] of [
+  ['A beam across the lane: 26 base damage; normal boss poise applies.','沿当前路线发射射线，造成 26 点基础伤害；Boss 仍使用原有失衡规则。'],
   ['Plant a coil. Its arc can root each fighter once for 1.5 s on a clean hit.','布置线圈。电弧干净命中时可让每名敌方角色定身 1.5 秒，每次布置对同一人只生效一次。'],
   ['Carry a cage that shocks fighters and roots each once for 1.5 s on a clean hit.','携带能电击对手的护笼。干净命中时可让每名对手定身 1.5 秒，每次开启对同一人只生效一次。'],
   ['A 6 s arc wall deals 4 damage every 0.43 s and roots each ordinary foe once for 1.5 s on a clean hit.','线圈电弧持续 6 秒，每 0.43 秒造成 4 点伤害。每名普通敌人首次干净命中时被定身 1.5 秒。'],
@@ -5680,7 +5688,7 @@ hkHero('tesla', {ult:'WARDENCLYFFE TOWER', ud:'Raise a fixed radio tower. It see
     ['tpcage','Faraday Cage',540,0,'Carry a cage that shocks and briefly roots on the first clean hit. Invulnerability is PvE-only.','SHIELD',
       ['A 2 s cage shocks foes and roots each ordinary foe once for 1.5 s on a clean hit; PvE grants invulnerability and pushes foes.','lasts 2.5 s','the cage discharges when it ends: 14 damage around you']],
     ['tpray','Death Ray',420,50,'Charge, then fire a beam across the whole street','DAMAGE',
-      ['a screen-wide beam: 26 damage, staggers bosses','a thicker beam','the beam lingers and keeps burning for 0.8 s']]]});
+      ['A beam across the lane: 26 base damage; normal boss poise applies.','a thicker beam','the beam lingers and keeps burning for 0.8 s']]]});
 
 /* ===================== CURIE · radiation, everything is damage over time ===================== */
 const radAdd = (p, e, n) => { if(!e || e.dead) return; e.rad = Math.min(5, (e.rad||0) + n); e.radT = 300; e.radBy = p; if(e.isP && SRC && SRC.p === p) e.radSrc = SRC; globalThis.CURIE_ART?.record(p,e); };
