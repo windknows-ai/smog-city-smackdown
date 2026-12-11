@@ -17,7 +17,34 @@
   const aimOffset=p=>54*(Number(!!p.inp?.held?.down)-Number(!!p.inp?.held?.up));
   const targetY=(p,offset)=>clamp(p.y+offset,GT,GB);
   const targetX=p=>clamp(p.x+p.face*170,35,W-35);
-  globalThis.HAW_ART={art,ready,mode,ward};
+  const basicKeys={L1:'tap',L2:'tilt',L3:'sweep',H:'heavy',HC:'heavy'};
+  const basicMeta={tap:[.46,120],tilt:[.47,121],sweep:[.47,120],heavy:[.45,119]};
+  const basicImages={};let basicWarm;
+  function warmBasics(){
+    if(!basicWarm){
+      for(const name of Object.keys(basicMeta)){
+        const im=new Image();im.decoding='async';im.src='spr/hawking-basic-'+name+'.webp';basicImages[name]=im;
+      }
+      basicWarm=Promise.allSettled(Object.values(basicImages).map(im=>im.decode()));
+    }
+    return basicWarm;
+  }
+  function basicKey(p){
+    const key=p.state==='atk'&&!p.atk?.air?basicKeys[p.atk?.id]:null;
+    return key&&basicImages[key]?.naturalWidth?key:null;
+  }
+  function basicPose(g,p,key){
+    const {a0,a1}=p.atk,t=p.t;
+    if((t<a0||t>a1+5)&&art(g,'acts',t<a0?10:11,0,0,120))return true;
+    const im=basicImages[key],[pivot,h]=basicMeta[key],w=h*im.naturalWidth/im.naturalHeight;
+    g.drawImage(im,-w*pivot,-h,w,h);return true;
+  }
+  function basicTrail(g,p,key){
+    const {a0,a1}=p.atk,t=p.t;if(t<a0||t>a1+3)return;
+    const f=1-unit((t-a0)/Math.max(1,a1+4-a0)),heavy=key==='heavy';
+    art(g,'props',1,p.x+p.face*(heavy?54:40),p.y-p.z-(heavy?9:13),heavy?31:23,.51*f,.12*p.face,p.face,.70);
+  }
+  globalThis.HAW_ART={art,ready,mode,ward,warmBasics,basicKey,basicPose,basicTrail};
   (globalThis.SMOG_DEBUT ||= []).push({roster:[],install(){
     const oldWell=HKD['new-well'].draw,oldScreen=HKD['new-screen'].draw;
     const cast={hawlens:[0,1,8,20,115,119],hawwell:[2,3,8,21,115,117],hawshade:[4,5,5,15,114,115],
@@ -48,6 +75,9 @@
       };
     }
     Object.assign(HERO_SFX,{
+      'haw-basic-tap':()=>{noise(.071,.23,1660,1.40,'bandpass',0,.13,750);tone('triangle',227,121,.115,.16,.012,.07);},
+      'haw-basic-heavy':()=>{noise(.123,.29,954,1.17,'bandpass',0,.19,350);tone('sine',151,51,.178,.20,.013,.17);},
+      'haw-basic-guard':()=>{noise(.078,.20,2880,1.48,'bandpass',0,.13,900);tone('triangle',487,240,.12,.145,.01,.075);},
       'haw-fit':()=>{tone('triangle',612,820,.165,.16,0,.10,.02);arp([812,1013],.071,.13,.10,'sine',.04,.15);},
       'haw-focus':()=>{noise(.14,.20,2144,1.68,'bandpass',0,.08,3150);tone('triangle',952,463,.16,.19,.013,.09);},
       'haw-seed':()=>{tone('sine',372,114,.21,.21,0,.09,.025);noise(.20,.13,495,.95,'bandpass',.023,.12,289);},
@@ -202,7 +232,10 @@
             if(fires&&live(q.by)){
               sfx(impact[i]);
               for(const [e,end] of before)if(e.pinUntil>end&&e.pinUntil>G.frame)
-                view(mode.bind,q.by,e.x,e.y,{life:16,tg:e,a:q.a});
+                view(mode.bind,q.by,e.x,e.y,{life:e.pinUntil-G.frame,tg:e,a:q.a,tick:o=>{
+                  if(!live(e)||e.pinUntil<=G.frame)o.dead=true;
+                  else {o.x=e.x;o.y=e.y;}
+                }});
             }
           };
         });

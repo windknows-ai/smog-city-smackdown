@@ -46,7 +46,8 @@
     },true);
     function shield(p,n,i,t=180){
       if(!p||!live(p))return;
-      p.barrier=Math.min(25,(p.barrier||0)+n);p.barrierT=Math.max(p.barrierT||0,t);
+      const old=p.barrier||0, capped=Math.min(25,old+n);
+      p.barrier=i===0?Math.max(old,capped):capped;p.barrierT=Math.max(p.barrierT||0,t);
       hkFx({kind:'new-screen',by:p,x:p.x,y:p.y,r:31,a:i,life:t,tick:o=>{
         o.x=p.x;o.y=p.y;o.z=p.z;if(!live(p)||p.barrier<=0)o.dead=true;
       }});
@@ -58,7 +59,7 @@
           q.vx=clamp(q.vx+(x-q.x)*opts.pull*(G.pvp?.65:1),-3.6,3.6);
         if(o.t!==tick)return;
         hkArea(p,x,y,r,{dmg,el:roster[i].el,kb:opts.kb??3,stun:17,ult:!!opts.ult,noMeter:!!opts.ult},
-          e=>{if(opts.pin)pinE(e,o,opts.pin,opts.pin+21);return true;},r*.54);
+          e=>{if(opts.pin)pinE(e,o,i===0?90:opts.pin,i===0?90:opts.pin+21);return true;},r*.54);
         if(opts.support)opts.support(o);
         ring(x,y-22,19,r/17,14,palette[i],true);sfx('boom');
       }});
@@ -462,13 +463,13 @@
       [['Curvature','时空弯曲'],['Every sixth unblocked damaging basic hit restores 8 energy.','每第六次未被格挡、造成伤害的普攻回 8 能量。'],{
         hit(p,e,a,d,b){if(activate(p,a,d,b,6))gainMeter(p,8,true);}
       }],[
-      ['hawlens',['Gravity Lens','引力透镜'],300,['A lens in front damages and briefly roots.','前方透镜伤害并短暂定身敌人。'],'CONTROL',
-        [['One lens burst.','一次透镜爆发。'],['Stronger burst.','爆发伤害提高。'],['Wider lens and longer root.','透镜更宽，定身延长。']]],
+      ['hawlens',['Gravity Lens','引力透镜'],300,['A lens in front damages and roots eligible foes for 1.5 s.','前方透镜造成伤害，并禁锢符合条件的敌人 1.5 秒。'],'CONTROL',
+        [['One lens burst.','一次透镜爆发。'],['Stronger burst.','爆发伤害提高。'],['A wider lens catches more foes.','透镜更宽，可命中更多敌人。']]],
       ['hawwell',['Orbital Well','轨道引力井'],410,['A well slides grounded foes inward, then pulses.','引力井把地面敌人向中心拉动，结束时打出脉冲。'],'ZONE',
         [['One pulse after the pull.','牵引后打出一次脉冲。'],['Pull from farther out.','牵引范围增加。'],['The pulse hits harder.','脉冲伤害提高。']]],
       ['hawshade',['Information Screen','信息屏'],420,['Get a shield and give a smaller one to a nearby ally.','自己获得护盾，附近一名队友获得较小护盾。'],'SHIELD',
         [['7 shield for you, 4 for an ally.','自身 7 点护盾，队友 4 点。'],['9 and 5 shield.','护盾提升到 9 和 5。'],['11 and 6 shield.','护盾提升到 11 和 6。']]],
-      ['hawrad',['Hawking Radiation','霍金辐射'],520,['Two expanding waves hit a marked area; the first also roots briefly.','标记区打出两道波；第一道还会短暂定身。'],'ZONE',
+      ['hawrad',['Hawking Radiation','霍金辐射'],520,['Two expanding waves hit a marked area. The first roots eligible foes for 1.5 s.','标记区打出两道扩张波。第一道禁锢符合条件的敌人 1.5 秒。'],'ZONE',
         [['Two delayed waves.','延迟打出两道波。'],['The waves hit harder.','波的伤害提高。'],['A wider third wave.','额外打出一道更宽的外环。']]]
     ]);
     add('wright',['KITTY HAWK RELAY','基蒂霍克接力'],['Send two gliders in opposite directions. Their landing points restore ally HP and energy.','两架滑翔机沿相反方向飞行；降落点为友军回血回能。'],

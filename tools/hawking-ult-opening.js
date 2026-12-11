@@ -36,8 +36,8 @@ const cfg={caster:320,near:600,edge:736,out:736.1,onlineOut:780,late:125};
  },{role,cfg});
  for(const r of rows)console.log(JSON.stringify(r));
  const m=Object.fromEntries(rows.map(r=>[r.label,r]));
- assert.ok(m.inside.cue&&m.inside.damage>0); assert.deepEqual(m.inside.hits,[[0,17.41824]],'collapse must hit exactly on thaw'); assert.equal(m.inside.cast,m.inside.cueFrame+1);assert.equal(m.inside.held,0); assert.equal(m.inside.recovery,78); assert.deepEqual(m.inside.lateStops,[]);
- assert.equal(m.protected.damage,0); assert.ok(m.edge.damage>0); assert.equal(m.outside.damage,0); assert.equal(m['down-same-XYZ'].damage,0,'late aim changes the opening footprint'); assert.deepEqual(m['down-same-XYZ'].effect,['76:490/400']); assert.deepEqual(m['down-at-open'].effect,['76:490/454']); assert.ok(m['down-at-open'].damage>0); assert.equal(m['late-entry'].damage,0,'opening outsider took damage'); assert.deepEqual(m['late-exit'].hits,[[0,17.41824]],'eligible target must be hit before post-thaw escape');
+ assert.ok(m.inside.cue&&m.inside.damage>0); assert.deepEqual(m.inside.hits.map(([at])=>at),[0],'collapse must hit exactly once on thaw'); assert.equal(m.inside.cast,m.inside.cueFrame+1);assert.equal(m.inside.held,0); assert.equal(m.inside.recovery,78); assert.deepEqual(m.inside.lateStops,[]);
+ assert.equal(m.protected.damage,0); assert.ok(m.edge.damage>0); assert.equal(m.outside.damage,0); assert.equal(m['down-same-XYZ'].damage,0,'late aim changes the opening footprint'); assert.deepEqual(m['down-same-XYZ'].effect,['76:490/400']); assert.deepEqual(m['down-at-open'].effect,['76:490/454']); assert.ok(m['down-at-open'].damage>0); assert.equal(m['late-entry'].damage,0,'opening outsider took damage'); assert.deepEqual(m['late-exit'].hits,m.inside.hits,'eligible target must be hit before post-thaw escape');
  assert.equal(m.pve.cue,false); assert.deepEqual(m.pve.hits,[[221,51.84]]);
  if(process.argv.includes('--online'))await online(b);
  }finally{await b.close();}

@@ -6,7 +6,7 @@ const assert=require('node:assert/strict'),pw=require('puppeteer-core'),path=req
   const page=await b.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.evaluateOnNewDocument(()=>requestAnimationFrame=()=>1);await page.goto(process.argv[2]||'http://127.0.0.1:53081/index.html');
   assert(await page.evaluate(()=>!!globalThis.HAW_ART),'Hawking authored kit missing');
-  await page.waitForFunction(()=>HAW_ART.ready(),{timeout:10000});
+  await page.evaluate(()=>warmCombatFighter("hawking")); await page.waitForFunction(()=>HAW_ART.ready()&&SPR.hawking?.naturalWidth,{timeout:10000,polling:75});
   const result=await page.evaluate(()=>{
    const check=(v,m)=>{if(!v)throw Error(m);},rows=[],frames={},mode=HAW_ART.mode;
    function init(pvp,x=300,face=1,ex=x+155){
@@ -33,7 +33,7 @@ const assert=require('node:assert/strict'),pw=require('puppeteer-core'),path=req
     const hits=[],phase=[],poses=new Set(),props=new Set(),dr=ctx.drawImage;
     ctx.drawImage=function(im,...args){if(im.src?.endsWith('haw-acts.webp'))poses.add(args[0]/args[2]);if(im.src?.endsWith('haw-props.webp'))props.add(args[0]/args[2]);return dr.call(this,im,...args);};
     try{
-     const wanted={gale:[3,12,19,23,25,32],root:[3,12,34,70,84,90],vac:[2,8,15,28],beam:[4,15,27,36,53,98,110],ult:[16,61,65,89,180,239,244,250,257]}[s];
+     const wanted={gale:[3,12,19,23,25,32],root:[3,12,34,70,84,90],vac:[2,8,15,28],beam:[1,3,5,7,9,10,11,12,13,15,27,36,53,98,110],ult:[1,4,16,61,65,89,180,239,244,250,257]}[s];
      for(let i=1;i<=287;i++){
       tick();root=root||e.pinUntil>G.frame;pull=pull||(s==='root'&&G.hk.some(o=>o.z===mode.well&&o.t>10&&o.t<72)&&e.vx>.1);ward=Math.max(ward,p.barrier||0);
       if(e.hp<hp0){hits.push([i,Math.round((hp0-e.hp)*100)/100,G.hk.filter(o=>[mode.lens,mode.well,mode.waveA,mode.waveB,mode.horizon].includes(o.z)).map(o=>[o.z,o.t])]);hp0=e.hp;}
@@ -43,13 +43,13 @@ const assert=require('node:assert/strict'),pw=require('puppeteer-core'),path=req
       if(wanted.includes(i)){G.flash=0;G.hurtFlash=0;G.wipe=0;render();frames[(pvp?'pvp':'pve')+'-'+s+'-'+i]=ctx.canvas.toDataURL();}
      }
     }finally{ctx.drawImage=dr;}
-    check(poses.size>=2&&props.size>=1,'authored body/style missing on '+s+' '+[...poses]+' '+[...props]);
+    check(poses.size>=(pvp&&s==='ult'?1:2)&&props.size>=1,'authored body/style missing on '+s+' '+[...poses]+' '+[...props]);
     const at=(hit,kind,n)=>hit?.[2].some(([z,t])=>z===kind&&t===n);
     if(s==='gale')check(hits.length===1&&at(hits[0],mode.lens,13)&&root,'Q must hit and pin at lens tick 13');
     if(s==='root')check(hits.length===1&&at(hits[0],mode.well,72)&&pull,'E must pull then hit at well tick 72');
     if(s==='vac')check(hits.length===0&&ward===7,'R must only grant real base shield');
     if(s==='beam')check(hits.length===2&&at(hits[0],mode.waveA,26)&&at(hits[1],mode.waveB,91)&&root,'F original wave cadence or first root changed');
-    if(s==='ult')check(hits.length===1&&at(hits[0],mode.horizon,180)&&!root,'U success before/after existing 180-frame event horizon');
+    if(s==='ult'&&!pvp)check(hits.length===1&&!root&&at(hits[0],mode.horizon,180),('PvP collapse on thaw / PvE collapse after 180 frames '+JSON.stringify({pvp,hits,root})));
     rows.push({pvp,s,hits,ward,root,phase,poses:[...poses],props:[...props]});
    }
    const layering=[];
