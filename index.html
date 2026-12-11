@@ -11343,6 +11343,8 @@ function drawProp(pr){
   }
   ctx.restore();
 }
+// Full-screen tints are painted in screen space: the dungeon camera translates the world, which left them covering only part of the view.
+function tintScreen(col){ ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle = col; ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height); ctx.restore(); }
 function shadow(x,y,z,w){
   const s = Math.max(0.35, 1 - z/220);
   ctx.fillStyle = `rgba(0,0,0,${0.32*s})`;
@@ -13838,10 +13840,10 @@ function drawUltFx(p, lead=true){
   const pre=Math.min(1,k/42), tail=Math.max(0,1-(k-42)/Math.max(1,stage?.onePulse?36:ultDur(p)-42));
   const x=p.x, y=p.y-p.z-108;
   if(p.cls==='confucius'){
-    if(lead){ctx.save();ctx.fillStyle=hexA('#382415',pre*tail*.14);ctx.fillRect(-20,-20,W+40,H+40);ctx.restore();}
+    if(lead)tintScreen(hexA('#382415',pre*tail*.14));
     return;
   }
-  if(lead){ ctx.fillStyle=hexA('#08101c',pre*tail*(.26+.045*tier)); ctx.fillRect(-20,-20,W+40,H+40); }
+  if(lead) tintScreen(hexA('#08101c',pre*tail*(.26+.045*tier)));
   if(p.cls==='mrbeast'){HULT.mrbeast.draw(p,tier,k);return;}
   if(p.cls==='ranger'){HULT.ranger.draw(p,tier,k);return;}
   if(p.cls==='wukong'){
@@ -13972,8 +13974,8 @@ function render(){
     for(const p of G.players) if(p.state==='ult') drawUltFx(p, p===lead);
   }
   const g = clamp((G.aq-AQ_START)/(100-AQ_START),0,1);
-  if(g<1){ ctx.fillStyle = `rgba(110,98,70,${0.28*(1-g)})`; ctx.fillRect(-20,-20,W+40,H+40); }
-  if(G.slow>0 && anyAlive()){ ctx.fillStyle=`rgba(80,255,220,${Math.min(0.12,G.slow/75*0.12)})`; ctx.fillRect(-20,-20,W+40,H+40); }
+  if(g<1) tintScreen(`rgba(110,98,70,${0.28*(1-g)})`);
+  if(G.slow>0 && anyAlive()) tintScreen(`rgba(80,255,220,${Math.min(0.12,G.slow/75*0.12)})`);
   if(inGame){
     for(const e of G.enemies) drawStatusFx(e);
     for(const p of G.players){

@@ -105,3 +105,4 @@
 - **警示牌**：精英房、Boss 房门口外侧立牌（dungeon-world/scene.js 搜 `warnSigns`），房间清完消失。
 - 复测通过：allsk（51）、coopnet、solo-campaign-room-contract、solo-dungeon-campaign（连跑 2 次，新增解锁断言；测试在秒杀后清掉能量球，避免传送时吸球导致能量检查误报）、hq-classic-solo-compat。
 - **完美闪避贴图**：冲刺不再用出手帧（index.html 搜 `keep the stance frame`）；PvE 里冲刺/完美闪避的无敌不画紫色护罩（搜 `dodgeOnly`），PvP 不变。
+- **完美闪避绿幕只盖一半**：全屏滤镜改为屏幕坐标绘制（index.html 搜 `function tintScreen`），慢动作绿幕、大招压暗、空气质量灰幕都用它。
