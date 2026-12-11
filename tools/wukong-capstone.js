@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),pw=require('puppeteer-core');
 (async()=>{const b=await pw.launch({executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});try{
 const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>1});
 async function run(url,expect){await p.goto(url);
-if(expect)await p.waitForFunction(()=>['wu-hair-cast','wu-double-rush','wu-heaven-raise','wu-heaven-slam'].every(fxOk),{timeout:12000});
+if(expect){await p.evaluate(()=>warmCombatFighter('wukong'));await p.waitForFunction(()=>SPR.wukong?.naturalWidth&&SPRK.wukong?.[2]?.naturalWidth&&['wu-hair-cast','wu-double-rush','wu-heaven-raise','wu-heaven-slam'].every(fxOk),{polling:65,timeout:12000});}
 return await p.evaluate(expect=>{
 const out={};const check=(x,m)=>{if(!x)throw Error(m)};
 const body=(pvp,dx,dy=0,E=300,dir=1)=>{
@@ -36,7 +36,7 @@ for(const pvp of [false,true]){
       }}
       if(expect&&j%3===0){const old=ctx.drawImage;ctx.drawImage=function(im,...args){for(const a of ['wu-hair-cast','wu-double-rush','wu-heaven-raise','wu-heaven-slam'])if(im===FXI[a])rendered.add(a);return old.call(this,im,...args);};try{render();}finally{ctx.drawImage=old;}}
     }
-    if(expect&&k==='beam')check(seen.has('wuDoubleFeint')&&rendered.has('wu-hair-cast')&&rendered.has('wu-double-rush'),'F lacks distinct authored pose/clone');
+    if(expect&&k==='beam')check(seen.has('wuDoubleFeint')&&rendered.has('wu-hair-cast')&&rendered.has('wu-double-rush'),('F lacks distinct authored pose/clone '+JSON.stringify({pvp,dx,dy,dir,seen:[...seen],rendered:[...rendered]})));
     if(expect&&k==='ult')check(seen.has('wuHeavenSweep')&&seen.has('wuHeavenCrater')&&rendered.has('wu-heaven-raise')&&rendered.has('wu-heaven-slam'),'Ultimate lacks authored raise/sweep/slam');
     out[[pvp,k,dx,dy,dir].join(',')]={deduct,cd,h};
   }

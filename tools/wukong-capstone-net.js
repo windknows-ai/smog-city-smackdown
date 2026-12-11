@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),pw=require('puppeteer-core');
 (async()=>{const b=await pw.launch({executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
 try{const u=process.argv[2]||'http://127.0.0.1:51929/',host=await (await b.createBrowserContext()).newPage(),guest=await (await b.createBrowserContext()).newPage(),errs=[];
-for(const p of [host,guest]){p.on('pageerror',e=>errs.push(e.message));await p.goto(u);}
+assert.equal(new URL(u).hostname,'127.0.0.1');for(const p of [host,guest]){p.on('pageerror',e=>errs.push(e.message));await p.setRequestInterception(true);p.on('request',r=>r.url().startsWith('http://127.0.0.1:')||r.url().startsWith('data:')?r.continue():r.abort());await p.goto(u);await p.keyboard.press('Enter');}
 await host.evaluate(()=>netHost());await host.waitForFunction(()=>NET.room&&NET.code,{timeout:15000});
 await guest.evaluate(c=>netJoin(c),await host.evaluate(()=>NET.code));await guest.waitForFunction(()=>!!NET.hostPeer,{timeout:15000});
 await guest.evaluate(()=>{MYLINE=['wukong'];sendLine();});
@@ -9,22 +9,22 @@ await host.evaluate(()=>{MYLINE=['odin'];sendLine();RULES.mode=1;RULES.fmt=1;RUL
 await new Promise(r=>setTimeout(r,800));await host.evaluate(()=>startRoom());
 for(const p of [host,guest])await p.waitForFunction(()=>G.pvp?.st==='fight'&&G.players[1]?.cls==='wukong',{timeout:15000});
 const prep=slot=>{const [a,p]=G.players,y=(GT+GB)/2;Object.assign(a,{x:400,y,z:0,vz:0,vx:0,vy:0,face:1,inv:0,state:'idle',hp:650,maxHp:650});Object.assign(p,{x:500,y,z:0,vz:0,vx:0,vy:0,face:-1,meter:slot==='ult'?ultCost(1,p):128,inv:0,state:'idle'});};
-await host.evaluate(prep,'beam');await guest.evaluate(()=>devPress(DEV.solo,'beam'));
+await host.evaluate(prep,'beam');await guest.bringToFront();await guest.keyboard.press('KeyF',{delay:90});
 await guest.waitForFunction(()=>G.hk.some(o=>o.by?.cls==='wukong'&&o.kind==='wuDoubleFeint'&&Number.isFinite(o.px)),{timeout:8000});
 await guest.waitForFunction(()=>G.players[0].hp<650,{timeout:8000});
 const f=await guest.evaluate(()=>G.players[0].hp);assert.ok(f>=630&&f<650);
-await host.evaluate(prep,'ult');await guest.evaluate(()=>devPress(DEV.solo,'ult'));
+await host.waitForFunction(()=>G.frame>=(G.cineNext||0),{timeout:15000});await host.evaluate(prep,'ult');await guest.bringToFront();await guest.keyboard.press('KeyI',{delay:90});
 await guest.waitForFunction(()=>G.hk.some(o=>o.by?.cls==='wukong'&&o.kind==='wuHeavenSweep')&&G.hk.some(o=>o.by?.cls==='wukong'&&o.kind==='wuHeavenCrater'),{timeout:8000});
 await guest.waitForFunction(()=>!G.hk.some(o=>o.kind==='wuHeavenCrater'),{timeout:8000});
 const hd=await host.evaluate(()=>G.players[0].hp),gd=await guest.evaluate(()=>G.players[0].hp);
 assert.equal(Math.round(hd*10)/10,gd);assert.ok(gd>=615&&gd<620);
-await host.evaluate(prep,'gale');await guest.evaluate(()=>devPress(DEV.solo,'gale'));
+await host.evaluate(prep,'gale');await guest.bringToFront();await guest.keyboard.press('KeyQ',{delay:90});
 await guest.waitForFunction(()=>G.players[1].z>3&&G.hk.some(o=>o.kind==='wuRide'),{timeout:8000});
 await guest.waitForFunction(()=>G.players[0].hp<650,{timeout:8000});
-await host.evaluate(prep,'root');await guest.evaluate(()=>devPress(DEV.solo,'root'));
+await host.evaluate(prep,'root');await guest.bringToFront();await guest.keyboard.press('KeyE',{delay:90});
 await guest.waitForFunction(()=>G.hk.some(o=>o.kind==='wuReach'),{timeout:8000});
 await guest.waitForFunction(()=>G.players[0].hp<650,{timeout:8000});
-await host.evaluate(prep,'vac');await guest.evaluate(()=>devPress(DEV.solo,'vac'));
+await host.evaluate(prep,'vac');await guest.bringToFront();await guest.keyboard.press('KeyR',{delay:90});
 await guest.waitForFunction(()=>G.players[1].barrier===17&&!!wuStoneState(G.players[1]),{timeout:8000});
 await host.evaluate(()=>{const [a,p]=G.players;for(let k=0;k<5&&p.barrier>0;k++){p.inv=0;hitPvP(p,{by:a,dmg:35,id:'H',el:'steel'},1);}});
 await guest.waitForFunction(()=>G.players[1].barrier===0&&G.hk.some(o=>o.kind==='wuStoneSkin'&&o.a===1),{timeout:8000});
