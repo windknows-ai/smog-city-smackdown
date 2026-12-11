@@ -76,7 +76,7 @@ const expose='window.CampaignAudit=()=>({S,begin,resetFloor,trigger,spawnWave,fl
           result.rooms++;result.mobs+=seen.length;result.elites+=seen.filter(e=>e.elite).length;result.maxRoom=Math.max(result.maxRoom,seen.length);result.minRoom=Math.min(result.minRoom,seen.length);result.roomTypes[r.type]=(result.roomTypes[r.type]||0)+1;
           for(const [world,magnet] of [[0,0],[1,1],[2,3]]){
             RUN.world=world;RUN.gear={magnet};S.lootCarry={};S.drops=[];RUN.cr=0;G.runCr=0;G.texts=[];
-            const economy=RWK[world]*(1+gearV(p,'magnet')), expected=Math.floor(legacy*1.6*economy+1e-9);
+            const economy=RWK[world]*(1+gearV(p,'magnet')), expected=Math.floor(legacy*1.6*economy*Math.pow(1.05,floor-1)+1e-9);   // +5% credits per floor (2026-12-10)
             // Deliberately reverse defeat order in one arm. Pool total may not depend on order.
             const unexpected=mkEnemy('blobling',1);unexpected.isAdd=true;
             for(const e of (world===1?seen.slice().reverse():seen).concat(unexpected)){

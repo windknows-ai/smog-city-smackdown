@@ -78,13 +78,16 @@ function roomLootK(r){
  return now.length?ROOM_CR_K*sum(old,old.length)/(sum(now,ELITES_PER_ROOM)+splitCredits):1;
 }
 // Called by runLoot before the "+N CR" text so the number shown is the number paid.
+// Campaign economy (2026-12-10): credits dropped grow 5% per floor, shop prices 6.5% per floor (compounding from 1-1).
+const coinK=()=>SOLO_DUNGEON_CAMPAIGN?Math.pow(1.05,S.floor-1):1,priceK=()=>SOLO_DUNGEON_CAMPAIGN?Math.pow(1.065,S.floor-1):1;
 function lootScale(e,base,economy){
- if(!active()||!SOLO_DUNGEON_CAMPAIGN||e.T?.boss||e.mini)return null;
- const r=room(e._dungeonRoom||S.fighting);if(!r||r.type==='boss')return null;
+ if(!active()||!SOLO_DUNGEON_CAMPAIGN)return null;
+ if(e.T?.boss||e.mini)return Math.round(base*economy*coinK());
+ const r=room(e._dungeonRoom||S.fighting);if(!r||r.type==='boss')return Math.round(base*economy*coinK());
  // Authored split children carry their room tag. Unbudgeted adds cannot inflate the pool.
  if(e.isAdd&&e._dungeonRoom!==r.id)return 0;
  // Scale the unrounded base payout before the economy multiplier; carry fractional credits across room kills.
- const c=S.lootCarry||(S.lootCarry={});const x=base*roomLootK(r)*economy+(c[r.id]||0),out=Math.floor(x+1e-9);c[r.id]=Math.max(0,x-out);return out;
+ const c=S.lootCarry||(S.lootCarry={});const x=base*roomLootK(r)*economy*coinK()+(c[r.id]||0),out=Math.floor(x+1e-9);c[r.id]=Math.max(0,x-out);return out;
 }
 function pressureFloor(){
  return SOLO_DUNGEON_CAMPAIGN?S.map.chapter===1&&S.map.stage===5:SOLO_PURIFICATION_B01;
@@ -708,11 +711,11 @@ function takeShop(i,p){
 const SHOP_GAP=96,shopDX=(i,n)=>(i-(n-1)/2)*SHOP_GAP;
 const SHOP_ORDER=['heal','energy','maxhp','revive','gear','scroll'],MAXHP_PCT=.08;   // life boost: +8% max HP (2026-12-10)
 function rollShop(p){
- const ch=1+Math.floor((S.floor-1)/5),off=p.cls==='jackma'?.9:1,price=b=>Math.round(b*off),rnd=Math.random;
+ const ch=1+Math.floor((S.floor-1)/5),off=p.cls==='jackma'?.9:1,pk=priceK(),price=b=>Math.round(b*off*pk),rnd=Math.random;
  const sk=runSk(p),pool=[{k:'maxhp',pct:MAXHP_PCT,price:price(80),w:1.4}];
  for(const slot of SLOTS){const lv=sk[slot]|0;if(lv>0&&lv<3)pool.push({k:'scroll',slot,lv,price:price(RPRICE[lv]),w:1.6});}
  const own=gearOf(p),t=Math.min(3,ch);for(const g of ['vest','mask','battery'])if((own[g]|0)<t)pool.push({k:'gear',g,t,price:price(GPRICE[t]),w:1.1});
- if(!(RUN.revive>0))pool.push({k:'revive',price:price(120),w:.8});
+ if(!(RUN.revive>0))pool.push({k:'revive',price:price(220),w:.8});
  const out=[{k:'heal',price:price(30)},{k:'energy',price:price(25)}],n=3+Math.floor(rnd()*4);
  while(out.length<n&&pool.length){let x=rnd()*pool.reduce((a,b)=>a+b.w,0),i=0;while(i<pool.length-1&&(x-=pool[i].w)>0)i++;
   const [it]=pool.splice(i,1);delete it.w;out.push(it);
@@ -722,7 +725,7 @@ function rollShop(p){
 // Chest loot (2026-12-10): 15-35 CR in 3-5 piles plus one random bonus; better odds once an elite room on this floor is cleared.
 function chestLoot(o){
  const p=G.players[0],ch=1+Math.floor((S.floor-1)/5),good=S.map.rooms.some(x=>x.type==='elite'&&S.rooms[x.id]?.clear);
- const coins=15+Math.floor(Math.random()*21),piles=3+Math.floor(Math.random()*3);scatter(o.x,o.y+23,Math.max(1,Math.round(coins/piles)),piles);
+ const coins=Math.round((15+Math.floor(Math.random()*21))*coinK()),piles=3+Math.floor(Math.random()*3);scatter(o.x,o.y+23,Math.max(1,Math.round(coins/piles)),piles);
  const table=good?[['scroll',3],['gear',3],['maxhp',1.5],['heal',1],['energy',1]]:[['scroll',1.5],['gear',1.5],['maxhp',1.2],['heal',2.5],['energy',2.5]];
  let x=Math.random()*table.reduce((a,b)=>a+b[1],0),kind=table.find(t=>(x-=t[1])<=0)?.[0]||'energy';
  const sk=runSk(p),open=SLOTS.filter(k=>(sk[k]|0)>0&&(sk[k]|0)<3),t=Math.min(5,Math.min(3,ch)+(good&&Math.random()<.35?1:0));
