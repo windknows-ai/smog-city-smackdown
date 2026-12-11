@@ -2,6 +2,16 @@
 const WR_ART=(()=>{
   const atlas=new Image();atlas.src='fx/wright-poses.webp';
   const depot=new Image();depot.src='fx/wright-checkpoint.webp';
+  const prop={},basics={},basicWeights={'light-wind':[.47,.985],'light-hit':[.44,.985],'heavy-wind':[.46,.985],'heavy-hit':[.44,.985]};
+  const propKeys=['windshield','airfield-base','hangar'];
+  const prewarmProps=()=>{for(const k of propKeys)if(!prop[k]){const im=prop[k]=new Image();im.src='fx/wright-'+k+'.webp';}};
+  const prewarmBasic=()=>{prewarmProps();for(const k of Object.keys(basicWeights))if(!basics[k]){const im=basics[k]=new Image();im.src='spr/wright-'+k+'.webp';}};
+  function basicFrame(p,ghost=false){
+    if(ghost||p.cls!=='wright'||p.state!=='atk'||p.atk?.air||!['L1','L2','L3','L4','H','HC'].includes(p.atk?.id)||p.t>p.atk.a1+4)return null;
+    prewarmBasic();
+    const key=(p.atk.id[0]==='H'?'heavy-':'light-')+(p.t>=p.atk.a0?'hit':'wind'),im=basics[key];
+    return im.naturalWidth?{im,pivot:basicWeights[key][0],height:basicWeights[key][1]}:null;
+  }
   const CELLS=[[7,5,241,262,.48,120],[260,42,248,188,.37,108],[516,9,248,254,.38,121],
     [4,300,248,215,.46,117],[260,303,248,209,.48,114],[516,343,248,129,.50,50]];
   const CODE={glide:0,flight:1,outbound:2,return:3,checkpoint:4,arrival:5,relayStation:6};
@@ -43,24 +53,16 @@ const WR_ART=(()=>{
     poly([[rotX,rotY-h*.27*Math.cos(k)],[rotX,rotY+h*.27*Math.cos(k)]],null,'#e6d5a5',1.48,false);
     ctx.restore();
   }
-  function fabric(x,y,w,h,d,alpha,braced=1,fillOpacity=1){
+  function fabric(x,y,w,h,d,alpha,_braced=1,fillOpacity=1){
     if(alpha<=0)return;
     ctx.save();ctx.translate(x,y);ctx.scale(d,1);ctx.globalAlpha*=alpha;
-    const grad=ctx.createLinearGradient(0,-h/2,0,h/2);
-    grad.addColorStop(0,'#f4e2b3');grad.addColorStop(.62,'#cbaf7e');grad.addColorStop(1,'#756348');
-    const plate=[[-w*.54,-h*.03],[-w*.44,-h*.44],[-w*.16,-h*.5],[w*.43,-h*.34],[w*.50,h*.12],[w*.30,h*.48],[-w*.35,h*.29]];
-    if(fillOpacity===1)poly(plate,grad,'#7d664e',1.5);
-    else{
-      ctx.save();ctx.globalAlpha*=fillOpacity;poly(plate,grad,null);ctx.restore();
-      poly(plate,null,'#7d664e',1.5);
+    // Authored cloth, with the readable translucent treatment of the previous revision.
+    prewarmProps();const im=prop.windshield;
+    if(im?.naturalWidth){
+      const ratio=im.naturalWidth/im.naturalHeight,W=Math.min(w,h*.94*ratio),H=W/ratio;
+      ctx.globalAlpha*=fillOpacity;
+      ctx.drawImage(im,-W*.5,-H*.5,W,H);
     }
-    for(let i=0;i<6;i++){
-      const t=i/5,xx=mix(-w*.43,w*.42,t), yy=mix(-h*.44,-h*.34,t);
-      poly([[xx,yy],[xx+w*.045,h*(.29+.19*t)]],null,'#8e7555',.95,false);
-    }
-    poly([[-w*.43,-h*.41],[w*.43,h*.10]],null,'#d8bd91',1.2,false);
-    poly([[-w*.44,h*.27],[w*.42,-h*.32]],null,'#927754',1.1,false);
-    if(braced)box(-w*.115,-h*.09,w*.22,h*.16,2,'#587873','#dec99c');
     ctx.restore();
   }
   function strip(x,y,side,length,alpha,battle=true){
@@ -80,18 +82,14 @@ const WR_ART=(()=>{
     ctx.restore();
   }
   function checkStationBase(x,y,o,alpha){
-    const age=o.t||0,rise=phase(age,0,11),open=accent(o),wood='#987c55',mineral=open?'#bdf1c6':'#dad7ad';
+    const age=o.t||0,rise=phase(age,0,11);
     ctx.save();ctx.translate(x,y);ctx.globalAlpha*=alpha;
-    oval(0,2,29,7,'rgba(13,24,24,.37)');
-    poly([[-26,-4],[-20,-17],[20,-17],[26,-4]],'#6b6049',wood);
-    poly([[-26,-4],[26,-4],[21,3],[-22,3]],'#403f36','#9c926a');
-    box(-16,-19,32,13,2,open?'#3c6064':'#413e37','#d7b97d');
-    poly([[-13,-7],[-12,-15],[12,-15],[13,-7]],mineral,'#6b7973',1.0);
-    if(depot.naturalWidth){const h=48*rise,w=h*depot.naturalWidth/depot.naturalHeight;ctx.drawImage(depot,-9,-14-h,w,h);}
-    const top=-11-41*rise;
-    poly([[-19,-11],[-16,top],[18,top],[23,-11]],null,'#a58c58',2.2,false);
-    const flutter=Math.sin(age*.42)*2.6;
-    if(rise>.12&&!depot.naturalWidth)poly([[18,top],[18+17*rise,top+flutter-3],[18+25*rise,top+10+flutter],[18,top+9]],open?'#a4d7b1':'#d1baa0','#b5a578');
+    prewarmProps();const im=prop['airfield-base'];
+    if(im?.naturalWidth){
+      const W=63,H=W*im.naturalHeight/im.naturalWidth;
+      ctx.drawImage(im,-W*.5,5-H,W,H);
+    }
+    if(depot.naturalWidth){const h=48*rise,w=h*depot.naturalWidth/depot.naturalHeight;if(h>0)ctx.drawImage(depot,-9,-14-h,w,h);}
     gauge(0,-21,7,alpha,rise);ctx.restore();
   }
   const accent=o=>o.t>=12&&!o.dead;
@@ -129,7 +127,7 @@ const WR_ART=(()=>{
   function shield(o){
     const q=o.by;if(!q)return;
     const f=artFade(o,6,10),w=86+(q.barrier||0)*1.2,d=q.face||1;
-    fabric(o.x+d*19,o.y-o.z-62,w,61,d,Math.max(.25,f)*.85,1,.62);
+    fabric(o.x+d*30,o.y-o.z-60,w*.91,57,d,Math.max(.25,f)*.85,1,.62);
     gauge(o.x+d*33,o.y-o.z-38,7,f,.3+Math.min(1,(q.barrier||0)/25)*.55);
   }
   function scene(o){
@@ -180,25 +178,20 @@ const WR_ART=(()=>{
     }
   }
   function hangar(p,k,still){
-    const alpha=fade(k,0,.105,.89,1),door=still?1:phase(k,.04,.47),roll=phase(k,.21,.78),reverse=phase(k,.46,.94);if(alpha<=0)return;
+    const alpha=fade(k,0,.105,.89,1),roll=phase(k,.21,.78),reverse=phase(k,.46,.94);if(alpha<=0)return;
     ctx.save();ctx.globalAlpha*=alpha;
-    const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#272423');g.addColorStop(.53,'#514b3d');g.addColorStop(1,'#233541');
-    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-    for(let i=0;i<4;i++){
-      const x=109+i*254,b=355+i%2*30;
-      poly([[x-93,b],[x-1,64],[x+91,b],[x+75,b],[x-1,114],[x-76,b]],'#6e624e','#917951');
-      poly([[x-84,b-47],[x+85,b-47]],null,'#b6a078',3,false);
+    prewarmProps();
+    const background=prop.hangar;
+    if(background?.naturalWidth){
+      // Small parallax on the painted scenery, not on world or target coordinates.
+      const pad=still?0:18,slide=still?0:pad*smooth(k);
+      ctx.drawImage(background,-slide,-pad*.5,W+pad,H+pad);
+    }else{
+      ctx.fillStyle='#323738';ctx.fillRect(0,0,W,H);
     }
-    const amber=ctx.createRadialGradient(504,246,48,503,306,412);
-    amber.addColorStop(0,'rgba(213,185,115,.39)');amber.addColorStop(1,'rgba(179,158,111,0)');
-    ctx.fillStyle=amber;ctx.fillRect(0,0,W,H);
-    const shutters=213*(1-door);
-    poly([[0,128],[shutters,161],[shutters,480],[0,518]],'#313b3b','#9c835e',1.6);
-    poly([[960,126],[960-shutters,169],[960-shutters,488],[960,518]],'#303939','#8c785e',1.6);
-    for(let i=0;i<6;i++){
-      const y=393+24*i,xx=110-i*10;poly([[xx,y],[W-xx,y],[W-xx+6,y+5],[xx-6,y+5]],i%2?'#313c3d':'#3b4440','#756a53');
-    }
-    strip(128,375,1,692,.66,false);strip(829,437,-1,661,.60,false);
+    const top=ctx.createLinearGradient(0,0,0,120);
+    top.addColorStop(0,'rgba(22,22,21,.44)');top.addColorStop(1,'rgba(22,22,21,0)');
+    ctx.fillStyle=top;ctx.fillRect(0,0,W,120);
     cel(4,232,515,228,1,.96);
     aircraft(mix(298,776,roll),361,189,1,k*20,.80+roll*.19,CODE.outbound);
     if(reverse>0)aircraft(mix(791,358,reverse),439,165,-1,k*21,.96*reverse,CODE.return);
@@ -221,12 +214,20 @@ const WR_ART=(()=>{
   }
   const draw=(p,c)=>{if(c.slot==='ult')hangar(p,sat(c.progress),c.reducedMotion);else if(c.slot==='beam'&&typeof CINE_F_LOCAL==='undefined')fLocal(p,c);};
   draw.sound=sound;
-  return {CODE,ACT,emit,glider,shield,ownsShieldPaint,stationAt,scene,body,draw,fLocal,loaded:()=>atlas.naturalWidth>0&&depot.naturalWidth>0};
+  return {CODE,ACT,emit,glider,shield,ownsShieldPaint,stationAt,scene,body,draw,fLocal,basicFrame,prewarmBasic,propsReady:()=>{prewarmProps();return propKeys.every(k=>prop[k]?.naturalWidth>0);},loaded:()=>atlas.naturalWidth>0&&depot.naturalWidth>0};
 })();
 // Wright's glider and aid renderer owns this effect: no generic debut texture projection can override it.
 delete DEBUT_FIELD_PAINT['new-glider'];
 document.addEventListener('DOMContentLoaded',()=>{hkKind('wr-scene',WR_ART.scene,true);});
 HERO_ACT_POSE.wright=WR_ART.body;
+Object.assign(HERO_SFX,{
+  'wr-basic-flick':()=>{noise(.10,.17,1640,1.1,'bandpass',0,.063,782);tone('triangle',212,132,.096,.095,.016,.057);},
+  'wr-basic-sweep':()=>{noise(.18,.24,727,1.27,'bandpass',0,.08,239);tone('triangle',166,93,.15,.14,.020,.063);},
+  'wr-basic-hit':()=>{tone('triangle',234,127,.11,.17);noise(.11,.19,763,1.1,'bandpass',.003,.056,360);},
+  'wr-basic-heavy':()=>{tone('sine',131,44,.22,.26);noise(.17,.24,877,.94,'bandpass',.016,.09,443);},
+  'wr-basic-guard':()=>{tone('triangle',545,332,.12,.12);tone('triangle',836,553,.12,.098,.018);},
+  'wr-basic-shield':()=>{tone('sine',325,159,.14,.12);noise(.10,.14,863,1.1,'bandpass',.018,.05,421);},
+});
 HERO_SFX['wr-roll']=()=>{tone('triangle',197,118,.093,.21,0,.10);noise(.145,.13,1040,.85,'bandpass',0,.09,660);};
 HERO_SFX['wr-check']=()=>{tone('triangle',332,172,.095,.16,0,.12);tone('sine',517,459,.12,.11,.047,.11);};
 HERO_SFX['wr-shield']=()=>{noise(.13,.19,856,1.4,'bandpass',0,.07,390);tone('triangle',177,107,.125,.18,.02,.16);};

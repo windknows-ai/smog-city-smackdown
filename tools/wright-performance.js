@@ -8,7 +8,8 @@ const url=process.argv[2]||'http://127.0.0.1:52139/',base=process.argv.find(a=>a
   const open=async u=>{
    const page=await b.newPage();await page.setViewport({width:1280,height:720});page.on('pageerror',e=>errs.push(e.message));
    await page.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>0;Math.random=()=>.602;});await page.goto(u);
-   await page.waitForFunction(()=>SPR.wright);
+   await page.evaluate(()=>warmCombatFighter('wright'));
+   await page.waitForFunction(()=>SPR.wright?.complete&&SPR.wright.naturalWidth>0,{polling:70,timeout:12000});
    await page.evaluate(()=>{window.wrFixture=(slot,mode,lv)=>{
      toTitle();startTraining('wright',mode);
      Object.assign(G.training,{collapsed:true,level:lv,noCooldown:false,invincible:false,freeEnergy:false,unlimitedEnergy:false,withAlly:true});
@@ -23,7 +24,7 @@ const url=process.argv[2]||'http://127.0.0.1:52139/',base=process.argv.find(a=>a
    };});
    return page;
   };
-  const p=await open(url);await p.waitForFunction(()=>WR_ART.loaded());
+  const p=await open(url);await p.waitForFunction(()=>WR_ART.loaded()&&(!WR_ART.propsReady||WR_ART.propsReady()),{polling:70,timeout:12000});
   const neutral=async page=>page.evaluate(()=>{
    const profile=CINE_PROFILE.wright,res=[],R=x=>Math.round(x*1000)/1000;delete CINE_PROFILE.wright;
    try{
@@ -157,7 +158,7 @@ const url=process.argv[2]||'http://127.0.0.1:52139/',base=process.argv.find(a=>a
 async function online(b){
  const host=await(await b.createBrowserContext()).newPage(),guest=await(await b.createBrowserContext()).newPage(),errs=[];
  for(const p of [host,guest]){
-  p.on('pageerror',e=>errs.push(e.message));await p.setViewport({width:1280,height:720});await p.goto(url);
+  p.on('pageerror',e=>errs.push(e.message));await p.setViewport({width:1280,height:720});await p.evaluateOnNewDocument(local=>{const WS=WebSocket,F=fetch,RTC=RTCPeerConnection;window.WebSocket=class extends WS{constructor(input,...args){const u=new URL(input);if(u.hostname==='smog-city-relay.smogcity.workers.dev')input=local.replace(/^http/,'ws')+u.pathname.slice(1)+u.search;else if(u.hostname!=='127.0.0.1')throw Error('non-loopback socket');super(input,...args);}};window.fetch=(input,...args)=>{const u=new URL(typeof input==='string'?input:input.url,location.href);if(u.hostname==='smog-city-relay.smogcity.workers.dev'&&u.pathname==='/turn')return F(local+'turn',...args);if(u.hostname!=='127.0.0.1')return Promise.reject(Error('non-loopback fetch'));return F(input,...args);};window.RTCPeerConnection=class extends RTC{constructor(q){super({...q,iceServers:[]});}};},process.env.WRIGHT_RELAY||'http://127.0.0.1:53767/');await p.goto(url);
   await p.evaluate(()=>{
    window.wrMovies={};const F=CINE_F_LOCAL.wright,U=CINE_ART.wright,t=c=>window.wrMovies[c.id]||={n:0,s:0,k:0,local:0};
    const u=(p,c,g)=>{const a=t(c);a.n++;a.k=c.progress;U(p,c,g);};u.sound=(c,p)=>{t(c).s++;U.sound(c,p);};
@@ -196,7 +197,7 @@ async function online(b){
   },slot);
   if(slot==='vac')await guest.waitForFunction(()=>!!G.players.find(p=>p.idx===3),{timeout:6000});
   if(slot==='beam')stationInfo=setup;
-  await guest.evaluate(slot=>{for(const k of [slot,'left','right','up','down'])devRelease(DEV.solo,k);devPress(DEV.solo,slot);},slot);
+  await guest.bringToFront();await guest.keyboard.press({gale:'KeyQ',root:'KeyE',vac:'KeyR',beam:'KeyF',ult:'KeyI'}[slot],{delay:85});
   let cue=0;
   if(cinema){
     for(const p of [host,guest])await p.waitForFunction(s=>pvpCinematicView()?.slot===s&&pvpCinematicView()?.player===1,{timeout:7400},slot);
@@ -231,7 +232,7 @@ async function online(b){
    if(slot==='beam')assert.equal(o.local,o.n);
   }
   assert.equal(await host.evaluate(k=>pst(G.players[1]).casts[['gale','root','vac','beam','ult'].indexOf(k)],slot),1);
-  console.log('PASS live dual-browser '+slot+(slot==='beam'?': post-thaw back input, actual grounded E station lane, hit and same single aid drop':slot==='vac'?': real ally and self brace shields':''));
+  console.log('PASS loopback dual-browser physical key '+slot+(slot==='beam'?': post-thaw back input, actual grounded E station lane, hit and same single aid drop':slot==='vac'?': real ally and self brace shields':''));
  }
  assert.deepEqual(errs,[]);
 }
