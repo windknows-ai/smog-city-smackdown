@@ -6587,6 +6587,7 @@ for(const [en,cn] of [
  ['Roots grounded fighters within 220 units for 1.7 s. A front guard or well-timed dodge prevents the root.','使 220 单位内的地面敌方角色定身 1.7 秒。正面格挡或及时闪避可以防止定身。'],
  ['Record damage to monsters for 3 s, then apply 120% of it. Monsters and hostile shots keep moving.','记录 3 秒内对怪物的命中伤害，随后按 120% 结算；怪物和敌方弹幕照常行动。'],
  ['The ultimate records hits for a delayed burst without stopping enemies in PvE.','PvE 中，大招会记录命中并延迟结算，不会停住敌人。'],
+ ['REWIND RESISTED','时光倒带已被抵抗'],
  ['3 s UNTIL RELEASE','3 秒后结算'],['RECORDING HITS','记录命中'],['RECORDED DAMAGE RELEASED','记录伤害结算'],['NO RECORDED HITS','没有记录到命中']
 ]){I18N.s[en]=cn;I18N_LC.set(en.toLowerCase(),cn);}
 hkHero('einstein', {ult:'RELATIVITY', ud:'Record damage to monsters for 3 s, then apply 120% of it. Monsters and hostile shots keep moving.',
@@ -6626,7 +6627,7 @@ HK.eslight={at:6,dur:18,fn:(p,lv)=>{
     for(const e of foes(o.by))if(live(e)&&!o.hit.has(e)&&Math.abs(e.x-o.x)<fw(e)*.5+o.r&&Math.abs(e.y-o.y)<30+o.r*.5){
       o.hit.add(e);const old=esHealth(e);
       hkHit(o.by,e,{dmg:6+o.d/100*(o.b>=2?8:4),kb:6+o.r*.1,stun:24,el:'energy',hs:3},o.a);
-      if(esHealth(e)<old)esView('es-optic-hit',o.by,e,{a:o.a,b:o.b>=3?1:0,r:o.r,life:18});
+      if(esHealth(e)<old){esView('es-optic-hit',o.by,e,{a:o.a,b:o.b>=3?1:0,r:o.r,life:18});sfx('es-optic-contact');}
       if(o.b<3){o.dead=true;break;}
     }
     if(o.x < -40||o.x>W+40)o.dead=true;
@@ -6658,16 +6659,17 @@ HK.esrewind={at:10,dur:22,fn:(p,lv)=>{
     // Only for the room's visual footprints; the map continues to own capture/expiry.
     o.tgs=[...o.hp0.keys()];
   },end:o=>{
-    let n=0;
+    let settled=false,attempted=false;
     for(const [e,h0] of o.hp0){
       if(e.dead)continue;
       const d=Math.min(90,Math.max(0,h0-e.hp))*(o.a>=2?1.2:1);
       if(d>0){
-        const old=esHealth(e);hkHit(o.by,e,{dmg:d,kb:4,stun:30,el:'energy',hs:3});n++;
-        if(esHealth(e)<old)esView('es-replay',o.by,e,{px:o.x,py:o.y,life:28});
+        attempted=true;
+        const old=esHealth(e);hkHit(o.by,e,{dmg:d,kb:4,stun:30,el:'energy',hs:3});
+        if(esHealth(e)<old){settled=true;esView('es-replay',o.by,e,{px:o.x,py:o.y,life:28});}
       }
     }
-    sfx(n?'es-replay':'swing');popText(o.x,o.y-140,n?'REWIND!':'REWIND (nothing to replay)','#ffd84a',20,40);
+    sfx(settled?'es-replay':'swing');popText(o.x,o.y-140,settled?'REWIND!':attempted?L('REWIND RESISTED'):'REWIND (nothing to replay)','#ffd84a',20,40);
   }});
   sfx('es-rewind');hkPop(p,'TIME REWIND · 3 s','#ffd84a');
 }};

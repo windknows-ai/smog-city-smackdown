@@ -365,6 +365,7 @@ cinema.sound=cue=>{
 const fxSounds={
  'es-fold':()=>{noise(.16,.20,2200,1.2,'bandpass',.02,.13,405);tone('triangle',410,165,.17,.19,0,.15);},
  'es-photon':()=>{tone('sine',848,1239,.12,.17,0,.11);tone('triangle',456,276,.18,.12,.03,.16);},
+ 'es-optic-contact':()=>{tone('sine',1260,734,.074,.135);tone('triangle',832,379,.052,.095,.022);noise(.038,.11,2580,1.8,'bandpass',.016,.06,1320);},
  'es-clock':()=>{for(let i=0;i<3;i++)tone('triangle',781-i*129,481-i*68,.061,.17,i*.063,.08);},
  'es-rewind':()=>{noise(.20,.15,1540,1.1,'bandpass',0,.16,2240);tone('triangle',866,560,.12,.14,.06,.14);},
  'es-replay':()=>{noise(.13,.22,1985,1.5,'bandpass',0,.10,740);tone('sine',180,64,.21,.24,.02,.16);},
