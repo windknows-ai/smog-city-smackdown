@@ -235,15 +235,7 @@ function Lx(s, d){
 { const P = CanvasRenderingContext2D.prototype, fT = P.fillText, sT = P.strokeText, mT = P.measureText;
   P.fillText = function(s, ...a){ return fT.call(this, L(s), ...a); };
   P.strokeText = function(s, ...a){ return sT.call(this, L(s), ...a); };
-  let metricsByContext = new WeakMap();
-  document.fonts?.addEventListener('loadingdone',()=>{metricsByContext=new WeakMap();});
-  P.measureText = function(s){
-    const text=String(L(s));if(text.length>512)return mT.call(this,text);
-    let cache=metricsByContext.get(this);if(!cache){cache=new Map();metricsByContext.set(this,cache);}
-    const key=[this.font,this.textAlign,this.textBaseline,this.direction,this.canvas?.dir,this.lang,this.fontKerning,this.fontStretch,this.fontVariantCaps,this.letterSpacing,this.wordSpacing,this.textRendering,text].join('\0');
-    let measured=cache.get(key);if(measured)return measured;
-    measured=mT.call(this,text);if(cache.size>=768)cache.clear();cache.set(key,measured);return measured;
-  }; }
+  P.measureText = function(s){ return mT.call(this, L(s)); }; }
 try { Object.assign(SET, JSON.parse(localStorage.getItem('ssm_set') || '{}')); } catch(err){}
 function saveSet(){ try { localStorage.setItem('ssm_set', JSON.stringify(SET)); } catch(err){} if(master) master.gain.value = 0.36*SET.vol/7; }
 // Standard gamepad mapping
@@ -13307,6 +13299,15 @@ function skillFrac(p, b){
   if(b[2]) frac = Math.max(frac, p.meter>=b[2] ? 0 : 1-p.meter/b[2]);
   return frac;
 }
+const fittedSkillFonts = new Map(), tagWidths = new Map();
+document.fonts?.addEventListener('loadingdone',()=>{fittedSkillFonts.clear();tagWidths.clear();});
+function skillLabelFont(label,width){
+ const name=L(label),key=width+'|'+name;let font=fittedSkillFonts.get(key);
+ if(font)return font;
+ let lf=9.5;ctx.font='600 '+lf+'px '+UIF;
+ while(lf>6.5&&ctx.measureText(name).width>width){lf-=.5;ctx.font='600 '+lf+'px '+UIF;}
+ font=ctx.font;if(fittedSkillFonts.size>=512)fittedSkillFonts.clear();fittedSkillFonts.set(key,font);return font;
+}
 function drawSkillRow(p, x0, y, s, gap, big){
   const keys = KEYLAB[p.keys] || KEYLAB.solo;
   skillBar(p).map((b,i)=>[b,i]).filter(([b])=>(!pvePolicy()||b[0]!=='grab')&&!(b[0]==='taunt'&&window.DungeonWorld?.active())).forEach(([b,i],column) => {
@@ -13325,7 +13326,7 @@ function drawSkillRow(p, x0, y, s, gap, big){
     const dngRow = big && window.DungeonWorld?.active();   // dungeon: energy cost line on top, key in the middle, name at the bottom
     if(big){
       if(dngRow){ ctx.font='900 14px '+UIF; ctx.fillText(k, x+s/2, y+24); } else { ctx.font='900 16px '+UIF+''; ctx.fillText(k, x+s/2, y+19); }
-      let lf = 9.5; ctx.font='600 9.5px '+UIF+''; while(lf > 6.5 && ctx.measureText(b[1]).width > s-4){ lf -= 0.5; ctx.font = '600 '+lf+'px '+UIF; } ctx.fillStyle = ready ? '#cfe' : 'rgba(200,230,220,0.45)'; ctx.fillText(b[1], x+s/2, y+s-5, s-4);
+      ctx.font=skillLabelFont(b[1],s-4); ctx.fillStyle = ready ? '#cfe' : 'rgba(200,230,220,0.45)'; ctx.fillText(b[1], x+s/2, y+s-5, s-4);
     } else { ctx.font = `900 ${k.length>1?10:13}px ${UIF}`; ctx.fillText(k, x+s/2, y+s/2+5); }
     if(G.run && RUN && (RUN.co || p===G.players[0])){ const L = b[0]==='ult' ? (RUN.ult ? 1 : 0) : SLOTS.includes(b[0]) ? (runSk(p)[b[0]]|0) : -1;
       if(L===0){ ctx.fillStyle='rgb(12,14,16)'; ctx.beginPath(); ctx.roundRect(x,y,s,s,6); ctx.fill();
@@ -14269,7 +14270,9 @@ function tagLabel(p){
 function layoutTags(list){
   ctx.font = '900 12px ' + UIF; const placed = [], hh = 42;
   for(const p of list.slice().sort((a,b) => tagBaseY(b)-tagBaseY(a))){
-    const w = Math.max(ctx.measureText(tagLabel(p)).width,64)+10, half = w/2;
+    const label=L(tagLabel(p));let w=tagWidths.get(label);
+    if(w===undefined){w=Math.max(ctx.measureText(label).width,64)+10;if(tagWidths.size>=256)tagWidths.clear();tagWidths.set(label,w);}
+    const half=w/2;
     const baseX = clamp(p.x,half+8,W-half-8), baseY = Math.max(33,tagBaseY(p));
     let x=baseX,y=baseY;
     const hit = () => placed.find(r => Math.abs(r.x-x)<(r.w+w)/2+3 && Math.abs(y-r.y)<hh);
