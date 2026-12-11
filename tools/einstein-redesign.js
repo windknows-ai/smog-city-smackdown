@@ -14,7 +14,8 @@ const url=process.argv[2]||'http://127.0.0.1:51935/';
   const p=await newPage(false), keys=['fold','photon','watch','rewind','relativity'];
   assert.deepEqual(await p.evaluate(()=>CINE_PROFILE.einstein),{beam:.86,ult:1.78},'both authored cuts opt into the live PvP clock');
   assert.ok(await p.evaluate(()=>classOf({cls:'einstein'}).sk.every(([id])=>CST.includes(id))));
-  await p.waitForFunction(kk=>kk.every(k=>fxOk('einstein-pose-'+k)),{timeout:12000},keys);
+  await p.evaluate(()=>warmCombatFighter('einstein'));
+  await p.waitForFunction(kk=>kk.every(k=>fxOk('einstein-pose-'+k))&&SPR.einstein?.naturalWidth,{timeout:12000,polling:50},keys);
   const result=await p.evaluate(()=>{
    const run=n=>{while(n-->0)step();},kind=k=>G.hk.find(o=>o.kind===k);
    function reset(mode,lv=1){
