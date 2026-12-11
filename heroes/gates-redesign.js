@@ -30,9 +30,11 @@ const GATES_ART=(()=>{
   if(targetDistance(p,local)>105)return null;
   return {local,remote:pair[1]};
  }
- function restrict(e,T){
-  if(e.isP){stunP(e,T);return;}
+ const regular=e=>!e.isP&&!hugeE(e)&&!e.mini&&!e.elite;
+ function restrict(e,T,installer=false){
+  if(e.isP){stunP(e,installer?T*2:T,true);return;}
   e.stun=Math.max(e.stun|0,T);e.rooted=Math.max(e.rooted|0,T);e.state='hurt';e.t=0;
+  if(regular(e))e.skStunUntil=Math.max(e.skStunUntil||0,G.frame+T);
  }
  function attached(o){
   const q=o.tg;
@@ -45,7 +47,7 @@ const GATES_ART=(()=>{
    G.hk=(G.hk||[]).filter(o=>!(o.kind==='window'&&o.by===p));
    const A=endpoint(p,p.x,p.y,T,lv,1),B=endpoint(p,p.x+left(p)*reach,p.y+steer(p)*routeY,T,lv,2);
    A.px=B.x;A.py=B.y;B.px=A.x;B.py=A.y;
-   const protectedOnce=new WeakSet();
+   const protectedOnce=new WeakSet(),sentOnce=new WeakSet();
    for(const [start,out] of [[A,B],[B,A]])start.tick=w=>{
     if(out.dead)return;
     for(const q of allies(w.by)){
@@ -58,9 +60,13 @@ const GATES_ART=(()=>{
      q.inv=Math.max(q.inv,10);sfx('gt-through');
     }
     if(w.a>=3)for(const e of foes(w.by)){
-     if(!live(e)||bossy(e)||Math.abs(e.x-w.x)>=26||Math.abs(e.y-w.y)>=24||G.frame-(e.winF||-99)<=60)continue;
-     e.winF=G.frame;transfer(w,out,e,false,false);
-     if(e.isP)stunP(e,60);else{e.stun=Math.max(e.stun|0,60);e.state='hurt';e.t=0;}
+     if(!live(e)||bossy(e)||sentOnce.has(e)||Math.abs(e.x-w.x)>=26||Math.abs(e.y-w.y)>=24||G.frame-(e.winF||-99)<=60)continue;
+     sentOnce.add(e);e.winF=G.frame;transfer(w,out,e,false,false);
+     if(e.isP)stunP(e,180,true);
+     else{
+      const duration=regular(e)?90:60;e.stun=Math.max(e.stun|0,duration);e.state='hurt';e.t=0;
+      if(regular(e))e.skStunUntil=Math.max(e.skStunUntil||0,G.frame+duration);
+     }
     }
    };
    sfx('gt-open');
@@ -78,7 +84,7 @@ const GATES_ART=(()=>{
    const T=lv>=2?240:180;
    for(const q of list){
     hkHit(p,q,{dmg:lv>=2?14:10,kb:0,stun:T,el:'nature'});restrict(q,T);
-    emit(p,'bsod',q.x,q.y,{tg:q,z:q.z||0,px:far?.x??p.x,py:far?.y??p.y,life:T,tick:attached});
+    emit(p,'bsod',q.x,q.y,{tg:q,z:q.z||0,px:far?.x??p.x,py:far?.y??p.y,life:q.isP?T/2:T,tick:attached});
    }
    sfx('gt-crash');
   }},
@@ -93,7 +99,7 @@ const GATES_ART=(()=>{
   gtupdate:{at:10,dur:22,fn:(p,lv)=>{
    const T=lv>=3?150:120,d=lv>=3?30:lv>=2?24:18;
    for(const e of autoFoes(p)){
-    restrict(e,T);
+    restrict(e,T,true);
     emit(p,'update',e.x,e.y,{tg:e,z:e.z||0,life:T,tick:attached,end:o=>{
      if(!live(o.tg))return;
      hkHit(o.by,o.tg,{dmg:d,kb:6,knockdown:true,el:'nature',hs:3,shake:4});
@@ -267,6 +273,34 @@ const GATES_ART=(()=>{
   g.save();g.translate(x,y);if(face<0)g.scale(-1,1);g.globalAlpha*=a;
   g.drawImage(im,-w*.46,-h,w,h);g.restore();return true;
  }
+ const basicKeys={L1:'jab',L2:'bash',L3:'sweep',H:'heavy',HC:'heavy'};
+ const basicMeta={jab:[.44,120],bash:[.47,118],sweep:[.48,117],heavy:[.47,113]};
+ const basicImages={};let basicWarm;
+ function warmBasics(){
+  if(!basicWarm){
+   for(const name of Object.keys(basicMeta)){
+    const frame=new Image();frame.decoding='async';frame.src='spr/gates-basic-'+name+'.webp';basicImages[name]=frame;
+   }
+   basicWarm=Promise.allSettled(Object.values(basicImages).map(frame=>frame.decode()));
+  }
+  return basicWarm;
+ }
+ function basicKey(p){
+  const key=p.state==='atk'&&!p.atk?.air?basicKeys[p.atk?.id]:null;
+  return key&&basicImages[key]?.naturalWidth?key:null;
+ }
+ function basicPose(g,p,key){
+  const t=p.t,{a0,a1}=p.atk;
+  if((t<a0||t>a1+5)&&normalBody(g,p,t<a0?1:0,0,0,120))return true;
+  const frame=basicImages[key],[anchor,h]=basicMeta[key],w=h*frame.naturalWidth/frame.naturalHeight;
+  g.drawImage(frame,-anchor*w,-h,w,h);return true;
+ }
+ function basicTrail(g,p,key){
+  const {a0,a1}=p.atk,t=p.t;
+  if(key==='jab'||t<a0||t>a1+3)return;
+  const fade=1-part(t,a0,a1+4),heavy=key==='heavy',wide=key==='sweep';
+  fit(g,'shards',p.x+p.face*(heavy?54:48),p.y-p.z-(heavy?50:67),heavy?59:40,heavy?41:34,fade*.43,p.face,wide ? .26 : -.06);
+ }
  function pose(p){
   if(!SPR.gates?.naturalWidth)return false;
   const t=p.t||0;
@@ -355,6 +389,9 @@ const GATES_ART=(()=>{
   HERO_ACT_POSE.gates=pose;
   CINE_PROFILE.gates={beam:.88,ult:1.64};CINE_F_LOCAL.gates=localF;CINE_ART.gates=cinema;cinema.sound=cinemaSound;
   Object.assign(HERO_SFX,{
+   'gt-frame-tap':()=>{noise(.051,.24,2630,1.44,'bandpass',0,.16,1170);tone('triangle',309,173,.09,.13,.013,.069);},
+   'gt-frame-heavy':()=>{noise(.13,.28,979,1.1,'bandpass',0,.19,320);tone('triangle',138,52,.17,.19,.016,.155);},
+   'gt-frame-guard':()=>{tone('triangle',395,238,.086,.18,0,.096);noise(.075,.22,2920,1.36,'bandpass',0,.14,1260);},
    'gt-through':()=>{noise(.125,.22,1160,1.28,'bandpass',0,.12,2210);tone('sine',227,750,.11,.17,.015,.072);},
    'gt-open':()=>{tone('triangle',186,290,.18,.17,0,.16);noise(.13,.14,1280,1.18,'bandpass',.033,.075,630);},
    'gt-link':()=>arp([494,740,867],.040,.11,.18,'triangle'),
@@ -374,5 +411,5 @@ const GATES_ART=(()=>{
    [fTip,'强制更新释放时锁定范围内的目标，但安装完成时才造成伤害。']
   ]){I18N.s[en]=cn;I18N_LC.set(en.toLowerCase(),cn);}
  }
- return {ready,preview,slots,ult,windowGround,cartridge,crash,update,restartGround,install,qText,eText,qTip,eTip,fTip};
+ return {ready,preview,slots,ult,windowGround,cartridge,crash,update,restartGround,install,qText,eText,qTip,eTip,fTip,warmBasics,basicKey,basicPose,basicTrail};
 })();

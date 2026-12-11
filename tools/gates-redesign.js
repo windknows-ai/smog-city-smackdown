@@ -63,7 +63,7 @@ async function main(){
  assert(u[0][0]===1&&u[1][0]===2&&u[0][1]&&u[1][1]&&u[0][2]===u[1][2]&&u[1][3]===0&&u[2][2]===0&&u[2][3]===16,
    'U original 54-tick native pulse, one hit across overlap and real dodge: '+JSON.stringify(u));
  assert.deepEqual(errs,[]);console.log('PASS native Q route, E linked target selection, R real one-use ward, F deferred update and U shield cleanse/deduped reset');
- await p.waitForFunction(()=>GATES_ART.ready()&&SPR.gates?.naturalWidth,{timeout:17000});
+ await p.waitForFunction(()=>GATES_ART.ready()&&SPR.gates?.naturalWidth,{timeout:17000,polling:75});
  const order=await ev(p,setup=>{
   const {a}=setup();HK.gtwindow.fn(a,1);for(let i=0;i<12;i++)hkTick();
   const seq=[],ground=HKD.window.draw,prop=HKD.window.foreground,body=drawPlayer,hud=drawPlayerTag;
@@ -93,7 +93,7 @@ async function online(b){
  const errs=[],tabs=[await (await b.createBrowserContext()).newPage(),await (await b.createBrowserContext()).newPage()],[host,guest]=tabs;
  for(const p of tabs){
   p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='warn'&&m.text().includes('Cinematic artwork skipped'))errs.push(m.text());});
-  await p.setViewport({width:960,height:540});await p.goto(url,{waitUntil:'load'});await p.waitForFunction(()=>GATES_ART.ready()&&SPR.gates?.naturalWidth,{timeout:17000});
+  await p.setViewport({width:960,height:540});await p.goto(url,{waitUntil:'load'});await p.waitForFunction(()=>GATES_ART.ready()&&SPR.gates?.naturalWidth,{timeout:17000,polling:75});
   await p.mouse.click(949,511);await p.waitForFunction(()=>AC?.state==='running'&&SET.vol>0,{timeout:9000});
   const bounds=await p.evaluate(()=>{
    const x=375,y=415,c=document.createElement('canvas');c.width=960;c.height=540;
