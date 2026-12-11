@@ -46,4 +46,3 @@ try{
  console.log(JSON.stringify({dims,report,audio,err},null,2));assert.deepEqual(err,[]);assert.ok(audio.every(q=>q[1]>.0005));
 }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
-

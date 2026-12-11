@@ -50,4 +50,3 @@ const {chromium}=require(process.env.APPDATA+'/npm/node_modules/@playwright/cli/
  assert.equal(result.lesson.kills,8);assert.equal(result.lesson.a[0]-result.lesson.before[0],5);
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
-

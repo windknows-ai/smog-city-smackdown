@@ -36,4 +36,3 @@ const assert=require('node:assert/strict'),puppeteer=require('puppeteer-core');
   for(const item of result)assert.equal(item.shots[0][4],560,item.id+' model origin did not stay on actor');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
-

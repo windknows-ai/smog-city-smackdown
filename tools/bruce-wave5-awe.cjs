@@ -34,4 +34,3 @@ const assert=require('node:assert/strict'),puppeteer=require('puppeteer-core');
   assert.deepEqual(report.safe,[650,0,0],'I should not control protected bystander');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
-

@@ -42,4 +42,3 @@ const assert=require('node:assert/strict'),puppeteer=require('puppeteer-core');
   }
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
-
