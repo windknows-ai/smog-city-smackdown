@@ -173,7 +173,6 @@ const LINCOLN_BATTLE=(()=>{
       ctx.save();ctx.globalAlpha*=f;ctx.setLineDash([13,8]);
       mark(ctx,brass,1.4,[x,y-34],[b,y-34]);mark(ctx,brass,1.4,[x,y+34],[b,y+34]);ctx.restore();
       outline(ctx,x+d*60,y,110,110/1.6,f*.55,steel); // close blow is distinct from the long, narrow crack
-      fit(ctx,'axe',x+d*17,h-114,71,48,f,-.5+t*.021,d);
     }
   }
   const heavy=a=>['H','HC','AS'].includes(a?.id);

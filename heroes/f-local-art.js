@@ -126,10 +126,10 @@ const F_LOCAL = (() => {
       curl(g,x-d*18,y-5,63,d,'#85c47e',a*.55,2);
     },
     lincoln(g,p,t,x,y,d,a){
-      const q=rise(t,.21,.80),xx=x+d*29,yy=y-70;
-      img(g,'lincoln-axe',xx,yy,72,104,a,ler(-1.1,.38,q)*d,d);
+      const q=rise(t,.21,.80), split=rise(t,.61,.97), xx=x+d*29;
+      // His grounded cast sprite already holds the one axe. Show the actual local rail splitting instead.
       img(g,'lincoln-rail',xx+21*d,y-6,78,24,a*q,0,d);
-      if(t>.68)ink(g,[[xx,y-8],[xx+11*d,y-4],[xx+20*d,y-9],[xx+40*d,y-4]],'#ffd792',2.8,a*q);
+      if(split>0)for(const sign of [-1,1])img(g,'lincoln-rail',xx+d*(22+sign*34*split),y-7-9*split,34,13,a*split*(1-.5*split),sign*split*.31,d);
     },
     ranger(g,p,t,x,y,d,a){RANGER_VIS.localF(g,p,t,x,y,d,a);},
     leijun(g,p,t,x,y,d,a){LEI_ART.localPair(g,p,t,x,y,d,a);},
