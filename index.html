@@ -1561,7 +1561,7 @@ function hitPvP(q, a, dir){
   if(q.barrier>0){ const ab = Math.min(q.barrier, dmg); q.barrier -= ab; dmg -= ab;
     if(ab>0) shieldHitFx(q, dir); }
   if(trainingTargetInvincible(q)) G.training.damage += dmg;
-  else q.hp -= dmg;
+  else { if(q.cls==='washington')gwForgePaid(q,dmg); q.hp -= dmg; }
   recordPvpDamage(q, before, by);
   noteSkillContact(by,q,a,dmg);
   q.hurtF = G.frame;
@@ -1734,7 +1734,7 @@ function mkPlayer(idx, devs, keys, peer, cls){
   return p;
 }
 function classOf(p){ return CLASSES[p.cls] || CLASSES.ranger; }
-function applyClass(p){ const C = classOf(p); if(p.cls==='ponyma')PONY_NET.warmBasics(); if(p.cls==='davinci')DV_BATTLE.warmBasics(); if(p.cls==='curie')CURIE_ART.warmBasics(); if(p.cls==='bolt')USAIN_VIS.warmBasics(); if(p.cls==='vangogh')VG_ART.warmBasics(); sigReset(p); SIG[p.cls]?.reset?.(p); p.counterSrc = null; p.maxHp = C.hp + (C.perks.includes('hedge') ? 25 : 0); p.hp = p.maxHp; p.dmgK = C.dmg; p.armorK = C.armor; }
+function applyClass(p){ const C = classOf(p); if(p.cls==='ponyma')PONY_NET.warmBasics(); if(p.cls==='davinci')DV_BATTLE.warmBasics(); if(p.cls==='curie')CURIE_ART.warmBasics(); if(p.cls==='bolt')USAIN_VIS.warmBasics(); if(p.cls==='vangogh')VG_ART.warmBasics(); if(p.cls==='washington')gwWarmBasics(); sigReset(p); SIG[p.cls]?.reset?.(p); p.counterSrc = null; p.maxHp = C.hp + (C.perks.includes('hedge') ? 25 : 0); p.hp = p.maxHp; p.dmgK = C.dmg; p.armorK = C.armor; }
 function nextFreeClass(p, dir){
   const order=(typeof ROSTER_PICKER!=='undefined'&&ROSTER_PICKER.activeOrder())?.map(i=>CLASS_ORDER[i])||CLASS_ORDER;
   const n=order.length;if(!n)return p.cls;
@@ -2536,13 +2536,13 @@ function hurtPlayer(p, dmg, dir, knock, el, from=G.hurtBy){
   }
   if(p.cls==='confucius'&&dmg>.05&&p.renT>G.frame)confWardImpact(p,dir);
   if(p.guard>0){
-    p.hp -= dmg; p.inv = 18; G.combo = 0; G.comboT = 0; sfx('clang'); sparks(p.x+p.face*26, p.y-p.z-44, -dir, 8, false);
+    if(p.cls==='washington')gwForgePaid(p,dmg); p.hp -= dmg; p.inv = 18; G.combo = 0; G.comboT = 0; sfx('clang'); sparks(p.x+p.face*26, p.y-p.z-44, -dir, 8, false);
     popText(p.x, p.y-p.z-100, 'GUARD', '#ffb36b', 14, 24);
     if(p.hp>0){ if(G.pvp) recordPvpDamage(p, before); return 'hit'; }
   }
   if(p.held){ const h = p.held; h.state='hurt'; h.t=0; h.stun=12; p.held=null; }
   dropCarry(p);
-  if(p.guard<=0){ p.hp -= dmg; G.combo = 0; G.comboT = 0; }
+  if(p.guard<=0){ if(p.cls==='washington')gwForgePaid(p,dmg); p.hp -= dmg; G.combo = 0; G.comboT = 0; }
   if(G.pvp) recordPvpDamage(p, before);
   if(p.hp<=0 && !G.pvp && sigOf(p).cheat && sigOf(p).cheat(p)) return 'hit';
   if(p.hp<=0 && hasPerk('second', p) && !p.swUsed){ p.swUsed = true; p.hp = 1; p.inv = 120; popText(p.x, p.y-p.z-120, 'SECOND WIND!', '#ff9db0', 22, 60); sfx('perk'); return 'hit'; }
@@ -9704,9 +9704,12 @@ HULT.yuan=YUAN_DATA.ult;
 
 /* ===================== WASHINGTON · the first general ===================== */
 
-const GW_ASSETS=['boat','wake','saber','forge','cannon','impact',
+const GW_ASSETS=['boat','wake','saber','forge','cannon','impact','shot',
   ...['scout','support'].flatMap(rank=>['idle','march','ready','strike'].map(phase=>'army-'+rank+'-'+phase))];
 const GW_ART={};
+const GW_BASICS={},GW_BASIC_POSE={L1:['jab',.43,117],L2:['sweep',.39,130],H:['heavy',.40,103],HC:['heavy',.40,103]};
+function gwWarmBasics(){return ['jab','sweep','heavy'].map(k=>GW_BASICS[k]||=sharedArt('spr/washington-'+k+'.webp')).every(im=>im.naturalWidth);}
+function gwBasicFrame(p){const a=p.atk,s=GW_BASIC_POSE[a?.id],im=s&&GW_BASICS[s[0]];return p.state==='atk'&&im?.naturalWidth&&p.t>=a.a0&&p.t<=a.a1+3?[im,s[1],s[2]]:null;}
 for(const key of GW_ASSETS){
   const im=new Image();im.decoding='async';im.src='fx/washington-'+key+'.webp';GW_ART[key]=im;
 }
@@ -9819,7 +9822,7 @@ HERO_SFX['gw-support']=()=>{tone('sine',750,284,.115,.072);};
 hkHero('washington', {ult:'CONTINENTAL ARMY', ud:'For 8 s, three scouts close in and three ranged allies pressure marked spots. Founding Sword directs the squad to a foe it damages.',
   sig:{name:'The Cherry Tree', desc:'Inspired by the cherry-tree legend. Every third hit is an Honest Strike that deals double damage.', every:3, dmgEvery:2,
     proc:(p, e) => { popText(e.x, e.y-e.z-fh(e)-30, 'HONEST STRIKE!', '#6fa8ff', 16, 30); },
-    hurt:(p, d) => { if(p.vfT > G.frame){ const r = d*(p.vfLv >= 2 ? 0.5 : 0.5); p.vfTaken = (p.vfTaken||0) + r; if(r>0&&!(G.hk||[]).some(o=>o.by===p&&o.kind==='washington-contact'&&o.b===2&&o.t<7))gwContact(p,p.x,p.y,p.z+58,p.face,2); return r; } return d; }},
+    hurt:(p, d) => { if(p.vfT > G.frame){ const r = d*(p.vfLv >= 2 ? 0.5 : 0.5); if(r>0&&!(G.hk||[]).some(o=>o.by===p&&o.kind==='washington-contact'&&o.b===2&&o.t<7))gwContact(p,p.x,p.y,p.z+58,p.face,2); return r; } return d; }},
   sk:[
     ['gwboat','Crossing the Delaware',300,0,'Ride a rowing boat across the street, ramming through foes','MOVE',
       ['ride 300, 10 damage and foes shoved aside','380 and 13 damage','foes rammed are knocked down']],
@@ -9841,6 +9844,10 @@ HK.gwsword = {at:8, dur:18, fn:(p, lv) => { hkShot(p, 'swave', {x:p.x + p.face*4
     if(e.hp<hp && live(e))gwFocus(q.by,e); }});
   sfx('swing');sfx('gw-cut'); hkPop(p, 'FOUNDING SWORD!', '#6fa8ff'); }};
 hkKind('swave',o=>{const d=o.a||1,f=artFade(o,2,5);if(!gwPaint('saber',o.x,o.y-o.z,116,32,f,d))skillProp(o,'wind-streak',84,82,0,f,0,d);});
+function gwForgePaid(p,dmg){
+  // Shield, block and cover have resolved; refund only health actually lost.
+  if(p.vfT>G.frame&&dmg>0)p.vfTaken=(p.vfTaken||0)+Math.min(p.hp,dmg);
+}
 HK.gwforge = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 360 : 300; p.vfT = G.frame + T; p.vfLv = lv; p.vfTaken = 0;
   hkFx({kind:'forge', by:p, life:T, end:o => { const q = o.by, h = healP(q, (q.vfTaken||0)*(q.vfLv >= 3 ? 0.5 : 0.3)); if(h>0){gwContact(q,q.x,q.y,q.z+42,q.face,3);sfx('gw-thaw');} popText(q.x, q.y-q.z-130, `SPRING COMES +${previewNumber(h)}`, '#7dff9b', 16, 50); }});
   sfx('perk');sfx('gw-frost'); hkPop(p, 'VALLEY FORGE', '#6fa8ff'); }};
@@ -9853,7 +9860,7 @@ hkKind('cannon',o=>{const d=o.a||1,a=artFade(o,7,2),ready=o.t>=o.life-12;
   if(ready){const sx=o.x+d*30, end=clamp(sx+d*800,-40,W+40);gwGuide(sx,o.y,Math.abs(end-sx),36,d,.20+.30*(o.t-o.life+12)/12);gwPaint('saber',o.x+d*36,o.y-35,63,18,.40*a,d);}
   if(!gwPaint('cannon',o.x,o.y-26,77,53,a,d,-(1-a)*.08))skillProp(o,'toy-cannon',85,55,27,a,0,d);
 });
-hkKind('ball',o=>{if(o.by?.cls!=='washington'){skillProp(o,'debris-trail',37,24,0);return;}const d=o.a||1,a=artFade(o,2,6);gwPaint('wake',o.x-d*21,o.y-o.z+3,53,17,a*.77,d);const g=ctx.createRadialGradient(o.x-d*2,o.y-o.z-2,1,o.x,o.y-o.z,8.3);g.addColorStop(0,'#e9eddb');g.addColorStop(.31,'#89b7d8');g.addColorStop(1,'#253441');ctx.fillStyle=g;ctx.beginPath();ctx.arc(o.x,o.y-o.z,8.3,0,Math.PI*2);ctx.fill();});
+hkKind('ball',o=>{if(o.by?.cls!=='washington'){skillProp(o,'debris-trail',37,24,0);return;}const d=o.a||1,a=artFade(o,2,6);gwPaint('wake',o.x-d*21,o.y-o.z+3,53,17,a*.77,d);gwPaint('shot',o.x,o.y-o.z,18,18,Math.max(.54,a),d);});
 const ARMY_SECONDS=480, ARMY_LEASH=370;
 function gwFocus(p,e){
   p.gwOrder=e;p.gwOrderUntil=G.frame+180;
@@ -11994,12 +12001,13 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const crBasic=!ghost&&p.cls==='curie'?CURIE_ART.basicFrame(p):null;
   const btBasic=!ghost&&p.cls==='bolt'?USAIN_VIS.basicFrame(p):null;
   const vgBasic=!ghost&&p.cls==='vangogh'?VG_ART.basicFrame(p):null;
+  const gwBasic=!ghost&&p.cls==='washington'?gwBasicFrame(p):null;
   const leiAttack=!ghost&&p.cls==='leijun'&&st==='atk'&&['L1','L2','L3','H','HC'].includes(p.atk?.id);
   const bidenBasic=!ghost&&p.cls==='biden'&&st==='atk'&&!p.atk?.air;
   const skBasic=!ghost&&p.cls==='shakespeare'&&st==='atk'&&!p.atk?.air;
   const blBasic=!ghost&&p.cls==='brucelee'&&BRUCE_ART.ready()&&BRUCE_ART.basicKey(p);
   const jbBasic=!ghost&&p.cls==='jobs'?JOBS_ART.basicKey(p):null;
-  if(gretaBasic||trumpBasic||ponyBasic||bidenBasic||dvBasic||skBasic||crBasic||btBasic||vgBasic||blBasic||jbBasic){rot=0;dx=0;sk=0;bob=0;br=1;}
+  if(gretaBasic||trumpBasic||ponyBasic||bidenBasic||dvBasic||skBasic||crBasic||btBasic||vgBasic||gwBasic||blBasic||jbBasic){rot=0;dx=0;sk=0;bob=0;br=1;}
   const cfPose=!ghost&&p.cls==='confucius'?confBodyCue(p):null;
   if(cfPose&&cfPose[1]>0)rot=0;
   // walk frame (fractional: blends into the next frame)
@@ -12026,7 +12034,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const bodyS = () => { ctx.save(); ctx.scale(fl, 1); ctx.translate(0, bob); ctx.scale(1, br); sprite(im, -ax, -h, w, h); ctx.restore(); };
   const bodyK = f => { const M = KM[f], im2 = KF[f], h2 = SPR_H*M[1], w2 = im2.width*h2/im2.height; sprite(im2, -M[0]*w2, -h2 + M[2]*SPR_H, w2, h2); };
   const bodyBase = () => {
-    if(ponyBasic||dvBasic||crBasic||btBasic||vgBasic){const [im,pivot,h2]=ponyBasic||dvBasic||crBasic||btBasic||vgBasic,w2=im.naturalWidth*h2/im.naturalHeight;sprite(im,-pivot*w2,-h2+1,w2,h2);return;}
+    if(ponyBasic||dvBasic||crBasic||btBasic||vgBasic||gwBasic){const [im,pivot,h2]=ponyBasic||dvBasic||crBasic||btBasic||vgBasic||gwBasic,w2=im.naturalWidth*h2/im.naturalHeight;sprite(im,-pivot*w2,-h2+1,w2,h2);return;}
     if(gretaBasic){
       const q=gretaBasic, h2=SPR_H*q.height, w2=h2*q.im.naturalWidth/q.im.naturalHeight;
       sprite(q.im,-w2*q.pivot,-h2,w2,h2);return;
@@ -12049,9 +12057,9 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(cfPose[1]<1){ctx.save();ctx.globalAlpha*=1-cfPose[1];bodyBase();ctx.restore();}
     drawConfBody(cfPose);
   };
-  if(!jbBasic&&!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!leiAttack&&!bidenBasic&&!skBasic&&xf&&!(p.cls==='newton'&&nwLightPose(p))&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
+  if(!jbBasic&&!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!gwBasic&&!leiAttack&&!bidenBasic&&!skBasic&&xf&&!(p.cls==='newton'&&nwLightPose(p))&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
-  if(!jbBasic&&!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!leiAttack&&!bidenBasic&&!skBasic&&!(p.cls==='newton'&&nwLightPose(p))&&p.cls!=='mozart'&&p.cls!=='lincoln'&&p.cls!=='churchill'&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
+  if(!jbBasic&&!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!gwBasic&&!leiAttack&&!bidenBasic&&!skBasic&&!(p.cls==='newton'&&nwLightPose(p))&&p.cls!=='mozart'&&p.cls!=='lincoln'&&p.cls!=='churchill'&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
     ctx.save(); ctx.shadowColor='#ff515e'; ctx.shadowBlur=7*RS; body(); ctx.restore();
   } else body();
