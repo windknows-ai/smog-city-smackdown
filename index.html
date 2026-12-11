@@ -686,7 +686,7 @@ function fireShot(p, sub, a, heavy){
     life:heavy ? 34 : 26, pierce:!!heavy, hitE:new Map(), col, rot:0,
     atk:Object.assign({}, a, {dmg:a.dmg*(sub === 'wave' ? 0.7 : 0.88), air:false, multi:false, id:a.id + '*'}),
     // Only the named native projectile branches may confirm the attack that fired them.
-    shotConfirm:p.state==='atk'&&p.atk&&((p.cls==='musk'&&sub==='rocket')||(p.cls==='ronaldo'&&sub==='ball'&&p.atk.id==='L4'))?
+    shotConfirm:p.state==='atk'&&p.atk&&((p.cls==='musk'&&sub==='rocket')||(p.atk.id==='L4'&&((p.cls==='ronaldo'&&sub==='ball')||(p.cls==='einstein'&&sub==='atom'))))?
       {owner:p,cls:p.cls,attack:p.atk,frame:p.lastAtkF,dir:p.face}:null});
   muzzle(p.x + p.face*30, p.y - p.z - 46, col); fxRec(['f', R1(p.x + p.face*30), R1(p.y - p.z - 46), col]);
 }
