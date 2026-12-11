@@ -1590,6 +1590,7 @@ function hitPvP(q, a, dir){
   return NW_LUFFY.projectile(q,()=>hitPvPNow(q,a,dir));
 }
 function hitPvPNow(q, a, dir){
+  if(G.pvp?.st==='ko') return;
   const by = a.by !== undefined ? a.by : ME;
   if(by===q || (by && sameSide(by, q)) || q.hp<=0) return;
   const src = SRC && SRC.p === by ? SRC : null;
@@ -1783,6 +1784,9 @@ function pvpTick(){
         for(const p of alivePlayers()) if(pside(p)!==w){ p.hp = 0; p.state='down'; p.t=0; p.vz = 6; releaseCast(p); }
       }
       V.win = w; V.st='ko'; V.t=0;
+      // Retire live round effects before the first results snapshot, not when the next round starts.
+      G.proj=[]; G.zones=[]; G.roots=[]; G.hk=[]; G.pickups=[]; G.bhz=[]; G.truck=null;
+      G.tstop=0; G.esDelay=null; G.ultStage=null; G.pvpFStops=null; G.pvpFStopFrame=null;
       if(w>=0) V.score[w]++;
       const next = G.players.filter(p => !p.elim && p.hp<=0).map(p => { const ln = lineOf(p), nx = ln[(p.li|0)+1]; return nx ? `P${p.idx+1} sends in ${shortName(nx)}` : `P${p.idx+1} is out of fighters`; }).join(' · ');
       setBanner(alive.size===0 ? 'DOUBLE K.O.!' : V.time===0 ? 'TIME!' : 'K.O.!', w>=0 ? `${sideName(w)} takes round ${V.round}` : 'Draw', next, 150);
@@ -2624,6 +2628,7 @@ function hurtPlayer(p,dmg,dir,knock,el,from=G.hurtBy){
   return NW_LUFFY.projectile(p,()=>hurtPlayerNow(p,dmg,dir,knock,el,from));
 }
 function hurtPlayerNow(p, dmg, dir, knock, el, from){
+  if(G.pvp?.st==='ko') return 'miss';
   p.lastEl = el || 'none';
   if(el) dmg *= elMul(el, elOf(p));
   if((p.state==='ult'&&!NW_HOMELANDER.own(p)&&!leeRallyOwner(p)) || p.state==='qte' || p.state==='down' || p.hp<=0) return 'miss';
@@ -11430,6 +11435,15 @@ function simStep(M){
   if(G.flash>0) G.flash = Math.max(0, G.flash-0.06);
   if(G.hurtFlash>0) G.hurtFlash--;
   if(G.hitstop>0){ G.hitstop--; return; }
+
+  if(G.pvp?.st==='ko'){
+    // Advance the result banner and round transition, never the combat world.
+    G.frame++;
+    if(G.banner>0) G.banner--;
+    pvpTick();
+    updateParts();
+    return;
+  }
 
   G.frame++; G.time++;
   for(const p of G.players){
