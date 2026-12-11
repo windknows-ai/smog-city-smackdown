@@ -128,7 +128,13 @@ function light(g,o){
  }
  // A tiny front-lens length cue reflects the state used in the collision check.
  line(g,ivory+'7c',.85,x+d*real,y-(real*.48),x+d*real,y+real*.48);
- g.restore();filament(g,x,y,.45+real*.043,d,a);
+ g.restore();
+ const k=.45+real*.043,im=FXI['einstein-photon'];
+ if(im?.complete&&im.naturalWidth){
+  // Use the original aspect and align its leading edge with the real lens marker.
+  const w=95*k,h=w*im.naturalHeight/im.naturalWidth;
+  tr(g,x,y,1,a,0,d);g.drawImage(im,real-w,-h/2,w,h);g.restore();
+ }else filament(g,x,y,k,d,a); // previous rendering, only while the existing asset is decoding
 }
 function opticHit(g,o){
  const u=phase(o),a=fade(o,1,12),d=o.a||1,x=o.x,y=o.y-o.z;
