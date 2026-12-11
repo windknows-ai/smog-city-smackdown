@@ -47,7 +47,7 @@ const RALLY_ART=(()=>{
    paint(role,'shuttle',o.x+(o.a-o.x)*flight,o.y-70-96*Math.sin(Math.PI*flight),38,37,.95,role==='lindan'?.55:-.5);
    return;
   }
-  const contact=o.r===7?21:o.r===6?13:o.r===4?(role==='lindan'?14:11):o.r===1?(role==='lindan'?18:Math.min(18,o.life-10)):Math.max(3,o.life-10);
+  const contact=role==='leechongwei'&&o.py>0?o.py:o.r===7?21:o.r===6?13:o.r===4?(role==='lindan'?14:11):o.r===1?(role==='lindan'?18:Math.min(18,o.life-10)):Math.max(3,o.life-10);
   const t=sat(o.t/contact);
   if(o.t>=contact)return;
   if(role==='lindan'&&o.r===1&&o.px&&o.py)vfxRangeOval(o.a,o.b,o.px,o.py,'#ffb468',.58);

@@ -51,11 +51,12 @@ const CANDIDATE_RALLY=(()=>{
    hkKind('nw-rally-shuttle',o=>{
      // Functional range display stays separate from the painted shuttle and contact animation.
      const follow=[0,1,4,6,7].includes(o.r), t=Math.max(0,Math.min(1,o.t/Math.max(1,o.life)));
-     if(follow&&Number.isFinite(o.a)&&Number.isFinite(o.b)){
-       const ry=o.z||((o.r===4)?39:32),rx=o.px||(o.r===7?63:o.r===4?60:47);
+     const lee=o.by?.cls==='leechongwei', guide=lee?o.pts?.[0]:null;
+     if(follow&&(!lee||guide?.[0]>0)&&Number.isFinite(o.a)&&Number.isFinite(o.b)){
+       const ry=guide?.[1]??(o.z||((o.r===4)?39:32)),rx=guide?.[0]??(o.px||(o.r===7?63:o.r===4?60:47));
        vfxRangeOval(o.a,o.b,rx,ry,o.by?.cls==='lindan'?'#e7ac6e':'#82d5cd',Math.max(.12,.55*(1-t)));
      }
-     if(o.r===2&&Number.isFinite(o.a)&&Number.isFinite(o.b))vfxRangeOval(o.a,o.b,34,24,'#ade8e0',.43);
+     if(o.r===2&&Number.isFinite(o.a)&&Number.isFinite(o.b))vfxRangeOval(o.a,o.b,guide?.[0]??34,guide?.[1]??24,'#ade8e0',.43);
      RALLY_ART.world(o);
    },false);
  }
