@@ -4882,6 +4882,8 @@ function shopBuy(i, p){
     popText(p.x, p.y-140, `${GEAR[it.g].n} ${GR[it.t]}!`, '#9fe0ff', 22, 60); }
   else if(it.k==='heal'){ restoreHp(p, p.maxHp*0.35, p.maxHp, 'shop-kit'); it.sold = true; sfx('pickup'); }
   else if(it.k==='energy'){ p.meter = Math.min(MAXM, p.meter + 60); it.sold = true; sfx('pickup'); }
+  else if(it.k==='maxhp'){ p.maxHp += it.v; p.hp += it.v; it.sold = true; sfx('perk'); popText(p.x, p.y-140, `+${it.v} MAX HP`, '#9fffb0', 22, 60); }
+  else if(it.k==='revive'){ R.revive = (R.revive|0) + 1; it.sold = true; sfx('perk'); popText(p.x, p.y-140, 'REVIVE TOKEN', '#ffd84a', 22, 60); }
   else if(it.k==='rest'){ restoreHp(p, p.maxHp*0.30); it.sold = true; S.node = true; sfx('pickup'); }
   else if(it.k==='bless'){ it.sold = true; S.node = true; if(R.co){ S.bless = true; sfx('pickup'); } else { G.blessFrom = 'shop'; openPerks(); } }
   else if(it.k==='reroll'){ if(R.co) coPS(p).rr = (coPS(p).rr|0) + 1; else R.rr++; S.items = runScrolls(p).concat(S.items.filter(o => o.k!=='scroll')); S.sel = 0; sfx('swing'); }
@@ -11069,7 +11071,9 @@ function simStep(M){
     }
   }
   if(G.winT){ G.winT--; if(G.winT<=0){ if(G.run) runStageClear(); else { G.state='win'; sfx('win'); } } }
-  if(G.overT){ G.overT--; if(G.overT<=0){ if(runCanSave()) runSecondChance(); else { G.state='over'; sfx('lose'); } } }
+  if(G.overT){ G.overT--; if(G.overT<=0){
+    if(window.DungeonWorld?.active() && RUN && RUN.revive>0){ RUN.revive--; G.slow = 0; const q = G.players[0]; revivePlayer(q, q.maxHp*0.5); popText(q.x, q.y-q.z-150, 'REVIVE TOKEN USED', '#ffd84a', 22, 80); }   // dungeon shop revive token
+    else if(runCanSave()) runSecondChance(); else { G.state='over'; sfx('lose'); } } }
   updateParts();
 }
 function updateParts(){

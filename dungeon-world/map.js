@@ -91,7 +91,11 @@
       const cx=Math.max(d.x,Math.min(d.x+d.w,x)),cy=Math.max(d.y,Math.min(d.y+d.h,y));
       if((cx-x)**2+(cy-y)**2<=r*r)return false;
     }
-    for(const p of props)if((p.x-x)**2+(p.y-y)**2<(p.r+r)**2)return false;
+    for(const p of props){
+      // Props with an elliptical footprint (rx/ry, centred at fy) match their sprite base; others keep the old circle.
+      if(p.rx){const u=(x-p.x)/(p.rx+r),v=(y-(p.fy??p.y))/(p.ry+r);if(u*u+v*v<1)return false;}
+      else if((p.x-x)**2+(p.y-y)**2<(p.r+r)**2)return false;
+    }
     if(!r)return true;
     const diag=r*.70710678118;
     return isFloor(map,x-r,y)&&isFloor(map,x+r,y)&&isFloor(map,x,y-r)&&isFloor(map,x,y+r)&&

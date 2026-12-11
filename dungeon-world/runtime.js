@@ -252,6 +252,10 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function at(o){return A.roomAt(S.map,o.x,o.y);}
 function room(id){return S.map.rooms.find(r=>r.id===id);}
 function enemies(){return G.enemies.filter(x=>x.hp>0&&!x.dead&&!x.remove);}
+// Walkable footprint = the visible base of each sprite (half its drawn width, flattened for the top-down view), so feet
+// neither sink into a reactor's sides nor hit an invisible wall around the thin pipe stack (2026-12-10).
+const PROP_FOOT={crate:[27,13],column:[36,15],tank:[54,19],console:[21,12],counter:[56,20],chest:[46,16]};
+function propFoot(o){const f=PROP_FOOT[o.kind];return f?{rx:f[0],ry:f[1],fy:o.y-f[1]*.45}:{};}
 function obstructions(){return S.props.filter(p=>!p.broken&&p.kind!=='portal');}
 function entryDoors(){return S.map.corridors.flatMap(c=>c.doors);}
 function locked(){const pending=[];for(const [d,m] of S.gates??[]){if(m.open&&m.from>.35&&S.clock-m.f<8)pending.push(d);}return pending.length?S.closed.concat(pending):S.closed;}
@@ -290,6 +294,8 @@ function slide(o,prev,r,bounds,anchor,watchEntry=false){
    else{
     if(dx&&allow(x+dx,y)){x+=dx;moved=true;}
     if(dy&&allow(x,y+dy)){y+=dy;moved=true;}
+    // Head-on into a rounded prop: glance off along its edge instead of stopping dead.
+    if(!moved)for(const a of [.45,-.45,.9,-.9,1.25,-1.25]){const c=Math.cos(a),s=Math.sin(a),ax=dx*c-dy*s,ay=dx*s+dy*c;if(allow(x+ax,y+ay)){x+=ax;y+=ay;moved=true;break;}}
    }
    if(!moved)break;
    // Arm an encounter at the first legal interior sample, not just the final
@@ -489,7 +495,7 @@ function resetFloor(seed,carry){
  S.encounters=SOLO_PURIFICATION?Object.fromEntries(S.map.rooms.map(r=>[r.id,byRoom(r)]).filter(([,wave])=>wave)):encounters;
  S.labels=SOLO_PURIFICATION?Object.fromEntries(S.map.rooms.map(r=>[r.id,puriNames[r.type]?puriNames[r.type]+' '+r.id.split('-').at(-1):labels[r.type]])):labels;
  S.rooms=Object.fromEntries(S.map.rooms.map(r=>[r.id,{visited:r.id==='start',clear:false}]));
- S.props=S.map.rooms.flatMap(r=>r.props.map(o=>({...o,id:r.id+':'+o.kind+':'+o.x,room:r.id,hp:o.kind==='crate'?2:Infinity})));
+ S.props=S.map.rooms.flatMap(r=>r.props.map(o=>({...o,...propFoot(o),id:r.id+':'+o.kind+':'+o.x,room:r.id,hp:o.kind==='crate'?2:Infinity})));
  S.legal=new WeakMap();S.projectiles=new WeakSet();S.drops=[];S.pickups=[];S.events=[];S.gates=null;S.puri=null;S.waves=[];S.spawnAt=0;S.clearAt=0;S.fighting=null;S.done=false;S.interact=false;S.shopItems=null;S.lootCarry=null;S.splitQueue=[];S.bossEndF=null;S.portalReadyF=null;S.transition=carry?{start:S.clock,kind:'enter'}:null;
  G.enemies=[];G.boss=null;G.queue=[];G.proj=[];G.roots=[];G.hk=[];G.zones=[];G.bhz=[];G.parts=[];G.texts=[];G.props=[];G.mols=[];G.pickups=[];G.winT=0;G.between=0;G.tstop=0;G.banner=0;G.aq=G.aqFloor=100;G.truckT=9999999;
  const [x,y]=center(room('start'));Object.assign(p,{x,y,z:0,vx:0,vy:0,vz:0,state:'idle',t:0,face:1});if(carry){RUN.ult=RUN.ult||!SOLO_DUNGEON_CAMPAIGN||S.floor>5;G.state='play';}
@@ -637,19 +643,49 @@ function takeShop(i,p){
    const j=SLOTS.indexOf(item.slot),lv=runSk(p)[item.slot]|0;
    if(growthActive())S.progression.syncSkillLevel(growthOwner,growthSlots[j],lv);
    receive('scroll',KEYLAB.solo[j]+' · '+L(classOf(p).sk[j][1])+' '+ROMAN[lv],Math.max(0,lv-before.level),lv,null,'shop');
-  } else if(item.k==='gear'){
+  } else if(item.k==='maxhp')receive('gear','生命强化',item.v,0,'hp','shop');
+  else if(item.k==='revive')receive('bless','复活币',1,0,null,'shop');
+  else if(item.k==='gear'){
    const lvl=gearOf(p)[item.g]|0;
    if(lvl>before.gear)receive('gear',GEAR[item.g].n+' '+GR[lvl],item.g==='vest'?p.hp-before.hp:GEAR[item.g].v*GTM[lvl],lvl,item.g==='vest'?'hp':null,'shop');
   }
   for(const perk of RUN.perks)if(!before.perks.has(perk))receive('bless',PERKS.find(x=>x.id===perk)?.name??'祝福',1,0,null,'shop');
  }
- const counter=S.props.find(o=>o.kind==='counter');const dx=[-95,95,-187][i]||0;
- if(item.sold){emit(item.k==='scroll'?'upgrade':'shop',counter.x+dx,counter.y+72,{toX:p.x,toY:p.y,good:item.k,price:item.price});if(item.k==='scroll'){emit('upgrade',p.x,p.y,{toX:p.x,toY:p.y,good:item.k});say('技能强化 '+KEYLAB.solo[SLOTS.indexOf(item.slot)]);}else say(item.k==='heal'?'已使用急救包':'已使用能量电芯');}
+ const counter=S.props.find(o=>o.kind==='counter');const dx=SHOP_DX[i]||0;
+ if(item.sold){emit(item.k==='scroll'?'upgrade':'shop',counter.x+dx,counter.y+72,{toX:p.x,toY:p.y,good:item.k,price:item.price});if(item.k==='scroll'){emit('upgrade',p.x,p.y,{toX:p.x,toY:p.y,good:item.k});say('技能强化 '+KEYLAB.solo[SLOTS.indexOf(item.slot)]);}else say({heal:'已使用急救包',energy:'已使用能量电芯',gear:'已装备 '+(GEAR[item.g]?.n??''),maxhp:'最大生命 +'+item.v,revive:'获得复活币（倒下时自动复活一次）'}[item.k]||'已购买');}
+}
+// Shop stock (2026-12-10): a med kit every floor plus 2-3 random picks; prices grow 25% per chapter.
+const SHOP_DX=[-95,95,-187,187];
+function rollShop(p){
+ const ch=1+Math.floor((S.floor-1)/5),ck=1+.25*(ch-1),off=p.cls==='jackma'?.9:1,price=b=>Math.round(b*ck*off),rnd=mulberry((RUN.seed|0)+S.floor*7919+31);
+ const pool=[{k:'energy',price:price(25),w:2},{k:'maxhp',v:10,price:price(80),w:1.5}];
+ const scroll=shopItems(p).find(it=>it.k==='scroll'&&it.lv>0);if(scroll)pool.push({...scroll,price:Math.round(scroll.price*ck),w:2.2});
+ const own=gearOf(p),t=Math.min(3,ch);for(const g of ['vest','mask','battery'])if((own[g]|0)<t)pool.push({k:'gear',g,t,price:price(GPRICE[t]),w:1.3});
+ if(!(RUN.revive>0))pool.push({k:'revive',price:price(120),w:.9});
+ const out=[{k:'heal',price:price(30)}],n=3+(rnd()<.5?1:0);
+ while(out.length<n&&pool.length){let x=rnd()*pool.reduce((a,b)=>a+b.w,0),i=0;while(i<pool.length-1&&(x-=pool[i].w)>0)i++;const [it]=pool.splice(i,1);delete it.w;out.push(it);}
+ return out;
+}
+// Chest loot (2026-12-10): 15-35 CR in 3-5 piles plus one random bonus; better odds once an elite room on this floor is cleared.
+function chestLoot(o){
+ const p=G.players[0],ch=1+Math.floor((S.floor-1)/5),good=S.map.rooms.some(x=>x.type==='elite'&&S.rooms[x.id]?.clear);
+ const coins=15+Math.floor(Math.random()*21),piles=3+Math.floor(Math.random()*3);scatter(o.x,o.y+23,Math.max(1,Math.round(coins/piles)),piles);
+ const table=good?[['scroll',3],['gear',3],['heal',1],['energy',1]]:[['scroll',1.5],['gear',1.5],['heal',2.5],['energy',2.5]];
+ let x=Math.random()*table.reduce((a,b)=>a+b[1],0),kind=table.find(t=>(x-=t[1])<=0)?.[0]||'energy';
+ const sk=runSk(p),open=SLOTS.filter(k=>(sk[k]|0)>0&&(sk[k]|0)<3),t=Math.min(5,Math.min(3,ch)+(good&&Math.random()<.35?1:0));
+ if(kind==='gear'&&(gearOf(p).vest|0)>=t)kind=open.length?'scroll':'energy';
+ if(kind==='scroll'&&!open.length)kind='energy';
+ if(kind==='scroll'){const k=open[Math.floor(Math.random()*open.length)],j=SLOTS.indexOf(k);sk[k]=(sk[k]|0)+1;
+  if(growthActive())S.progression.syncSkillLevel(growthOwner,growthSlots[j],sk[k]);
+  receive('scroll',KEYLAB.solo[j]+' · '+L(classOf(p).sk[j][1])+' '+ROMAN[sk[k]],1,sk[k],null,'chest');emit('upgrade',o.x,o.y,{toX:p.x,toY:p.y,good:'scroll'});say('宝箱 · 技能强化 '+KEYLAB.solo[j]+' → '+ROMAN[sk[k]]);}
+ else if(kind==='gear'){scatter(o.x+16,o.y+17,t,1,'gear');say('宝箱 · 掉出装备');}
+ else if(kind==='heal'){const before=p.hp;restoreHp(p,p.maxHp*.3,p.maxHp,'shop-kit');receive('heal','急救包',p.hp-before,0,null,'chest');say('宝箱 · 急救包');}
+ else {scatter(o.x+16,o.y+17,45,1,'energy');say('宝箱 · 大能量芯');}
 }
 function shopStand(r,p){
- if(!S.shopItems){const all=shopItems(p);S.shopItems=all.filter(it=>it.k==='heal'||it.k==='energy');const scroll=all.find(it=>it.k==='scroll'&&it.lv>0);if(scroll)S.shopItems.push(scroll);G.shop={items:S.shopItems,sel:0};}
+ if(!S.shopItems){S.shopItems=rollShop(p);G.shop={items:S.shopItems,sel:0};}
  const counter=S.props.find(o=>o.room===r.id&&o.kind==='counter');
- return S.shopItems.map((it,i)=>({x:counter.x+[-95,95,-187][i],y:counter.y+72,it,i}));}
+ return S.shopItems.map((it,i)=>({x:counter.x+SHOP_DX[i],y:counter.y+72,it,i}));}
 const INTERACT_RANGE=86;
 const popupNumber=n=>String(Math.round(n*10)/10);
 function shopPopup(it,p){
@@ -673,6 +709,8 @@ function shopPopup(it,p){
   return {...base,name:gear.n+' '+GR[it.t],category:'装备 · '+GR[it.t]+' 阶',icon:'gear',
    effect:gear.d(gear.v*GTM[it.t]),duration:'本局有效 · 覆盖低阶同款，不叠加',blocked:lv>=it.t?'已拥有同阶或更高装备':null};
  }
+ if(it.k==='maxhp')return {...base,name:'生命强化',category:'强化 · 永久',icon:'apple',effect:'最大生命 +'+it.v+'，并立即回复 '+it.v+' HP',duration:'本局有效 · 限购 1 次'};
+ if(it.k==='revive')return {...base,name:'复活币',category:'道具 · 一次性',icon:'sun',effect:'倒下时自动以 50% 生命复活一次',duration:'本局有效 · 同时只能持有 1 枚',blocked:RUN.revive>0?'已持有复活币':null};
  return {...base,name:'补给',category:'商店',icon:'cell',effect:'',duration:'每件限购 1 次'};
 }
 function interactables(r,p){
@@ -723,7 +761,7 @@ function tick(){
  S.clock++;S.pickups=S.pickups.filter(r=>S.clock-r.last<pickupLife);S.events=S.events.filter(e=>S.clock-e.f<145);
  if(growthActive()){S.progression.advance(S.clock);S.growthPilot?.tick();if(S.clock>=S.growthNative.nextExpire)refreshGrowthStats(p);}
  if(S.transition){const age=S.clock-S.transition.start;if(S.transition.kind==='exit'){const o=S.props.find(v=>v.kind==='portal');if(o&&age>=5&&age<=31){move(p,p.x+(o.x-p.x)*.075,p.y+(o.y+23-p.y)*.075);}if(age>=40){finish();return;}}if(S.transition.kind==='enter'&&age>=36)S.transition=null;}
- for(const o of S.props)if(o.kind==='chest'&&o.openF!=null&&!o.dropped&&S.clock-o.openF>=23){o.dropped=true;S.rooms[o.room].clear=true;scatter(o.x,o.y+23,5,4);scatter(o.x+16,o.y+17,28,1,'energy');sfx('perk');say('宝箱开启 · 拾取奖励');}
+ for(const o of S.props)if(o.kind==='chest'&&o.openF!=null&&!o.dropped&&S.clock-o.openF>=23){o.dropped=true;S.rooms[o.room].clear=true;chestLoot(o);sfx('perk');}
  const r=at(p);S.current=r?.id??'corridor';
  if(r)enterAt(p.x,p.y);
  if(S.fighting){

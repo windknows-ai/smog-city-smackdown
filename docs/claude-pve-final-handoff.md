@@ -109,3 +109,5 @@
 - **精英/Boss 房位置**：dungeon-world/biome-floor.js 的 `make()` 按离出生房的距离排房：Boss 取最远的死胡同，精英取次远，不再随机挨着出生房。复测：`node tools/dungeon-room-depth.cjs`（15000 张图，bossNotDeepest / eliteNearStart / eliteShallower 都应为 0）。
 - **韧性**：index.html 搜 `BOSS_POISE_K` / `MOB_TOUGH`（Boss 护甲 ×2，普通怪 2 下才僵直、2 次击倒才倒地，只在 PvE）；地牢 Boss 护甲条在 dungeon-world/scene.js `bossHud`。
 - **去掉树叶 / +AIR / 垃圾桶**：只在地牢战役（index.html 搜 `dungeonKill`、`function spawnProp`）。注意 `tools/hq-classic-solo-compat.cjs` 不带参数时默认连 54428 端口，要传网址：`node tools/hq-classic-solo-compat.cjs http://127.0.0.1:<端口>/`。
+- **商店/宝箱随机化**：dungeon-world/runtime.js `rollShop`、`chestLoot`；新商品 `maxhp`、`revive` 的购买在 index.html `shopBuy`，复活币生效在 `G.overT` 结束处。测试 `node tools/dungeon-shop-chest.cjs http://127.0.0.1:<端口>/`。
+- **设备碰撞**：runtime.js `PROP_FOOT`/`propFoot`（椭圆底座）+ `slide` 里的贴边滑行；map.js `canStand` 认 `rx/ry/fy`。测试 `node tools/dungeon-prop-footprint.cjs http://127.0.0.1:<端口>/`（inside 必须 0；stuck 只剩正面垂直顶墙的情况）。

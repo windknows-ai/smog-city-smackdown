@@ -228,8 +228,8 @@ function paint(ctx,S,labels){
   const [x,y]=center(r),name=labels[r.id];textAt(ctx,name,x,r.y+29,'#bdd7ce',15);
   if(r.id==='shop'){const market=S.props.find(p=>p.room===r.id&&p.kind==='counter');
    if(market){lamp(ctx,market.x,market.y-26,145,'#efba83');if(S.shopItems)S.shopItems.forEach((it,i)=>{
-    const x=market.x+([-95,95,-187][i]??0),y=market.y+72;
-    sprite(ctx,'crate',x,y+9,48,it.sold?.44:.92);if(!it.sold){const lift=Math.sin((S.clock??G.frame)*.086+i*2)*3;haze(ctx,x,y-29+lift,26,i===0?'#efba83':'#70cabb',.8);if(tex.aid&&tex.cell)(it.k==='scroll'?drawItem(ctx,'gear',x,y-32+lift,30):sprite(ctx,it.k==='heal'?'aid':'cell',x,y-15+lift,34));else drawItem(ctx,it.k==='heal'?'apple':'spark',x,y-27,22);textAt(ctx,it.price+' CR',x,y+26,'#f1d19d',11);}
+    const x=market.x+([-95,95,-187,187][i]??0),y=market.y+72,spr={heal:'aid',energy:'cell'}[it.k];
+    sprite(ctx,'crate',x,y+9,48,it.sold?.44:.92);if(!it.sold){const lift=Math.sin((S.clock??G.frame)*.086+i*2)*3;haze(ctx,x,y-29+lift,26,{heal:'#efba83',gear:'#e1ba72',scroll:'#ffd84a',revive:'#ffd84a',maxhp:'#8dffb0'}[it.k]||'#70cabb',.8);if(spr&&tex[spr])sprite(ctx,spr,x,y-15+lift,34);else drawItem(ctx,{heal:'apple',energy:'spark',scroll:'star',gear:'gear',maxhp:'apple',revive:'sun'}[it.k]||'spark',x,y-32+lift,30);textAt(ctx,it.price+' CR',x,y+26,'#f1d19d',11);textAt(ctx,{heal:'急救包',energy:'能量芯',scroll:'技能卷轴',gear:'装备',maxhp:'生命+10',revive:'复活币'}[it.k]||'',x,y+39,'#c9d3d8',10);}
    });}}
   if(S.rooms[r.id].clear&&r.id!=='chest'&&r.id!=='boss')textAt(ctx,'已净化',x,r.y+50,'#90bd97',10);
  }
@@ -410,7 +410,7 @@ function interactionCard(ctx,S){
  ctx.fillStyle=theme+'16';ctx.beginPath();ctx.roundRect(x+10,y+12,45,42,7);ctx.fill();
  const asset={aid:'aid',cell:'cell',chest:'chest',portal:'portal',crate:'crate'}[m.icon];
  if(asset&&tex[asset])sprite(ctx,asset,x+32,y+50,m.icon==='portal'?37:33,card.f);
- else drawItem(ctx,m.icon==='gear'?'gear':'parcel',x+33,y+33,30,card.f);
+ else drawItem(ctx,{gear:'gear',scroll:'star',apple:'apple',sun:'sun'}[m.icon]||'parcel',x+33,y+33,30,card.f);
  const sx=x+65,right=x+w-13;
  labelFit(ctx,m.category,sx,y+20,w-76,theme,touch?18:17);
  labelFit(ctx,m.name,sx,y+42,w-(m.price!=null?140:78),'#f5f5ed',touch?22:21);
