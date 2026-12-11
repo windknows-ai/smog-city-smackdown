@@ -1,0 +1,11 @@
+const assert=require('assert/strict'),path=require('path'),{chromium}=require(process.env.APPDATA+'/npm/node_modules/@playwright/cli/node_modules/playwright');
+(async()=>{const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});try{
+const p=await b.newPage({viewport:{width:960,height:540}});const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>{requestAnimationFrame=()=>0;});await p.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());await p.goto(process.argv[2],{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>SPR.qin?.naturalWidth&&fxOk('qin-acts-b'),{},{polling:80});
+const out=[];for(const [key,frames,name,pvp] of [['q',8,'edict',true],['e',42,'sentinel',true],['r',23,'jade',true],['f',25,'wall-cut',true],['f',77,'wall-world',true],['f',227,'wall-expired',true],['i',39,'array-cut',true],['i',180,'array-world',true],['j',7,'light',true],['k',12,'charge',true],['k',67,'heavy',true],['f',27,'wall-solo',false]]){
+await p.evaluate(pvp=>{toTitle();startTraining('qin',pvp);const a=ME=G.players[0],e=G.training.target,y=(GT+GB)/2;Object.assign(G.training,{invincible:false,noCooldown:false,collapsed:true});Object.assign(a,{x:300,y,face:1,z:0,inv:0,meter:250});Object.assign(e,{x:481,y,z:0,inv:0,hp:650,maxHp:650});G.shake=0;},pvp);
+await p.keyboard.down(key);
+const x=await p.evaluate(frames=>{const a=G.players[0];for(let i=0;i<frames;i++)step();const ids=[],im=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(img,...v){if(img?.src?.includes('qin')||img instanceof HTMLCanvasElement) ids.push([img.src?.split('/').pop()||'material',v.length===8?v[0]:null]);return im.call(this,img,...v);};try{render()}finally{CanvasRenderingContext2D.prototype.drawImage=im;}return {shield:a.barrier,remaining:a.barrierT,cue:pvpCinematicView()?.slot,progress:pvpCinematicView()?.progress,ids,state:a.state,frame:G.frame};},frames);
+await p.keyboard.up(key);await p.screenshot({path:path.join(process.argv[3],name+'.png')});out.push({name,...x});
+}
+assert.deepEqual(errors,[]);console.log(JSON.stringify(out,null,2));
+}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
