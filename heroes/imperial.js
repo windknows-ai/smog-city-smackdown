@@ -23,9 +23,9 @@
     zyCamp:'Raise a camp for 3 s. It heals allies inside and strikes opponents twice.',
     lbTempo:'Your next clean basic hit within 3 s deals 35% more damage.',
     lbBreak:'After a 0.55 s warning, strike the marked lane. Leave the lane or guard; normal dodge frames do not stop an in-range hit.',
-    gyCrescent:'Send a jade crescent down the lane. A clean hit pins briefly.',
-    gyWard:'Gain a 10 HP shield. A nearby fighter who breaks it is briefly stunned.',
-    gyGate:'Strike the marked lane, then leave a crossbar for 2 s. It briefly pins grounded opponents on their first crossing.',
+    gyCrescent:'Send a jade crescent down the lane. A clean hit roots for 1.5 s.',
+    gyWard:'Gain a 10 HP shield. A nearby fighter who breaks it is stunned for 1.5 s.',
+    gyGate:'Strike the marked lane, then leave a crossbar for 2 s. It roots grounded opponents for 1.5 s on their first crossing.',
   },
   zhPairs:[
     ['A defensive fighter who turns an empty lane into a formation.','擅长就地布阵，以旗墙和兵马俑守住阵线。'],
@@ -77,7 +77,7 @@
     ['Step 105 and sweep.','前踏 105 距离并横扫。'],
     ['Step farther.','增加前踏距离。'],
     ['The sweep grows.','扩大横扫范围。'],
-    ['The first opponent hit is briefly pinned.','短暂禁锢第一个命中的敌人。'],
+    ['The first clean hit roots for 1.5 s.','短暂禁锢第一个命中的敌人。'],
     ['Longer reach.','攻击距离增加。'],
     ['Pierces one additional target.','额外穿透一个目标。'],
     ['Gain a shield with a short interruption on break.','获得护盾，破盾时短暂打断附近敌人。'],
@@ -108,7 +108,7 @@
     ['Show a lane before striking it with a heavy hit.','先标记兵线，再蓄力重击。'],
     ['Step forward and sweep the landing area.','前踏并横扫落脚点附近。'],
     ['Send one crescent along the lane to briefly pin on contact.','沿兵线打出月牙，命中时短暂定身。'],
-    ['Raise a shield. If it shatters in PvE, briefly stagger a nearby foe.','获得护盾。护盾在 PvE 中破裂时，短暂打断一名附近怪物。'],
+    ['Raise a shield. In PvE its break roots an eligible nearby enemy for 1.5 s.','获得护盾。护盾在 PvE 中破裂时，使一名符合条件的附近怪物定身 1.5 秒。'],
     ['Slash the marked lane, then briefly pin grounded opponents who cross the bar.','先斩击标记的路线，再短暂禁锢在地面跨过横栏的对手。'],
 
     ['First a lane strike, then one pin per opponent crossing.','先斩击路线，每名跨栏的对手最多被禁锢一次。'],
@@ -130,9 +130,9 @@
     ['Raise a camp for 3 s. It heals allies inside and strikes opponents twice.','设营 3 秒；营内友军回血，营内对手受到两次攻击。'],
     ['Your next clean basic hit within 3 s deals 35% more damage.','3 秒内下一次未被格挡的普攻伤害提升 35%。'],
     ['After a 0.55 s warning, strike the marked lane. Leave the lane or guard; normal dodge frames do not stop an in-range hit.','预警 0.55 秒后打击标记通道。可离开通道或格挡；人在通道内时，普通闪避无敌帧不能免伤。'],
-    ['Send a jade crescent down the lane. A clean hit pins briefly.','向前挥出青龙月牙，未被格挡的命中会短暂定身。'],
-    ['Gain a 10 HP shield. A nearby fighter who breaks it is briefly stunned.','获得 10 点护盾，在附近打破盾的对手会短暂眩晕。'],
-    ['Strike the marked lane, then leave a crossbar for 2 s. It briefly pins grounded opponents on their first crossing.','先斩击标记的路线，再留下持续 2 秒的横栏。对手在地面首次跨过横栏时会被短暂禁锢。'],
+    ['Send a jade crescent down the lane. A clean hit roots for 1.5 s.','向前挥出青龙月牙，未被格挡的有效命中使对手定身 1.5 秒。'],
+    ['Gain a 10 HP shield. A nearby fighter who breaks it is stunned for 1.5 s.','获得 10 点护盾，在附近打破盾的对手会眩晕 1.5 秒。'],
+    ['Strike the marked lane, then leave a crossbar for 2 s. It roots grounded opponents for 1.5 s on their first crossing.','先斩击标记的路线，再留下持续 2 秒的横栏。对手在地面首次跨过横栏时若判定有效，会被定身 1.5 秒。'],
   ],
   install(){
     const gold='#fbd375', red='#fc9a72', blush='#f574a3', jade='#68e5bc';
@@ -656,8 +656,8 @@
         hurt:(p,d,by)=>{if(p.gyWardUntil>G.frame&&p.barrier>0&&d>=p.barrier)p.gyBreaker=by;return d;}},
       sk:[
         sk('gyStep','Crossing Step',325,0,'Step forward and sweep the landing area.','MOVE','Step 105 and sweep.','Step farther.','The sweep grows.'),
-        sk('gyCrescent','Jade Crescent',420,0,'Send one crescent along the lane to briefly pin on contact.','CONTROL','The first opponent hit is briefly pinned.','Longer reach.','Pierces one additional target.'),
-        sk('gyWard','Oath Ward',550,0,'Raise a shield. If it shatters in PvE, briefly stagger a nearby foe.','SHIELD','Gain a shield with a short interruption on break.','Shield stronger.','Shield lasts longer.'),
+        sk('gyCrescent','Jade Crescent',420,0,'Send one crescent along the lane to briefly pin on contact.','CONTROL','The first clean hit roots for 1.5 s.','Longer reach.','Pierces one additional target.'),
+        sk('gyWard','Oath Ward',550,0,'Raise a shield. In PvE its break roots an eligible nearby enemy for 1.5 s.','SHIELD','Gain a shield with a short interruption on break.','Shield stronger.','Shield lasts longer.'),
         sk('gyGate','Crescent Gate',520,50,'Slash the marked lane, then briefly pin grounded opponents who cross the bar.','ZONE','First a lane strike, then one pin per opponent crossing.','Longer strike and farther crossbar.','Stronger hit and longer-lasting crossbar.')
       ],tips:['Use the crescent to create time to step toward the enemy.','After the first slash, opponents can go around either end of the crossbar or jump over it.']
     });

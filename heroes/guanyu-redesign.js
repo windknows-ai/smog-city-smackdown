@@ -51,6 +51,14 @@
     if(sig){
       sig.authoredCastPulse=(p,ult)=>ready()&&(ult||!!cast[p.cast]);
       sig.ownsShieldPaint=hasWard;
+      sig.basicSound=a=>['H','HC','AS'].includes(a.id)?'gy-basic-heavy':'gy-basic-light';
+      sig.basicPaint=p=>{
+        const a=p.atk;if(p.state!=='atk'||!a||p.t<a.a0||p.t>a.a1+3)return;
+        const heavy=['H','HC','AS'].includes(a.id),u=sat((p.t-a.a0)/Math.max(2,a.a1-a.a0+3)),d=p.face;
+        // Painted jade flakes only; the character pose remains the single weapon silhouette.
+        for(let i=0;i<(heavy?3:2);i++)c(8,p.x+d*((heavy?54:44)+i*12+u*8),p.y-p.z-(heavy?44:60)+i*10,
+          heavy?22:14,(1-u)*(heavy?.66:.48),d*(.17+i*.21+u*.26),d);
+      };
       const tick=sig.tick;
       sig.tick=p=>{
         const prev=p.sigK;tick(p);
@@ -60,6 +68,8 @@
       };
     }
     Object.assign(HERO_SFX,{
+      'gy-basic-light':()=>{tone('triangle',676,314,.095,.17);noise(.10,.15,1980,1.4,'bandpass');},
+      'gy-basic-heavy':()=>{tone('triangle',251,99,.18,.27);noise(.17,.24,980,1.2,'bandpass',.01);},
       'gy-foot':()=>{noise(.13,.30,395,.95,'bandpass',0,.04,180);tone('sine',121,60,.13,.25,.02,.045);},
       'gy-sweep':()=>{noise(.17,.31,2800,1.32,'bandpass',0,.095,693);tone('triangle',474,208,.12,.18,.016,.085);},
       'gy-tassel':()=>{noise(.15,.19,1880,.87,'bandpass',.004,.08,3802);tone('sine',452,531,.10,.14,.005,.03);},
@@ -198,7 +208,7 @@
       fn:(p,l)=>{
         const from=p.x;hkDash(p,ahead(p,l>=2?145:105),p.y);
         const r=l>=3?117:92;
-        hkArea(p,p.x,p.y,r,atk(12+3*l),null,43);
+        hkArea(p,p.x,p.y,r,atk(12+3*l),e=>Math.abs(e.z-p.z)<=54,43);
         emit('gy-ring',mode.step,p,{x:p.x,y:p.y,r:r+(G.pvp?PT.w*.4:0),b:43,a:p.face,px:from,py:p.y,life:21});
         sfx('gy-foot');sfx('gy-sweep');
       }};
@@ -208,7 +218,7 @@
         for(const e of foes(o.by)){
           if(!live(e)||o.hits.has(e)||e.z>35||Math.abs(e.x-o.x)>fw(e)*.5+20||Math.abs(e.y-o.y)>o.b)continue;
           o.hits.add(e);const hp=e.hp;hkHit(o.by,e,atk(14+2*l,{kb:2}),o.a);
-          if(e.hp<hp&&pinE(e,o,27,70)){
+          if(e.hp<hp&&pinE(e,o,90,90)){
             emit('gy-moon',mode.latch,o.by,{x:e.x,y:e.y,tg:e,a:o.a,life:16});sfx('gy-latch');
           }else{
             emit('gy-ring',mode.fracture,o.by,{x:o.x,y:o.y,z:mode.fracture,a:o.a,life:13});sfx('gy-split');
@@ -233,8 +243,8 @@
         emit('gy-ring',mode.fracture,q,{x:q.x,y:q.y-q.z,a:q.face,life:17});sfx('gy-split');
         const e=G.pvp?actualCounterSource(q,q.gyBreaker):hkNear(q,q.x,q.y,156);
         if(e&&targetDistance(q,e)<156){
-          const before=e.stun||0;
-          const controlled=e.isP?(stunP(e,27),(e.stun||0)>before):pinE(e,o,25,65);
+          const before=e.pvpSkillStunUntil||0;
+          const controlled=e.isP?(stunP(e,27,true),(e.pvpSkillStunUntil||0)>before):pinE(e,o,90,90);
           if(controlled){emit('gy-moon',mode.latch,q,{x:e.x,y:e.y,tg:e,a:q.face,life:18});sfx('gy-latch');}
         }
         q.gyWardUntil=0;q.gyBreaker=null;o.dead=true;
@@ -244,7 +254,13 @@
     HK.gyGate={...HK.gyGate,fn:(p,l)=>{
       const r=gateReach(l),samples=new WeakMap();
       emit('gy-lane',mode.gate,p,{x:p.x,y:p.y,r,a:p.face,b:GATE_BAND,px:Math.round(p.x+p.face*gateOffset(r)),py:p.y,life:l>=3?175:147,tick:o=>{
-        if(o.t===27){hkLine(o.by,o.x,o.y,o.a,o.r,o.b,atk(23+3*l,{kb:2,stun:18}));sfx('gy-sill');}
+        if(o.t===27){
+          const from=o.x-o.a*(G.pvp?PT.w*.5:0),to=o.x+o.a*o.r,hit=atk(23+3*l,{kb:2,stun:18});
+          noteSkillGuide(1,Math.min(from,to),o.y,Math.max(from,to),o.b,0);
+          for(const e of foes(o.by).slice())if(live(e)&&e.z<=54&&(e.x-o.x)*o.a>-fw(e)*.5&&
+            (e.x-o.x)*o.a<o.r&&Math.abs(e.y-o.y)<o.b)hkHit(o.by,e,hit,o.a);
+          sfx('gy-sill');
+        }
         if(o.t<=27)return;
         for(const e of foes(o.by)){
           if(!live(e)||!insideLane(o,e))continue;
@@ -255,7 +271,7 @@
           // Exact-centre feet don't arm or fire the trap themselves. They can
           // remember the side they walked in from only on a continuous path.
           samples.set(e,{tick:o.t,x:e.x,y:e.y,side:side||(continuous?was.side:0)});
-          if(!continuous||!was.side||!side||was.side===side||!pinE(e,o,30,65))continue;
+          if(!continuous||!was.side||!side||was.side===side||!pinE(e,o,90,90))continue;
           emit('gy-moon',mode.threshold,o.by,{x:e.x,y:e.y,tg:e,a:o.a,life:15});sfx('gy-latch');
         }
       }});
