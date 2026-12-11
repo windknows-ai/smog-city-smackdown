@@ -7716,7 +7716,7 @@ HK.pmfire = {at:8, dur:18, fn:(p, lv) => { const x = clamp(p.x + p.face*90, 40, 
 hkKind('fwall', o => skillProp(o,'jade-firewall',61,160,80));
 function everyoneBaseDamage(lv, n, versus=!!G.pvp){ return Math.min(30, 8 + (versus ? 4 : 0) + (lv >= 2 ? 3 : 2)*n); }
 HK.pmall = {at:8, dur:20, fn:(p, lv) => { const L = autoFoes(p), n = L.length, d = everyoneBaseDamage(lv, n);
-  for(const e of L) hkFx({kind:'bubble', by:p, x:e.x, y:e.y, life:60, tg:e, tick:o => { if(live(o.tg) && inAutoRange(o.tg, o.by.x, o.by.y)){ o.x = o.tg.x; o.y = o.tg.y; } }, end:o => { if(live(o.tg) && inAutoRange(o.tg, o.by.x, o.by.y)){ hkHit(o.by, o.tg, {dmg:d, kb:4, stun:lv >= 3 ? 60 : 16, pin:o, pinFighterFrames:G.pvp ? 90 : undefined, el:'flow'}); ring(o.x, o.y - fh(o.tg) - 20, 10, 5, 14, '#5ad46a', false); } }});
+  for(const e of L) hkFx({kind:'bubble', by:p, x:e.x, y:e.y, life:60, tg:e, tick:o => { if(live(o.tg) && inAutoRange(o.tg, o.by.x, o.by.y)){ o.x = o.tg.x; o.y = o.tg.y; } }, end:o => { if(live(o.tg) && inAutoRange(o.tg, o.by.x, o.by.y)){ hkHit(o.by, o.tg, {dmg:d, kb:4, stun:lv >= 3 ? 60 : 16, pin:o, pinFighterFrames:G.pvp ? 90 : undefined, pinEnemyFrames:90, el:'flow'}); ring(o.x, o.y - fh(o.tg) - 20, 10, 5, 14, '#5ad46a', false); } }});
   sfx('perk'); hkPop(p, `@EVERYONE (${n})`, '#5ad46a'); }};
 hkKind('bubble',o=>{if(o.by&&live(o.tg)&&inAutoRange(o.tg,o.by.x,o.by.y))queueTargetMark(o.tg,'jade-orbs','#86ffb1',o);},true);
 HULT.ponyma = {pvpStage:pvpAcquireOpening(42),tick:(p, T, fire) => { if(!fire) return; if(G.pvp)finishPaintReadOpening(p); p.dealt0 = p.dealt || 0; const L = autoFoes(p);

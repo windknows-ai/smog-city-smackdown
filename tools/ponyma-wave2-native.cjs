@@ -48,9 +48,13 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),P=require('pupp
      await seed(pvp,slot==='r'?160:680);s[slot].outside=await press(btn,n);
      assert.equal(s[slot].outside.e[2],800,JSON.stringify([key,slot,s[slot].outside]));
    }
-   assert.ok(s.f.inside.trace.some(x=>x.pin===(pvp?90:36)),JSON.stringify(s.f.inside));
+   assert.ok(s.f.inside.trace.some(x=>x.pin===90),JSON.stringify(s.f.inside));
    if(pvp)assert.ok(s.i.inside.trace.some(x=>x.hard===90),JSON.stringify(s.i.inside));
  }
+ await seed(false,120);
+ await p.evaluate(()=>{qaE.T={...qaE.T,boss:true};});
+ out.fSoloBoss=await press('f',142);
+ assert.ok(out.fSoloBoss.trace.some(x=>x.loss>0&&x.pin===18),JSON.stringify(out.fSoloBoss));
  await seed(true,120,0,64);out.fAir=await press('f',130,true);
  assert.ok(!out.fAir.trace.some(x=>x.pin>0),JSON.stringify(out.fAir));
   for(const pvp of [false,true])for(const [label,dx,dy,z] of [['inside-x',129,0,0],['edge-x',130,0,0],['inside-y',90,89,0],['edge-y',90,90,0],['air',90,0,64]]){

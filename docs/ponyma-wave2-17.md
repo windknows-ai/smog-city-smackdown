@@ -2,7 +2,7 @@
 
 Fixed proved defects:
 - Firewall immediately nudges entrants to precisely its outer edge. The old wall-age modulo tick often missed their sole contact and did no damage at all. Each opponent now takes the same 3 base damage on first eligible contact, with a 20-tick per-target recontact gate; original push, rectangle, modes, wall lifespan, monster projectile filter, and cap remain. Visual/audio impact is synchronized to actual HP/shield damage and does not play for suppressed repeats.
-- PvP F clean grounded hit roots for 90 ticks, not 20. Solo monster pin stays 36. Guard prevented the root; in air the original damage can land but root does not. No damage/cinematic adjustments.
+- PvP F clean grounded hit roots for 90 ticks, not 20. Ordinary Solo monster pin now also lasts 90 ticks; boss resistance remains 18. Guard prevented the root; in air the original damage can land but root does not. No damage/cinematic adjustments.
 - PvP I existing 90-tick actual stun uses existing durable dedicated timestamp; an ordinary hit cannot release it early. The target lock/cinematic, 3-s deferred damage formula, and Solo mechanics are unchanged. Bilingual PvP skill descriptions distinguish root, 42-tick opening and separate fighting/reply intervals.
 
 Reproduce on localhost with Chrome:
@@ -27,7 +27,7 @@ Criteria and evidence (not all are complete):
 13. Role identity supported by no-team recall, contact marking, wall and delayed reply; no live matchup comparator.
 14. Distinct real sound invocation per action and receipt (two or more each), with guard and whiff sampled for F. Human audio perception not tested.
 15. Not tested (human/physical device).
-16. F 90 PvP / 36 Solo, no root through guard/air; I actual 90 in PvP with ordinary physical J during stun and verified hurt then idle at expiry. Separate PvE I duration and no PvP opening measured.
+16. F 90 PvP / 90 ordinary Solo (18 Solo boss), no root through guard/air; I actual 90 in PvP with ordinary physical J during stun and verified hurt then idle at expiry. Separate PvE I duration and no PvP opening measured.
 17. All five provided practical value with no teammate (both physical inputs, Solo/PvP training fixtures).
 
 ## Follow-up: basic artwork, paired relay, passive/combos
