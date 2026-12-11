@@ -54,7 +54,7 @@ const url=process.argv[2]||'http://127.0.0.1:53424/';
 })().catch(e=>{console.error(e);process.exitCode=1;});
 async function online(b){
  const h=await(await b.createBrowserContext()).newPage(),g=await(await b.createBrowserContext()).newPage(),err=[];
- for(const p of [h,g]){p.on('pageerror',e=>err.push(e.message));await p.goto(url);await p.keyboard.press('Enter');}
+ for(const p of [h,g]){p.on('pageerror',e=>err.push(e.message));await onlyLocal(p);await p.goto(url);await p.keyboard.press('Enter');}
  await h.evaluate(()=>netHost());await h.waitForFunction(()=>NET.room&&NET.code,{timeout:16000});
  await g.evaluate(code=>netJoin(code),await h.evaluate(()=>NET.code));await g.waitForFunction(()=>NET.hostPeer,{timeout:17000});
  await h.evaluate(()=>{MYLINE=['odin'];sendLine();RULES.mode=1;RULES.fmt=1;RULES.haz=0;syncPVP();});
@@ -93,4 +93,13 @@ async function online(b){
   await h.evaluate(()=>{devRelease(DEV.solo,'right');devRelease(DEV.solo,'left');});
  }
  assert.deepEqual(err,[]);
+}
+async function onlyLocal(page){
+ if(!process.env.PC_RELAY)return;
+ await page.evaluateOnNewDocument(local=>{
+  const WS=WebSocket,F=fetch,RTC=RTCPeerConnection;
+  window.WebSocket=class extends WS{constructor(input,...args){const u=new URL(input);if(u.hostname==='smog-city-relay.smogcity.workers.dev')input=local.replace(/^http/,'ws')+u.pathname.slice(1)+u.search;else if(u.hostname!=='127.0.0.1')throw Error('non-local socket blocked');super(input,...args);}};
+  window.fetch=(input,...args)=>{const u=new URL(typeof input==='string'?input:input.url,location.href);if(u.hostname==='smog-city-relay.smogcity.workers.dev'&&u.pathname==='/turn')return F(local+'turn',...args);if(u.hostname!=='127.0.0.1')return Promise.reject(Error('non-local fetch blocked'));return F(input,...args);};
+  window.RTCPeerConnection=class extends RTC{constructor(q){super({...q,iceServers:[]});}};
+ },process.env.PC_RELAY);
 }

@@ -5,6 +5,20 @@ const PICASSO_BATTLE=(()=>{
   for(const key of ['arm','tiles','dry','smear','planes','gris','portrait','frame']){
     const im=new Image();im.decoding='async';im.src='fx/picasso-'+key+'.webp';art[key]=im;
   }
+  const basics=[];
+  const basicRows=[['light-wind',.36,1],['light-hit',.33,1],['heavy-wind',.51,1.13],['heavy-hit',.40,.99]];
+  function prewarmBasic(){
+    if(basics.length)return;
+    for(const [key,pivot,height] of basicRows){
+      const im=new Image();im.decoding='async';im.src='spr/picasso-'+key+'.webp';basics.push({im,pivot,height});
+    }
+  }
+  function basicFrame(p,ghost){
+    if(ghost||p.cls!=='picasso'||p.state!=='atk'||!['L1','L2','L3','H','HC'].includes(p.atk?.id)||p.t>p.atk.a1+4)return null;
+    prewarmBasic();
+    const row=basics[(['H','HC'].includes(p.atk.id)?2:0)+(p.t>=p.atk.a0?1:0)];
+    return row.im.naturalWidth?row:null;
+  }
   const steel='#efead8', cyan='#78b7dc', vermilion='#e96258', ochre='#f0be6d', black='#282a39';
   const unit=(u,a=0,b=1)=>clamp((u-a)/(b-a),0,1);
   const sign=(x,fallback=1)=>Math.sign(x)||fallback;
@@ -22,8 +36,13 @@ const PICASSO_BATTLE=(()=>{
     g.lineWidth=w;g.strokeStyle=color;g.stroke();
   }
   function plane(g,x,y,s,d,shade,a=1){
-    if(a<=0)return;g.save();g.globalAlpha*=a;g.fillStyle=shade;g.translate(x,y);g.scale(d,1);
-    g.beginPath();g.moveTo(-s*.51,s*.40);g.lineTo(-s*.35,-s*.46);g.lineTo(s*.55,-s*.29);g.lineTo(s*.12,s*.49);g.closePath();g.fill();g.restore();
+    if(a<=0||s<=0)return;
+    g.save();
+    if(shade===black)g.filter='brightness(.48) saturate(.63)';
+    else if(shade===steel)g.filter='brightness(1.28) saturate(.35)';
+    else if(shade===cyan||shade==='#76abd5')g.filter='hue-rotate(159deg) saturate(.7)';
+    fit(g,'planes',x,y,s*1.22,s*1.13,a,.31*d,d);
+    g.restore();
   }
   function trail(o){
     const d=sign(o.b),a=fade(o,5,23),r=o.r||76,x=o.x,y=o.y,travel=Math.max(r-10,0);
@@ -174,7 +193,7 @@ const PICASSO_BATTLE=(()=>{
     }
     return false;
   }
-  return {ready:()=>Object.values(art).every(im=>im.naturalWidth),fit,trail,cube,marks,ceramics,palette,returnInk,graphite,gallery,actor};
+  return {basicFrame,prewarmBasic,ready:()=>Object.values(art).every(im=>im.naturalWidth),fit,trail,cube,marks,ceramics,palette,returnInk,graphite,gallery,actor};
 })();
 
 HERO_ACT_POSE.picasso=PICASSO_BATTLE.actor;
@@ -185,3 +204,10 @@ HERO_SFX['picasso-blue']=()=>{tone('sine',948,678,.10,.100,0,.25);tone('triangle
 HERO_SFX['picasso-yellow']=()=>noise(.122,.088,3810,1.44,'bandpass',0,.15,730);
 HERO_SFX['picasso-paper']=()=>noise(.12,.12,1520,2.1,'bandpass',0,.18,417);
 HERO_SFX['picasso-canvas']=()=>arp([345,486,669],.033,.115,.055,'triangle',0,.38);
+
+HERO_SFX['pc-brush-flick']=()=>{noise(.058,.14,2310,1.2,'bandpass');tone('triangle',394,312,.047,.085);};
+HERO_SFX['pc-brush-sweep']=()=>{noise(.132,.22,1080,1.6,'bandpass');tone('triangle',293,119,.115,.13);};
+HERO_SFX['pc-brush-hit']=()=>{tone('sine',408,150,.072,.22);noise(.049,.19,1570,1.35,'bandpass');};
+HERO_SFX['pc-brush-heavy']=()=>{tone('triangle',179,79,.12,.26);noise(.095,.33,1020,1.2,'bandpass');};
+HERO_SFX['pc-brush-guard']=()=>{tone('triangle',818,487,.073,.18);noise(.058,.18,3550,1.27,'highpass');};
+HERO_SFX['pc-brush-shield']=()=>{tone('sine',750,482,.088,.16);tone('triangle',385,292,.09,.07,.015);};

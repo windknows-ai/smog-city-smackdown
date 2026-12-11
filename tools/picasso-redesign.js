@@ -20,7 +20,8 @@ const trials={
   await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>1;let s=981671;Math.random=()=>((s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296);});
   await p.setViewport({width:960,height:540});
   await p.goto(url,{waitUntil:'load'});
-  await p.waitForFunction(()=>SPR.picasso?.naturalWidth);
+  await p.evaluate(()=>warmCombatFighter('picasso'));
+  await p.waitForFunction(()=>SPR.picasso?.naturalWidth,{polling:55});
   if(!baseline)await p.waitForFunction(()=>typeof PICASSO_BATTLE!=='undefined'&&PICASSO_BATTLE.ready(),{timeout:12000});
   if(shots)fs.mkdirSync(shots,{recursive:true});
   const traces={};
@@ -79,6 +80,7 @@ const trials={
   if(arg('--compare'))assert.deepEqual(traces,JSON.parse(fs.readFileSync(arg('--compare'),'utf8')));
   console.log('PASS '+Object.keys(traces).length+' original native PvE/PvP traces and true mask-driven blue/yellow/red/all painting with effect decoding');
   if(args.includes('--online'))await online(browser);
+  if(args.includes('--audio'))await audio(browser);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
@@ -88,7 +90,9 @@ async function online(browser){
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(m.type()==='warn'&&m.text().includes('Cinematic artwork skipped'))errors.push(m.text());});
   await p.setViewport({width:960,height:540});
+  await onlyLocal(p);
   await p.goto(url,{waitUntil:'load'});
+  await p.evaluate(()=>warmCombatFighter('picasso'));
   await p.waitForFunction(()=>CINE_ART.picasso&&PICASSO_BATTLE.ready()&&SPR.picasso.naturalWidth,{timeout:10000});
   await p.evaluate(wantShots=>{
    globalThis.__pcFilm=[];globalThis.__pcBattle=[];globalThis.__pcShot={};
@@ -121,11 +125,11 @@ async function online(browser){
  const restart=(slot,x=437)=>host.evaluate(({slot,x})=>{
   const [e,a]=G.players,y=(GT+GB)/2;
   G.truck=null;
-  Object.assign(e,{x,y,z:0,vx:0,vy:0,vz:0,face:-1,hp:650,maxHp:650,barrier:0,inv:0,state:'idle',rooted:0,stun:0,pinUntil:0,hardStun:0});
-  Object.assign(a,{x:299,y,z:0,vx:0,vy:0,vz:0,face:1,hp:650,maxHp:650,ultCool:0,meter:slot==='ult'?ultCost(1,a):150,inv:0,state:'idle'});
+  Object.assign(e,{x,y,z:0,vx:0,vy:0,vz:0,face:-1,hp:650,maxHp:650,barrier:0,inv:0,state:'idle',rooted:0,stun:0,pinUntil:0,hardStun:0,pvpSkillStunUntil:0});
+  Object.assign(a,{x:299,y,z:0,vx:0,vy:0,vz:0,face:1,hp:650,maxHp:650,ultCool:0,meter:slot==='ult'?ultCost(1,a):150,inv:0,state:'idle',pvpSkillStunUntil:0});
   a.cds[slot]=0;
  },{slot,x});
- const press=slot=>guest.evaluate(slot=>{devRelease(DEV.solo,slot);devPress(DEV.solo,slot);},slot);
+ const press=async slot=>{await guest.bringToFront();const key={gale:'KeyQ',root:'KeyE',vac:'KeyR',beam:'KeyF',ult:'KeyI'}[slot];await guest.keyboard.press(key,{delay:85});};
  for(const slot of ['beam','ult']){
   await host.waitForFunction(()=>G.frame>=(G.cineNext||0),{timeout:7500});
   await restart(slot);await press(slot);
@@ -149,7 +153,7 @@ async function online(browser){
   if(slot==='ult')await host.waitForFunction(()=>G.hk.every(o=>o.kind!=='canvas'),{timeout:11500});
   const [hp,casts]=await host.evaluate(s=>[Number(G.players[0].hp.toFixed(1)),pst(G.players[1]).casts[s==='beam'?3:4]],slot);
   assert(hp<650&&casts===1);
-  await guest.waitForFunction(hp=>G.players[0].hp===hp,{timeout:8500},hp);
+  await guest.waitForFunction(hp=>Math.abs(G.players[0].hp-hp)<.06,{timeout:8500},hp);
   console.log('PASS live '+slot+' same cue, actual different painted phases, one authority cast, synchronized HP='+hp);
  }
  for(const [slot,key] of [['gale','smear'],['root','planes']]){
@@ -163,7 +167,8 @@ async function online(browser){
   await host.waitForFunction(()=>!G.players[1].palT||G.frame>G.players[1].palT,{timeout:9500});
   await guest.evaluate(()=>{__pcBattle.length=0;});
   await restart('vac',411);await press('vac');
-  await host.waitForFunction(m=>G.players[1].palC===m&&G.players[1].palT>G.frame,{timeout:6500},mode);
+  try{await host.waitForFunction(m=>G.players[1].palC===m&&G.players[1].palT>G.frame,{timeout:6500},mode);}
+  catch(err){console.error('Palette fixture expected '+mode,await host.evaluate(()=>{const p=G.players[1];return {color:p.palC,index:p.palI,cd:p.cds.vac,cast:p.cast,state:p.state,stats:pst(p).casts,seq:NET.inSeq[p.peer]};}));throw err;}
   await guest.waitForFunction(k=>__pcBattle.some(f=>f[0].includes('picasso-'+k)),{timeout:6500},key);
   if(mode==='blue'){
    await host.waitForFunction(()=>G.players[0].pinUntil>G.frame,{timeout:4500});
@@ -180,4 +185,27 @@ async function online(browser){
   console.log('PASS live Palette '+mode+': sprite, actual authoritative behavior and guest receipt');
  }
  assert.deepEqual(errors,[]);
+}
+
+async function onlyLocal(page){
+ if(!process.env.PC_RELAY)return;
+ await page.evaluateOnNewDocument(local=>{
+  const WS=WebSocket,F=fetch,RTC=RTCPeerConnection;
+  window.WebSocket=class extends WS{constructor(input,...args){const u=new URL(input);if(u.hostname==='smog-city-relay.smogcity.workers.dev')input=local.replace(/^http/,'ws')+u.pathname.slice(1)+u.search;else if(u.hostname!=='127.0.0.1')throw Error('non-local socket blocked');super(input,...args);}};
+  window.fetch=(input,...args)=>{const u=new URL(typeof input==='string'?input:input.url,location.href);if(u.hostname==='smog-city-relay.smogcity.workers.dev'&&u.pathname==='/turn')return F(local+'turn',...args);if(u.hostname!=='127.0.0.1')return Promise.reject(Error('non-local fetch blocked'));return F(input,...args);};
+  window.RTCPeerConnection=class extends RTC{constructor(q){super({...q,iceServers:[]});}};
+ },process.env.PC_RELAY);
+}
+async function audio(browser){
+ const p=await browser.newPage();await onlyLocal(p);await p.goto(url,{waitUntil:'domcontentloaded'});
+ const out=await p.evaluate(async()=>{
+  initAudio();await AC.resume();const a=AC.createAnalyser();a.fftSize=1024;master.connect(a);const d=new Float32Array(a.fftSize);
+  const read=()=>{a.getFloatTimeDomainData(d);return Math.sqrt(d.reduce((s,v)=>s+v*v,0)/d.length);},delay=t=>new Promise(r=>setTimeout(r,t)),rows=[];
+  for(const k of ['beam','ult','picasso-red','picasso-blue','picasso-yellow','pc-brush-flick','pc-brush-sweep','pc-brush-hit','pc-brush-heavy','pc-brush-guard','pc-brush-shield']){
+   await delay(310);if(k==='beam'||k==='ult')CINE_ART.picasso.sound({slot:k});else sfx(k);
+   const xs=[];for(let i=0;i<27;i++){await delay(25);xs.push(read());}
+   rows.push([k,+Math.max(...xs).toFixed(5),+Math.max(...xs.slice(17)).toFixed(5)]);
+  }return rows;
+ });
+ await p.close();assert.ok(out.every(v=>v[1]>.002),JSON.stringify(out));console.log('PASS actual WebAudio signal '+JSON.stringify(out));
 }

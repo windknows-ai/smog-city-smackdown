@@ -1571,7 +1571,7 @@ function hitPvP(q, a, dir){
   gainMeter(q, dmg*0.45, true, true);                              // getting hit charges your ultimate too
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
   const big = a.dmg >= 10;
-  sfx(by?.cls==='darwin'&&ATK[a.id] ? (blocked?'dw-staff-guard':dmg<=.001?'dw-staff-shell':gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (blocked?'jackma-bead-guard':dmg<=.001?'jackma-bead-shield':gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (blocked?'greta-sign-guard':gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : blocked ? 'clang' : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big ? 'heavy' : 'hit');
+  sfx(by?.cls==='picasso'&&ATK[a.id] ? (blocked?'pc-brush-guard':dmg<=.001?'pc-brush-shield':gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (blocked?'dw-staff-guard':dmg<=.001?'dw-staff-shell':gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (blocked?'jackma-bead-guard':dmg<=.001?'jackma-bead-shield':gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (blocked?'greta-sign-guard':gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : blocked ? 'clang' : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big ? 'heavy' : 'hit');
   sparks(q.x, q.y-q.z-44, dir, big ? 14 : 7, big);
   if(blocked){ popText(q.x, q.y-q.z-104, 'BLOCK', '#ffb36b', 15, 24); q.vx = dir*2; if(q.hp<=0) pvpKO(q, by, dir); return; }
   if(q.held && q.held.isP){ const h = q.held; h.state='hurt'; h.t=0; h.stun=24; }
@@ -2362,7 +2362,7 @@ function hitEnemy(e, a, dir){
       G.combo++; G.comboT = 120; G.comboPop = 8;
       return;
     }
-    popText(e.x+e.face*20, e.y-e.z-T.h-10, 'BLOCKED', '#d0d0d0', 16, 24); sfx(by?.cls==='darwin'&&ATK[a.id]?'dw-staff-guard':'clang');
+    popText(e.x+e.face*20, e.y-e.z-T.h-10, 'BLOCKED', '#d0d0d0', 16, 24); sfx(by?.cls==='picasso'&&ATK[a.id]?'pc-brush-guard':by?.cls==='darwin'&&ATK[a.id]?'dw-staff-guard':'clang');
     G.hitstop = Math.max(G.hitstop,3); sparks(e.x+e.face*26, e.y-e.z-T.h*0.5, -dir, 5, false);
     if(by && Math.abs(by.x-e.x)<140) by.vx = -dir*4;
     return;
@@ -2405,7 +2405,7 @@ function hitEnemy(e, a, dir){
   G.score += Math.round(dmg*10*(1+G.combo*0.1));
   const big = a.dmg >= 10;
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
-  sfx(by?.cls==='darwin'&&ATK[a.id] ? (gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big?'heavy':'hit');
+  sfx(by?.cls==='picasso'&&ATK[a.id] ? (gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big?'heavy':'hit');
   sparks(e.x, e.y-e.z-T.h*0.5, dir, big?16:8, big);
   if(by && by.cls && THEME[by.cls] && !a.ult && !a.toss && G.frame - (by.mpopT||-99) > 5){ by.mpopT = G.frame; motifBurst(e.x, e.y-e.z-T.h*0.55, big ? 3 : 1, THEME[by.cls]); }
   popText(e.x+rand(-10,10), e.y-e.z-T.h-6, Math.round(dmg)+'', big?'#ffd84a':(by && nP()>1 ? by.col.tag : '#ffffff'), big?24:17, 35, -1.6);
@@ -3902,7 +3902,7 @@ function updatePlayerBody(p){
       }
       if(p.t===a.a0){
         fireBasic(p, a);
-        p.vx += p.face*(a.lunge||0); sfx(p.cls==='darwin' ? (gretaHeavyBasic(a)?'dw-staff-sweep':'dw-staff-flick') : p.cls==='jackma' ? (gretaHeavyBasic(a)?'jackma-bead-sweep':'jackma-bead-flick') : p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):p.cls==='trump'&&TRUMP_VIS.basicKey(p)?(['H','HC','SL'].includes(a.id)?'tr-gavel-heavy':'tr-gavel-light'):p.cls==='biden'&&!a.air?(['H','HC','SL'].includes(a.id)?'bd-staff-heavy':'bd-staff-light'):p.cls==='shakespeare'&&!a.air?(['H','HC','SL'].includes(a.id)?'sk-quill-heavy':'sk-quill-light'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
+        p.vx += p.face*(a.lunge||0); sfx(p.cls==='picasso' ? (gretaHeavyBasic(a)?'pc-brush-sweep':'pc-brush-flick') : p.cls==='darwin' ? (gretaHeavyBasic(a)?'dw-staff-sweep':'dw-staff-flick') : p.cls==='jackma' ? (gretaHeavyBasic(a)?'jackma-bead-sweep':'jackma-bead-flick') : p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):p.cls==='trump'&&TRUMP_VIS.basicKey(p)?(['H','HC','SL'].includes(a.id)?'tr-gavel-heavy':'tr-gavel-light'):p.cls==='biden'&&!a.air?(['H','HC','SL'].includes(a.id)?'bd-staff-heavy':'bd-staff-light'):p.cls==='shakespeare'&&!a.air?(['H','HC','SL'].includes(a.id)?'sk-quill-heavy':'sk-quill-light'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
         if(a.slide) p.vx = p.face*10;
         if(a.id==='AS'){ p.vz = -13; p.vx = p.face*4; }
       }
@@ -8055,25 +8055,37 @@ function pcMark(p,e,b,life,a=0){
   if(b===0)for(const o of G.hk)if(o.kind==='cubed'&&o.by===p&&o.tg===e&&o.b===0)o.dead=true;
   return hkFx({kind:'cubed',by:p,tg:e,x:e.x,y:e.y,z:e.z,a,b,life,pvpRound:G.pvp?.round});
 }
+for(const [en,zh] of [
+ ['slide 220 for 6 damage; the 4 s trail roots ordinary foes for 1.5 s, once each','\u6ed1\u884c 220 \u5e76\u9020\u6210 6 \u70b9\u4f24\u5bb3\uff1b\u989c\u6599\u8f68\u8ff9\u6301\u7eed 4 \u79d2\uff0c\u6bcf\u4e2a\u666e\u901a\u654c\u4eba\u53ea\u4f1a\u88ab\u7981\u9522\u4e00\u6b21\uff0c\u6301\u7eed 1.5 \u79d2\u3002'],
+ ['A colour shield: red hurts attackers, blue roots nearby ordinary foes for 1.5 s, yellow speeds you up','\u8272\u5f69\u62a4\u76fe\uff1a\u7ea2\u8272\u53cd\u51fb\uff0c\u84dd\u8272\u7981\u9522\u9644\u8fd1\u666e\u901a\u654c\u4eba 1.5 \u79d2\uff0c\u9ec4\u8272\u63d0\u5347\u79fb\u52a8\u901f\u5ea6\u3002'],
+]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
 hkHero('picasso', {heal:true, ult:'MASTERPIECE', ud:'The whole street becomes his canvas: foes are painted into twisted shapes and keep taking damage',
   sk:[
     ['pcsmear','Smear',300,0,'Become paint and slide through foes, leaving a sticky trail','MOVE',
-      ['slide 220 for 6 damage; the 4 s trail briefly roots each foe once','the trail lasts 6 s','the trail also stings']],
+      ['slide 220 for 6 damage; the 4 s trail roots ordinary foes for 1.5 s, once each','the trail lasts 6 s','the trail also stings']],
     ['pccubism','Cubism',330,0,'A shot that breaks a foe into cubes: it takes more damage','DAMAGE',
       ['10 damage; the foe takes +20% damage for 5 s','+30%','goes through foes']],
-    ['pcpalette','Palette',540,0,'A colour shield: red hurts attackers, blue briefly roots, yellow speeds you up','SHIELD',
+    ['pcpalette','Palette',540,0,'A colour shield: red hurts attackers, blue roots nearby ordinary foes for 1.5 s, yellow speeds you up','SHIELD',
       ['4 s shield, −30% damage, in the next colour','5 s','all three colours at once']],
     ['pcguernica','Guernica',480,50,'Nearby foes freeze, then take damage as the scene turns black and white.','CONTROL',
       ['Freeze nearby foes for 1.5 s, then deal 20 damage.','26 damage','frozen for 2.5 s']]],
   tips:['Blue Period roots briefly, Rose Period heals: plan around the switch.','Cubism first, then everything else hits harder.','Guernica freezes nearby foes before its delayed hit.']});
+function pcTrailPin(o,e){
+  if(live(e)&&Math.abs(e.x-o.x)<o.r&&Math.abs(e.y-o.y)<26&&pinE(e,o,90,90))pcMark(o.by,e,1,e.pinUntil-G.frame);
+}
 HK.pcsmear = {at:1, dur:14, move:true, fn:(p, lv) => { const ox = p.x; hkDash(p, p.x + p.face*220, p.y); p.inv = Math.max(p.inv, 12);
-  for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - p.y) < 44) hkHit(p, e, {dmg:6, kb:3, stun:16, el:'flow'});
-  hkFx({kind:'paint', by:p, x:(ox + p.x)/2, y:p.y, r:Math.abs(p.x - ox)/2 + 10, a:lv,b:Math.sign(p.x-ox)||p.face,life:lv>=2?360:240,tick:o=>{
+  const trail=hkFx({kind:'paint', by:p, x:(ox + p.x)/2, y:p.y, r:Math.abs(p.x - ox)/2 + 10, a:lv,b:Math.sign(p.x-ox)||p.face,life:lv>=2?360:240,tick:o=>{
     for(const e of foes(o.by)) if(live(e)&&Math.abs(e.x-o.x)<o.r&&Math.abs(e.y-o.y)<26){
-      if(pinE(e,o))pcMark(o.by,e,1,e.pinUntil-G.frame);
+      pcTrailPin(o,e);
       if(o.a>=3&&o.t%20===0)hkHit(o.by,e,{dmg:2,kb:0,stun:4,el:'flow',hs:0,shake:0});
     }
   }});
+  // Dash contact can also proc Blue Period. Let the trail have its authored
+  // floor before the shorter, independent passive can take precedence.
+  for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - p.y) < 44){
+    pcTrailPin(trail,e);
+    hkHit(p, e, {dmg:6, kb:3, stun:16, el:'flow'});
+  }
   sfx('swing');sfx('picasso-wet');hkPop(p, 'SMEAR!', '#ff6ad0'); }};
 hkKind('paint',o=>typeof PICASSO_BATTLE==='undefined'?skillZone(o,'paint-trail',o.r||76,.30):PICASSO_BATTLE.trail(o));
 HK.pccubism = {at:6, dur:16, fn:(p, lv) => { hkFx({kind:'cube', by:p, x:p.x + p.face*30, y:p.y, z:50, a:p.face*12, b:lv, life:70, tick:o => { o.x += o.a; o.hit = o.hit || new Set();
@@ -8091,7 +8103,7 @@ HK.pcpalette = {at:4, dur:14, fn:(p, lv) => { const T = lv >= 2 ? 300 : 240; p.p
   hkFx({kind:'pal',by:p,x:p.x,y:p.y,life:T,tick:o=>{
     const q=o.by,c=q.palC;
     if((c==='blue'||c==='all')&&o.t%10===0)for(const e of foes(q))if(live(e)&&Math.abs(e.x-q.x)<160&&Math.abs(e.y-q.y)<60){
-      if(pinE(e,o)){pcMark(q,e,2,e.pinUntil-G.frame);sfx('picasso-blue');}
+      if(pinE(e,o,90,90)){pcMark(q,e,2,e.pinUntil-G.frame);sfx('picasso-blue');}
     }
     if(c==='yellow'||c==='all')q.vx*=1.06;
   }});
@@ -8114,7 +8126,7 @@ SIG.picasso.hurt=(p,d,by,attack)=>{
   return d;
 };
 HK.pcguernica = {at:10, dur:22, fn:(p, lv) => { const T = lv >= 3 ? 150 : 90, L = autoFoes(p);
-  for(const e of L){ e.rooted = Math.max(e.rooted|0, T); e.stun = Math.max(e.stun|0, T); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } releaseToken(e); }
+  for(const e of L){ e.rooted = Math.max(e.rooted|0, T); e.stun = Math.max(e.stun|0, T); if(e.isP) stunP(e, e.stun|0,true); else { e.state = 'hurt'; e.t = 0; } releaseToken(e); }
   hkFx({kind:'grey',by:p,x:0,y:0,life:T,tgs:L,end:o=>{
     for(const e of o.tgs)if(live(e)){
       const mass=pcMass(e);
@@ -11720,6 +11732,7 @@ for(const {id} of ROSTER){
   for(const [frame,suffix] of [[1,"_w"],[2,"_h"]]) lazyArt(SPRK[id],frame,"spr/"+id+suffix+".webp");
 }
 function warmCombatFighter(id){
+  if(id==='picasso'&&typeof PICASSO_BATTLE!=='undefined')PICASSO_BATTLE.prewarmBasic();
   if(id==='darwin')DARWIN_ART.prewarm();
   // Access all real frames once when the fighter first renders, not at application startup.
   if(warmedCombatFighters.has(id) || !ROSTER.some(r=>r.id===id)) return;
@@ -11834,7 +11847,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     else if(p.cast==='debutWuStaff'){rot=fr===1?-.055:.095;}
     else rot = fr===1 ? -0.03 : 0.03;
   }
-  const gretaBasic=gretaBasicFrame(p,ghost)||jackmaBasicFrame(p,ghost)||DARWIN_ART.basicFrame(p,ghost);
+  const gretaBasic=gretaBasicFrame(p,ghost)||jackmaBasicFrame(p,ghost)||DARWIN_ART.basicFrame(p,ghost)||(p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined'&&PICASSO_BATTLE.basicFrame(p,ghost));
   const trumpBasic=!ghost&&p.cls==='trump'&&TRUMP_VIS.basicFrame(p);
   const ponyBasic=!ghost&&p.cls==='ponyma'?PONY_NET.basicFrame(p):null;
   const dvBasic=!ghost&&p.cls==='davinci'?DV_BATTLE.basicFrame(p):null;
