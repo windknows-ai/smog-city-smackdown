@@ -111,3 +111,4 @@
 - **去掉树叶 / +AIR / 垃圾桶**：只在地牢战役（index.html 搜 `dungeonKill`、`function spawnProp`）。注意 `tools/hq-classic-solo-compat.cjs` 不带参数时默认连 54428 端口，要传网址：`node tools/hq-classic-solo-compat.cjs http://127.0.0.1:<端口>/`。
 - **商店/宝箱随机化**：dungeon-world/runtime.js `rollShop`、`chestLoot`；新商品 `maxhp`、`revive` 的购买在 index.html `shopBuy`，复活币生效在 `G.overT` 结束处。测试 `node tools/dungeon-shop-chest.cjs http://127.0.0.1:<端口>/`。
 - **设备碰撞**：runtime.js `PROP_FOOT`/`propFoot`（椭圆底座）+ `slide` 里的贴边滑行；map.js `canStand` 认 `rx/ry/fy`。测试 `node tools/dungeon-prop-footprint.cjs http://127.0.0.1:<端口>/`（inside 必须 0；stuck 只剩正面垂直顶墙的情况）。
+- **组合大招**：index.html `QTE_LETTERS` / `qteReach` / `startQte` / `qteTick` / `drawQte(p, off)`。地牢里 `drawQte` 收到相机偏移换算成屏幕坐标。测试 `node tools/dungeon-ult-combo.cjs`（需 8775 端口，内部写死网址，换端口改脚本）。

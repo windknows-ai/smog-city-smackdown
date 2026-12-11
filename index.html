@@ -3262,11 +3262,21 @@ function ultTick0(){
     p.ultBeams = null;
   }
 }
-// QTE combo: type the keys shown above your head. Each key past the second adds a tier (×2…×5).
+// QTE combo (2026-12-10): tier k needs the first k+2 keys of the sequence (×2 = 4 keys … ×5 = 7 keys); a miss or the
+// timer releases the highest tier already reached (×1 if fewer than 4 keys). Keyboard Solo/dungeon draws from the
+// letter keys Q W E R A S D F G J K L I, read straight from keydown so no key binding changes; other layouts keep QKEYS.
+const QTE_LETTERS = 'QWERASDFGJKLI'.split('');
+const qteReach = q => q.i >= q.seq.length ? q.T : Math.max(1, Math.min(q.T, q.i - 2));
+addEventListener('keydown', e => {
+  if(e.repeat || typeof G==='undefined' || !G || !G.players) return;
+  for(const p of G.players){ const q = p.qte; if(!q || !q.codes) continue;
+    if(e.code==='Space'){ q.cash = true; e.preventDefault(); continue; }
+    const k = QTE_LETTERS.indexOf(e.code.replace(/^Key/, '')); if(k>=0) (q.in || (q.in = [])).push(k); }
+});
 function startQte(p, T){
-  const seq = [];
-  for(let i=0;i<T+1;i++){ let k; do { k = Math.floor(Math.random()*QKEYS.length); } while(i && k===seq[i-1]); seq.push(k); }
-  p.qte = {seq, i:0, t:0, max:70 + 26*(T+1), left:70 + 26*(T+1), T};
+  const seq = [], codes = p.keys==='solo' && !NET.role, pool = codes ? QTE_LETTERS.length : QKEYS.length;
+  for(let i=0;i<T+2;i++){ let k; do { k = Math.floor(Math.random()*pool); } while(i && k===seq[i-1]); seq.push(k); }
+  p.qte = {seq, i:0, t:0, max:80 + 30*seq.length, left:80 + 30*seq.length, T, codes};
   p.state='qte'; p.t=0; p.running=false; p.inv = Math.max(p.inv, 2);
   if(p.held){ p.held.state='hurt'; p.held.t=0; p.held.stun=10; p.held=null; }
   dropCarry(p);
@@ -3276,6 +3286,16 @@ function startQte(p, T){
 function qteTick(p){
   const q = p.qte; if(!q){ p.state='idle'; return; }
   q.t++; q.left = q.max - q.t; p.inv = Math.max(p.inv, 2); G.slow = Math.max(G.slow, 2);
+  if(q.codes){
+    for(const k in p.buf) p.buf[k] = 0;   // letters typed here must not leak into skills afterwards
+    if(q.cash){ qteEnd(p, false, false); return; }
+    for(const k of (q.in || []).splice(0)){
+      if(k===q.seq[q.i]){ q.i++; sfx('qte', Math.min(1.5, q.i*0.22)); ring(p.x, p.y-p.z-160, 10, 4, 12, '#8dffb0'); if(q.i>=q.seq.length){ qteEnd(p, true, false); return; } }
+      else { sfx('warn'); qteEnd(p, false, true); return; }
+    }
+    if(q.t >= q.max) qteEnd(p, false, false);
+    return;
+  }
   if(p.buf.ult>0){ p.buf.ult = 0; qteEnd(p, false, false); return; }      // cash out early
   for(let k=0;k<QKEYS.length;k++){
     const a = QKEYS[k]; if(!(p.buf[a]>0)) continue;
@@ -3288,7 +3308,7 @@ function qteTick(p){
   if(q.t >= q.max) qteEnd(p, false, false);
 }
 function qteEnd(p, perfect, miss){
-  const q = p.qte, T = perfect ? q.T : Math.max(1, Math.min(q.T, q.i-1));
+  const q = p.qte, T = perfect ? q.T : qteReach(q);
   p.qte = null; p.state='idle'; p.t=0;
   popText(p.x, p.y-p.z-150, perfect ? 'PERFECT COMBO!' : miss ? `MISS — ${T}×` : `${T}×`, perfect ? '#ffd84a' : '#ffe9a8', perfect ? 24 : 18, 50);
   const keep = ME; ME = p; startUlt(T); ME = keep;
@@ -13792,22 +13812,23 @@ function drawZones(){
     }
   }
 }
-function drawQte(p){
+function drawQte(p, off){
   const q = p.qte; if(!q || !q.seq || !q.seq.length) return;
+  if(off){ const px = p.x, py = p.y, ty = p.tagY; p.x -= off.x; p.y -= off.y; if(ty!=null) p.tagY = ty - off.y; try{ drawQte(p); } finally { p.x = px; p.y = py; p.tagY = ty; } return; }   // dungeon: world → screen
   // online: only you see your own keys; teammates get a small tag so the screen stays clear
   if(NET.role && !isMe(p)){
     const y = Math.max(60, p.y - p.z - 150), a = 0.6 + 0.4*Math.sin(G.frame*0.3);
     ctx.globalAlpha = a; txt('★ COMBO ULT…', p.x, y, 11, 900, classOf(p).col, 'center'); ctx.globalAlpha = 1;
     return;
   }
-  const lab = QLAB[p.keys] || QLAB.solo, n = q.seq.length, s = (nP()>1 || NET.role) ? 30 : 38, gap = 6;
+  const lab = q.codes ? QTE_LETTERS : (QLAB[p.keys] || QLAB.solo), n = q.seq.length, s = (nP()>1 || NET.role) ? 30 : 38, gap = 6;
   const w = n*s + (n-1)*gap, tagY = p.tagY ?? tagBaseY(p), above = tagY-s-47;
   const side = p.x < W/2 ? p.x+48 : p.x-w-48;
   const x0 = clamp(above>=56 ? p.x-w/2 : side, 16, W-16-w);
   const y = above>=56 ? above : clamp(tagY+20,64,H-s-38);
   ctx.fillStyle='rgba(0,0,0,0.66)'; ctx.beginPath(); ctx.roundRect(x0-12, y-30, w+24, s+56, 10); ctx.fill();
   ctx.strokeStyle = classOf(p).col; ctx.lineWidth = 2; ctx.stroke();
-  const reach = Math.max(1, Math.min(q.T, q.i-1));
+  const reach = qteReach(q);
   ctx.textAlign='center'; ctx.font='900 13px '+UIF+''; ctx.fillStyle = classOf(p).col;
   ctx.fillText(`COMBO ULT  ${reach}× / ${q.T}×`, x0+w/2, y-11);
   q.seq.forEach((k,i) => {
@@ -13819,7 +13840,7 @@ function drawQte(p){
   const f = clamp(q.left/q.max, 0, 1);
   ctx.fillStyle='rgba(255,255,255,0.18)'; ctx.fillRect(x0, y+s+8, w, 5);
   ctx.fillStyle = f>0.3 ? '#8dffb0' : '#ff7a6a'; ctx.fillRect(x0, y+s+8, w*f, 5);
-  ctx.font='700 10px '+UIF+''; ctx.fillStyle='rgba(255,255,255,0.7)'; ctx.fillText(`${(KEYLAB[p.keys]||KEYLAB.solo)[6]} = release now`, x0+w/2, y+s+22);
+  ctx.font='700 10px '+UIF+''; ctx.fillStyle='rgba(255,255,255,0.7)'; ctx.fillText(q.codes ? 'SPACE = release now' : `${(KEYLAB[p.keys]||KEYLAB.solo)[6]} = release now`, x0+w/2, y+s+22);
 }
 // Ultimate visuals: every energy tier adds a new layer, every class has its own accent.
 function hsh(i){ const s = Math.sin(i*127.1 + 311.7)*43758.5453; return s - Math.floor(s); }
@@ -14006,7 +14027,7 @@ function render(){
   drawTexts();
   if(inGame&&!connectedView?.unpaint) for(const p of G.players) drawQte(p);
   ctx.restore();
-  if(connectedView?.unpaint){connectedView.unpaint(); if(inGame) for(const p of G.players) drawQte(p);}
+  if(connectedView?.unpaint){connectedView.unpaint(); if(inGame) for(const p of G.players) if(p.qte) drawQte(p, connectedView===window.DungeonWorld ? DungeonWorld.snapshot().cam : null);}
   if(G.flash>0 && !localBeam){ ctx.fillStyle=`rgba(255,255,240,${G.flash})`; ctx.fillRect(0,0,W,H); }
   if(G.hurtFlash>0 && !localBeam){ ctx.strokeStyle=`rgba(255,40,40,${G.hurtFlash/12*0.7})`; ctx.lineWidth=24; ctx.strokeRect(0,0,W,H); }
   // PvP already names the cast in its synchronized, hero-themed cue.
