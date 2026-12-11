@@ -32,9 +32,8 @@ const LINCOLN_BATTLE=(()=>{
     g.save();g.translate(x,y-1);g.rotate(-.18);
     g.globalAlpha*=a;
     for(const k of [-1,1]){
-      g.fillStyle=pose?'#aca697':'#d0b58f';
-      g.fillRect(k*12-3,-5,7,15);g.fillRect(k*12-4,-11,10,6);
-      mark(g,'#675245',1,[k*12-2,3],[k*12+2,3]);
+      if(pose)fit(g,'rail',k*17,-2,31,13,.68,-.31*k,k);
+      else fit(g,'scroll',k*13,-1,24,12,.54,.38*k,k);
     }
     g.restore();
   }
@@ -55,7 +54,7 @@ const LINCOLN_BATTLE=(()=>{
       landing(g,x,y,a*.67,true);
       for(let i=0;i<8;i++){
         const t=o.t*.067, q=i%2?-1:1, z=10+i*3, dx=q*(16+z*t*1.7),dy=-Math.sin(t*Math.PI*.75)*z-(i%3)*3;
-        card(g,x+dx,y+dy,6+(i%3)*2,4,'#e1b785',a*.76);
+        fit(g,'rail',x+dx,y+dy,13+(i%3)*3,8,a*.76,t*q*.7,q);
       }
     }else if(o.a===3){
       const e=o.tg;
@@ -73,10 +72,10 @@ const LINCOLN_BATTLE=(()=>{
         const k=.5+o.t*.092, tx=sx+(j-2)*10*k, y1=sy-9+((j*7)%11)*2;
         mark(g,j%2?brass:steel,2,[sx,sy],[tx,y1-(j%2?14:0)]);
       }
-      if(o.a===5&&o.px!==undefined){
+      if(o.a===5&&o.r&&o.px!==undefined){
         const t=u(o.t,0,12), tx=lerp(sx,o.px,t), ty=lerp(sy,o.py,t), k=o.r?1:.62;
         mark(g,steel,3*k,[lerp(sx,tx,.31),lerp(sy,ty,.31)+3],[tx-d*13,ty-6],[tx,ty]);
-        if(o.r&&t>.67)card(g,o.px,o.py,18,9,steel,a*t);
+        if(t>.67)fit(g,'axe',o.px,o.py,29,22,a*t,.42,d);
       }
       g.restore();
     }else if(o.a===6){
@@ -105,8 +104,7 @@ const LINCOLN_BATTLE=(()=>{
     outline(ctx,x,y,200,200/1.8,f*.67,brass);
     // The carried scroll and gold lapel, not a bubble: damage buff belongs to the caster.
     fit(ctx,'scroll',x+d*45,h-82,66,37,f,.23+Math.sin(o.t*.04)*.035,d);
-    card(ctx,x+d*9,h-93,13,10,paper,f);
-    for(let i=0;i<2;i++)card(ctx,x+d*(78+i*23+o.t%35*.49),h-61-i*10+Math.sin(o.t*.15+i)*5,10,7,paper,f*.36);
+    for(let i=0;i<2;i++)fit(ctx,'scroll',x+d*(78+i*23+o.t%35*.49),h-61-i*10+Math.sin(o.t*.15+i)*5,16,10,f*.42,-.24+i*.17,d);
   }
   function held(o){
     const p=o.by;if(!p||p.hp<=0)return;
@@ -178,11 +176,17 @@ const LINCOLN_BATTLE=(()=>{
       fit(ctx,'axe',x+d*17,h-114,71,48,f,-.5+t*.021,d);
     }
   }
-  return {ready:()=>Object.values(art).every(im=>im.naturalWidth),fit,effect,speech,held,crack,tag,standing,pose,hint};
+  const heavy=a=>['H','HC','AS'].includes(a?.id);
+  function basic(p){const a=p.atk;if(p.state!=='atk'||!a||p.t<a.a0||p.t>a.a1+3)return;const h=heavy(a),d=p.face||1,k=p.t-a.a0;
+    fit(ctx,'axe',p.x+d*(h?52:35),p.y-p.z-(h?46:62),h?92:61,h?62:40,p.t<=a.a1?.89:.37,(h?.92:-.38+k*.24)*d,d);
+  }
+  return {basic,heavy,ready:()=>Object.values(art).every(im=>im.naturalWidth),fit,effect,speech,held,crack,tag,standing,pose,hint};
 })();
 
 hkKind('lincoln-detail',LINCOLN_BATTLE.effect,true);
 HERO_ACT_POSE.lincoln=LINCOLN_BATTLE.pose;
+HERO_SFX['lincoln-basic-light']=()=>{tone('triangle',428,298,.087,.115);noise(.058,.042,1780,1.3,'bandpass');};
+HERO_SFX['lincoln-basic-heavy']=()=>{tone('sine',153,77,.19,.16);noise(.122,.072,949,1.3,'bandpass');};
 HERO_SFX['lincoln-step']=()=>{tone('sine',95,46,.17,.17);noise(.10,.051,494,1,'lowpass',.012,.17);};
 HERO_SFX['lincoln-paper']=()=>{noise(.13,.067,1330,2,'bandpass',0,.11,3800);tone('triangle',265,186,.14,.094,.038,.16);};
 HERO_SFX['lincoln-haft']=()=>{tone('triangle',431,259,.105,.12);noise(.084,.051,1230,2,'bandpass',0,.14);};

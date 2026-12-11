@@ -704,6 +704,7 @@ function lightShotOf(p){
   return FIN[p.cls] || (st === 'kick' ? 'ball' : isShooter(p) ? st : null) || (p.odT > 0 ? 'wave' : null);
 }
 function fireBasic(p, a){
+  if(p.cls==='lincoln')sfx(LINCOLN_BATTLE.heavy(a)?'lincoln-basic-heavy':'lincoln-basic-light');
   if(p.cls==='confucius')sfx(['H','HC','AS'].includes(a.id)?'cf_basic_heavy':'cf_basic_light');
   if(p.cls==='mozart')sfx(MOZART_ART.heavyBasic(a)?'mz-basic-down':'mz-basic-up');
   if(a.id === 'L4'){
@@ -8950,6 +8951,12 @@ function lnCue(p,a,x,y,extras={}){
   if(!HKD['lincoln-detail'])return;
   return hkFx({kind:'lincoln-detail',by:p,a,x,y,b:p.face,life:19,pvpRound:G.pvp?.round,...extras});
 }
+const LN_SPEECH='A speech boosts your damage and roots nearby ordinary foes once for 1.5 s.';
+const LN_SPEECH_I='4 s: +20% damage; each nearby ordinary foe is rooted once for 1.5 s.';
+const LN_RAIL_III='The ground crack knocks down ordinary foes and binds their movement for 1.5 s on a clean hit.';
+for(const [en,zh] of [[LN_SPEECH,'发表演说提高伤害，使附近每个普通敌人定身一次，持续 1.5 秒。'],[LN_SPEECH_I,'持续 4 秒：伤害提高 20%，使附近每个普通敌人定身一次，持续 1.5 秒。'],[LN_RAIL_III,'裂地击倒普通敌人；有效命中使其无法移动 1.5 秒。']]){
+  I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);
+}
 hkHero('lincoln', {ult:'UNITED WE STAND', ud:'Every foe is bound together under one flag for 5 s: hit one and the others feel it',
   sig:{name:'The Rail-Splitter', desc:'Inspired by his years splitting fence rails. Basic attacks break monster shields twice as efficiently. His melee reach is 15% longer.', breaker:true, reachK:1.15,
     descPvp:'Inspired by his years splitting fence rails. His melee reach is 15% longer.',
@@ -8976,26 +8983,26 @@ hkHero('lincoln', {ult:'UNITED WE STAND', ud:'Every foe is bound together under 
   sk:[
     ['lnstride','Long Stride',300,0,'One enormous step over everything in the way','MOVE',
       ['a 260 leap over foes, 8 damage where you land','340 and 10 damage','the landing knocks foes down']],
-    ['lnspeech','Gettysburg Address',420,0,'A speech that boosts your damage and briefly roots foes on entry','CONTROL',
-      ['4 s: +20% damage; briefly roots each nearby foe once','5 s and +30%','foes in the speech take 2 every 1/2 s']],
+    ['lnspeech','Gettysburg Address',420,0,LN_SPEECH,'CONTROL',
+      [LN_SPEECH_I,'5 s and +30%','foes in the speech take 2 every 1/2 s']],
     ['lnhonest','Honest Abe',540,0,'For 2 s, block incoming hits and return their damage to the real attacker. Hazards are only blocked.','SHIELD',
       ['2 s; return each hit before the attacker’s defenses','2.5 s','returned ×1.5']],
     ['lnaxe','Split the Rail',420,50,'A huge overhead chop that splits the ground in a line','DAMAGE',
-      ['26 to the foe in front, a crack deals 12 down the lane','32 and 16','the crack knocks down and staggers']]],
+      ['26 to the foe in front, a crack deals 12 down the lane','32 and 16',LN_RAIL_III]]],
   tips:['Shield-carrying foes are your job: your axe breaks guards fast.','Make the speech, then fight inside it.','Honest Abe right as a big hit lands sends it back.']});
 HK.lnstride = {at:4, dur:30, move:true, fn:(p, lv) => { const tx = clamp(p.x + p.face*(lv >= 2 ? 340 : 260), 40, W-40); p.lnFrom = p.x; p.lnTo = tx; p.inv = Math.max(p.inv, 24);
   lnCue(p,1,p.x,p.y,{px:tx,py:p.y,life:18,tick:o=>{if(p.cast!=='lnstride')o.dead=true;}});
   sfx('swing'); hkPop(p, 'LONG STRIDE!', '#c8d0dc'); },
   tick:(p, t, lv) => { if(t < 4 || p.lnTo === undefined) return; const k = Math.min(1, (t - 4)/18); p.x = lerp(p.lnFrom, p.lnTo, k); p.z = Math.sin(Math.PI*k)*90;
     if(k >= 1){ p.z = 0; p.lnTo = undefined; dust(p.x, p.y, 10); G.shake = 6;
-      for(const e of foes(p)) if(live(e) && Math.hypot(e.x - p.x, (e.y - p.y)*1.8) < 90) hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:8, knockdown:lv >= 3, stun:24, el:'steel'});
+      for(const e of foes(p)) if(live(e) && Math.hypot(e.x - p.x, (e.y - p.y)*1.8) < 90 && e.z<=52) hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:8, knockdown:lv >= 3, stun:24, el:'steel'});
       lnCue(p,2,p.x,p.y,{life:21});sfx('heavy');sfx('lincoln-step');
     } }};
 HK.lnspeech = {at:8, dur:24, fn:(p, lv) => { p.speechT = G.frame + (lv >= 2 ? 300 : 240); p.speechLv = lv;
   hkFx({kind:'speech', by:p, life:lv >= 2 ? 300 : 240, a:lv, tick:o => {
     const q=o.by; o.x=q.x; o.y=q.y;
     for(const e of foes(q)) if(live(e) && Math.hypot(e.x-q.x,(e.y-q.y)*1.8)<200){
-      if(pinE(e,o))lnCue(q,3,e.x,e.y,{tg:e,life:e.pinUntil-G.frame});
+      if(pinE(e,o,90,90))lnCue(q,3,e.x,e.y,{tg:e,life:e.pinUntil-G.frame});
       if(o.a>=3 && o.t%30===0){
         const mass=lnMass(e);
         hkHit(q,e,{dmg:2,kb:0,stun:6,el:'steel',hs:0,shake:0});
@@ -9008,13 +9015,22 @@ hkKind('speech',o=>typeof LINCOLN_BATTLE==='undefined'?skillProp(o,'paper-hat',7
 HK.lnhonest = {at:2, dur:14, fn:(p, lv) => { p.honestT = G.frame + (lv >= 2 ? 150 : 120); p.honestLv = lv; p.counterSrc = SRC; sfx('clang');sfx('lincoln-haft'); hkPop(p, 'HONEST ABE', '#c8d0dc');
   hkFx({kind:'hold', by:p, x:p.x, y:p.y, life:lv >= 2 ? 150 : 120, tick:o => { o.x = o.by.x; o.y = o.by.y; }}); }};
 HK.lnaxe = {at:14, dur:30, ground:true, fn:(p, lv) => {
-  const e = hkNear(p, p.x + p.face*60, p.y, 110);
+  const beyondSwing=new Set(foes(p).filter(e=>(e.x-p.x)*p.face<0||e.z>80));
+  const e = hkNear(p, p.x + p.face*60, p.y, 110, beyondSwing);
   if(e){
     const mass=lnMass(e);
     hkHit(p, e, {dmg:lv >= 2 ? 32 : 26, kb:10, knockdown:true, breaker:true, el:'steel', hs:8, shake:8}, p.face);
     if(lnMass(e)<mass)lnCue(p,6,e.x,e.y,{z:e.z+27,life:18});
   }
-  hkLine(p, p.x, p.y, p.face, 420, 34, {dmg:lv >= 2 ? 16 : 12, kb:4, stun:24, knockdown:lv >= 3, stagger:lv >= 3 ? 60 : 0, el:'steel'}, new Set(e ? [e] : []));
+  const crack={dmg:lv>=2?16:12,kb:4,stun:24,knockdown:lv>=3,el:'steel'};
+  noteSkillGuide(1,Math.min(p.x-p.face*(G.pvp?PT.w*.5:0),p.x+p.face*420),p.y,
+    Math.max(p.x-p.face*(G.pvp?PT.w*.5:0),p.x+p.face*420),34,0);
+  for(const q of foes(p).slice()){
+    const dx=(q.x-p.x)*p.face;
+    if(q===e||!live(q)||q.z>44||dx<=-fw(q)*.5||dx>=420||Math.abs(q.y-p.y)>=34)continue;
+    const pin=lv>=3&&!q.isP&&!bossy(q)?{}:null;
+    hkHit(p,q,{...crack,pin,pinEnemyFrames:90},p.face);
+  }
   hkFx({kind:'crack', by:p, x:p.x + p.face*20, y:p.y, a:p.face, life:50}); G.shake = 10; sfx('boom');sfx('lincoln-split');hkPop(p, 'SPLIT THE RAIL!', '#c8d0dc'); }};
 hkKind('crack',o=>typeof LINCOLN_BATTLE==='undefined'?skillArt('debris-trail',o.x+(o.a||1)*210,o.y-2,420,59,artFade(o),0,o.a||1):LINCOLN_BATTLE.crack(o));
 HULT.lincoln = {pvpStage:pvpPulseStage(12,27),tick:(p, T, fire) => { if(!fire) return; p.unionT = G.frame + 300;
@@ -11633,6 +11649,7 @@ function drawPlayer(p, ghost, locked=false){
   if(!ghost&&p.cls==='newton'&&globalThis.NEWTON_CINEMA?.ownsBody(p,pvpCinematicView()))return;
   if(!ghost&&p.cls==='mozart'&&MOZART_ART.ownsBody(p,pvpCinematicView()))return;
   if(!ghost&&p.cls==='confucius'&&typeof CONF_CINE!=='undefined'&&CONF_CINE.ownsBody(p,pvpCinematicView()))return;
+  if(!ghost&&p.cls==='lincoln'&&globalThis.LINCOLN_FILM?.ownsBody(p,pvpCinematicView()))return;
   if(!ghost&&p.cls==='leijun'&&typeof LEI_ART!=='undefined'&&(LEI_ART.mount(p)||LEI_ART.keynoteOwnsBody(p,pvpCinematicView())))return;
   if(!ghost) drawAura(p);
   const SPI = sprOf(p);
@@ -11993,7 +12010,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   };
   if(!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!leiAttack&&!bidenBasic&&!skBasic&&xf&&!(p.cls==='newton'&&nwLightPose(p))&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
-  if(!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!leiAttack&&!bidenBasic&&!skBasic&&!(p.cls==='newton'&&nwLightPose(p))&&p.cls!=='mozart'&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
+  if(!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!leiAttack&&!bidenBasic&&!skBasic&&!(p.cls==='newton'&&nwLightPose(p))&&p.cls!=='mozart'&&p.cls!=='lincoln'&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
     ctx.save(); ctx.shadowColor='#ff515e'; ctx.shadowBlur=7*RS; body(); ctx.restore();
   } else body();
@@ -12006,8 +12023,9 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     const h=['H','HC','AS'].includes(p.atk.id), k=p.t-p.atk.a0;
     drawWidePaint(h?'confucius-slip':'confucius-tablet',p.x+p.face*(h?41:29),p.y-p.z-(h?54:70),h?90:49,h?48:39,p.t<=p.atk.a1?.91:.44,(h?.38:-.50+k*.12)*p.face,p.face);
   }
+  if(!ghost&&p.cls==='lincoln')LINCOLN_BATTLE.basic(p);
   // attack trails: textured slash for weapons, impact bursts for fists and kicks
-  if(p.cls!=='mozart' && p.cls!=='confucius' && !blBasic && !gretaBasic && !trumpBasic && !bidenBasic && !skBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
+  if(p.cls!=='lincoln' && p.cls!=='mozart' && p.cls!=='confucius' && !blBasic && !gretaBasic && !trumpBasic && !bidenBasic && !skBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
     const a = p.atk, sty = styleOf(p), big = a.id==='HC' ? 1.35 : 1, al = p.t <= a.a1 ? 0.95 : 0.4;
     ctx.save(); ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
     if(!sty){
