@@ -103,10 +103,14 @@ function syncCampaignEquipmentHp(p){
  const hpWithoutKit=p.maxHp-kit.hpApplied,extra=Math.max(0,kit.hpFloor-hpWithoutKit);
  p.maxHp=hpWithoutKit+extra;p.hp=Math.min(p.hp,p.maxHp);kit.hpApplied=extra;return extra;
 }
+// Max HP never exceeds 2.2x the hero's own base HP in the dungeon (2026-12-10); gear, life boosts and the final-floor kit all respect it.
+const MAXHP_CAP_K=2.2;
+function maxHpCap(p){const role=classOf(p);return Math.round((role.hp+(role.perks?.includes('hedge')?25:0))*MAXHP_CAP_K);}
+function capMaxHp(p){const cap=maxHpCap(p);if(p.maxHp>cap){p.maxHp=cap;if(p.hp>cap)p.hp=cap;}}
 function grantCampaignEquipment(p){
  if(!SOLO_DUNGEON_CAMPAIGN||S.floor!==15||S.campaignEquipment)return;
  const role=classOf(p),baseHp=role.hp+(role.perks.includes('hedge')?25:0);
- const damageFloor=2.3,hpFloor=Math.ceil(baseHp*2.5);
+ const damageFloor=2.3,hpFloor=Math.min(maxHpCap(p),Math.ceil(baseHp*2.5));
  const damageBefore=runEquipmentDamage(p);
  S.campaignEquipment={damageFloor,hpFloor,hpApplied:0};
  const hp=syncCampaignEquipmentHp(p);
@@ -683,6 +687,7 @@ function input(){const p=G.players[0];if(!p)return;p.buf.jump=0;delete p.inp.hel
 function takeShop(i,p){
  const item=S.shopItems[i];if(item.sold||RUN.cr<item.price){say('余额不足或商品已售出');return;}
  if(item.k==='heal'&&p.hp>=p.maxHp||item.k==='energy'&&p.meter>=MAXM){say('当前已满');return;}
+ if(item.k==='maxhp'&&p.maxHp>=maxHpCap(p)){say('生命上限已满（基础 2.2 倍）');return;}
  if(item.k==='scroll'&&item.lv!=null&&(runSk(p)[item.slot]|0)!==item.lv){say((runSk(p)[item.slot]|0)<item.lv?'先买前一张同技能卷轴':'该技能已升过这一级');return;}
  const before={hp:p.hp,en:p.meter,level:item.slot?runSk(p)[item.slot]|0:0,gear:item.g?gearOf(p)[item.g]|0:0,perks:new Set(RUN.perks)};
  shopBuy(i,p);
@@ -712,7 +717,7 @@ const SHOP_GAP=96,shopDX=(i,n)=>(i-(n-1)/2)*SHOP_GAP;
 const SHOP_ORDER=['heal','energy','maxhp','revive','gear','scroll'],MAXHP_PCT=.08;   // life boost: +8% max HP (2026-12-10)
 function rollShop(p){
  const ch=1+Math.floor((S.floor-1)/5),off=p.cls==='jackma'?.9:1,pk=priceK(),price=b=>Math.round(b*off*pk),rnd=Math.random;
- const sk=runSk(p),pool=[{k:'maxhp',pct:MAXHP_PCT,price:price(80),w:1.4}];
+ const sk=runSk(p),pool=p.maxHp<maxHpCap(p)?[{k:'maxhp',pct:MAXHP_PCT,price:price(80),w:1.4}]:[];
  for(const slot of SLOTS){const lv=sk[slot]|0;if(lv>0&&lv<3)pool.push({k:'scroll',slot,lv,price:price(RPRICE[lv]),w:1.6});}
  const own=gearOf(p),t=Math.min(3,ch);for(const g of ['vest','mask','battery'])if((own[g]|0)<t)pool.push({k:'gear',g,t,price:price(GPRICE[t]),w:1.1});
  if(!(RUN.revive>0))pool.push({k:'revive',price:price(220),w:.8});
@@ -731,11 +736,12 @@ function chestLoot(o){
  const sk=runSk(p),open=SLOTS.filter(k=>(sk[k]|0)>0&&(sk[k]|0)<3),t=Math.min(5,Math.min(3,ch)+(good&&Math.random()<.35?1:0));
  if(kind==='gear'&&(gearOf(p).vest|0)>=t)kind=open.length?'scroll':'energy';
  if(kind==='scroll'&&!open.length)kind='energy';
+ if(kind==='maxhp'&&p.maxHp>=maxHpCap(p))kind='heal';
  if(kind==='scroll'){const k=open[Math.floor(Math.random()*open.length)],j=SLOTS.indexOf(k);sk[k]=(sk[k]|0)+1;
   if(growthActive())S.progression.syncSkillLevel(growthOwner,growthSlots[j],sk[k]);
   receive('scroll',KEYLAB.solo[j]+' · '+L(classOf(p).sk[j][1])+' '+ROMAN[sk[k]],1,sk[k],null,'chest');emit('upgrade',o.x,o.y,{toX:p.x,toY:p.y,good:'scroll'});say('宝箱 · 技能强化 '+KEYLAB.solo[j]+' → '+ROMAN[sk[k]]);}
  else if(kind==='gear'){scatter(o.x+16,o.y+17,t,1,'gear');say('宝箱 · 掉出装备');}
- else if(kind==='maxhp'){const v=Math.max(1,Math.round(p.maxHp*MAXHP_PCT));p.maxHp+=v;p.hp+=v;receive('gear','生命强化',v,0,'hp','chest');emit('upgrade',o.x,o.y,{toX:p.x,toY:p.y,good:'gear'});say('宝箱 · 生命强化 +'+v);sfx('perk');}
+ else if(kind==='maxhp'){const v=Math.min(maxHpCap(p)-p.maxHp,Math.max(1,Math.round(p.maxHp*MAXHP_PCT)));p.maxHp+=v;p.hp+=v;receive('gear','生命强化',v,0,'hp','chest');emit('upgrade',o.x,o.y,{toX:p.x,toY:p.y,good:'gear'});say('宝箱 · 生命强化 +'+v);sfx('perk');}
  else if(kind==='heal'){const before=p.hp;restoreHp(p,p.maxHp*.3,p.maxHp,'shop-kit');receive('heal','急救包',p.hp-before,0,null,'chest');say('宝箱 · 急救包');}
  else {scatter(o.x+16,o.y+17,45,1,'energy');say('宝箱 · 大能量芯');}
 }
@@ -767,7 +773,7 @@ function shopPopup(it,p){
   return {...base,name:gear.n+' '+GR[it.t],category:'装备 · '+GR[it.t]+' 阶',icon:'gear',
    effect:gear.d(gear.v*GTM[it.t]),duration:'本局有效 · 覆盖低阶同款，不叠加',blocked:lv>=it.t?'已拥有同阶或更高装备':null};
  }
- if(it.k==='maxhp'){const v=it.pct?Math.max(1,Math.round(p.maxHp*it.pct)):it.v;return {...base,name:'生命强化',category:'强化 · 永久',icon:'apple',effect:'最大生命 +'+Math.round((it.pct||0)*100)+'%（本次 +'+v+'），并立即回复 '+v+' HP',duration:'本局有效 · 限购 1 次'};}
+ if(it.k==='maxhp'){const v=Math.min(maxHpCap(p)-p.maxHp,it.pct?Math.max(1,Math.round(p.maxHp*it.pct)):it.v);return {...base,blocked:v<=0?'生命上限已满（基础 2.2 倍）':null,name:'生命强化',category:'强化 · 永久',icon:'apple',effect:'最大生命 +'+Math.round((it.pct||0)*100)+'%（本次 +'+v+'），并立即回复 '+v+' HP',duration:'本局有效 · 限购 1 次'};}
  if(it.k==='revive')return {...base,name:'复活币',category:'道具 · 一次性',icon:'sun',effect:'倒下时自动以 50% 生命复活一次',duration:'本局有效 · 同时只能持有 1 枚',blocked:RUN.revive>0?'已持有复活币':null};
  return {...base,name:'补给',category:'商店',icon:'cell',effect:'',duration:'每件限购 1 次'};
 }
@@ -815,7 +821,7 @@ function finish(){
  S.done=true;G.state='pause';showEnd();
 }
 function tick(){
- const p=G.players[0];if(!p||p.hp<=0||G.state!=='play')return;
+ const p=G.players[0];if(p)capMaxHp(p);if(!p||p.hp<=0||G.state!=='play')return;
  S.clock++;S.pickups=S.pickups.filter(r=>S.clock-r.last<pickupLife);S.events=S.events.filter(e=>S.clock-e.f<145);
  if(growthActive()){S.progression.advance(S.clock);S.growthPilot?.tick();if(S.clock>=S.growthNative.nextExpire)refreshGrowthStats(p);}
  if(S.transition){const age=S.clock-S.transition.start;if(S.transition.kind==='exit'){const o=S.props.find(v=>v.kind==='portal');if(o&&age>=5&&age<=31){move(p,p.x+(o.x-p.x)*.075,p.y+(o.y+23-p.y)*.075);}if(age>=40){finish();return;}}if(S.transition.kind==='enter'&&age>=36)S.transition=null;}

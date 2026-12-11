@@ -78,8 +78,8 @@ const mapAt=(c,s)=>floor.make(run,c,s,{composition});
    assert.ok(await p.evaluate(()=>RUN===window.campaignTestRun&&G.players[0]===window.campaignTestPlayer),id+' reset the live run/player objects');
    assert.equal(await p.evaluate(()=>G.enemies.length===0||DungeonWorld.snapshot().done),true);
    if(next==='3-5'){
-    const k=await equipment();assert.deepEqual(k,{kit:{damageFloor:2.3,hpFloor:313,hpApplied:188},hp:before[0],max:313,damage:2.3,meta:null});
-    assert.deepEqual((await read()).pickupFeed.map(x=>[x.stat,x.amount]),[['damage-percent',130],['hp',188]]);
+    const k=await equipment();assert.deepEqual(k,{kit:{damageFloor:2.3,hpFloor:275,hpApplied:150},hp:before[0],max:275,damage:2.3,meta:null});
+    assert.deepEqual((await read()).pickupFeed.map(x=>[x.stat,x.amount]),[['damage-percent',130],['hp',150]]);
     assert.ok(Math.abs((await dummyDamage())/preEquipmentDamage-2.3)<1e-9,'the floor scales a native damage settlement, not merely a displayed value');
     await p.evaluate(()=>{RUN.mt={dmg:50};});assert.equal((await equipment()).damage,2.5,'real better gear/legacy bonuses must beat the floor without stacking it');
     await p.evaluate(()=>{delete RUN.mt;});
@@ -91,7 +91,7 @@ const mapAt=(c,s)=>floor.make(run,c,s,{composition});
   }
   const final=await read();
   assert.equal(final.campaignStage,'3-6');assert.equal(final.done,true);assert.equal(final.floor,15);
-  assert.equal((await equipment()).max,313,'leaving the final floor cannot compound the grant');
+  assert.equal((await equipment()).max,275,'leaving the final floor cannot compound the grant');
   assert.equal(await p.$('#dngNext'),null);
   assert.match(await p.$eval('.dng-overlay h2',el=>el.textContent),/3-6/);
   await p.keyboard.press('g');assert.equal((await read()).campaignStage,'3-6');
