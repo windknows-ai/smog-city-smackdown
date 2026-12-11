@@ -236,6 +236,8 @@ const LEI_ART=(()=>{
     }
     ctx.restore();ctx.restore();
   }
+  function keynoteActorVisible(k){return atlas.complete&&atlas.naturalWidth&&k>.035&&k<.965;}
+  function keynoteOwnsBody(p,cue){return cue?.slot==='ult'&&cue.player===p.idx&&cue.uid===p.uid&&keynoteActorVisible(cue.progress);}
   function filmU(p,k,still){
     const al=peak(k,0,.12,.87,1);if(al<=0)return;
     const gate=still?1:phase(k,.04,.47), pitch=phase(k,.17,.64), conf=phase(k,.69,.94), edge=82*(1-gate);
@@ -265,7 +267,7 @@ const LEI_ART=(()=>{
       ctx.restore();
     }
     const dx=still?0:lerp(-94,0,pitch);
-    drawCel(k>.57?5:4,430+dx,480,249,1,.98);
+    if(keynoteActorVisible(k))drawCel(k>.57?5:4,430+dx,480,249,1,.98);
     if(conf>0){
       fireBits(309,179,conf,1-conf*.65,3);fireBits(718,158,conf,1-conf*.65,7);fireBits(518,109,conf,.89-conf*.50,10);
       for(let i=0;i<14;i++){
@@ -290,7 +292,7 @@ const LEI_ART=(()=>{
   }
   const draw=(p,cue)=>{if(cue.slot==='beam')filmF(p,sat(cue.progress),cue.reducedMotion);else if(cue.slot==='ult')filmU(p,sat(cue.progress),cue.reducedMotion);};
   draw.sound=sound;
-  return {focal,lightPose,ACT,emit,scene,car,mount,liveChip,gadget,world,body,draw,localPair,loaded:()=>atlas.naturalWidth>0&&devices.naturalWidth>0&&keynotePhone.naturalWidth>0};
+  return {focal,lightPose,keynoteOwnsBody,ACT,emit,scene,car,mount,liveChip,gadget,world,body,draw,localPair,loaded:()=>atlas.naturalWidth>0&&devices.naturalWidth>0&&keynotePhone.naturalWidth>0};
 })();
 hkKind('lj-scene',LEI_ART.scene,true); // Append only: no legacy HKK position changes.
 HERO_ACT_POSE.leijun=LEI_ART.body;

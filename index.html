@@ -11442,7 +11442,7 @@ function drawPlayer(p, ghost, locked=false){
   if(!ghost&&((p.cls==='earhart'&&typeof EAR_ART!=='undefined'&&EAR_ART.loaded())||(p.cls==='wright'&&typeof WR_ART!=='undefined'&&WR_ART.loaded()))){
     const pre=pvpCinematicView();if(pre?.slot==='beam'&&pre.uid===p.uid&&pre.progress>.08&&pre.progress<.92)return;
   }
-  if(!ghost&&p.cls==='leijun'&&typeof LEI_ART!=='undefined'&&LEI_ART.mount(p))return;
+  if(!ghost&&p.cls==='leijun'&&typeof LEI_ART!=='undefined'&&(LEI_ART.mount(p)||LEI_ART.keynoteOwnsBody(p,pvpCinematicView())))return;
   if(!ghost) drawAura(p);
   const SPI = sprOf(p);
   const wagon=!ghost&&p.cls==='confucius'&&p.cast==='cfcart'&&p.state==='cast'?confCart(p):null;
