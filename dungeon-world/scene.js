@@ -254,7 +254,7 @@ function warnSigns(ctx,S,ents,visible,tick){
    ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(17,15);ctx.lineTo(-17,15);ctx.closePath();ctx.fillStyle=col;ctx.fill();
    ctx.fillStyle='#1d1b19';ctx.fillRect(-2,-5,4,11);ctx.fillRect(-2,9,4,4);
    ctx.restore();
-   const tag=boss?'BOSS':'精英';ctx.save();ctx.font='900 13px '+UIF;ctx.textAlign='center';
+   const tag=LANG==='zh'?(boss?'首领':'精英'):(boss?'BOSS':'ELITE');ctx.save();ctx.font='900 13px '+UIF;ctx.textAlign='center';
    const w=ctx.measureText(tag).width+14;ctx.fillStyle='rgba(20,18,16,.88)';ctx.fillRect(x-w/2,y-34,w,18);ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.strokeRect(x-w/2,y-34,w,18);
    ctx.fillStyle=col;ctx.fillText(tag,x,y-20);ctx.restore();
   }});

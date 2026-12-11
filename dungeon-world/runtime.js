@@ -889,27 +889,37 @@ function hud(){
  }
  if(shell&&G.frame%7===0){
   for(const [i,k] of RANKS.entries()){const btn=shell.querySelector('[data-action='+k+']');if(btn){const n=p.cds[k]||0;btn.dataset.sub=n>0?(n/60).toFixed(1)+'s':(classOf(p).sk[i][3]||0)+' EN';}}
-  const ult=shell.querySelector('[data-action=ult]');if(ult)ult.dataset.sub=!RUN.ult?'锁定':p.pveUltCD>0?(p.pveUltCD/60).toFixed(1)+'s':ultCost(1,p)+' EN';
+  const ult=shell.querySelector('[data-action=ult]');if(ult)ult.dataset.sub=!RUN.ult?(LANG==='zh'?'锁定':'Locked'):p.pveUltCD>0?(p.pveUltCD/60).toFixed(1)+'s':ultCost(1,p)+' EN';
  }
  if(G.state==='over'&&!overlay)showEnd(true);
 }
 function showEnd(failed=false){
  if(failed)S.progression?.end();
- overlay=document.createElement('section');overlay.className='dng-overlay';overlay.innerHTML='<article><small>METRO UNDERWORLD</small><h2>'+ (failed?'撤离失败':SOLO_DUNGEON_CAMPAIGN?'3-6 · 净化结算':'本层净化完成')+'</h2><p>探索 '+Object.values(S.rooms).filter(r=>r.visited).length+' / '+S.map.rooms.length+' 间 · '+RUN.cr+' CR</p><button id="dngAgain">重新开始</button>'+(failed||SOLO_PURIFICATION?'':'<button id="dngNext">乘升降梯 · 下一层试跑</button>')+'</article>';
+ const zh=LANG==='zh',visited=Object.values(S.rooms).filter(r=>r.visited).length;
+ const summary=zh?`探索 ${visited} / ${S.map.rooms.length} 间 · ${RUN.cr} CR`:`Explored ${visited} / ${S.map.rooms.length} rooms · ${RUN.cr} CR`;
+ const heading=failed?(zh?'撤离失败':'Extraction failed'):SOLO_DUNGEON_CAMPAIGN?(zh?'3-6 · 净化结算':'3-6 · Purification results'):(zh?'本层净化完成':'Floor cleared');
+ overlay=document.createElement('section');overlay.className='dng-overlay';overlay.innerHTML='<article><small></small><h2></h2><p></p><button id="dngAgain"></button>'+(failed||SOLO_PURIFICATION?'':'<button id="dngNext"></button>')+'</article>';
+ overlay.querySelector('small').textContent=zh?'地铁地下城':'METRO UNDERWORLD';
+ overlay.querySelector('h2').textContent=heading;overlay.querySelector('p').textContent=summary;
+ overlay.querySelector('#dngAgain').textContent=zh?'重新开始':'Restart';
+ const nextButton=overlay.querySelector('#dngNext');if(nextButton)nextButton.textContent=zh?'乘升降梯 · 下一层试跑':'Take the lift to the next floor';
  document.body.append(overlay);overlay.querySelector('#dngAgain').onclick=()=>begin(G.players[0].cls);
  if(SOLO_DUNGEON_CAMPAIGN){
   overlay.dataset.campaignSettlement=failed?'failed':'complete';
-  overlay.querySelector('small').textContent=failed?campaignStage():'SOLO DUNGEON';
-  overlay.querySelector('p').textContent=(failed?S.floor-1:S.floor)+' / 15 层净化完成 · '+RUN.cr+' CR';
-  const back=document.createElement('button');back.id='dngCampaignBack';back.textContent=window.returnToInteractiveLobby?(LANG==='zh'?'返回英雄基地':'Return to HQ'):'返回选人';
+  overlay.querySelector('small').textContent=failed?campaignStage():(zh?'单人地下城':'SOLO DUNGEON');
+  const cleared=failed?S.floor-1:S.floor;
+  overlay.querySelector('p').textContent=zh?`${cleared} / 15 层净化完成 · ${RUN.cr} CR`:`${cleared} / 15 floors cleared · ${RUN.cr} CR`;
+  const back=document.createElement('button');back.id='dngCampaignBack';back.textContent=window.returnToInteractiveLobby?(LANG==='zh'?'返回英雄基地':'Return to HQ'):(zh?'返回选人':'Back to roster');
   overlay.querySelector('article').append(back);back.onclick=()=>window.returnToInteractiveLobby?.()??location.reload();
  }
  if(!failed&&!SOLO_PURIFICATION)overlay.querySelector('#dngNext').onclick=()=>{overlay.remove();overlay=null;S.floor++;S.seed=(S.map.seed+9973)>>>0;S.current='start';resetFloor(S.seed,true);cue('portal');};
 }
 function mount(){
+ const zh=LANG==='zh';
  shell=document.createElement('aside');shell.id='dngControls';shell.innerHTML='<button id="dngReset">重开</button><div class="dng-mobile"><div id="dngStick"><i></i></div><div id="dngActions"></div></div>';
+ shell.querySelector('#dngReset').textContent=zh?'重开':'Restart';
  document.body.append(shell);window.SoloCharacterPanel?.mount(shell,growthActive()?{snapshot:growthSnapshot,preview:growthPreview,dispatch:growthDispatch}:undefined);shell.querySelector('#dngReset').onclick=()=>begin(G.players[0].cls);
- for(const [key,act] of [['J','light'],['K','heavy'],['L','dash'],['交互',null],['Q','gale'],['E','root'],['R','vac'],['F','beam'],['I','ult']]){
+ for(const [key,act] of [['J','light'],['K','heavy'],['L','dash'],[zh?'交互':'Use',null],['Q','gale'],['E','root'],['R','vac'],['F','beam'],['I','ult']]){
   const b=document.createElement('button');b.textContent=key;b.dataset.action=act||'interact';shell.querySelector('#dngActions').append(b);
   b.onpointerdown=e=>{e.preventDefault();if(!act){S.interact=true;return;}b.setPointerCapture(e.pointerId);devPress(DEV.solo,act);};b.onpointerup=b.onpointercancel=()=>{if(act)devRelease(DEV.solo,act);};
  }
@@ -930,11 +940,13 @@ function boot(){
  overlay=document.createElement('section');overlay.className='dng-overlay';
  const zh=LANG==='zh',campaign=SOLO_DUNGEON_CAMPAIGN;
  if(campaign)overlay.classList.add('dng-campaign-picker');
- const title=campaign?(zh?'选择出战英雄':'Choose your fighter'):'地下净化站';
+ const title=campaign?(zh?'选择出战英雄':'Choose your fighter'):(zh?'地下净化站':'Underground Purification Station');
  const desc=campaign?(zh?'单人净化行动 · 三章十五关':'Solo Purification · 3 chapters, 15 stages')
   :SOLO_PURIFICATION_B01?'双铜阀 Boss 专项预览 · 非 Boss 房仍使用原版敌人。':SOLO_PURIFICATION?'单层地图验证 · 临时使用原版敌人。':'沿连续走廊探索。保留原版招式，无普通跳跃。';
  overlay.innerHTML='<article><small>SMOG CITY SMACKDOWN / SOLO</small><h2></h2><p></p>'+(campaign?'<div class="dngRoles" role="group"></div>':'')+'<div class="dngHeroes"></div><p id="dngLoading">准备场景素材…</p></article>';
  overlay.querySelector('h2').textContent=title;overlay.querySelector('p').textContent=desc;
+ overlay.querySelector('small').textContent=zh?'雾霾城乱斗 / 单人':'SMOG CITY SMACKDOWN / SOLO';
+ overlay.querySelector('#dngLoading').textContent=zh?'准备场景素材…':'Loading the dungeon…';
  const list=overlay.querySelector('.dngHeroes'),choices=[];
  list.setAttribute('aria-label',zh?'可选英雄':'Available fighters');
  // Campaign picker follows the Solo Roster rules (2026-12-10): heroes grouped by role in PICK_ORDER, role filter tabs, role glyph + colour, face-centred crop.
@@ -948,7 +960,7 @@ function boot(){
    im.loading='lazy';im.style.objectPosition=(fx*100).toFixed(0)+'% '+Math.max(1,Math.min(38,(fy-.10)*160)).toFixed(1)+'%';
    b.dataset.role=role;b.style.setProperty('--role',PICK_ROLES[role].color);b.title=L(CLASSES[id].name)+' · '+L(PICK_ROLES[role].label);
    const glyph=document.createElement('i');glyph.textContent=ROLE_GLYPH[role];glyph.setAttribute('aria-hidden','true');label.append(glyph,L(CLASSES[id].name));
-  }else label.textContent=id==='wukong'?'孙悟空':'特斯拉';
+  }else label.textContent=L(CLASSES[id].name);
   b.append(im,label);list.append(b);choices.push(b);
  }
  if(campaign){
