@@ -157,12 +157,12 @@ const ROSTER_PICKER=(()=>{
  window.addEventListener('resize',()=>{if(mode==='showcase')placeShowcase();});
  function getMode(){
   if(G.state==='title'&&G.menuSel===3&&showcaseFits())return 'showcase';
-  if(G.state==='select'&&['solo','training','heroes'].includes(G.selMode))return G.selMode;
+  if(G.state==='select'&&['solo','training','heroes','dungeon'].includes(G.selMode))return G.selMode;
   if(G.state==='lobby'&&LOBBY.sub==='pick')return 'lobby';
   if(G.state==='classpick')return 'local';
   return null;
  }
- function isPvP(){return mode==='showcase'?!!current.pvp:mode==='local'?!!PVP:selectPreviewPvP(mode);}
+ function isPvP(){return mode==='dungeon'?false:mode==='showcase'?!!current.pvp:mode==='local'?!!PVP:selectPreviewPvP(mode);}
  function localPlayer(){return G.players.find(p=>p.idx===selectedPlayer)||G.players[0];}
  function selected(){return mode==='showcase'?current?.last||CLASS_ORDER[SEL.i]||CLASS_ORDER[0]:mode==='local'?localPlayer()?.cls:CLASS_ORDER[SEL.i];}
  function persist(){if(!current)return;saveScroll();current.last=selected();}
@@ -268,7 +268,36 @@ const ROSTER_PICKER=(()=>{
   applyFilter();
   if(!current.tops.has(current.filter))reveal(selected(),false);
  }
+ // Dungeon roster: monsters of the campaign instead of heroes (2026-12-10). Hero element = its real PvE element.
+ const DUNGEON_MONSTERS=['gob','bot','bomber','blob','brute','golem'];
+ const pveElement=id=>CLASSES[id]?.el||HERO_EL[id]||heroMatchElement(id)||null;
+ function paintDungeonMatchups(id){
+  matchupTitle.textContent=tr('Monster matchups','怪物克制');
+  matchupHint.textContent=tr('Your damage against dungeon monsters by element.','按属性看你打地下城怪物的伤害倍率。');
+  matchupGrid.replaceChildren();
+  const own=pveElement(id),advantage=own&&BEATS[own],weakness=own&&elWeak(own);
+  for(const [element,title,zh,cls] of [[advantage,'Strong Against','克制的怪物','strong'],[weakness,'Weak Against','被克制的怪物','weak']]){
+   const block=document.createElement('section');block.className='matchup-group '+cls;
+   const h=document.createElement('h4');h.textContent=tr(title,zh);block.append(h);
+   if(!element){const none=document.createElement('p');none.className='matchup-empty';none.textContent=tr('No elemental modifier.','无属性倍率变化。');block.append(none);matchupGrid.append(block);continue;}
+   const row=document.createElement('div');row.className='matchup-element';row.dataset.element=element;row.style.setProperty('--matchup-element',ELC[element]);
+   const icon=document.createElement('span');icon.textContent=ELI[element];icon.setAttribute('aria-hidden','true');
+   const label=document.createElement('strong');label.textContent=L(ELN[element]);
+   const factor=document.createElement('span');factor.className='matchup-factor';const multiplier='×'+elMul(own,element);factor.textContent=tr('Damage dealt '+multiplier,'打对方 '+multiplier);
+   row.append(icon,label,factor);block.append(row);
+   const members=DUNGEON_MONSTERS.filter(t=>MON_EL[t]===element);
+   if(!members.length){const none=document.createElement('p');none.className='matchup-empty';none.textContent=tr('No dungeon monsters of this element.','地下城里没有这个属性的怪物。');block.append(none);}
+   else{const list=document.createElement('ul');list.className='matchup-hero-list';
+    for(const t of members){const item=document.createElement('li'),name=L(ET[t].name)+(t==='golem'?tr(' (boss 3-5)','（3-5 首领）'):t==='blob'?tr(' + Smoglets',' + 小软泥'):'');
+     const card=document.createElement('span');card.className='matchup-hero matchup-monster';card.dataset.monster=t;
+     const avatar=document.createElement('img');avatar.src='mon/'+t+'.webp';avatar.alt='';avatar.loading='lazy';avatar.decoding='async';
+     const text=document.createElement('span');text.textContent=name;card.append(avatar,text);card.title=name;item.append(card);list.append(item);}
+    block.append(list);}
+   matchupGrid.append(block);
+  }
+ }
  function paintMatchups(id){
+  if(mode==='dungeon')return paintDungeonMatchups(id);
   matchupTitle.textContent=tr('Element matchups','属性克制');
   matchupHint.textContent=tr('Elemental damage modifiers, not a prediction of who wins.','只看属性伤害倍率，不代表对局胜负。');
   matchupGrid.replaceChildren();
@@ -322,7 +351,7 @@ const ROSTER_PICKER=(()=>{
   inspectBack.hidden=!current.inspect;
   inspectBack.textContent=tr('← Back to '+L(CLASSES[pick].name),'← 返回 '+L(CLASSES[pick].name));
   root.style.setProperty('--hero',c.col);
-  heading.textContent=mode==='training'?tr('TRAINING ROSTER','训练场选人'):mode==='solo'?tr('SOLO ROSTER','单人选人'):mode==='lobby'?tr('SQUAD ROSTER','联机阵容'):mode==='local'?tr('LOCAL ROSTER','本地选人'):tr('HERO ROSTER','英雄名单');
+  heading.textContent=mode==='training'?tr('TRAINING ROSTER','训练场选人'):mode==='solo'?tr('SOLO ROSTER','单人选人'):mode==='lobby'?tr('SQUAD ROSTER','联机阵容'):mode==='local'?tr('LOCAL ROSTER','本地选人'):mode==='dungeon'?tr('DUNGEON ROSTER','地下城选人'):tr('HERO ROSTER','英雄名单');
   back.textContent=mode==='lobby'?tr('‹ Room','‹ 房间'):tr('‹ Back','‹ 返回');
   counter.textContent=(mode==='lobby'&&NET.code?NET.code+' · ':'')+String(PICK_ORDER.indexOf(CLASS_ORDER.indexOf(pick))+1).padStart(2,'0')+' / '+CLASS_ORDER.length;
   if(lastHero!==id){
@@ -335,7 +364,7 @@ const ROSTER_PICKER=(()=>{
   idmark.textContent=String(CLASS_ORDER.indexOf(id)+1).padStart(2,'0');
   type.textContent=roles[idx]+'  '+L(role.label);heroName.textContent=L(c.name);subtitle.textContent=L(c.title);bio.textContent=L(c.bio);
   const hp=versus?Math.round(PVP_HP[id]*(mode==='lobby'?RULES.hp/100:1)):c.hp;
-  stats.textContent=(versus?'PvP ':'')+'HP '+hp+'  ·  '+tr('PvP element','PvP 属性')+' '+L(ELN[heroMatchElement(id)]||'');
+  stats.textContent=mode==='dungeon'?'HP '+hp+'  ·  '+tr('Element','属性')+' '+L(ELN[pveElement(id)]||''):(versus?'PvP ':'')+'HP '+hp+'  ·  '+tr('PvP element','PvP 属性')+' '+L(ELN[heroMatchElement(id)]||'');
   railHead.setAttribute('role','group');railHead.setAttribute('aria-label',tr('Filter by role','按定位筛选'));groups.forEach((el,i)=>{const label=i?L(PICK_ROLES[i-1].label):tr('All','全部');el.textContent=label;el.title=label;el.setAttribute('aria-pressed',String(i-1===current.filter));});
   const keys=KEYLAB.solo;
   for(let i=0;i<5;i++){
@@ -370,7 +399,7 @@ const ROSTER_PICKER=(()=>{
    if(!v.flag.hidden)v.flag.textContent=on>=0?String(on+1):owner.map(p=>'P'+(p.idx+1)).join('/');
   }
   previews.replaceChildren();
-  if(mode!=='local')for(const v of [false,true]){const b=button(previews,v?'PvP':'PvE',()=>{if(mode!=='showcase')SEL.previewPvp=v;current.pvp=v;invalidate();});b.setAttribute('aria-pressed',String(v===versus));}
+  if(mode!=='local'&&mode!=='dungeon')for(const v of [false,true]){const b=button(previews,v?'PvP':'PvE',()=>{if(mode!=='showcase')SEL.previewPvp=v;current.pvp=v;invalidate();});b.setAttribute('aria-pressed',String(v===versus));}
   else if(PVP)button(previews,PVP.teams?'2v2':'FFA',()=>activate('mode'));
   options.replaceChildren();summary.textContent='';
   if(mode!=='lobby'){stopLineup();players.replaceChildren();lastLineupSig=null;}
@@ -388,7 +417,7 @@ const ROSTER_PICKER=(()=>{
    if(who){button(options,who.locked?tr('Unlock','解锁'):tr('Lock P'+(who.idx+1),'锁定 P'+(who.idx+1)),()=>{who.locked=!who.locked;sfx(who.locked?'pickup':'warn');invalidate();});}
   }
   if(mode==='showcase'){cta.textContent=tr('Open hero roster','查看完整英雄库');summary.textContent=tr('Browse by role','按定位浏览');return;}
-  cta.textContent=mode==='solo'?tr('New run','开始闯关'):mode==='training'?tr('Start training','开始训练'):mode==='lobby'?(ln.length>=lineN()?tr('Ready · room','就绪 · 房间'):tr('Add fighter','确认加入')):mode==='local'?tr('Start match','开始比赛'):tr('Back','返回');
+  cta.textContent=mode==='dungeon'?tr('Enter dungeon','进入地下城'):mode==='solo'?tr('New run','开始闯关'):mode==='training'?tr('Start training','开始训练'):mode==='lobby'?(ln.length>=lineN()?tr('Ready · room','就绪 · 房间'):tr('Add fighter','确认加入')):mode==='local'?tr('Start match','开始比赛'):tr('Back','返回');
  }
  function confirm(){
   if(mode==='showcase'){

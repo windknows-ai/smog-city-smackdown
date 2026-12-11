@@ -1,0 +1,25 @@
+// HQ portal → DUNGEON ROSTER → dungeon starts with the picked hero. Usage: node portal-flow.cjs [en|zh] [hero]
+const pp=require('puppeteer-core');const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await pp.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+const page=await b.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));await page.setViewport({width:1280,height:720});
+const lang=process.argv[2]||'en',hero=process.argv[3]||'brucelee';
+await page.goto('http://127.0.0.1:8775/');await page.waitForFunction(()=>typeof G!=='undefined'&&['splash','title'].includes(G.state));await page.evaluate(l=>{if(LANG!==l)setLang(l);},lang);await page.reload();
+await page.waitForFunction(()=>['splash','title'].includes(G.state));if(await page.evaluate(()=>G.state==='splash'))await page.keyboard.press('Enter');
+await page.waitForSelector('#interactive-hero-lobby:not([hidden])',{timeout:20000});await sleep(800);
+await page.keyboard.press('Escape');await sleep(300);
+const items=await page.$$eval('[data-lobby-route]',bs=>bs.map(b=>b.dataset.lobbyRoute));
+await page.click('[data-lobby-route=solo]');await page.waitForSelector('#lobby-actions[data-kind=solo]:not([hidden])');await sleep(300);
+const opts=await page.$$eval('#lobby-actions button',bs=>bs.map(b=>b.textContent));
+await page.screenshot({path:'shots/portal-'+lang+'.png'});
+await page.click('#lobby-actions button[data-lobby-connected]');await sleep(800);
+const st=await page.evaluate(()=>[G.state,G.selMode,document.querySelector('#smog-roster')?.hidden,document.querySelector('.roster-heading')?.textContent]);
+await page.click('#smog-roster .roster-card[data-hero="'+hero+'"]');await sleep(500);
+await page.screenshot({path:'shots/dungeon-roster-'+lang+'.png'});
+const mon=await page.$$eval('.matchup-group',gs=>gs.map(g=>g.querySelector('h4').textContent+': '+[...g.querySelectorAll('.matchup-monster')].map(x=>x.dataset.monster).join(',')));
+const pvpToggle=await page.$$eval('#smog-roster [data-preview] button',bs=>bs.length);
+await page.evaluate(()=>menuPress('start'));
+await page.waitForNavigation({timeout:20000});
+await page.waitForFunction(()=>typeof G!=='undefined'&&G.state==='play'&&window.DungeonWorld?.active(),{timeout:30000});
+const run=await page.evaluate(()=>[G.players[0].cls,location.search,!!document.querySelector('.dng-overlay')]);
+await sleep(800);await page.screenshot({path:'shots/dungeon-start-'+lang+'.png'});
+console.log(JSON.stringify({items,opts,st,mon,pvpToggle,run}),errs);await b.close();})();

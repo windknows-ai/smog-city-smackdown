@@ -119,3 +119,10 @@
 - **最大生命上限**：runtime.js `MAXHP_CAP_K=2.2` / `maxHpCap` / `capMaxHp`（每帧在地牢 tick 里夹住）；`solo-dungeon-campaign.cjs` 里最终层保底的期望值改成 275/150。
 - **房间怪物数 / 精英**：runtime.js `ROOM_SIZE`、`ELITE_HP_K=2`（`spawnWave` 里标精英后加血）、`trigger` 里精英数 = min(4, ceil(总数/2))，`roomLootK` 跟着用同一个精英数；`solo-campaign-room-contract.cjs` 断言改成按章节的数量范围。
 - **地牢选人页**：runtime.js `boot()` 里战役模式用 `PICK_ORDER`/`pickRole`/`PICK_ROLES`/`FACE`（和 roster-picker.js 同一套规则），样式在 ui.css 末尾；测试 `node tools/dungeon-picker-roles.cjs`（端口写死 8775，截图在 tools 目录的 shots/）。
+- **传送门 → 地下城选人（2026-12-10）**：
+  - lobby/hub.js：传送门只剩 `linked`（→ `launch('dungeon')`）和 `settings`；新增导出 `InteractiveHeroLobby.enterDungeon(id)`，播放走进传送门动画后带 `?dungeonHero=id` 跳转。
+  - index.html：adapter `route('dungeon')` → `openSelect('dungeon')`；`selectStep` 里 dungeon 模式按开始 → `enterDungeon`；返回大厅时清掉 `dungeonHero` 参数。
+  - roster-picker.js：`getMode` 认 `dungeon`；`paintDungeonMatchups` 列出怪物（`DUNGEON_MONSTERS` + `MON_EL`）；标题 / 按钮 / 属性行用 PvE 属性；样式在 roster-picker.css 末尾。
+  - runtime.js：带 `dungeonHero` 时不显示旧选人窗，资源加载完直接 `begin(hero)`。直接输测试网址（不带 dungeonHero）仍保留旧选人窗，方便测试。
+  - 测试：`node tools/hq-portal-dungeon-roster.cjs [en|zh] [英雄id]`（端口写死 8775）。`hq-classic-solo-compat.cjs` 改成断言传送门只有两个按钮，经典单人改从旧菜单路径进。
+  - 注意：`interactive-lobby` / `hq-campaign-playable` / `hq-first-release-navigation` / `hq-seed-institute` 这 4 个旧大厅测试在这次改动**之前就已经失败**（同样报错，已在上一个提交上对比过），而且里面还点了被删掉的传送门按钮，需要 Codex 按新传送门更新。

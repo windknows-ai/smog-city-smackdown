@@ -957,8 +957,12 @@ function boot(){
   const setFilter=r=>{for(const t of tabs)t.setAttribute('aria-pressed',String(+t.dataset.filter===r));for(const b of choices)b.hidden=r>=0&&+b.dataset.role!==r;list.scrollTop=0;};
   for(const t of tabs)t.onclick=()=>setFilter(+t.dataset.filter);setFilter(-1);
  }
+ // Normal path (HQ portal → native DUNGEON ROSTER) passes the fighter in ?dungeonHero=: skip this picker and start straight away.
+ const picked=campaign&&new URLSearchParams(location.search).get('dungeonHero');
+ const autoHero=picked&&CLASSES[picked]?picked:null;
+ if(autoHero){overlay.querySelector('.dngRoles')?.remove();list.remove();overlay.querySelector('h2').textContent=L(CLASSES[autoHero].name);}
  document.body.append(overlay);
- Promise.all([V.ready,soloPurificationReady,puriArtReady]).then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
+ Promise.all([V.ready,soloPurificationReady,puriArtReady]).then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();if(autoHero)begin(autoHero);}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
 }
 addEventListener('keydown',e=>{if(active()&&!e.repeat&&e.code==='Key'+V.interactKey)S.interact=true;});
 window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,lootScale,queueCampaignBloblings,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,purificationPose,growthSnapshot,augmentContact,campaignEquipment:p=>{const kit=campaignEquipment(p);return kit?{...kit}:null;}});

@@ -10850,6 +10850,13 @@ function selectStep(M){
     G.state = mode==='training' && G.training ? 'play' : 'title';
     sfx('swing'); return;
   }
+  if(mode==='dungeon' && M.start){
+    // HQ portal → dungeon: pick here, then the HQ walks the chosen fighter into the portal (2026-12-10).
+    const id = CLASS_ORDER[SEL.i]; G.state = 'title'; sfx('pickup');
+    if(!window.InteractiveHeroLobby?.enterDungeon(id)){ const u = new URL(location.href); for(const k of ['interactiveLobby']) u.searchParams.delete(k);
+      for(const [k,v] of [['soloDungeon','1'],['soloDungeonPurification','1'],['soloDungeonCampaign','1'],['fromInteractiveLobby','1'],['dungeonHero',id]]) u.searchParams.set(k,v); location.assign(u); }
+    return;
+  }
   if(mode==='training' && M.start){ startTrainingWithArt(CLASS_ORDER[SEL.i], selectPreviewPvP(mode)); return; }
   if(mode==='solo'){
     if(M.cont){ const sv = runLoad(); if(sv){ RUN = sv; runEnter(); return; } }
@@ -15506,6 +15513,7 @@ window.InteractiveHeroLobby?.mount({
    menuStep({pick2:true});
    return;
   }
+  if(id==='dungeon'){openSelect('dungeon');if(CLASSES[hero])SEL.i=CLASS_ORDER.indexOf(hero);return;}
   if(id==='heroes'||id==='training'||id==='solo'){
    const key={heroes:4,training:7,solo:1}[id];
    if(id==='solo'&&CLASSES[hero])SOLO_CLS=hero;
@@ -15523,7 +15531,7 @@ if(SOLO_DUNGEON&&new URLSearchParams(location.search).get('fromInteractiveLobby'
   const back=document.createElement('button');back.type='button';back.id='lobby-return-from-preview';back.textContent=LANG==='zh'?'返回英雄基地':'Return to HQ';
   const goBack=()=>{
    const u=new URL(location.href);
-   for(const key of ['soloDungeon','soloDungeonCampaign','soloDungeonPurification','fromInteractiveLobby'])u.searchParams.delete(key);
+   for(const key of ['soloDungeon','soloDungeonCampaign','soloDungeonPurification','fromInteractiveLobby','dungeonHero'])u.searchParams.delete(key);
    u.searchParams.set('interactiveLobby','1');location.assign(u);
   };
   window.returnToInteractiveLobby=()=>{goBack();return true;};
