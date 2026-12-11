@@ -1719,7 +1719,7 @@ function mkPlayer(idx, devs, keys, peer, cls){
   return p;
 }
 function classOf(p){ return CLASSES[p.cls] || CLASSES.ranger; }
-function applyClass(p){ const C = classOf(p); sigReset(p); SIG[p.cls]?.reset?.(p); p.counterSrc = null; p.maxHp = C.hp + (C.perks.includes('hedge') ? 25 : 0); p.hp = p.maxHp; p.dmgK = C.dmg; p.armorK = C.armor; }
+function applyClass(p){ const C = classOf(p); if(p.cls==='ponyma')PONY_NET.warmBasics(); sigReset(p); SIG[p.cls]?.reset?.(p); p.counterSrc = null; p.maxHp = C.hp + (C.perks.includes('hedge') ? 25 : 0); p.hp = p.maxHp; p.dmgK = C.dmg; p.armorK = C.armor; }
 function nextFreeClass(p, dir){
   const order=(typeof ROSTER_PICKER!=='undefined'&&ROSTER_PICKER.activeOrder())?.map(i=>CLASS_ORDER[i])||CLASS_ORDER;
   const n=order.length;if(!n)return p.cls;
@@ -11733,7 +11733,8 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   }
   const gretaBasic=gretaBasicFrame(p,ghost)||jackmaBasicFrame(p,ghost);
   const trumpBasic=!ghost&&p.cls==='trump'&&TRUMP_VIS.basicFrame(p);
-  if(gretaBasic||trumpBasic){rot=0;dx=0;sk=0;bob=0;br=1;}
+  const ponyBasic=!ghost&&p.cls==='ponyma'?PONY_NET.basicFrame(p):null;
+  if(gretaBasic||trumpBasic||ponyBasic){rot=0;dx=0;sk=0;bob=0;br=1;}
   const cfPose=!ghost&&p.cls==='confucius'?confBodyCue(p):null;
   if(cfPose&&cfPose[1]>0)rot=0;
   // walk frame (fractional: blends into the next frame)
@@ -11760,6 +11761,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const bodyS = () => { ctx.save(); ctx.scale(fl, 1); ctx.translate(0, bob); ctx.scale(1, br); sprite(im, -ax, -h, w, h); ctx.restore(); };
   const bodyK = f => { const M = KM[f], im2 = KF[f], h2 = SPR_H*M[1], w2 = im2.width*h2/im2.height; sprite(im2, -M[0]*w2, -h2 + M[2]*SPR_H, w2, h2); };
   const bodyBase = () => {
+    if(ponyBasic){const [im,pivot,h2]=ponyBasic,w2=im.naturalWidth*h2/im.naturalHeight;sprite(im,-pivot*w2,-h2+1,w2,h2);return;}
     if(gretaBasic){
       const q=gretaBasic, h2=SPR_H*q.height, w2=h2*q.im.naturalWidth/q.im.naturalHeight;
       sprite(q.im,-w2*q.pivot,-h2,w2,h2);return;
@@ -11778,9 +11780,9 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(cfPose[1]<1){ctx.save();ctx.globalAlpha*=1-cfPose[1];bodyBase();ctx.restore();}
     drawConfBody(cfPose);
   };
-  if(!gretaBasic&&!trumpBasic&&xf&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
+  if(!gretaBasic&&!trumpBasic&&!ponyBasic&&xf&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
-  if(!gretaBasic&&!trumpBasic&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
+  if(!gretaBasic&&!trumpBasic&&!ponyBasic&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
     ctx.save(); ctx.shadowColor='#ff515e'; ctx.shadowBlur=7*RS; body(); ctx.restore();
   } else body();

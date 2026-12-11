@@ -34,6 +34,14 @@
     return true;
   }
   globalThis.PONY_NET={ready,paint,lim,ease,mode,nativeUlt,immune};
+  // Authored planted contact poses. Wind-up, recovery and airborne attacks keep native keyframes.
+  const basicArt={}, basicSpec={L1:['jab',.40,102],L2:['sweep',.43,124],L4:['sweep',.43,124],H:['heavy',.40,92],HC:['heavy',.40,92]};
+  PONY_NET.warmBasics=()=>['jab','sweep','heavy'].map(k=>basicArt[k]).every(Boolean);
+  PONY_NET.basicFrame=o=>{
+    const a=o.atk,b=basicSpec[a?.id],im=b&&basicArt[b[0]];
+    if(o.state!=='atk'||!im?.naturalWidth||o.t<a.a0||o.t>a.a1+3)return null;
+    return [im,b[1],b[2]];
+  };
   const tr=(s,zh)=>{I18N.s[s]=zh;I18N_LC.set(s.toLowerCase(),zh);return s;};
   const closestHudSide=q=>q.x+55>W?-1:1;
   function small(q){return [clamp(q.x+closestHudSide(q)*Math.min(48,fw(q)*.58+17),24,W-24),q.y-(q.z||0)-(q.isP?89:fh(q)*.72)];}
@@ -57,6 +65,7 @@
     contacts.set(e,o);
   }
   (globalThis.SMOG_DEBUT||=[]).push({roster:[],install(){
+    for(const name of ['jab','sweep','heavy'])lazyArt(basicArt,name,'spr/ponyma-'+name+'.webp');
     const acts={pmcall:[0,0,4,12,118,113],recall:[1,1,0,15,118,118],pmpacket:[2,3,6,20,118,122],
       pmfire:[4,5,8,18,116,118],pmall:[6,7,8,20,113,119],ult:[8,9,29,43,118,123]};
     HERO_ACT_POSE.ponyma=o=>{

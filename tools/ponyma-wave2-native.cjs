@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),P=require('pupp
  const p=await b.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.evaluateOnNewDocument(()=>requestAnimationFrame=()=>0);
  await p.goto(process.argv[2]||'http://127.0.0.1:53317/');
- await p.waitForFunction(()=>PONY_NET.ready()&&SPR.ponyma?.naturalWidth,{polling:40,timeout:12000});
+ await p.waitForFunction(()=>PONY_NET.ready()&&PONY_NET.warmBasics()&&SPR.ponyma?.naturalWidth,{polling:40,timeout:12000});
  await p.evaluate(()=>{
     const dc=CanvasRenderingContext2D.prototype.drawImage, baseSound=sfx;
  CanvasRenderingContext2D.prototype.drawImage=function(im,...args){
@@ -17,7 +17,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),P=require('pupp
  };
  sfx=(id,...args)=>{if(window.qaWatch&&id.startsWith('pm-'))qaWatch.sounds.add(id);return baseSound(id,...args);};
  window.seed=(pvp,dx,dy=0,z=0,guard=0,inv=0)=>{
-     toTitle();let e;
+     toTitle();Math.random=()=>.99;let e;
      if(pvp){startTraining('ponyma',true);Object.assign(G.training,{invincible:false,noCooldown:false,collapsed:true,level:1});e=G.training.target;}
      else{SEL.i=CLASS_ORDER.indexOf('ponyma');startSolo();RUN.ult=true;Object.assign(RUN.sk,{gale:1,root:1,vac:1,beam:1});e=spawn('gob',true);e.trainingDummy=true;}
      const q=G.players[0],x=200,y=(GT+GB)/2-(dy>=89?20:0);
@@ -32,7 +32,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),P=require('pupp
        const x=e.x,y=e.y,h=e.hp,old=q.state,root=e.pinUntil,hard=e.pvpSkillStunUntil,fr=G.frame;step(); if(G.frame!==qaWatch.f){qaWatch.f=G.frame;render();}
        if(e.hp<h||old!==q.state||root!==e.pinUntil||hard!==e.pvpSkillStunUntil)
          trace.push({frame:G.frame,old,state:q.state,cast:q.cast,atk:q.atk?.id,loss:h-e.hp,pin:(e.pinUntil||0)-G.frame,hard:(e.pvpSkillStunUntil||0)-G.frame,root:e.rooted,hurt:e.state,x:e.x,y:e.y});
-     }return {q:[q.x,q.y,q.state,q.meter],e:[e.x,e.y,e.hp,e.state],trace:trace.slice(),effects:G.hk?.map(o=>[o.kind,o.t,o.life]),frame:G.frame,visual:Object.fromEntries(Object.entries(qaWatch).filter(([k])=>k!=="f").map(([k,z])=>[k,[...z]]))};};
+     }return {q:[q.x,q.y,q.state,q.meter],e:[e.x,e.y,e.hp,e.state],trace:trace.slice(),effects:G.hk?.map(o=>[o.kind,o.t,o.life]),frame:G.frame,cds:{...q.cds,ult:q.ultCool},visual:Object.fromEntries(Object.entries(qaWatch).filter(([k])=>k!=="f").map(([k,z])=>[k,[...z]]))};};
  });
  const out={};const press=(key,n,hold=false)=>p.keyboard.press(key).then(()=>p.evaluate((n,h)=>run(n,h),n,hold));
  const seed=(pvp,dx,dy,z,guard,inv)=>p.evaluate((...args)=>seed(...args),pvp,dx,dy,z,guard,inv);
@@ -78,12 +78,40 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),P=require('pupp
    return [early.e[3],next.e[3],early.frame,next.frame];
  });
  assert.deepEqual(timing.slice(0,2),['hurt','idle']);out.iSustain={armed,jab,timing};
+ for(const pvp of [false,true]){
+   const m=pvp?'pvp':'solo',slot=out[m];
+   await seed(pvp,33);const one=await press('j',23);
+   await seed(pvp,33);await p.evaluate(()=>{const e=spawn('gob',true),q=G.players[0];Object.assign(e,{x:q.x-150,y:q.y,hp:750,maxHp:750,trainingDummy:true});});
+   const two=await press('j',23);
+   const ds=[one,two].map(a=>a.trace.find(t=>t.loss>0)?.loss);
+   assert.ok(ds[0]>0&&Math.abs(ds[1]/ds[0]-1.12/1.06)<.0005,JSON.stringify([m,ds]));
+   slot.passiveNearby={one:ds[0],two:ds[1]};
+   slot.passiveLadder=await p.evaluate(()=>{
+     const q=G.players[0],G0=G.enemies.slice();const base=G0[0];
+     const close=Array.from({length:8},(_,i)=>Object.assign({},base,{hp:500,x:q.x+60+i,y:q.y}));
+     const rows=[];
+     for(let n=0;n<=8;n++){G.enemies=close.slice(0,n);G.training?.target&&(G.training.target.x=q.x+261);rows.push(sigOf(q).dmg(q));}
+     G.enemies=G0;return rows;
+   });
+   assert.deepEqual(slot.passiveLadder.map(x=>Math.round(x*100)),[100,106,112,118,124,130,136,136,136]);
+   await seed(pvp,33);await press('j',1);const pending=()=>p.evaluate(()=>{const q=G.players[0];for(let i=0;i<35&&!(q.state==="atk"&&q.t>=Math.max(3,q.atk.a1-2));i++)run(1);return q.atk?.id;});assert.equal(await pending(),"L1");await press("j",3);assert.equal(await pending(),"L2");const combo=await press('j',50);
+      slot.lightChain=combo;
+   assert.ok(combo.visual.body.includes('ponyma-jab.webp')&&combo.visual.body.includes('ponyma-sweep.webp')&&combo.visual.body.includes('ponyma_h.webp'),JSON.stringify(combo.visual));
+   assert.deepEqual(combo.trace.filter(t=>t.loss>0).map(t=>t.atk),['L1','L2','L3']);
+   await seed(pvp,32);slot.heavy=await press('k',55);
+   assert.ok(slot.heavy.trace.some(t=>t.atk==='H'&&t.loss>0)&&slot.heavy.visual.body.includes('ponyma-heavy.webp'));
+   await seed(pvp,32);await p.keyboard.down('k');await p.evaluate(()=>run(30));await p.keyboard.up('k');slot.charge=await p.evaluate(()=>run(55));
+   assert.ok(slot.charge.trace.some(t=>t.atk==='HC'&&t.loss>0)&&slot.charge.visual.body.includes('ponyma-heavy.webp')&&slot.charge.trace.find(t=>t.atk==='HC'&&t.loss>0).loss>slot.heavy.trace.find(t=>t.atk==='H'&&t.loss>0).loss);
+ }
+ await seed(false,93);
+ const r=await press('r',22);assert.ok(r.trace.some(x=>x.loss>0));
+ const chosen=await p.evaluate(()=>{
+    const e=spawn('gob',true);Object.assign(e,{x:340,y:qaE.y,hp:700,maxHp:700,trainingDummy:true});
+    const q=G.players[0];return {marked:qaE.friendBy===q,other:e.friendBy===q};
+ });
+ assert.deepEqual(chosen,{marked:true,other:false});
+ await press('e',14);
+ const packetOrder=await p.evaluate(()=>G.hk.filter(x=>x.kind==='packet').map(x=>x.tg===qaE));
+ assert.deepEqual(packetOrder,[true,false,true]);out.solo.packetContactPriority=packetOrder;
  assert.deepEqual(errors,[]);console.log(JSON.stringify(out,null,2));if(process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify(out,null,2));
  }finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
-
-
-
-
-
-
-
