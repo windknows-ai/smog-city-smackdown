@@ -63,7 +63,7 @@ async function enterFromHQ(tag){
   :[[600,s.y],[600,250],[740,232]];
  for(const [x,y] of path){if((await hq()).near==='solo')break;try{await hqWalk(x,y);}catch(e){if((await hq()).near!=='solo')throw e;}}
  s=await hq();if(s.near!=='solo')throw Error('portal prompt missing '+JSON.stringify(s));
- await press('KeyX');await wait(400);
+ await press('KeyE');await wait(400);
  await p.click('[data-lobby-connected]');
  await p.waitForSelector('[data-dungeon-hero]',{timeout:20000});await wait(800);
  await shot(tag+'-pick');
