@@ -62,7 +62,7 @@ const VG_ART=(()=>{
    ['vgsun','Sunflowers',360,0,'Shield a nearby teammate and plant a sunflower that only shoots forward.','DAMAGE',
     ['8 HP teammate shield for 3 s; plant fires for 4 base damage every half second','Flower lives 8 s and fires for 5 damage','Plant two']],
    ['vgnight','Starry Night',540,0,'Paint a fixed healing sky. Hold Up or Down to hang it on one of your nearby strokes.','HEAL',
-    ['5 s: heal allies in the painted area for 1.3 HP every half second','Heal 1.95 HP every half second','First entry can briefly root a foe']],
+    ['5 s: heal allies in the painted area for 1.3 HP every half second','Heal 1.95 HP every half second','On first entry, root ordinary foes for 1.5 s; bosses resist.']],
    ['vgvortex','The Vortex',420,50,'Paint a fixed whirl with a pull fringe, damaging core and final burst.','DAMAGE',
     ['Pull for 1.5 s; 3 base damage every quarter second in the core; final burst for 16','Final burst for 22','Wider pull fringe']]],
   tips:['Bank the crow flight diagonally to cross an unsafe lane.','Plant a sunflower facing the lane you want to cover.','Hang the healing sky on a brush stroke left by a basic hit to support an ally at a distance.']};
@@ -97,9 +97,11 @@ const VG_ART=(()=>{
   vgnight:{at:6,dur:16,fn:(p,lv)=>{
    const a=placeNight(p);
    fx(p,'night',a.x,a.y,{r:R_RANGE,a:lv,px:p.x,py:p.y,life:300,tick:o=>{
+    let caught=false;
+    if(o.a>=3)for(const e of foes(o.by))if(live(e)&&arc(e,o.x,o.y)<o.r&&pinE(e,o,90,90))caught=true;
+    if(caught)sfx('vg-root');
     if(o.t%30)return;
     for(const q of allies(o.by))if(q.hp>0&&arc(q,o.x,o.y)<o.r)healP(q,o.a>=2?3:2);
-    if(o.a>=3)for(const e of foes(o.by))if(live(e)&&arc(e,o.x,o.y)<o.r)pinE(e,o);
    }});
    sfx('vg-lay');
   }},
@@ -406,6 +408,7 @@ const VG_ART=(()=>{
    'vg-plant':()=>{noise(.16,.17,1020,1.2,'bandpass',0,.12,375);tone('triangle',292,451,.18,.12,.05,.09);},
    'vg-seed':()=>tone('triangle',577,198,.12,.12,0,.10,.027),
    'vg-lay':()=>{noise(.19,.14,1480,1.37,'bandpass',0,.13,951);arp([391,523,698],.038,.15,.13,'sine');},
+   'vg-root':()=>{tone('sine',303,156,.16,.12,0,.16);noise(.095,.14,1250,1.2,'bandpass',.018,.095,570);},
    'vg-stir':()=>{noise(.42,.24,965,1.2,'bandpass',0,.11,295);tone('sine',196,76,.39,.14,.02,.10,.024);},
    'vg-splash':()=>{noise(.21,.31,1760,1.07,'bandpass',0,.14,422);tone('triangle',253,109,.20,.16,.02,.10,.032);},
    'vg-star':()=>tone('sine',908,502,.13,.11,0,.09,.012),
@@ -423,7 +426,7 @@ const VG_ART=(()=>{
    [kit.sk[1][6][0],'给予队友 8 点护盾，持续 3 秒；向日葵每半秒射出 4 点基础伤害的种子'],
    [kit.sk[1][6][1],'向日葵持续 8 秒，伤害提高到 5'],[kit.sk[1][6][2],'种两株向日葵'],
    [kit.sk[2][6][0],'持续 5 秒，范围内队友每半秒恢复 1.3 生命'],
-   [kit.sk[2][6][1],'每半秒回复 1.95 生命'],[kit.sk[2][6][2],'敌人首次踏入时短暂定身'],
+   [kit.sk[2][6][1],'每半秒回复 1.95 生命'],[kit.sk[2][6][2],'普通敌人首次踏入时定身 1.5 秒，首领有抗性'],
    [kit.sk[3][6][0],'吸附 1.5 秒；内核每四分之一秒造成 3 点基础伤害；最后爆发 16 点'],
    [kit.sk[3][6][1],'最终爆发提高到 22 点'],[kit.sk[3][6][2],'扩大吸附外缘'],
    [kit.tips[0],'让乌鸦斜飞，穿过危险那一侧。'],[kit.tips[1],'让向日葵朝向你想封锁的路线。'],
@@ -431,5 +434,11 @@ const VG_ART=(()=>{
    [rPvp,'范围内友方每半秒恢复 0.52 生命，持续 5 秒；按住上或下可挂到你对应方向附近的笔触。']
   ]){I18N.s[en]=cn;I18N_LC.set(en.toLowerCase(),cn);}
  }
- return {ready,kit,casts,ult,install,windup,rPvp,swamp,groundCrows,roots,seed,night,vortexGround};
+ const basics={},specs={L1:['jab',.37,115],L2:['sweep',.43,124],H:['heavy',.42,100],HC:['heavy',.42,100]};
+ function warmBasics(){return ['jab','sweep','heavy'].map(k=>basics[k]||=sharedArt('spr/vangogh-'+k+'.webp')).every(im=>im.naturalWidth);}
+ function basicFrame(p){
+  const a=p.atk,b=specs[a?.id],im=b&&basics[b[0]];
+  return p.state==='atk'&&im?.naturalWidth&&p.t>=a.a0&&p.t<=a.a1+3?[im,b[1],b[2]]:null;
+ }
+ return {basicFrame,warmBasics,ready,kit,casts,ult,install,windup,rPvp,swamp,groundCrows,roots,seed,night,vortexGround};
 })();
