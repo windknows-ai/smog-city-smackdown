@@ -43,7 +43,7 @@ const urls=process.argv.slice(2);assert.equal(urls.length,2);for(const u of urls
  for(let i=0;i<before.length;i++){
   const a=before[i],b=after[i];assert.equal(a.damage,b.damage,JSON.stringify({a,b}));assert.equal(a.firing,b.firing);assert.equal(a.firstDamage,b.firstDamage);
   if(b.variant==='clean'){assert.ok(b.damage>0);assert.equal(b.confirm,b.firstDamage);if(b.pvp){assert.equal(a.done?.[1],b.cls==='musk'?'idle':'land');assert.equal(b.done?.[1],'idle');}}
-  
+
   else {assert.equal(b.confirm,null,JSON.stringify(b));assert.deepEqual(a.done,b.done,JSON.stringify({a,b}));}
  }
  console.log(JSON.stringify({n:after.length,before,after},null,1));

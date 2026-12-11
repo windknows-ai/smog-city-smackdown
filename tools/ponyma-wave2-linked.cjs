@@ -24,5 +24,3 @@ for(const [slot,cast,visual] of [['gale','pmcall',0],['root','pmpacket',2],['vac
 }
 assert.deepEqual(errs,[]);const detail={records,hostArt:[...await h.evaluate(()=>[...painted])],guestArt:[...await g.evaluate(()=>[...painted])]};console.log(JSON.stringify(detail,null,2));if(process.argv[4])fs.writeFileSync(process.argv[4],JSON.stringify(detail,null,2));
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
-
-
