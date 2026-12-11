@@ -3,6 +3,20 @@
 /* Yuan Longping: native battle choreography and PvP-only presentation.
    The deployed paddy / seedrow / sweep / fields wire IDs remain unchanged. */
 const YUAN_DATA=(()=>{
+  const basics=[];
+  const basicRows=[['light-wind',.35,1],['light-hit',.45,1],['heavy-wind',.45,1.12],['heavy-hit',.44,1.03]];
+  function prewarmBasic(){
+    if(basics.length)return;
+    for(const [key,pivot,height] of basicRows){
+      const im=new Image();im.decoding='async';im.src='spr/yuan-'+key+'.webp';basics.push({im,pivot,height});
+    }
+  }
+  function basicFrame(p,ghost){
+    if(ghost||p.cls!=='yuan'||p.state!=='atk'||!['L1','L2','L3','H','HC'].includes(p.atk?.id)||p.t>p.atk.a1+4)return null;
+    prewarmBasic();
+    const row=basics[(['H','HC'].includes(p.atk.id)?2:0)+(p.t>=p.atk.a0?1:0)];
+    return row.im.naturalWidth?row:null;
+  }
   const keys=['terrain','seedlings','ripe','sickle','graft','basket','sluice','sluice-door','water','thresher','twilight'];
   const art=Object.fromEntries(keys.map(k=>{const im=new Image();im.decoding='async';im.src='fx/yuan-'+k+'.webp';return [k,im];}));
   const ready=()=>keys.every(k=>art[k].naturalWidth>0);
@@ -42,7 +56,9 @@ const YUAN_DATA=(()=>{
     if(on)for(const e of autoFoes(o.by,o.x,o.y)){
       if(e.x<lo||(rightEdge?e.x>hi:e.x>=hi)||o.spent.has(e)||(stage&&(e.netGone||stage.lanes.get(e.uid)!==i)))continue;
       o.spent.add(e);
-      if(pinE(e,o,18,36))event(o.by,'bind',e.x,e.y,{tg:e,life:18});
+      // This post-impact pin is distinct from the opening row position lock.
+      if(pinE(e,o,90,hugeE(e)||e.mini?36:90))
+        event(o.by,'bind',e.x,e.y,{tg:e,life:e.pinUntil-G.frame,tick:fx=>{if(!live(e)||!pinned(e))fx.dead=true;}});
       hkHit(o.by,e,{dmg:15+6*(o.a-1),kb:3,stun:30,el:'nature',ult:true,noMeter:true,hs:0,shake:0},o.b);
     }
     if(stage&&on){
@@ -71,7 +87,7 @@ const YUAN_DATA=(()=>{
       seen.set(e,{d:(e.x-o.x)*o.a,y:e.y,z:e.z});
     }
   }
-  const kit={heal:true,ult:'RICE FIELDS EVERYWHERE',ud:'Open three marked irrigation lanes in facing order. Each foe can be hit and rooted once. Allies heal for 10 s.',
+  const kit={heal:true,ult:'RICE FIELDS EVERYWHERE',ud:'Open three marked irrigation lanes. In PvP each foe is assigned its lane at activation, never recaptured. A settling lane hits once and roots eligible ordinary foes for 1.5 s. You and your allies heal for 10 s.',
     sig:{name:'Dream of Shade Under the Rice',
       desc:'Stand still for 1 s to grow a paddy, up to five. It ripens after 2 s. Teammates in your paddy take 15% less damage.',
       descPve:'Stand still for 1 s to grow a paddy, up to five. It ripens after 2 s. Inside, allies take 15% less damage and heal 0.65% max HP per second.',
@@ -95,7 +111,7 @@ const YUAN_DATA=(()=>{
         ['heal 7.8 HP each; prefer an ally on your paddy; next hits +50% / +15%','heal 10.4 HP each','gain 15 energy']],
       ['ylharvest','Harvest',420,50,'Thresh ripe paddies for nearby damage and healing. If none are ripe, thresh at your feet.','DAMAGE',
         ['20 base damage and 5.2 HP healing per ripe paddy','26 base damage and 6.5 HP healing','ripe paddies stay']]],
-    tips:['Grow rice in a safe patch, then move before the opponent finds you.','Use Hybrid Vigour on a nursery to harvest without waiting.','The sluices open one lane at a time: the last lane has time to reposition.']};
+    tips:['Grow rice in a safe patch, then move before the opponent finds you.','Use Hybrid Vigour on a nursery to harvest without waiting.','The sluices open one lane at a time. In PvP, your facing and each target lane are set when you activate the skill.']};
   const casts={
     ylplant:{at:2,dur:18,move:true,fn:(p,lv)=>{
       const x=p.x,y=p.y,T=lv>=2?360:240,d=face(p);
@@ -403,6 +419,12 @@ const YUAN_DATA=(()=>{
     // Yuan’s existing casts were missing from player snapshots. Append them without shifting a released id.
     for(const [id] of CLASSES.yuan.sk)if(!CST.includes(id))CST.push(id);
     Object.assign(HERO_SFX,{
+      'yl-basic-flick':()=>{noise(.051,.13,2245,1.24,'bandpass');tone('triangle',468,290,.057,.11);},
+      'yl-basic-sweep':()=>{noise(.134,.21,1070,1.34,'bandpass');tone('triangle',365,115,.102,.140);},
+      'yl-basic-hit':()=>{tone('triangle',587,234,.067,.20);noise(.049,.16,1840,1.19,'bandpass');},
+      'yl-basic-heavy':()=>{tone('sine',158,66,.119,.25);tone('triangle',532,221,.078,.14);noise(.085,.29,1300,1.23,'bandpass');},
+      'yl-basic-guard':()=>{tone('triangle',779,550,.070,.19);noise(.051,.20,3820,1.30,'highpass');},
+      'yl-basic-shield':()=>{tone('sine',865,574,.094,.18);tone('triangle',521,317,.095,.085,.018);},
       'yl-seed':()=>{noise(.13,.20,1730,1.25,'bandpass',0,.10,560);tone('triangle',292,180,.15,.16,.015,.08);},
       'yl-bank':()=>noise(.17,.16,828,1.24,'bandpass',0,.10,244),
       'yl-sickle':()=>{noise(.145,.28,3170,.95,'bandpass',0,.072,1800);tone('triangle',735,461,.10,.085,.012,.056);},
@@ -421,7 +443,7 @@ const YUAN_DATA=(()=>{
   const rPvp='Restore 3.12 HP to yourself and one ally; prefer an ally on your paddy. Ripen one nursery; next hits +50% / +15%.';
   const fPvp='Thresh ripe paddies to damage foes and heal allies for 2.08 HP per paddy. If none are ripe, only thresh at your feet.';
   const translations=[
-    [kit.ud,'按面朝方向依次打开三段已标记的水槽。每名敌人最多受一次伤害和定身；友军持续回复 10 秒。'],
+    [kit.ud,'\u4f9d\u5e8f\u5f00\u542f\u4e09\u6761\u6c34\u6e20\u3002PvP \u5728\u5f00\u62db\u65f6\u56fa\u5b9a\u5404\u6392\u76ee\u6807\uff0c\u540e\u7eed\u4e0d\u8865\u6293\u3002\u5404\u6392\u7ed3\u7b97\u4e00\u6b21\uff0c\u7981\u9522\u7b26\u5408\u6761\u4ef6\u7684\u666e\u901a\u654c\u4eba 1.5 \u79d2\uff1b\u4f60\u4e0e\u961f\u53cb\u6301\u7eed\u56de\u8840 10 \u79d2\u3002'],
     [kit.sig.desc,'站定 1 秒培育一块稻田，最多五块。2 秒后成熟。田内友方所受伤害降低 15%。'],
     [kit.sig.descPve,'站定 1 秒培育一块稻田，最多五块；2 秒后成熟。田内友方减伤 15%，每秒回复 0.65% 最大生命。'],
     [kit.sig.descPvp,'站定 1 秒培育一块稻田，最多五块；2 秒后成熟。田内友方减伤 15%，每秒回复 0.26% 最大生命。'],
@@ -443,9 +465,9 @@ const YUAN_DATA=(()=>{
     [kit.sk[3][6][2],'收割后保留成熟稻田'],
     [kit.tips[0],'先在安全位置育秧，别站着等对手来。'],
     [kit.tips[1],'对育秧田使用杂交优势，就可以提前开镰。'],
-    [kit.tips[2],'水闸分段打开：最后一段有时间走开。'],
+    [kit.tips[2],'\u6c34\u95f8\u4f9d\u5e8f\u6253\u5f00\uff1bPvP \u5f00\u62db\u5373\u56fa\u5b9a\u671d\u5411\u548c\u6bcf\u6392\u76ee\u6807\u3002'],
     [rPvp,'自己与一名队友各恢复 3.12 生命，优先田内队友；一块育秧田提前成熟，两人的下一击分别增加 50% 和 15%。'],
     [fPvp,'给成熟稻田脱粒，伤及附近敌人，每块为范围内友方恢复 2.08 生命。没有成熟田时只在脚下脱粒。']
   ];
-  return {kit,casts,ult,ready,install,bankFront,drawPaddy,bankBase,drawWindups,drawSweep,flood,rPvp,fPvp};
+  return {kit,casts,ult,ready,basicFrame,prewarmBasic,install,bankFront,drawPaddy,bankBase,drawWindups,drawSweep,flood,rPvp,fPvp};
 })();

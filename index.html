@@ -1578,7 +1578,7 @@ function hitPvP(q, a, dir){
   gainMeter(q, dmg*0.45, true, true);                              // getting hit charges your ultimate too
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
   const big = a.dmg >= 10;
-  sfx(by?.cls==='jobs'&&ATK[a.id] ? (blocked||dmg<=.001?'jb-basic-brace':gretaHeavyBasic(a)?'jb-basic-press':'jb-basic-tap') : by?.cls==='earhart'&&ATK[a.id] ? (blocked?'ear-prop-guard':dmg<=.001?'ear-prop-shield':gretaHeavyBasic(a)?'ear-prop-heavy':'ear-prop-hit') : by?.cls==='brucelee'&&ATK[a.id] ? (blocked||dmg<=.001?'bl-body-guard':gretaHeavyBasic(a)?'bl-body-heel':'bl-body-hit') : by?.cls==='mendeleev'&&ATK[a.id] ? (blocked?'md-staff-guard':dmg<=.001?'md-staff-shield':gretaHeavyBasic(a)?'md-staff-heavy':'md-staff-hit') : by?.cls==='picasso'&&ATK[a.id] ? (blocked?'pc-brush-guard':dmg<=.001?'pc-brush-shield':gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (blocked?'dw-staff-guard':dmg<=.001?'dw-staff-shell':gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (blocked?'jackma-bead-guard':dmg<=.001?'jackma-bead-shield':gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (blocked?'greta-sign-guard':gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : blocked ? 'clang' : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big ? 'heavy' : 'hit');
+  sfx(by?.cls==='jobs'&&ATK[a.id] ? (blocked||dmg<=.001?'jb-basic-brace':gretaHeavyBasic(a)?'jb-basic-press':'jb-basic-tap') : by?.cls==='yuan'&&ATK[a.id] ? (blocked?'yl-basic-guard':dmg<=.001?'yl-basic-shield':gretaHeavyBasic(a)?'yl-basic-heavy':'yl-basic-hit') : by?.cls==='earhart'&&ATK[a.id] ? (blocked?'ear-prop-guard':dmg<=.001?'ear-prop-shield':gretaHeavyBasic(a)?'ear-prop-heavy':'ear-prop-hit') : by?.cls==='brucelee'&&ATK[a.id] ? (blocked||dmg<=.001?'bl-body-guard':gretaHeavyBasic(a)?'bl-body-heel':'bl-body-hit') : by?.cls==='mendeleev'&&ATK[a.id] ? (blocked?'md-staff-guard':dmg<=.001?'md-staff-shield':gretaHeavyBasic(a)?'md-staff-heavy':'md-staff-hit') : by?.cls==='picasso'&&ATK[a.id] ? (blocked?'pc-brush-guard':dmg<=.001?'pc-brush-shield':gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (blocked?'dw-staff-guard':dmg<=.001?'dw-staff-shell':gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (blocked?'jackma-bead-guard':dmg<=.001?'jackma-bead-shield':gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (blocked?'greta-sign-guard':gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : blocked ? 'clang' : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big ? 'heavy' : 'hit');
   sparks(q.x, q.y-q.z-44, dir, big ? 14 : 7, big);
   if(blocked){ popText(q.x, q.y-q.z-104, 'BLOCK', '#ffb36b', 15, 24); q.vx = dir*2; if(q.hp<=0) pvpKO(q, by, dir); return; }
   if(q.held && q.held.isP){ const h = q.held; h.state='hurt'; h.t=0; h.stun=24; }
@@ -2369,7 +2369,7 @@ function hitEnemy(e, a, dir){
       G.combo++; G.comboT = 120; G.comboPop = 8;
       return;
     }
-    popText(e.x+e.face*20, e.y-e.z-T.h-10, 'BLOCKED', '#d0d0d0', 16, 24); sfx(by?.cls==='jobs'&&ATK[a.id]?'jb-basic-brace':by?.cls==='earhart'&&ATK[a.id]?'ear-prop-guard':by?.cls==='brucelee'&&ATK[a.id]?'bl-body-guard':by?.cls==='mendeleev'&&ATK[a.id]?'md-staff-guard':by?.cls==='picasso'&&ATK[a.id]?'pc-brush-guard':by?.cls==='darwin'&&ATK[a.id]?'dw-staff-guard':'clang');
+    popText(e.x+e.face*20, e.y-e.z-T.h-10, 'BLOCKED', '#d0d0d0', 16, 24); sfx(by?.cls==='jobs'&&ATK[a.id]?'jb-basic-brace':by?.cls==='yuan'&&ATK[a.id]?'yl-basic-guard':by?.cls==='earhart'&&ATK[a.id]?'ear-prop-guard':by?.cls==='brucelee'&&ATK[a.id]?'bl-body-guard':by?.cls==='mendeleev'&&ATK[a.id]?'md-staff-guard':by?.cls==='picasso'&&ATK[a.id]?'pc-brush-guard':by?.cls==='darwin'&&ATK[a.id]?'dw-staff-guard':'clang');
     G.hitstop = Math.max(G.hitstop,3); sparks(e.x+e.face*26, e.y-e.z-T.h*0.5, -dir, 5, false);
     if(by && Math.abs(by.x-e.x)<140) by.vx = -dir*4;
     return;
@@ -2412,7 +2412,7 @@ function hitEnemy(e, a, dir){
   G.score += Math.round(dmg*10*(1+G.combo*0.1));
   const big = a.dmg >= 10;
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
-  sfx(by?.cls==='jobs'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jb-basic-press':'jb-basic-tap') : by?.cls==='earhart'&&ATK[a.id] ? (gretaHeavyBasic(a)?'ear-prop-heavy':'ear-prop-hit') : by?.cls==='brucelee'&&ATK[a.id] ? (gretaHeavyBasic(a)?'bl-body-heel':'bl-body-hit') : by?.cls==='mendeleev'&&ATK[a.id] ? (gretaHeavyBasic(a)?'md-staff-heavy':'md-staff-hit') : by?.cls==='picasso'&&ATK[a.id] ? (gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big?'heavy':'hit');
+  sfx(by?.cls==='jobs'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jb-basic-press':'jb-basic-tap') : by?.cls==='yuan'&&ATK[a.id] ? (gretaHeavyBasic(a)?'yl-basic-heavy':'yl-basic-hit') : by?.cls==='earhart'&&ATK[a.id] ? (gretaHeavyBasic(a)?'ear-prop-heavy':'ear-prop-hit') : by?.cls==='brucelee'&&ATK[a.id] ? (gretaHeavyBasic(a)?'bl-body-heel':'bl-body-hit') : by?.cls==='mendeleev'&&ATK[a.id] ? (gretaHeavyBasic(a)?'md-staff-heavy':'md-staff-hit') : by?.cls==='picasso'&&ATK[a.id] ? (gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big?'heavy':'hit');
   sparks(e.x, e.y-e.z-T.h*0.5, dir, big?16:8, big);
   if(by && by.cls && THEME[by.cls] && !a.ult && !a.toss && G.frame - (by.mpopT||-99) > 5){ by.mpopT = G.frame; motifBurst(e.x, e.y-e.z-T.h*0.55, big ? 3 : 1, THEME[by.cls]); }
   popText(e.x+rand(-10,10), e.y-e.z-T.h-6, Math.round(dmg)+'', big?'#ffd84a':(by && nP()>1 ? by.col.tag : '#ffffff'), big?24:17, 35, -1.6);
@@ -3916,7 +3916,7 @@ function updatePlayerBody(p){
       }
       if(p.t===a.a0){
         fireBasic(p, a);
-        p.vx += p.face*(a.lunge||0); sfx(p.cls==='earhart' ? (gretaHeavyBasic(a)?'ear-prop-sweep':'ear-prop-flick') : p.cls==='mendeleev' ? (gretaHeavyBasic(a)?'md-staff-sweep':'md-staff-flick') : p.cls==='picasso' ? (gretaHeavyBasic(a)?'pc-brush-sweep':'pc-brush-flick') : p.cls==='darwin' ? (gretaHeavyBasic(a)?'dw-staff-sweep':'dw-staff-flick') : p.cls==='jackma' ? (gretaHeavyBasic(a)?'jackma-bead-sweep':'jackma-bead-flick') : p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):p.cls==='trump'&&TRUMP_VIS.basicKey(p)?(['H','HC','SL'].includes(a.id)?'tr-gavel-heavy':'tr-gavel-light'):p.cls==='biden'&&!a.air?(['H','HC','SL'].includes(a.id)?'bd-staff-heavy':'bd-staff-light'):p.cls==='shakespeare'&&!a.air?(['H','HC','SL'].includes(a.id)?'sk-quill-heavy':'sk-quill-light'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
+        p.vx += p.face*(a.lunge||0); sfx(p.cls==='yuan' ? (gretaHeavyBasic(a)?'yl-basic-sweep':'yl-basic-flick') : p.cls==='earhart' ? (gretaHeavyBasic(a)?'ear-prop-sweep':'ear-prop-flick') : p.cls==='mendeleev' ? (gretaHeavyBasic(a)?'md-staff-sweep':'md-staff-flick') : p.cls==='picasso' ? (gretaHeavyBasic(a)?'pc-brush-sweep':'pc-brush-flick') : p.cls==='darwin' ? (gretaHeavyBasic(a)?'dw-staff-sweep':'dw-staff-flick') : p.cls==='jackma' ? (gretaHeavyBasic(a)?'jackma-bead-sweep':'jackma-bead-flick') : p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):p.cls==='trump'&&TRUMP_VIS.basicKey(p)?(['H','HC','SL'].includes(a.id)?'tr-gavel-heavy':'tr-gavel-light'):p.cls==='biden'&&!a.air?(['H','HC','SL'].includes(a.id)?'bd-staff-heavy':'bd-staff-light'):p.cls==='shakespeare'&&!a.air?(['H','HC','SL'].includes(a.id)?'sk-quill-heavy':'sk-quill-light'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
         if(a.slide) p.vx = p.face*10;
         if(a.id==='AS'){ p.vz = -13; p.vx = p.face*4; }
       }
@@ -11876,6 +11876,7 @@ for(const {id} of ROSTER){
   for(const [frame,suffix] of [[1,"_w"],[2,"_h"]]) lazyArt(SPRK[id],frame,"spr/"+id+suffix+".webp");
 }
 function warmCombatFighter(id){
+  if(id==='yuan'&&typeof YUAN_DATA!=='undefined')YUAN_DATA.prewarmBasic();
   if(id==='earhart'&&typeof EAR_ART!=='undefined')EAR_ART.prewarmBasic();
   if(id==='mendeleev'&&typeof MEND_ART!=='undefined')MEND_ART.prewarmBasic();
   if(id==='picasso'&&typeof PICASSO_BATTLE!=='undefined')PICASSO_BATTLE.prewarmBasic();
@@ -11994,7 +11995,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     else if(p.cast==='debutWuStaff'){rot=fr===1?-.055:.095;}
     else rot = fr===1 ? -0.03 : 0.03;
   }
-  const gretaBasic=gretaBasicFrame(p,ghost)||jackmaBasicFrame(p,ghost)||DARWIN_ART.basicFrame(p,ghost)||(p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined'&&PICASSO_BATTLE.basicFrame(p,ghost))||(p.cls==='mendeleev'&&typeof MEND_ART!=='undefined'&&MEND_ART.basicFrame(p,ghost))||(p.cls==='earhart'&&typeof EAR_ART!=='undefined'&&EAR_ART.basicFrame(p,ghost));
+  const gretaBasic=gretaBasicFrame(p,ghost)||jackmaBasicFrame(p,ghost)||DARWIN_ART.basicFrame(p,ghost)||(p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined'&&PICASSO_BATTLE.basicFrame(p,ghost))||(p.cls==='mendeleev'&&typeof MEND_ART!=='undefined'&&MEND_ART.basicFrame(p,ghost))||(p.cls==='earhart'&&typeof EAR_ART!=='undefined'&&EAR_ART.basicFrame(p,ghost))||(p.cls==='yuan'&&typeof YUAN_DATA!=='undefined'&&YUAN_DATA.basicFrame(p,ghost));
   const trumpBasic=!ghost&&p.cls==='trump'&&TRUMP_VIS.basicFrame(p);
   const ponyBasic=!ghost&&p.cls==='ponyma'?PONY_NET.basicFrame(p):null;
   const dvBasic=!ghost&&p.cls==='davinci'?DV_BATTLE.basicFrame(p):null;

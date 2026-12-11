@@ -67,7 +67,7 @@ const url=process.argv[2]||'http://127.0.0.1:53175/';
 async function linked(b){
  const pages=await Promise.all([0,1].map(async()=>await(await b.createBrowserContext()).newPage()));
  const [h,g]=pages,err=[];
- for(const p of pages){p.on('pageerror',e=>err.push(e.message));await p.goto(url);await p.keyboard.press('Enter');}
+ for(const p of pages){p.on('pageerror',e=>err.push(e.message));await onlyLocal(p);await p.goto(url);await p.keyboard.press('Enter');}
  const both=(fn,...args)=>Promise.all(pages.map(p=>p.waitForFunction(fn,{timeout:16500},...args)));
  await h.evaluate(()=>netHost());await h.waitForFunction(()=>NET.room&&NET.code,{timeout:17000});
  await g.evaluate(c=>netJoin(c),await h.evaluate(()=>NET.code));await g.waitForFunction(()=>NET.hostPeer,{timeout:17000});
@@ -91,12 +91,12 @@ async function linked(b){
     else if(log.prior&&log.release===null){log.release=at;log.after=[e.x,e.y,e.z];}
     if(f&&!log.field)log.field=[at,f.x,f.y,f.b];if(f)log.time=at;
     if(log.recovery===null&&a.state!=='ult')log.recovery=at;
-    if(hp>e.hp)log.damage.push([at,e.hp]);
+    if(hp>e.hp)log.damage.push([at,e.hp,e.pinUntil-G.frame]);
     if(at===171&&!log.lastX)log.lastX=e.x;
     return result;
    };
   },{x,dir,inv});
-  await g.evaluate(()=>{devRelease(DEV.solo,'ult');devPress(DEV.solo,'ult');});
+  await g.bringToFront();await g.keyboard.press('KeyI',{delay:85});
   const ids=await both(()=>pvpCinematicView()?.slot==='ult'&&pvpCinematicView().id);
   assert.equal(await ids[0].jsonValue(),await ids[1].jsonValue());
   await both(()=>!pvpCinematicView()&&G.players[1].state==='ult');
@@ -108,11 +108,21 @@ async function linked(b){
   if(final!==null){assert.deepEqual(v.prior,[final-1,...v.xyz]);assert.deepEqual(v.after,v.xyz);}
   if(name.includes('outside')){assert.ok(v.lastX<760);assert.deepEqual(v.damage,[]);}
   else if(inv)assert.deepEqual(v.damage,[]);
-  else assert.equal(v.damage[0][0],final);
+  else {assert.equal(v.damage[0][0],final);assert.equal(v.damage[0][2],90,name+' independent post-row root');}
   const hp=await h.evaluate(()=>G.players[0].hp);
   await both(hp=>Math.abs(G.players[0].hp-hp)<=.11,hp);
   await both(x=>Math.abs(G.players[0].x-x)>3,x);
   console.log('linked',JSON.stringify({name,v,hp,cue:await ids[0].jsonValue()}));
  }
  assert.deepEqual(err,[]);
+}
+
+async function onlyLocal(page){
+ if(!process.env.YUAN_RELAY)return;
+ await page.evaluateOnNewDocument(local=>{
+  const WS=WebSocket,F=fetch,RTC=RTCPeerConnection;
+  window.WebSocket=class extends WS{constructor(input,...args){const u=new URL(input);if(u.hostname==='smog-city-relay.smogcity.workers.dev')input=local.replace(/^http/,'ws')+u.pathname.slice(1)+u.search;else if(u.hostname!=='127.0.0.1')throw Error('non-local socket blocked');super(input,...args);}};
+  window.fetch=(input,...args)=>{const u=new URL(typeof input==='string'?input:input.url,location.href);if(u.hostname==='smog-city-relay.smogcity.workers.dev'&&u.pathname==='/turn')return F(local+'turn',...args);if(u.hostname!=='127.0.0.1')return Promise.reject(Error('non-local fetch blocked'));return F(input,...args);};
+  window.RTCPeerConnection=class extends RTC{constructor(q){super({...q,iceServers:[]});}};
+ },process.env.YUAN_RELAY);
 }

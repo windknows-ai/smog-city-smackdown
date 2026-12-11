@@ -15,7 +15,8 @@ const exec=async(p,fn,props)=>p.evaluate(({sg,fun,props})=>(0,eval)('('+fun+')')
  const b=await pp.launch({executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,protocolTimeout:30000,args:['--disable-gpu','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
  try{
  const p=await b.newPage(),errors=[];
- p.on('pageerror',e=>errors.push(e.message));await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>1;});await p.setViewport({width:960,height:540});await p.goto(url,{waitUntil:'load'});
+ p.on('pageerror',e=>errors.push(e.message));await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>1;});await p.setViewport({width:960,height:540});await onlyLocal(p);await p.goto(url,{waitUntil:'load'});await p.evaluate(()=>warmCombatFighter('yuan'));
+ await p.waitForFunction(()=>YUAN_DATA.ready()&&SPR.yuan?.naturalWidth,{polling:55});
  const dike=await exec(p,setup=>{
    const {a,e,y}=setup();a.buf.gale=5;
    for(let i=0;i<7;i++)step();
@@ -123,6 +124,7 @@ const exec=async(p,fn,props)=>p.evaluate(({sg,fun,props})=>(0,eval)('('+fun+')')
   for(const [k,v] of Object.entries(native))fs.writeFileSync(path.join(shots,'native-'+k+'.png'),Buffer.from(v.split(',')[1],'base64'));
  }
  if(args.includes('--online'))await online(b);
+ if(args.includes('--audio'))await audio(b,url);
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
@@ -131,7 +133,7 @@ async function online(b){
  for(const p of tabs){
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(m.type()==='warn'&&m.text().includes('Cinematic artwork skipped'))errors.push(m.text());});
-  await p.setViewport({width:960,height:540});await p.goto(url,{waitUntil:'load'});
+  await p.setViewport({width:960,height:540});await onlyLocal(p);await p.goto(url,{waitUntil:'load'});await p.evaluate(()=>warmCombatFighter('yuan'));
   await p.waitForFunction(()=>YUAN_DATA.ready()&&SPR.yuan?.naturalWidth&&CINE_ART.yuan&&CINE_F_LOCAL.yuan,{timeout:20000});
   const local=await p.evaluate(()=>{
    const x=432,y=416,c=document.createElement('canvas');c.width=960;c.height=540;const k=c.getContext('2d');
@@ -195,7 +197,7 @@ async function online(b){
   p.cds[slot]=0;
   if(plot)yuanPaddy(p,p.x+19,y,1e6).t=8;
  },{slot,x0,x,plot});
- const press=s=>g.evaluate(s=>{devRelease(DEV.solo,s);devPress(DEV.solo,s);},s);
+ const press=async s=>{await g.bringToFront();await g.keyboard.press({gale:'KeyQ',root:'KeyE',vac:'KeyR',beam:'KeyF',ult:'KeyI'}[s],{delay:85});};
  const checkAssets=async(ks)=>Promise.all(tabs.map(p=>p.waitForFunction(ks=>ks.every(k=>yuanProof.assets['yuan-'+k+'.webp']>0),{timeout:9500},ks)));
  for(const [slot,asset,plot,x] of [['gale','seedlings',false,516],['root','sickle',false,511],['vac','graft',true,511]]){
   for(const p of tabs)await p.evaluate(()=>{yuanProof.assets={};});
@@ -250,4 +252,27 @@ async function online(b){
  assert(first[0]>=321&&first[3]===1);
  console.log(process.argv.includes('--baseline-dynamic-field')?'PASS original real movement escape':'PASS actual relay U: opening second strip still settles; movement resumes afterward');
  assert.deepEqual(errors,[]);
+}
+
+async function onlyLocal(page){
+ if(!process.env.YUAN_RELAY)return;
+ await page.evaluateOnNewDocument(local=>{
+  const WS=WebSocket,F=fetch,RTC=RTCPeerConnection;
+  window.WebSocket=class extends WS{constructor(input,...args){const u=new URL(input);if(u.hostname==='smog-city-relay.smogcity.workers.dev')input=local.replace(/^http/,'ws')+u.pathname.slice(1)+u.search;else if(u.hostname!=='127.0.0.1')throw Error('non-local socket blocked');super(input,...args);}};
+  window.fetch=(input,...args)=>{const u=new URL(typeof input==='string'?input:input.url,location.href);if(u.hostname==='smog-city-relay.smogcity.workers.dev'&&u.pathname==='/turn')return F(local+'turn',...args);if(u.hostname!=='127.0.0.1')return Promise.reject(Error('non-local fetch blocked'));return F(input,...args);};
+  window.RTCPeerConnection=class extends RTC{constructor(q){super({...q,iceServers:[]});}};
+ },process.env.YUAN_RELAY);
+}
+async function audio(browser,url){
+ const p=await browser.newPage();await onlyLocal(p);await p.goto(url,{waitUntil:'domcontentloaded'});
+ const out=await p.evaluate(async()=>{
+  initAudio();await AC.resume();const a=AC.createAnalyser();a.fftSize=1024;master.connect(a);const d=new Float32Array(a.fftSize);
+  const read=()=>{a.getFloatTimeDomainData(d);return Math.sqrt(d.reduce((s,v)=>s+v*v,0)/d.length);},delay=t=>new Promise(r=>setTimeout(r,t)),rows=[];
+  for(const k of ['beam','ult','yl-sickle','yl-graft','yl-thresh','yl-basic-flick','yl-basic-sweep','yl-basic-hit','yl-basic-heavy','yl-basic-guard','yl-basic-shield']){
+   await delay(310);if(k==='beam'||k==='ult')CINE_ART.yuan.sound({slot:k});else sfx(k);
+   const xs=[];for(let i=0;i<27;i++){await delay(25);xs.push(read());}
+   rows.push([k,+Math.max(...xs).toFixed(5),+Math.max(...xs.slice(17)).toFixed(5)]);
+  }return rows;
+ });
+ await p.close();assert.ok(out.every(v=>v[1]>.002),JSON.stringify(out));console.log('PASS actual WebAudio signal '+JSON.stringify(out));
 }
