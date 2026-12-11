@@ -9491,8 +9491,11 @@ for(const k of ['card','coolant','crystal','rack','packet','mist','stage','pose-
  const im=new Image();im.decoding='async';im.src='fx/jensen-auth-'+k+'.webp';FXI['jensen-auth-'+k]=im;
 }
 const jhHealth=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)-(e.tsD||0);
-function jhImpact(p,e,a,b=0){
- return hkFx({kind:'jh-chip-hit',by:p,tg:e,x:e.x,y:e.y,z:(e.z||0)+fh(e)*.51,a,b,life:18});
+const jhContactHP=(e,dir)=>e.isP&&e.guard>0&&dir===-e.face?-Infinity:e.hp;
+function jhImpact(p,e,a,b=0,clean=false){
+ const contact=clean&&!G.hk?.some(o=>o.kind==='jh-chip-hit'&&o.by===p&&o.contact&&!o.dead&&o.t<4);
+ if(contact)sfx('jh-contact');
+ return hkFx({kind:'jh-chip-hit',by:p,tg:e,x:e.x,y:e.y,z:(e.z||0)+fh(e)*.51,a,b,life:18,contact});
 }
 hkHero('jensen',{ult:'SUPERCOMPUTER',ud:'Deploy a fixed rack that dispatches five jobs. It searches nearby at each dispatch.',
  sig:{name:'Parallel Computing',desc:'Inspired by GPU parallel computing. Within each basic skill cast, every other unique foe already hit adds 10% damage to subsequent hits, up to 80%.',
@@ -9510,7 +9513,7 @@ hkHero('jensen',{ult:'SUPERCOMPUTER',ud:'Deploy a fixed rack that dispatches fiv
    }
    if(p.critNext>0&&ATK[a.id]){
     p.critNext--;
-    if(d>0)jhImpact(p,e,2,p.critNext);
+    if(d>0)jhImpact(p,e,2,p.critNext,!blocked&&!trainingTargetInvincible(e)&&!(G.tstop>0||G.esDelay));
     popText(e.x,e.y-e.z-fh(e)-30,'CRIT!','#76ff3a',16,30);
    }
   },
@@ -9548,8 +9551,8 @@ HK.jhroll={at:1,dur:16,move:true,fn:(p,lv)=>{
    if(p.jhRollHits.has(e)||Math.abs(e.y-p.y)>=36||e.z>20||
       e.x<Math.min(x,p.x)-PT.w/2||e.x>Math.max(x,p.x)+PT.w/2)continue;
    p.jhRollHits.add(e);
-   const d=jhHealth(e);hkHit(p,e,{dmg:5.4945,kb:1,stun:14,el:'energy',hs:1,shake:1},Math.sign(p.jhv));
-   if(jhHealth(e)<d)jhImpact(p,e,0,Math.sign(p.jhv));
+   const dir=Math.sign(p.jhv),hp=jhContactHP(e,dir),d=jhHealth(e);hkHit(p,e,{dmg:5.4945,kb:1,stun:14,el:'energy',hs:1,shake:1},dir);
+   if(jhHealth(e)<d)jhImpact(p,e,0,dir,e.hp<hp);
   }
  }
  p.sy=.7;
@@ -9562,10 +9565,10 @@ HK.jhgpu={at:6,dur:16,fn:(p,lv)=>{
   const k=i-(n-1)/2;
   hkShot(p,'pixel',{x:p.x+p.face*30,y:clamp(p.y+k*distance,GT,GB),z:60,vx:p.face*12,vy:k*spread,px:p.face,py:p.y,a:i,b:compact?1:0,r:lv>=3?1:0,life:50,pierce:lv>=3,
    onHit:(q,e)=>{
-    const d=jhHealth(e);hkHit(q.by,e,{dmg:9,kb:3,stun:16,el:'energy',hs:1,shake:1},Math.sign(q.vx));
+    const dir=Math.sign(q.vx),hp=jhContactHP(e,dir),d=jhHealth(e);hkHit(q.by,e,{dmg:9,kb:3,stun:16,el:'energy',hs:1,shake:1},dir);
     if(jhHealth(e)<d){
      const s=SRC?.p===q.by?SRC:null,parallel=G.pvp?s?.jensenHits?.get(e)||0:s?.jensenTargets?.size||0;
-     jhImpact(q.by,e,1,Math.min(8,parallel));
+     jhImpact(q.by,e,1,Math.min(8,parallel),e.hp<hp);
     }
    }});
  }
@@ -9594,9 +9597,9 @@ HK.jhray={at:8,dur:22,fn:(p,lv)=>{
   const e=autoFoes(p,x,y).filter(o=>inAutoRange(o,p.x,p.y)&&!used.has(o)&&Math.sign(o.x-x)===dir).sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];
   if(e){
    used.add(e);if(!G.pvp&&used.size>=3){used.clear();used.add(e);}
-   x=e.x;y=e.y;pts.push([x,y]);const before=jhHealth(e);hkHit(p,e,{dmg:d,kb:3,stun:16,el:'energy',hs:1,shake:2},dir);
+   x=e.x;y=e.y;pts.push([x,y]);const hp=jhContactHP(e,dir),before=jhHealth(e);hkHit(p,e,{dmg:d,kb:3,stun:16,el:'energy',hs:1,shake:2},dir);
    bits|=1<<i;
-   if(jhHealth(e)<before){targets.push(e);jhImpact(p,e,3,i);}
+   if(jhHealth(e)<before){targets.push(e);jhImpact(p,e,3,i,e.hp<hp);}
    dir=-dir;
   }else{x=dir>0?W-20:20;pts.push([x,y]);dir=-dir;}
  }

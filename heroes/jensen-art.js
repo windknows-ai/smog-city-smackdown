@@ -270,6 +270,7 @@ const sounds={
  'jh-pump':()=>{tone('triangle',233,397,.19,.18,0,.19);noise(.17,.18,982,1.4,'bandpass',.027,.09,2537);},
  'jh-coolhit':()=>{noise(.13,.22,2267,1.6,'bandpass',.01,.11,1319);},
  'jh-pump-off':()=>{tone('triangle',432,211,.14,.12,0,.15);noise(.15,.14,1920,1.5,'bandpass',.04,.13,674);},
+ 'jh-contact':()=>{tone('triangle',592,336,.095,.105,0,.105);noise(.038,.075,1770,1.45,'bandpass',0,.065,916);},
  'jh-trace':()=>{tone('sine',742,979,.19,.13,0,.13);tone('triangle',912,381,.15,.17,.07,.18);},
  'jh-deploy':()=>{tone('sine',147,58,.20,.24,0,.11);noise(.16,.19,755,1.4,'bandpass',.04,.10,487);},
  'jh-empty':()=>tone('triangle',425,729,.09,.10,0,.11),
