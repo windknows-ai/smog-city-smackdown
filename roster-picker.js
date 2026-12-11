@@ -369,9 +369,11 @@ const ROSTER_PICKER=(()=>{
   const keys=KEYLAB.solo;
   for(let i=0;i<5;i++){
    const name=L(i===4?c.ult:c.sk[i][1]), k=i===4?keys[6]:keys[i];
-   skills[i].textContent=i===4?tr('ULT','大招'):k;skills[i].title=name;skills[i].setAttribute('aria-label',k+' '+name);skills[i].setAttribute('aria-pressed',String(skill===i));
+   skills[i].textContent=k;skills[i].title=name;skills[i].setAttribute('aria-label',k+' '+name);skills[i].setAttribute('aria-pressed',String(skill===i));
   }
-  skills[4].setAttribute('aria-label',keys[6]+' '+L(c.ult));skills[4].textContent=keys[6]+' · ULT';
+  skills[4].setAttribute('aria-label',keys[6]+' '+L(c.ult));
+  const ultNote=document.createElement('span');ultNote.className='roster-ult-note';ultNote.setAttribute('aria-hidden','true');ultNote.textContent=' · '+tr('ULT','大招');
+  skills[4].replaceChildren(document.createTextNode(keys[6]),ultNote);
   const passiveName=L(SIG[id]?.name||c.passive?.[0]||'');
   skills[5].classList.add('roster-passive');
   skills[5].textContent=tr('Passive','被动');

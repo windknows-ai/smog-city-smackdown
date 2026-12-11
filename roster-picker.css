@@ -128,3 +128,5 @@
 #smog-roster .matchup-monster{grid-template-columns:32px minmax(0,1fr);cursor:default}
 #smog-roster .matchup-monster img{width:32px;height:32px;object-fit:contain;object-position:center;background:rgba(10,20,18,.6)}
 #smog-roster .matchup-monster{box-sizing:border-box;font-weight:800;text-transform:uppercase;color:#eef8f1;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.08);border-radius:3px}
+
+@container (max-width:800px){.roster-ult-note{display:none}}
