@@ -126,3 +126,4 @@
   - runtime.js：带 `dungeonHero` 时不显示旧选人窗，资源加载完直接 `begin(hero)`。直接输测试网址（不带 dungeonHero）仍保留旧选人窗，方便测试。
   - 测试：`node tools/hq-portal-dungeon-roster.cjs [en|zh] [英雄id]`（端口写死 8775）。`hq-classic-solo-compat.cjs` 改成断言传送门只有两个按钮，经典单人改从旧菜单路径进。
   - 注意：`interactive-lobby` / `hq-campaign-playable` / `hq-first-release-navigation` / `hq-seed-institute` 这 4 个旧大厅测试在这次改动**之前就已经失败**（同样报错，已在上一个提交上对比过），而且里面还点了被删掉的传送门按钮，需要 Codex 按新传送门更新。
+- **房间只剩 PvP（2026-12-10）**：index.html `RULES.mode` 默认 1；`ruleRows` 模式只在 1/2 间切换；`netHost` 开房时 mode 为 0 会改成 1；HQ `route('coHost')` 不再给 0。`coopnet.js`、`fxnet95.js` 这类依赖合作房的旧测试需要 Codex 决定删掉或改成 PvP。`pvpnet.js` 在 Picasso 调色盘同步那一步超时，上一个版本同样超时，与本次改动无关。测试 `node tools/room-pvp-only.cjs`（端口写死 8775）。
