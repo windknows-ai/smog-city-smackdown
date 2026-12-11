@@ -2244,7 +2244,7 @@ function updateMols(){
 }
 
 /* ---------------- PROPS (kickable trash) ---------------- */
-function spawnProp(kind, x, y){ G.props.push({id:++G.uid,kind,x,y,z:0,vx:0,vz:0,rot:0,flying:false,carried:null,dead:false,bowled:null,lastHit:-99,by:null}); }
+function spawnProp(kind, x, y){ if(window.DungeonWorld?.active()) return; G.props.push({id:++G.uid,kind,x,y,z:0,vx:0,vz:0,rot:0,flying:false,carried:null,dead:false,bowled:null,lastHit:-99,by:null}); }
 function breakProp(pr){
   pr.dead = true; sfx('break'); G.recycled++; G.score += 200;
   for(let i=0;i<12;i++) G.parts.push({type:'spark',x:pr.x,y:pr.y-pr.z-15,vx:rand(-5,5),vy:rand(-6,1),life:rand(14,24),max:24,color:pr.kind==='barrel'?'#f2c230':'#9aa3ad',w:4});
@@ -2339,7 +2339,7 @@ function spawn(type, add=false, autoElite=true){
   if(mini) type = type.slice(5);
   const e = mkEnemy(type); e.isAdd = add; G.enemies.push(e);
   if(!G.seenM) G.seenM = {};
-  if(MON_TIPS[type] && !G.seenM[type] && !mini && !add){ G.seenM[type] = 1; (G.tipQ = G.tipQ || []).push(MON_TIPS[type]); }
+  if(MON_TIPS[type] && !G.seenM[type] && !mini && !add && !(type==='gob' && window.DungeonWorld?.active())){ G.seenM[type] = 1; (G.tipQ = G.tipQ || []).push(MON_TIPS[type]); }
   if(mini){ e.mini = true; e.poise = MINI_POISE; }
   const n = nP(), wv = dIdx();
   let k = (1 + 0.5*(n-1)) * dif().hp;   // co-op: tougher monsters; difficulty scales all of them
@@ -2501,7 +2501,9 @@ function poof(e){
     if(!window.DungeonWorld?.queueCampaignBloblings?.(e)) for(const d of [-1, 1]){ const b = spawn('blobling', true); b.x = clamp(e.x + d*22, 30, W-30); b.y = clamp(e.y + d*8, GT+10, GB); b.face = d; b.state = 'air'; b.vz = 5; b.vx = d*2.5; b.z = 10; }
     popText(e.x, e.y-70, 'SPLIT!', '#c8a0ff', 18, 40);
   }
-  leaves(e.x, e.y-20, e.T.boss?60:20); smogPuff(e.x, e.y-20, e.T.boss?30:8); sfx('leaf');
+  // Dungeon campaign: no leaf burst, no '+AIR' pop and no kickable trash (2026-12-10 user request). Classic Solo keeps its eco feedback.
+  const dungeonKill = !!window.DungeonWorld?.active();
+  if(!dungeonKill) leaves(e.x, e.y-20, e.T.boss?60:20); smogPuff(e.x, e.y-20, e.T.boss?30:8); if(!dungeonKill) sfx('leaf');
   emitGas(e, e.T.boss ? 12 : 3);
   const n = e.T.boss ? 6 : 1;
   for(let i=0;i<n;i++) G.saplings.push({x:clamp(e.x+(n>1?rand(-220,220):rand(-15,15)),20,W-20), y:GT-8-rand(0,10), s:0, hue:rand(0,1), sway:rand(0,6)});
@@ -2510,7 +2512,7 @@ function poof(e){
   if(e.T.boss) addEnergy(4);
   if(e.mini){ addEnergy(2); G.aq = Math.min(100, G.aq + 4); popText(e.x, e.y-120, 'MINI-BOSS DOWN!', '#ffd84a', 26, 80); G.shake = Math.max(G.shake, 12); sfx('clear'); }
   else if(!e.isAdd && ++G.killE % 6 === 0) addEnergy(1);
-  if(!e.T.boss && !e.isAdd){ const ap = G.aqPer || AQ_PER; G.aq = Math.min(100, G.aq + ap); popText(e.x, e.y-60, `+${ap.toFixed(1)}% AIR`, '#7dff9b', 18); }
+  if(!e.T.boss && !e.isAdd){ const ap = G.aqPer || AQ_PER; G.aq = Math.min(100, G.aq + ap); if(!dungeonKill) popText(e.x, e.y-60, `+${ap.toFixed(1)}% AIR`, '#7dff9b', 18); }
   if(!window.DungeonWorld?.active() && !e.T.boss && Math.random() < (G.waves ? 0.1 : 0.16)) G.pickups.push({x:e.x, y:clamp(e.y,GT+15,GB), z:30, vz:4, t:0});
   if(hasPerk('bees')){
     let best = null, bd = 320;
