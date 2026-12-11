@@ -40,7 +40,7 @@ const NW_GIL=(()=>{
  function reward(p){const s=m(p);if(!(s.reward>G.frame)){s.reward=G.frame+480;gainMeter(p,5,true);}}
  function send(p,kind,power,dur,origin,target){
    const hit=new Set();
-   effect(p,kind,origin,target,dur+1,{px:21,py:dur,tick(f){
+   effect(p,kind,origin,target,dur+1,{px:27,py:dur,tick(f){
       if(!ok(p)){f.dead=true;return;}
       const t=clamp(f.t/dur,0,1);
       for(const q of foes(p)){
@@ -60,6 +60,7 @@ const NW_GIL=(()=>{
    const r=m(p);
    for(const a of arms){const kind=weapon(a);if(r.arms[kind]===a)delete r.arms[kind];a.dead=true;}
  }
+ function acceptF(p,k){if(own(p)&&k==='beam')m(p).fReady={cast:p.castF,arms:pool(p)};}
  function choose(p){
    const arms=pool(p),to=pos(p),sources=arms.map(a=>({a,kind:weapon(a),x:a.x,y:a.y}));
    if(!arms.length){const q=at(to,148,axis(p)*42);sources.push({...q,kind:'sword',a:null});}
@@ -91,9 +92,14 @@ const NW_GIL=(()=>{
      for(const q of foes(p))if(q.z<59&&oval(q,o,53,34))tryHit(p,q,4,{kb:5,stun:11});
    }};
    HK[keys[3]]={at:5,dur:23,fn(p){
-     const o=pos(p),arms=pool(p),a=arms.sort((s,t)=>Math.hypot(t.x-o.x,t.y-o.y)-Math.hypot(s.x-o.x,s.y-o.y))[0];
+     const o=pos(p),s=m(p),liveArms=pool(p),pending=s.fReady;
+     delete s.fReady;
+     // Honor an already paid recall when its planted weapon expires during its five-frame release.
+     // A replacement weapon keeps its existing precedence; an expired unreserved weapon is not valid.
+     const arms=[...new Set([...liveArms,...(pending?.cast===p.castF?pending.arms.filter(a=>s.arms[weapon(a)]===a):[])])];
+     const a=arms.sort((u,v)=>Math.hypot(v.x-o.x,v.y-o.y)-Math.hypot(u.x-o.x,u.y-o.y))[0];
      if(!a)return;
-     const both=arms.length>1,kind=weapon(a),from={x:a.x,y:a.y},hit=new Set();
+     const both=liveArms.some(v=>v!==a),kind=weapon(a),from={x:a.x,y:a.y},hit=new Set();
      effect(p,kind==='sword'?'recallSword':'recallSpear',from,o,35,{px:29,py:22,tick(f){
        if(!ok(p)){f.dead=true;return;}
        if(f.t>22)return;const t=f.t/22;
@@ -107,6 +113,7 @@ const NW_GIL=(()=>{
    }};
    HULT[id]={tick(p){
      const l=m(p).shot;if(!l?.started)return;
+     if(p.t===1)sfx('gil-i-gate');
      if(p.t===1)for(const a of l.sources)effect(p,a.kind==='sword'?'ultSword':'ultSpear',a,l.to,35,{px:l.width,py:22});
      if(p.t!==22||l.done)return;l.done=true;
      const targets=G.pvp?(l.targets||[]).filter(q=>ok(q.e)&&q.e.uid===q.uid&&G.players.includes(q.e)&&pvpHittable(q.e,true)):foes(p).filter(l.within).map(e=>({e,hp:l.power(e)}));
@@ -114,6 +121,19 @@ const NW_GIL=(()=>{
    }};
    hkHero(id,{ult:names[4],ud:descriptions[4],sig:{unit:100,ownsShieldPaint:()=>!!art.armor?.naturalWidth,paintWardFallback:p=>icon('armor',p.x-(p.face||1)*39,p.y-p.z-61,42,89,.06,.58,p.face),name:'King of Weapons',desc:'Recall a hit with two different weapons present to restore five energy, once every eight seconds.',authoredCastPulse:()=>true},
        sk:keys.map((k,i)=>[k,names[i],[390,510,600,840][i]/CD_K,i===3?50:0,descriptions[i],i===2?'DEFENSE':'DAMAGE',['Authored treasury weapon.','Treasury weapon.','Treasury weapon.']])});
+   Object.assign(HERO_SFX,{
+     sk_nwGilQ:()=>{tone('triangle',600,410,.13,.14);noise(.155,.21,1900,1.26,'bandpass',.019,.098,2450);},
+     sk_nwGilE:()=>{tone('triangle',330,630,.15,.15);noise(.18,.20,1110,1.4,'bandpass',.007,.085,1760);},
+     sk_nwGilR:()=>{tone('sine',229,121,.20,.22);tone('triangle',546,418,.135,.087,.024,.13);},
+     sk_nwGilF:()=>{tone('triangle',515,330,.21,.17);noise(.14,.21,1430,1.19,'bandpass',.05,.095,2010);},
+     'gil-i-gate':()=>{pad([104,147,206,312],.42,.105,'triangle',0,.22);arp([392,523,659],.058,.16,.15,'triangle',.062,.19);},
+     'gil-basic-flick':()=>{noise(.09,.19,2410,1.17,'bandpass',0,.063,1090);tone('triangle',249,159,.10,.115,.018,.057);},
+     'gil-basic-sweep':()=>{noise(.18,.25,1050,1.05,'bandpass',0,.083,419);tone('sine',226,97,.16,.131,.024,.075);},
+     'gil-basic-hit':()=>{tone('triangle',412,257,.107,.15);noise(.1,.21,1330,1.15,'bandpass',.003,.066,440);},
+     'gil-basic-heavy':()=>{tone('sine',166,58,.21,.25);noise(.15,.22,1398,1.13,'bandpass',.01,.089,347);},
+     'gil-basic-guard':()=>{tone('triangle',833,596,.122,.13);tone('triangle',1221,727,.114,.09,.023);},
+     'gil-basic-shield':()=>{tone('sine',422,206,.15,.14);noise(.13,.15,1120,1.14,'bandpass',.013,.05,577);},
+   });
    CINE_PROFILE[id]={beam:.63,ult:1.27};
    CINE_F_LOCAL[id]=CINE_ART[id]=(p,c)=>{
      const f=clamp(Math.min(c.progress*7,7*(1-c.progress)),0,1),ult=c.slot==='ult',dir=p.face===-1?-1:1;
@@ -128,6 +148,19 @@ const NW_GIL=(()=>{
  function load(){
    for(const k of ['sword','spear','gate','armor','recall','impact','plaque']){const im=new Image();im.decoding='async';im.src='fx/nw-gil-'+k+'.webp';art[k]=im;}
    for(const k of ['q','e','r','f','i']){const im=new Image();im.decoding='async';im.src='spr/gilgamesh_'+k+'.webp';poses[k]=im;}
+ }
+ const basicArt={},weights={'light-wind':[.64,.987],'light-hit':[.55,.992],'heavy-wind':[.756,1],'heavy-hit':[.474,1]};
+ function prewarmBasics(){
+   if(!active)return;
+   for(const k of Object.keys(weights))if(!basicArt[k]){const im=basicArt[k]=new Image(),name={'heavy-wind':'gilgamesh_k1','heavy-hit':'gilgamesh_h'}[k]||'gilgamesh-'+k;
+     im.src='spr/'+name+'.webp';
+   }
+ }
+ function basicFrame(p,ghost=false){
+   if(ghost||!own(p)||p.state!=='atk'||p.atk?.air||!['L1','L2','L3','L4','H','HC'].includes(p.atk?.id)||p.t>p.atk.a1+4)return null;
+   prewarmBasics();
+   const k=(p.atk.id[0]==='H'?'heavy-':'light-')+(p.t>=p.atk.a0?'hit':'wind'),im=basicArt[k];
+   return im?.naturalWidth?{im,pivot:weights[k][0],height:weights[k][1]}:null;
  }
  const crop={};
  function icon(k,x,y,w,h,angle=0,alpha=1,face=1){
@@ -154,15 +187,29 @@ const NW_GIL=(()=>{
    }
    return true;
  }
+ function intro(c){
+   if(!c?.scoped||c.slot!=='ult')return;
+   const p=G.players.find(a=>a.uid===c.uid);
+   if(!own(p))return;
+   const t=c.progress,dir=p.face===-1?-1:1;
+   const a=clamp(Math.min(t*10,(.68-t)*5),0,1);
+   if(a>0)icon('gate',p.x-dir*(70+t*25),p.y-p.z-44,116+14*t,120,-dir*.08,.72*a,dir);
+ }
+ function guide(o){
+   const r=o.px||([1,2].includes(o.r)?27:29);
+   const dx=o.a-o.x,dy=(o.b-o.y)*1.58,L=Math.hypot(dx,dy);
+   if(L<1e-6)return;
+   ctx.save();ctx.translate(o.x,o.y);ctx.scale(1,1/1.58);ctx.rotate(Math.atan2(dy,dx));ctx.globalAlpha*=.46;
+   ctx.beginPath();ctx.roundRect(-r,-r,L+2*r,2*r,r);
+   ctx.setLineDash([7,5]);ctx.strokeStyle='#efbc7a';ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
+ }
  function world(o){
    const f=clamp(o.t/o.life,0,1),fade=Math.min(1,4*(1-f)),r=o.r;
    if([1,2,6,7,8,9].includes(r)){
-      const dist=Math.hypot(o.a-o.x,o.b-o.y),angle=Math.atan2(o.b-o.y,o.a-o.x),ult=r>=8;
+      const angle=Math.atan2(o.b-o.y,o.a-o.x),ult=r>=8;
       const returning=r>=6,t=clamp(o.t/Math.max(1,o.py),0,1),x=lerp(o.x,o.a,t),y=lerp(o.y,o.b,t)-(returning?lerp(34,77,t):lerp(r===1?86:92,34,t))-7*Math.sin(t*Math.PI);
       const which=r===1||r===6||r===8?'sword':'spear',w=which==='sword'?84:103;
-      ctx.save();ctx.translate((o.x+o.a)/2,(o.y+o.b)/2);ctx.rotate(angle);
-      if(t<1)vfxRangeOval(0,0,dist*.5+16,r>=6?18:15,'#efbc7a',.38);
-      ctx.restore();
+      if(t<1)guide(o);
       if(returning&&t<1)icon('recall',x-22*Math.cos(angle),y-1,ult?102:73,44,angle,.73*fade);
       if(t<1)icon(which,x,y,w,30,angle,.95*fade);
       if(ult&&o.t<(r===8?18:15))icon('gate',o.x+(r===8?22:-13),o.y-46,72,93,r===8?.12:-.12,.76*Math.min(1,o.t/5)*fade);
@@ -180,5 +227,5 @@ const NW_GIL=(()=>{
    (globalThis.SMOG_DEBUT||=[]).push({roster:[{id,name:'Gilgamesh',zh:'吉尔伽美什',roleIndex:1,arch:'mage',hp:101,dmg:1,armor:1,col:'#ecb74c',title:'King of the Treasury',field:'Mythic King',el:'steel',bio:'Place royal weapons in unlike lanes and turn their recall geometry into one deliberate strike.',look:{body:'#9f6328',trim:'#edc86d',legs:'#412523',hair:'#bd8333',skin:'#d69e72'}}],install,zhPairs:[['Gilgamesh','吉尔伽美什'],['PLANT A WEAPON FIRST','先放下一把兵器'],['King of Weapons','兵器之王'],['Recall a hit with two different weapons present to restore five energy, once every eight seconds.','场上同时有两种兵器时回收命中可回 5 能量，每 8 秒一次。'],...names.map((n,i)=>[n,zh[i]]),...descriptions.map((n,i)=>[n,zd[i]])]});
  }
  const registerFx=()=>{if(active)hkKind('nw-gil-treasury',world,true);};
- return {active,registerFx,own,canF,skip,lock,begin,freeze,body,title,immune};
+ return {active,registerFx,own,canF,acceptF,skip,lock,begin,freeze,body,title,immune,intro,basicFrame,prewarmBasics};
 })();
