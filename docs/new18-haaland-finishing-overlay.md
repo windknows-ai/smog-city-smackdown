@@ -1,0 +1,7 @@
+# Haaland native finishing overlay review
+
+Base 3b1aedb, private New18 loopback only. Native screenshots showed a long blue ground stroke behind the authored moving ball and impact in Haaland's final shot. The solid ground guide now yields the space already crossed to the painted ball/trail. It remains unchanged for the initial two flight ticks, shortens toward the same endpoint while the remaining path is live, and clears with the eight-tick projectile. If authored trail art is unavailable, the original full guide stays. Preparatory/receiving dashed guides are entirely unchanged, as are Neymar, body transforms, cutscene framing, ball handoff, range/hitboxes and all gameplay/state/network paths.
+
+Test runner: tools/new18-football-overlay-linked.cjs with loopback review HTTP on 59721 and relay on 59677. Twelve native host/guest scenarios passed on both base and candidate. Haaland damage Q/E/R/F/far-I 8/8/8/16/35 (near-I 31), real keyboard approach F=16 and I=31. Neymar Q/E/R/F/I 8/10/4/18/33. F cue, poses, authored ball/trail, impact and plaque remained readable and active on both sides. Runtime event screenshots compare each shot/pass; the current WebP trail includes an actual ball and is not a viable replacement for a standalone ground warning. A bespoke restrained ground warning is needed if the remaining functional line is to become authored art.
+
+No production/preview deployment.

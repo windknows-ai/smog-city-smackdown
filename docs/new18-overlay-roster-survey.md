@@ -1,0 +1,11 @@
+# New18 functional guide and painted effect survey
+
+Local candidate, exact baseline 3b1aedb. Viewed 18 New18 training contact sheets across Q/E/R/F/I, plus Buffett, Hawking, Jack Ma and Bruce Lee as Old51 references. Conditional training repeats used genuine native prerequisite casts for Gilgamesh F (planted sword), Light F (live untouched decoy) and Lao Jun F/I (doses). These are diagnostic visual fixtures, not parity coverage or every possible variant.
+
+The four references separate function and embellishment: Buffett's moat footprint is subdued around the water; Hawking's launch travels along a sparse pre-cue; Jack Ma lets his props carry a hit rather than drawing a second decorative line across them; Bruce Lee's painted streak is readable against a restrained mere range marker.
+
+The identical confirmed overlap is in the football renderer: Haaland final shots and Neymar's E/F/I keep painting a line behind the painted projectile while it is already in flight. The candidate keeps the future segment through the original endpoint rather than painting it under the traveled part. Neymar E's original curved geometry is preserved by splitting its quadratic at the flown fraction, rather than changing the curve. Neymar R instantaneous landing marker and dashed feint/receive guides stay unmodified. No body/pivot/ghost/collision/range/quantity/time or cinematic code changed.
+
+No further identical case was proven in the other 16. Among distinct boundaries that were kept: Lin Dan/Lee landing targets, Thor shield or floor warning, Homelander's dashed pre-beam warning (the red beam itself is painted), Zhuge Liang artillery landing lane, and team aura/cover markers. Do not treat these different mechanics as removable overlays. A bespoke ground-only cue is needed if a football warning must become fully painted: the existing ball/trail includes a ball and cannot stand in for the actual forward path. The remaining short/thin live guide is strictly functional, not new decoration.
+
+The final linked 12-case football suite re-passed on both clients (Q/E/R/F/I for both, plus keyboard-received F and near I). Base/candidate damage and move receipt behavior match. Training sheets are not full developer release or user art acceptance. No deployments/release-volume traffic.

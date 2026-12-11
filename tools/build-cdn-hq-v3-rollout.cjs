@@ -21,6 +21,7 @@ for(const oldDir of prevDirs){
  a.ok(!complete.some(v=>v.prev===prev),'duplicated content snapshot');
  const h=crypto.createHash('sha256'),shared=[],retained=[],oldFiles=files(oldDir);
  for(const f of oldFiles){
+  a.ok(!f.split('/').includes('art-review'),'review media in retained archive: '+f);
   a.match(f,/^[A-Za-z0-9_.\/-]+$/);
   const old=fs.readFileSync(path.join(oldDir,f));h.update(f).update('\0').update(crypto.createHash('sha256').update(old).digest());
   const next=path.join(activeDir,f);
@@ -33,9 +34,9 @@ for(const oldDir of prevDirs){
 const legacyFiles=call('git',['ls-files','-z'],legacy).split('\0').filter(Boolean);
 let legacyCount=0; const legacyShared=[];
 const media=/\.(?:js|css|json|webp|png|jpg|jpeg|svg|avif|gif|ico|ogg|mp3|wav|woff2?)$/;
-const dirs=new Set(['art','spr','fx','ico','mon','lobby','dungeon-world','heroes']);
+const dirs=new Set(require('./cdn-runtime-roots.cjs'));
 for(const f of legacyFiles){
- if(!media.test(f)||f==='vercel.json'||(f.includes('/')&&!dirs.has(f.split('/')[0]))||/^lobby\/art\/v3\/[^/]+\.png$/.test(f))continue;
+ if(f.split('/').includes('art-review')||!media.test(f)||f==='vercel.json'||(f.includes('/')&&!dirs.has(f.split('/')[0]))||/^lobby\/art\/v3\/[^/]+\.png$/.test(f))continue;
  a.match(f,/^[A-Za-z0-9_.\/-]+$/);
  const old=fs.readFileSync(path.join(legacy,f)), next=path.join(activeDir,f);
  if(f.startsWith('fx/')&&fs.existsSync(next)&&old.equals(fs.readFileSync(next)))legacyShared.push(f);else write(f,old);
