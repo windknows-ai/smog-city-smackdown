@@ -240,13 +240,22 @@ const DV_BATTLE=(()=>{
       fit(ctx,'player-'+(i%3+1),x,y-rise,i===iNext?39:29,39,a*spark,-.045*(i%3-1),i%2?1:-1,true);
     }
   }
-  return {ready:()=>Object.values(art).every(a=>a.naturalWidth),fit,old,line,fill,guide,geometry,rider,readyHint,falling,crossbolt,tank,tankActive,drafting,theatre,seat};
+  const basics={}, basicNames=['jab','sweep','heavy'];
+  const specs={L1:['jab',.36,109],L2:['sweep',.40,132],H:['heavy',.36,98],HC:['heavy',.36,98]};
+  function warmBasics(){return basicNames.map(k=>basics[k]||=sharedArt('spr/davinci-'+k+'.webp')).every(im=>im.naturalWidth);}
+  function basicFrame(p){
+    const a=p.atk,spec=specs[a?.id],im=spec&&basics[spec[0]];
+    return p.state==='atk'&&im?.naturalWidth&&p.t>=a.a0&&p.t<=a.a1+3?[im,spec[1],spec[2]]:null;
+  }
+  return {basicFrame,warmBasics,ready:()=>Object.values(art).every(a=>a.naturalWidth),fit,old,line,fill,guide,geometry,rider,readyHint,falling,crossbolt,tank,tankActive,drafting,theatre,seat};
 })();
 HERO_ACT_POSE.davinci=DV_BATTLE.rider;
 HERO_SFX['dv-wing']=()=>noise(.13,.081,986,1.2,'bandpass',0,.14,453);
 HERO_SFX['dv-stone']=()=>{tone('sine',133,58,.17,.109);noise(.09,.064,415,1.6,'lowpass',.024,.14);};
 HERO_SFX['dv-crossbow']=()=>{tone('triangle',586,142,.126,.091);noise(.088,.06,1860,2.1,'bandpass',.018,.18,551);};
 HERO_SFX['dv-wall']=()=>tone('triangle',197,89,.19,.086,.02,.16);
+HERO_SFX['dv-car']=()=>{tone('triangle',192,91,.14,.095,0,.17);noise(.095,.064,822,1.5,'bandpass',.038,.16,440);};
+HERO_SFX['dv-ram']=()=>{tone('sine',125,61,.11,.082,0,.16);noise(.073,.091,1127,1.8,'bandpass',.012,.12,574);};
 HERO_SFX['dv-rivet']=()=>{tone('triangle',761,323,.091,.087,0,.18);noise(.11,.066,643,1.4,'lowpass',.027,.11);};
 HERO_SFX['dv-compass']=()=>{tone('sine',570,278,.151,.07,0,.24);noise(.12,.044,1270,2,'bandpass',.02,.19);};
 HERO_SFX['dv-seat']=()=>tone('triangle',374,219,.083,.055,0,.19);
