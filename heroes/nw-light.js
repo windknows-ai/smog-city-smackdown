@@ -3,11 +3,12 @@ const NW_LIGHT=(()=>{
  const active=globalThis.SMOG_PRIVATE_ROSTER_PORTS.includes(location.port)&&['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).get('newKits')==='private-eighteen-release';
  const id='lightyagami', keys=['nwLightQ','nwLightE','nwLightR','nwLightF'];
  const names=['Write the Name','Tear a Decoy Page','Cross Out the Exit','Rewrite the Page','The Last Rule'];
- const desc=['Mark a target hit by the writing stroke and briefly bind them for 0.55 s.',
+ const desc=['Mark a target hit by the writing stroke and bind them for 1.5 s.',
  'Place a decoy page. It hurts the first enemy to trigger it and reduces their damage by 15% for two seconds.',
- 'Set a fixed paper line beside a marked enemy. The marked target is stunned for 0.4 s only if they cross the line after its warning.',
+ 'Set a fixed paper line beside a marked enemy. The marked target is stunned for 1.5 s only if they cross the line after its warning.',
  'Move an active decoy page a short distance and detonate after a new warning.',
- 'For 2.5 seconds, publish a chosen rule above one nearby opponent. Up/default: dash forbidden. Down: F forbidden. The judgment only strikes after their successful forbidden action.'];
+ 'For 2.5 seconds, publish a chosen rule above one nearby opponent. Up/default: dash forbidden. Down: F forbidden. The judgment only strikes after their successful forbidden action and binds on hit for 1.5 s.'];
+ const CONTROL=90;
  const states=new WeakMap(), marks=new WeakMap(), weak=new WeakMap(), pending=new Map();
  const round=()=>G.pvp?.round;
  const own=p=>active&&p?.cls===id;
@@ -37,7 +38,8 @@ const NW_LIGHT=(()=>{
    fx(p,'impact',16,pos(q));
    return true;
  }
- function pin(p,q,n){
+ function pin(p,q,bossFrames){
+   const n=bossy(q)?bossFrames:CONTROL;
    if(G.pvp)q.pinUntil=Math.max(q.pinUntil||0,G.frame+n);else q.rooted=Math.max(q.rooted||0,n);
    fx(p,'seal',n,pos(q),null,{tg:q,tick(o){o.x=q.x;o.y=q.y;o.z=q.z||0;if(!alive(q))o.dead=true;}});
  }
@@ -152,8 +154,10 @@ const NW_LIGHT=(()=>{
        if(!valid()){o.dead=true;return;}
        const before=last;last=target.x;
        if(o.t<17)return;
-       if((target.z||0)<43&&target.y>=a.y&&target.y<=b.y&&(before<x&&last>=x||before>x&&last<=x)&&strike(p,target,6.4,{stun:24})){
-          o.dead=true;target.stun=Math.max(24,target.stun||0);if(G.pvp)target.hardStun=Math.max(target.hardStun||0,G.frame+24);payMark(p,target);
+       if((target.z||0)<43&&target.y>=a.y&&target.y<=b.y&&(before<x&&last>=x||before>x&&last<=x)&&strike(p,target,6.4,{stun:G.pvp||bossy(target)?24:CONTROL})){
+          o.dead=true;
+          if(G.pvp){stunP(target,24,true);}
+          payMark(p,target);
        }
      }});
    }};
@@ -253,7 +257,7 @@ const NW_LIGHT=(()=>{
  if(active){
    load();
    const zh=['记下名字','撕下假页','划去退路','改写页码','最后一条规则'];
-   const zd=['写下标记，命中后禁锢 0.55 秒。','放置假页，踩中的第一名敌人受伤并降低 15% 输出两秒。','在带标记目标身侧预警一条固定纸线，对手主动跨过才眩晕。','移动一张现存假页至短距离内的新位置，重新预警后引爆。','选附近敌人并公开规则 2.5 秒：默认或按上禁止冲刺，按下禁止 F。成功违反才触发一次审判。'];
+   const zd=['写下标记，命中后禁锢 1.5 秒。','放置假页，踩中的第一名敌人受伤并降低 15% 输出两秒。','在带标记目标身侧预警一条固定纸线，对手主动跨过才眩晕 1.5 秒。','移动一张现存假页至短距离内的新位置，重新预警后引爆。','选附近敌人并公开规则 2.5 秒：默认或按上禁止冲刺，按下禁止 F。成功违反才触发一次审判；命中束缚 1.5 秒。'];
    (globalThis.SMOG_DEBUT ||= []).push({roster:[{id,name:'Light Yagami',zh:'夜神月',roleIndex:2,arch:'control',hp:102,dmg:1,armor:1,col:'#caab80',title:'Keeper of Rules',field:'Fictional Strategist',el:'smog',bio:'An arena trickster whose fictional spellbook announces rules that opponents may choose to obey.',look:{body:'#30242c',trim:'#c1a280',legs:'#272537',hair:'#603824',skin:'#d3a48a'}}],install,zhPairs:[['Light Yagami','夜神月'],['Patient Setup','耐心布局'],['Recover four energy when a marked enemy triggers a page or crosses the paper line, once every seven seconds.','被标记敌人主动踩中假页或跨过纸线时回 4 能量，每 7 秒一次。'],...names.map((n,i)=>[n,zh[i]]),...desc.map((n,i)=>[n,zd[i]])]});
  }
  return {active,own,registerFx:()=>{hkKind('nw-light-paper',world,true);},canF,skip,weakK,input,violated,launch,freeze,after,enemy,body,title,ownsRoot};
