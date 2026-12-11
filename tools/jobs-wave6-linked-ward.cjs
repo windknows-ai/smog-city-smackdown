@@ -20,8 +20,9 @@ const url=process.argv[2]||'http://127.0.0.1:53871/';assert.equal(new URL(url).h
   const real=hitPvP;window.jbTest=[];
   hitPvP=function(q,a,dir){
    const before=q.hp,ward=G.hk.some(o=>o.kind==='rdf'&&o.by===q&&o.r===1&&o.b===1);
+   const owner=a.by===undefined?ME:a.by;
    const result=real(q,a,dir);
-   if(q.cls==='jobs'&&q.hp<before)jbTest.push({id:a.id,raw:a.dmg,hp:q.hp,loss:before-q.hp,ward,frame:G.frame});
+   if(q.cls==='jobs'&&owner===G.players[1]&&q.hp<before)jbTest.push({id:a.id||owner.atk?.id,owner:owner.cls,raw:a.dmg,hp:q.hp,loss:before-q.hp,ward,frame:G.frame});
    return result;
   };
  });
@@ -46,7 +47,8 @@ const url=process.argv[2]||'http://127.0.0.1:53871/';assert.equal(new URL(url).h
  await align();await settle();
  const next=await attack();const host=await h.evaluate(()=>displayHp(G.players[0].hp)),guest=await g.evaluate(()=>G.players[0].hp);
  console.log(JSON.stringify({normal,reduced,next,host,guest}));
- assert.deepEqual([normal.id,reduced.id,next.id],['L1','L1','L1']);
+ assert.deepEqual([normal.owner,reduced.owner,next.owner],['ranger','ranger','ranger']);
+ assert.equal(normal.raw,reduced.raw);assert.equal(normal.raw,next.raw);
  assert.deepEqual([normal.ward,reduced.ward,next.ward],[false,true,false]);
  assert.ok(Math.abs(reduced.loss/normal.loss-.7)<.001);assert.equal(normal.loss,next.loss);
  assert.equal(host,guest);assert.deepEqual(err,[]);
