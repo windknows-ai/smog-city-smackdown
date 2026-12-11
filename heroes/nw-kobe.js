@@ -30,11 +30,13 @@ const NW_KOBE=(()=>{
    hkHit(p,e,{id:slot==='ult'?'nwKobeI':p.cast,dmg:raw,kb:0,stun:slot==='ult'?16:8,hs:2,ult:slot==='ult'});
    if(tally(e)>=prev)return;
    fx(p,{x:e.x,y:e.y,z:e.z||0,mode:'contact',life:12});
+   sfx(slot==='ult'?'kb-net-clutch':'kb-net');
    const s=m(p);
    if(slot==='short')s.near=G.frame+210;
    if(slot==='mid'&&s.near>G.frame&&!(s.reward>G.frame)){s.near=0;s.reward=G.frame+420;gainMeter(p,4,true);}
  }
  function travel(p,origin,target,dur,amount,slot,{rx=49,ry=29,bend=null,arc=54,maxZ=61}={}){
+   sfx(bend?'kb-bank':'kb-flight');
    fx(p,{origin,target,bend,arc,rx,ry,mode:'flight',life:dur+12,tick(o){
      if(o.t!==dur)return;for(const e of foes(p))if((e.z||0)<maxZ&&box(e,target,rx,ry))strike(p,e,amount,slot);
    },dur});
@@ -89,18 +91,30 @@ const NW_KOBE=(()=>{
  }
  function install(){
    if(!active)return;
+   Object.assign(HERO_SFX,{
+     'kb-sneaker':()=>{noise(.105,.18,2000,1.12,'bandpass');tone('triangle',608,391,.045,.13);},
+     'kb-plant':()=>{tone('sine',156,61,.16,.24);noise(.12,.17,940,1.22,'bandpass',.006);},
+     'kb-flight':()=>noise(.11,.16,2170,1.08,'bandpass'),
+     'kb-bank':()=>{tone('triangle',110,50,.12,.23,.065);noise(.09,.17,1430,1.13,'bandpass',.06);},
+     'kb-net':()=>noise(.14,.24,2470,.91,'bandpass'),
+     'kb-net-clutch':()=>{noise(.23,.31,2350,1.1,'bandpass');tone('sine',100,44,.2,.24,.025);},
+     'kb-buzzer':()=>{tone('triangle',490,299,.13,.19);tone('triangle',584,345,.1,.14,.14);},
+     'kb-last':()=>{tone('sine',157,69,.17,.22);tone('triangle',698,465,.22,.19,.19);noise(.24,.14,2400,1.14,'bandpass',.32);},
+   });
    HK[keys[0]]={at:4,dur:19,move:true,fn(p){const o=pos(p),side=aim(p)||1,q=at(o,38,side*28);step(p,q,7);
      travel(p,o,at({...q,face:o.face},37,side*6),12,8,'short',{rx:46,ry:30,arc:31});}};
    HK[keys[1]]={at:5,dur:23,fn(p){const o=pos(p),side=aim(p),q=at(o,-25),target=at(o,142,side*40);
      if(foes(p).some(e=>(e.z||0)<60&&box(e,o,37,23)))return;
      step(p,q,6);travel(p,{...q,z:o.z},target,16,10,'mid',{rx:51,ry:31,arc:84});}};
-   HK[keys[2]]={at:4,dur:22,fn(p){const o=pos(p),side=aim(p)||1;
-     travel(p,o,at(o,G.pvp?111:100,-side*45),20,4,'mid',{bend:at(o,172,side*69),arc:64,rx:G.pvp?58:47,ry:G.pvp?36:29});}};
+   // Proven Classic Solo moving-coverage correction, kept out of other modes.
+   const classicSolo=()=>G.run&&!G.pvp&&!RUN?.co&&!window.DungeonWorld?.active()&&!window.SoloConnected?.active();
+   HK[keys[2]]={at:4,dur:22,fn(p){const o=pos(p),side=aim(p)||1,solo=classicSolo();
+     travel(p,o,at(o,G.pvp?111:100,-side*45),20,4,'mid',{bend:at(o,172,side*69),arc:64,rx:G.pvp||solo?58:47,ry:G.pvp?36:solo?47:29});}};
    HK[keys[3]]={at:3,dur:36,move:true,fn(p){const o=pos(p),side=aim(p),spot=at(o,102,side*44);
-     const run=at(o,80,side*36);step(p,run,12,true);
+     const run=at(o,80,side*36),solo=classicSolo();step(p,run,12,true);
      fx(p,{mode:'spot',target:spot,life:35,tick(f){if(f.t!==13)return;if(!live(p)||p.state!=='cast'||p.castF!==f.stamp){f.dead=true;return;}
        const stop=pos(p),dist=Math.hypot(stop.x-spot.x,stop.y-spot.y);
-       travel(p,stop,at(spotWithFace(spot,o.face),99,0),dist<=28?12:20,18,'mid',{rx:53,ry:33,arc:58});
+       travel(p,stop,at(spotWithFace(spot,o.face),99,0),dist<=28?12:20,18,'mid',{rx:solo?68:53,ry:solo?52:33,arc:58});
      },stamp:p.castF});}};
    HULT[id]={tick(p){const s=m(p),g=s.shot;if(!g||!g.started)return;
     if(p.t===1)fx(p,{...g,mode:'flight',arc:g.bank?82:102,dur:22,life:35});
@@ -111,11 +125,18 @@ const NW_KOBE=(()=>{
    hkHero(id,{ult:names[4],ud:descriptions[4],sig:{unit:100,name:'Complete Footwork',desc:'Land a short pivot shot, then a mid-range shot, to regain four energy once every seven seconds.',authoredCastPulse:()=>true},
     sk:keys.map((k,i)=>[k,names[i],[360,480,450,780][i]/CD_K,i===3?50:0,descriptions[i],'DAMAGE',['Authored shot.','Shot.','Shot.']])});
    CINE_PROFILE[id]={beam:.62,ult:1.20};
-   CINE_F_LOCAL[id]=CINE_ART[id]=(p,cue)=>{
-     const t=cue.progress,flip=p.face===-1?-1:1,y=p.y-(p.z||0),ult=cue.slot==='ult';
-     const x=p.x+flip*(ult?lerp(16,29,t):lerp(20,34,t));
-     paint('basketball',x,y-(ult?lerp(38,119,t):lerp(28,101,t)),ult?25:22,ult?25:22,t*4,Math.min(1,.25+t*4));
+   CINE_F_LOCAL[id]=(p,cue)=>{
+     const t=cue.reducedMotion?.78:cue.progress,d=p.face===-1?-1:1;
+     // Gather poses already contain the ball. Add only the detached release.
+     if(t<.82)return;
+     const u=clamp((t-.82)/.18,0,1);
+     paint('basketball',p.x+d*lerp(24,61,u),p.y-(p.z||0)-lerp(76,104,u),22,22,u*3,Math.min(1,u*4));
    };
+   // I stays on the private non-pausing native presentation channel. Its
+   // visible ball is the real serialized high-arc shot, not a second cue ball.
+   const film=()=>{};
+   film.sound=cue=>{if(cue.slot==='beam')sfx('kb-buzzer');};
+   CINE_ART[id]=film;
  }
  const spotWithFace=(p,face)=>({...p,face});
  const poseBySkill={nwKobeQ:'q',nwKobeE:'e',nwKobeR:'r',nwKobeF:'f_brake'};
@@ -134,12 +155,15 @@ const NW_KOBE=(()=>{
    const s=Math.min(w/sw,h/sh),dw=s*sw,dh=s*sh;
    ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha*=opacity;ctx.drawImage(img,sx,sy,sw,sh,-dw/2,-dh/2,dw,dh);ctx.restore();return true;
  }
- function body(p,cue){
-   if(!own(p))return false;
-   const key=cue&&cue.uid===p.uid?(cue.slot==='beam'?(cue.progress<.82?'f_brake':'f_release'):(cue.progress<.63?'i_gather':'i_release'))
+ function poseKey(p,cue){
+   if(!own(p))return null;
+   return cue&&cue.uid===p.uid?(cue.slot==='beam'?(cue.progress<.82?'f_brake':'f_release'):(cue.progress<.63?'i_gather':'i_release'))
       :p.state==='ult'?(p.t<11?'i_gather':'i_release')
       :p.state==='cast'?(p.cast===keys[3]&&p.t>=15?'f_release':poseBySkill[p.cast]):null;
-   const image=art[key];if(!key||!image?.naturalWidth)return false;
+ }
+ const hasPose=(p,cue)=>!!art[poseKey(p,cue)]?.naturalWidth;
+ function body(p,cue){
+   const key=poseKey(p,cue),image=art[key];if(!key||!image?.naturalWidth)return false;
    const [pivot,scale]={q:[.626,1.07],e:[.397,1.03],r:[.287,.85],f_brake:[.339,.86],f_release:[.275,1.02],i_gather:[.438,1.09],i_release:[.257,1.16]}[key];
    const h=SPR_H*scale,w=h*image.naturalWidth/image.naturalHeight;
    ctx.drawImage(image,-w*pivot,-h*.990625,w,h);return true;
@@ -155,13 +179,21 @@ const NW_KOBE=(()=>{
    const [left,right,u]=c?(t<.55?[a,c,t/.55]:[c,b,(t-.55)/.45]):[a,b,t];
    const x=lerp(left.x,right.x,u), y=lerp(left.y,right.y,u), z=lerp((left.z||0)+25,(right.z||0)+21,u)+4*arc*u*(1-u);
    if(c)paint('backboard',c.x,c.y-49,69,72,0,.92);
-   if(dur===22||dur===12&&o.px===53||dur===20&&o.px===53){
+   if(dur===22||[12,20].includes(dur)&&[53,68].includes(o.px)){
      const angle=Math.atan2(right.y-left.y,right.x-left.x);
      ctx.save();ctx.translate(x,y-z);ctx.rotate(angle);paint('trail',-13,0,dur===22?73:60,dur===22?41:33,0,.95);ctx.restore();
    }else paint('basketball',x,y-z,24,24,t*10);
  }
+ let lastScopedGame,lastScopedStamp;
  function title(p,cue){
-   if(!own(p)||!cue||!art.plaque?.naturalWidth)return false;
+   if(!own(p)||!cue)return false;
+   if(cue.scoped&&cue.slot==='ult'){
+     const stamp=cue.uid+':'+cue.frame;
+     if(lastScopedGame!==G||lastScopedStamp!==stamp){
+       lastScopedGame=G;lastScopedStamp=stamp;sfx('kb-last');
+     }
+   }
+   if(!art.plaque?.naturalWidth)return false;
    const x=G.training?252:240,y=G.training?160:150;const f=Math.min(1,cue.progress*10,(1-cue.progress)*10),cx=x-(1-f)*30;
    if(f>0){paint('plaque',cx,y,cue.slot==='ult'?326:274,89,0,f);ctx.save();ctx.globalAlpha=f;ctx.font='800 22px system-ui';ctx.fillStyle='#fff4d5';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(L(names[cue.slot==='ult'?4:3]),cx,y,214);ctx.restore();}
    return true;
@@ -171,6 +203,11 @@ const NW_KOBE=(()=>{
    const desc=['以一只脚为轴，向所选一侧转身近投。','小幅后仰后投向中距离。对手已经贴身时可封堵这球。','把球打到侧面篮板，再反弹到标记的落点。','先选点再向前跑并急停。停得越接近目标点，球在空中飞得越快。','第一次按 I 标记投篮点，四秒内到达后再按 I 投篮。正式出手前，对手可封堵路线。'];
    (globalThis.SMOG_DEBUT ||= []).push({roster:[{id,name:'Kobe Bryant',zh:'科比',roleIndex:1,arch:'ninja',hp:100,dmg:1,armor:1,col:'#eec55c',title:'Footwork',field:'Basketball',el:'flow',bio:'Create a shot with a planted pivot, lean, and chosen angle.',look:{body:'#e3ac30',trim:'#442768',legs:'#25213f',hair:'#1e1915',skin:'#9a644b'}}],install,zhPairs:[['Kobe Bryant','科比'],['Complete Footwork','脚步成形'],['Land a short pivot shot, then a mid-range shot, to regain four energy once every seven seconds.','近投接中距离投篮，命中可回 4 能量，每 7 秒一次。'],...names.map((n,i)=>[n,zh[i]]),...descriptions.map((n,i)=>[n,desc[i]])]});
  }
+ function basicSound(a){sfx(['H','HC','AS'].includes(a.id)?'kb-plant':'kb-sneaker');}
+ function basicPaint(p){const a=p.atk;if(p.state!=='atk'||!a||p.t<a.a0||p.t>a.a1+3)return;
+   const h=['H','HC','AS'].includes(a.id),t=(p.t-a.a0)/(a.a1-a.a0+4),d=p.face||1;
+   paint('impact',p.x+d*((h?54:38)+t*9),p.y-p.z-(h?46:58),h?49:30,h?37:27,d*t*.26,Math.max(0,1-t)*.61);
+ }
  const registerFx=()=>{if(active)hkKind('nw-kobe-shot',world,true);};
- return {active,registerFx,own,skip,canCue,input,lock,begin,freeze,body,title};
+ return {active,registerFx,own,skip,canCue,input,lock,begin,freeze,body,hasPose,basicSound,basicPaint,title};
 })();
