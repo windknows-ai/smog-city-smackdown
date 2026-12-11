@@ -79,7 +79,7 @@
   start:[['console',-148,-127,24],['column',140,134,24]],
   fight:[['crate',-132,-110,25],['tank',156,121,36]],
   elite:[['column',-148,-104,30],['tank',152,-124,36],['column',128,106,30]],
-  shop:[['counter',0,-112,48],['console',-146,114,26]],
+  shop:[['counter',0,-112,48]],   // shop floor kept clear for the goods row (2026-12-10)
   chest:[['chest',116,-117,38],['crate',-154,-104,24]],
   boss:[['column',-201,-143,31],['column',201,-143,31],['column',-201,143,31],['column',201,143,31],['portal',0,124,39]]
  };

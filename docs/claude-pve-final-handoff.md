@@ -112,3 +112,4 @@
 - **商店/宝箱随机化**：dungeon-world/runtime.js `rollShop`、`chestLoot`；新商品 `maxhp`、`revive` 的购买在 index.html `shopBuy`，复活币生效在 `G.overT` 结束处。测试 `node tools/dungeon-shop-chest.cjs http://127.0.0.1:<端口>/`。
 - **设备碰撞**：runtime.js `PROP_FOOT`/`propFoot`（椭圆底座）+ `slide` 里的贴边滑行；map.js `canStand` 认 `rx/ry/fy`。测试 `node tools/dungeon-prop-footprint.cjs http://127.0.0.1:<端口>/`（inside 必须 0；stuck 只剩正面垂直顶墙的情况）。
 - **组合大招**：index.html `QTE_LETTERS` / `qteReach` / `startQte` / `qteTick` / `drawQte(p, off)`。地牢里 `drawQte` 收到相机偏移换算成屏幕坐标。测试 `node tools/dungeon-ult-combo.cjs`（需 8775 端口，内部写死网址，换端口改脚本）。
+- **商店第二版**：`rollShop` 3–6 件、`shopDX(i,n)` 居中一行、卷轴带 `lv`（第二张同技能卷轴需当前等级等于 `lv` 才能买，`takeShop` 里检查）；急救包补货逻辑已删；biome-floor.js 商店房只保留柜台。`solo-campaign-room-contract.cjs` 的商店断言改成"只能买一次"。

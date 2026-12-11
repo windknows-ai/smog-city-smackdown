@@ -632,13 +632,13 @@ function input(){const p=G.players[0];if(!p)return;p.buf.jump=0;delete p.inp.hel
 function takeShop(i,p){
  const item=S.shopItems[i];if(item.sold||RUN.cr<item.price){say('余额不足或商品已售出');return;}
  if(item.k==='heal'&&p.hp>=p.maxHp||item.k==='energy'&&p.meter>=MAXM){say('当前已满');return;}
+ if(item.k==='scroll'&&item.lv!=null&&(runSk(p)[item.slot]|0)!==item.lv){say((runSk(p)[item.slot]|0)<item.lv?'先买前一张同技能卷轴':'该技能已升过这一级');return;}
  const before={hp:p.hp,en:p.meter,level:item.slot?runSk(p)[item.slot]|0:0,gear:item.g?gearOf(p)[item.g]|0:0,perks:new Set(RUN.perks)};
  shopBuy(i,p);
  if(item.sold){
   if(item.k==='heal')receive('heal','急救包',p.hp-before.hp,0,null,'shop');
-  // Campaign: bigger rooms cost more HP, so the med kit restocks (+10 CR each, 3 per floor).
-  if(item.k==='heal'&&SOLO_DUNGEON_CAMPAIGN&&(item.bought=(item.bought|0)+1)<3)setTimeout(()=>{if(S.shopItems?.includes(item)){item.sold=false;item.price+=10;}},400);
-  else if(item.k==='energy')receive('energy','能量芯',p.meter-before.en,0,null,'shop');
+  // No restocking (2026-12-10): every item, med kit included, sells once.
+  if(item.k==='energy')receive('energy','能量芯',p.meter-before.en,0,null,'shop');
   else if(item.k==='scroll'){
    const j=SLOTS.indexOf(item.slot),lv=runSk(p)[item.slot]|0;
    if(growthActive())S.progression.syncSkillLevel(growthOwner,growthSlots[j],lv);
@@ -651,20 +651,25 @@ function takeShop(i,p){
   }
   for(const perk of RUN.perks)if(!before.perks.has(perk))receive('bless',PERKS.find(x=>x.id===perk)?.name??'祝福',1,0,null,'shop');
  }
- const counter=S.props.find(o=>o.kind==='counter');const dx=SHOP_DX[i]||0;
+ const counter=S.props.find(o=>o.kind==='counter');const dx=shopDX(i,S.shopItems.length);
  if(item.sold){emit(item.k==='scroll'?'upgrade':'shop',counter.x+dx,counter.y+72,{toX:p.x,toY:p.y,good:item.k,price:item.price});if(item.k==='scroll'){emit('upgrade',p.x,p.y,{toX:p.x,toY:p.y,good:item.k});say('技能强化 '+KEYLAB.solo[SLOTS.indexOf(item.slot)]);}else say({heal:'已使用急救包',energy:'已使用能量电芯',gear:'已装备 '+(GEAR[item.g]?.n??''),maxhp:'最大生命 +'+item.v,revive:'获得复活币（倒下时自动复活一次）'}[item.k]||'已购买');}
 }
-// Shop stock (2026-12-10): a med kit every floor plus 2-3 random picks; prices grow 25% per chapter.
-const SHOP_DX=[-95,95,-187,187];
+// Shop stock (2026-12-10, rev 2): 3-6 goods in one centred row; always a med kit and an energy cell. Prices follow each
+// item's own value (scroll by the level it buys, gear by tier). A skill can show up twice: the second scroll is the
+// next level (II -> III) at that level's price and unlocks once the first one is bought.
+const SHOP_GAP=96,shopDX=(i,n)=>(i-(n-1)/2)*SHOP_GAP;
+const SHOP_ORDER=['heal','energy','maxhp','revive','gear','scroll'];
 function rollShop(p){
- const ch=1+Math.floor((S.floor-1)/5),ck=1+.25*(ch-1),off=p.cls==='jackma'?.9:1,price=b=>Math.round(b*ck*off),rnd=mulberry((RUN.seed|0)+S.floor*7919+31);
- const pool=[{k:'energy',price:price(25),w:2},{k:'maxhp',v:10,price:price(80),w:1.5}];
- const scroll=shopItems(p).find(it=>it.k==='scroll'&&it.lv>0);if(scroll)pool.push({...scroll,price:Math.round(scroll.price*ck),w:2.2});
- const own=gearOf(p),t=Math.min(3,ch);for(const g of ['vest','mask','battery'])if((own[g]|0)<t)pool.push({k:'gear',g,t,price:price(GPRICE[t]),w:1.3});
- if(!(RUN.revive>0))pool.push({k:'revive',price:price(120),w:.9});
- const out=[{k:'heal',price:price(30)}],n=3+(rnd()<.5?1:0);
- while(out.length<n&&pool.length){let x=rnd()*pool.reduce((a,b)=>a+b.w,0),i=0;while(i<pool.length-1&&(x-=pool[i].w)>0)i++;const [it]=pool.splice(i,1);delete it.w;out.push(it);}
- return out;
+ const ch=1+Math.floor((S.floor-1)/5),off=p.cls==='jackma'?.9:1,price=b=>Math.round(b*off),rnd=mulberry((RUN.seed|0)+S.floor*7919+31);
+ const sk=runSk(p),pool=[{k:'maxhp',v:10,price:price(80),w:1.4}];
+ for(const slot of SLOTS){const lv=sk[slot]|0;if(lv>0&&lv<3)pool.push({k:'scroll',slot,lv,price:price(RPRICE[lv]),w:1.6});}
+ const own=gearOf(p),t=Math.min(3,ch);for(const g of ['vest','mask','battery'])if((own[g]|0)<t)pool.push({k:'gear',g,t,price:price(GPRICE[t]),w:1.1});
+ if(!(RUN.revive>0))pool.push({k:'revive',price:price(120),w:.8});
+ const out=[{k:'heal',price:price(30)},{k:'energy',price:price(25)}],n=3+Math.floor(rnd()*4);
+ while(out.length<n&&pool.length){let x=rnd()*pool.reduce((a,b)=>a+b.w,0),i=0;while(i<pool.length-1&&(x-=pool[i].w)>0)i++;
+  const [it]=pool.splice(i,1);delete it.w;out.push(it);
+  if(it.k==='scroll'&&it.lv+1<3)pool.push({k:'scroll',slot:it.slot,lv:it.lv+1,price:price(RPRICE[it.lv+1]),w:.9});}
+ return out.sort((a,b)=>SHOP_ORDER.indexOf(a.k)-SHOP_ORDER.indexOf(b.k)||(a.slot===b.slot?a.lv-b.lv:0));
 }
 // Chest loot (2026-12-10): 15-35 CR in 3-5 piles plus one random bonus; better odds once an elite room on this floor is cleared.
 function chestLoot(o){
@@ -685,24 +690,24 @@ function chestLoot(o){
 function shopStand(r,p){
  if(!S.shopItems){S.shopItems=rollShop(p);G.shop={items:S.shopItems,sel:0};}
  const counter=S.props.find(o=>o.room===r.id&&o.kind==='counter');
- return S.shopItems.map((it,i)=>({x:counter.x+SHOP_DX[i],y:counter.y+72,it,i}));}
+ return S.shopItems.map((it,i)=>({x:counter.x+shopDX(i,S.shopItems.length),y:counter.y+72,it,i}));}
 const INTERACT_RANGE=86;
 const popupNumber=n=>String(Math.round(n*10)/10);
 function shopPopup(it,p){
  const missing=Math.max(0,it.price-RUN.cr),base={price:it.price,missing,action:'buy'};
  if(it.k==='heal'){
   const heal=Math.max(0,Math.min(p.maxHp-p.hp,p.maxHp*.35*HEAL_BOOST));
-  return {...base,name:'急救包',category:'消耗品 · 标准',icon:'aid',effect:'恢复 45.5% 最大生命 · 本次 +'+popupNumber(heal)+' HP',duration:SOLO_DUNGEON_CAMPAIGN?'立即生效 · 本层已购 '+(it.bought|0)+'/3 次':'立即生效 · 每件限购 1 次',blocked:heal<=0?'生命已满':null};
+  return {...base,name:'急救包',category:'消耗品 · 标准',icon:'aid',effect:'恢复 45.5% 最大生命 · 本次 +'+popupNumber(heal)+' HP',duration:'立即生效 · 每件限购 1 次',blocked:heal<=0?'生命已满':null};
  }
  if(it.k==='energy'){
   const en=Math.max(0,Math.min(60,MAXM-p.meter));
   return {...base,name:'能量芯',category:'消耗品 · 标准',icon:'cell',effect:'恢复 60 能量 · 本次 +'+popupNumber(en),duration:'立即生效 · 每件限购 1 次',blocked:en<=0?'能量已满':null};
  }
  if(it.k==='scroll'){
-  const i=SLOTS.indexOf(it.slot),lv=runSk(p)[it.slot]|0,next=Math.min(3,lv+1);
+  const i=SLOTS.indexOf(it.slot),cur=runSk(p)[it.slot]|0,lv=it.lv??cur,next=Math.min(3,lv+1);
   return {...base,name:L(classOf(p).sk[i][1])+' 强化卷轴',category:'技能强化 · '+KEYLAB.solo[i]+' · '+ROMAN[lv]+' → '+ROMAN[next],icon:'scroll',
    effect:'基础伤害倍率 '+(100+30*Math.max(0,lv-1))+'% → '+(100+30*Math.max(0,next-1))+'%',duration:'技能冷却 '+fmtCd(skillCdFrames(classOf(p).sk[i],p.cls,lv,p,true))+' → '+fmtCd(skillCdFrames(classOf(p).sk[i],p.cls,next,p,true))+' · 本局有效',
-   blocked:lv>=3?'技能已满级':null};
+   blocked:lv>=3?'技能已满级':cur<lv?'先买前一张同技能卷轴':cur>lv?'该技能已升过这一级':null};
  }
  if(it.k==='gear'&&GEAR[it.g]){
   const gear=GEAR[it.g],lv=gearOf(p)[it.g]|0;

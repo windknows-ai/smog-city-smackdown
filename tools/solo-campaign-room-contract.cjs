@@ -113,10 +113,10 @@ const expose='window.CampaignAudit=()=>({S,begin,resetFloor,trigger,spawnWave,fl
     out.push(await tryFloor(1));out.push(await tryFloor(2));return out;
   });
   for(const t of shop){
-    assert.deepEqual(t.costs,[t.costs[0],t.costs[0]+10,t.costs[0]+20,0]);
-    assert.equal(t.purchases,3);assert.equal(t.sold,true);
-    assert.ok(t.healing[0]>0&&t.healing[1]===t.healing[0]&&t.healing[2]===t.healing[0]&&t.healing[3]===0);
-    assert.ok(t.labels.every((s,i)=>s.includes(i+'/3')));
+    // 2026-12-10: no restocking, the med kit sells once per floor.
+    assert.deepEqual(t.costs,[t.costs[0],0,0,0]);assert.ok(t.costs[0]>0);assert.equal(t.sold,true);
+    assert.ok(t.healing[0]>0&&t.healing[1]===0&&t.healing[2]===0&&t.healing[3]===0);
+    assert.ok(t.labels.every(s=>s.includes('限购 1 次')));
   }
   assert.deepEqual(errors,[]);assert.deepEqual(broken,[]);
   const evidence={matrix,shop,errors,broken,scope:'Native browser with authored runtime and instrumented local room/stage fixtures; not a natural victory.'};
