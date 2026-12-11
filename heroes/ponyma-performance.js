@@ -79,6 +79,8 @@
       'pm-read':()=>{arp([732,543,368],.04,.26,.15,'triangle');tone('sine',221,169,.33,.17,0,.18);},
       'pm-reply':()=>{arp([523,694,1043],.047,.25,.13,'sine');noise(.175,.22,1761,1.65,'bandpass',.049,.11,613);},
     });
+    tr('Lock eligible fighters at the opening. When the cut-in ends, stun them for 1.5 s, then reply after 3 s for 20 base damage plus 60% of damage dealt while waiting, before PvP modifiers.', '锁定开场时符合条件的对手。演出结束后眩晕 1.5 秒；3 秒后回复，基础伤害为 20 加等待期间造成伤害的 60%，再计算 PvP 修正。');
+    tr('Mark fighters in range. Each bubble bursts and roots for 1.5 s on a clean hit.', '标记范围内的敌人。气泡爆裂并干净命中时，将敌人定身 1.5 秒。');
     const k=HKQ.find(([id])=>id==='ponyma')?.[1];
     if(k){
       const s=k.sig,hit=s.hit;
@@ -90,7 +92,7 @@
       k.ud=tr('Read-lock foes within reach for 3 seconds. You can keep fighting. The reply scales with the damage dealt while waiting.','把范围内敌人置为已读并限制行动 3 秒。期间可继续攻击，等候期间造成的伤害会加到回执伤害。');
       k.sig.desc=tr('Gain 6% damage per nearby fighter or monster, up to 36%. Skill hits mark contacts. Red Packet Rain prioritises contacts in PvE.','每有一个附近的格斗者或怪物，伤害增加 6%，最多 36%。技能命中会留下联系人标记；红包雨在 PvE 优先投给联系人。');
       k.sk[1][4]=tr('Send several red packets to nearby foes. They prioritise your contacts in PvE. Each successful delivery gives 2 energy.','给附近敌人发送红包；PvE 里优先发给你的联系人。每次送达增加 2 点能量。');
-      k.sk[2][4]=tr('Deploy a glass wall. It stops enemy shots and nudges foes touching its wider edge, dealing damage on its contact ticks.','展开琉璃墙拦截敌方飞行物；墙会把触碰更宽边缘的敌人推开，并在接触跳点造成伤害。');
+      k.sk[2][4]=tr('Deploy a glass wall. It stops enemy shots and nudges foes touching its wider edge, damaging each foe on first contact, then at most once per third of a second.','展开琉璃墙拦截敌方飞行物；墙会把触碰更宽边缘的敌人推开，并在接触跳点造成伤害。');
     }
     const Q=HK.pmcall,open=Q.fn,recall=Q.recall;
     Q.fn=(o,l)=>{
@@ -131,10 +133,10 @@
       const d=face(o),step=wall.tick,block=wall.onBlock;
       wall.tick=q=>{
         const next=l>=3?clamp(q.x+d*.6,30,W-30):q.x;
-        const hit=q.t%20===0?foes(o).filter(e=>live(e)&&Math.abs(e.x-next)<40&&Math.abs(e.y-q.y)<90):[];
+        const hit=foes(o).filter(e=>live(e)&&Math.abs(e.x-next)<40&&Math.abs(e.y-q.y)<90).map(e=>[e,e.hp,e.barrier]);
         step(q);
-        for(const e of hit)emit(mode.wallHit,o,{x:e.x,y:e.y,tg:e,life:13});
-        if(hit.length)sfx('pm-meet',.75);
+        for(const [e,h,barrier] of hit)if(e.hp<h||e.barrier<barrier){emit(mode.wallHit,o,{x:e.x,y:e.y,tg:e,life:13});sfx('pm-meet',.75);}
+
       };
       wall.onBlock=(a,s)=>{
         block?.(a,s);emit(mode.filtered,o,{x:s.x,y:s.y,z:s.z||40,life:19});

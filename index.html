@@ -2385,7 +2385,7 @@ function hitEnemy(e, a, dir){
   else e.hp -= dmg;
   noteSkillContact(by,e,a,dmg);
   e.flash = 7; e.squash = 8;
-  if(a.pin && dmg > 0) pinE(e, a.pin, undefined, a.pinEnemyFrames);
+  if(a.pin && dmg > 0) pinE(e, a.pin, a.pinFighterFrames, a.pinEnemyFrames);
   if(by) sigHit(by, e, a, dmg);
   if(!(e.shield>0)) e.face = -dir;
   releaseToken(e);
@@ -4194,7 +4194,7 @@ function matchSkillText(cls, i, versus, scale=1){
     intro = L(`Each fighter in range flips a coin. Heads: ${damage} neutral damage. Tails: 1 s stun and root, no damage.`);
     details.push(L(SHAKESPEARE_STAGE.directive), L('The estimate assumes a grounded, unguarded and element-neutral opponent before passives.'), limit);
   } else if(id==='pmall'){
-    intro = L('Mark fighters in range. Each bubble bursts and briefly roots on a clean hit.');
+    intro = L('Mark fighters in range. Each bubble bursts and roots for 1.5 s on a clean hit.');
     const values = [1,2,3].map(n => previewNumber(neutralPvpHit(cls, i, everyoneBaseDamage(1, n, true), scale)));
     details.push(L(`Neutral damage per fighter for 1, 2 or 3 marks: ${values.join(' / ')}. Nearby fighters can increase it through Network Effect.`),
       L('A 1v1 has at most one mark. A 2v2 has at most two marks.'), limit);
@@ -4238,7 +4238,7 @@ function matchUltimateTiers(cls, versus, p=null, scale=1){
         ? `固定机架尝试五次调度。五次都命中未减伤的中性目标时共 ${damage} 点中性伤害；属性克制和离开范围会改变实际结果。`
         : `The fixed rack attempts five dispatches. All five deal ${damage} total neutral damage before defenses. Matchups and leaving range change the result.`;
     } else if(versus && cls==='ponyma'){
-      effect = L('Mark fighters for 3 s and briefly stun them. The final burst uses 20 base damage plus 60% of the damage dealt during the mark, before PvP modifiers.');
+      effect = L('Lock eligible fighters at the opening. When the cut-in ends, stun them for 1.5 s, then reply after 3 s for 20 base damage plus 60% of damage dealt while waiting, before PvP modifiers.');
     } else if(cls==='mendeleev'){
       const damage = mdPulseDamage(tier);
       effect = L('Five blasts mark the nearest target in range one at a time. Move off the marked ground to dodge.');
@@ -7711,16 +7711,16 @@ HK.pmpacket = {at:6, dur:20, fn:(p, lv) => { const n = lv >= 3 ? 5 : lv >= 2 ? 4
 hkKind('packet', o => skillProp(o,'jade-orbs',51,47,24), true);
 HK.pmfire = {at:8, dur:18, fn:(p, lv) => { const x = clamp(p.x + p.face*90, 40, W-40), d = p.face;
   hkFx({kind:'fwall', by:p, x, y:p.y, a:lv, life:lv >= 2 ? 300 : 240, block:[24, 90], tick:o => { if(o.a >= 3) o.x = clamp(o.x + d*0.6, 30, W-30);
-    for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < 40 && Math.abs(e.y - o.y) < 90){ e.x = o.x + d*40; if(o.t % 20 === 0) hkHit(o.by, e, {dmg:3, kb:3, stun:10, el:'flow', hs:0, shake:0}, d); } }});
+    for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < 40 && Math.abs(e.y - o.y) < 90){ e.x = o.x + d*40; const gate=o.contactAfter ||= new WeakMap(); if((gate.get(e)||0)<=o.t){ gate.set(e,o.t+20); hkHit(o.by, e, {dmg:3, kb:3, stun:10, el:'flow', hs:0, shake:0}, d); } } }});
   sfx('clang'); hkPop(p, 'FIREWALL!', '#5ad46a'); }};
 hkKind('fwall', o => skillProp(o,'jade-firewall',61,160,80));
 function everyoneBaseDamage(lv, n, versus=!!G.pvp){ return Math.min(30, 8 + (versus ? 4 : 0) + (lv >= 2 ? 3 : 2)*n); }
 HK.pmall = {at:8, dur:20, fn:(p, lv) => { const L = autoFoes(p), n = L.length, d = everyoneBaseDamage(lv, n);
-  for(const e of L) hkFx({kind:'bubble', by:p, x:e.x, y:e.y, life:60, tg:e, tick:o => { if(live(o.tg) && inAutoRange(o.tg, o.by.x, o.by.y)){ o.x = o.tg.x; o.y = o.tg.y; } }, end:o => { if(live(o.tg) && inAutoRange(o.tg, o.by.x, o.by.y)){ hkHit(o.by, o.tg, {dmg:d, kb:4, stun:lv >= 3 ? 60 : 16, pin:o, el:'flow'}); ring(o.x, o.y - fh(o.tg) - 20, 10, 5, 14, '#5ad46a', false); } }});
+  for(const e of L) hkFx({kind:'bubble', by:p, x:e.x, y:e.y, life:60, tg:e, tick:o => { if(live(o.tg) && inAutoRange(o.tg, o.by.x, o.by.y)){ o.x = o.tg.x; o.y = o.tg.y; } }, end:o => { if(live(o.tg) && inAutoRange(o.tg, o.by.x, o.by.y)){ hkHit(o.by, o.tg, {dmg:d, kb:4, stun:lv >= 3 ? 60 : 16, pin:o, pinFighterFrames:G.pvp ? 90 : undefined, el:'flow'}); ring(o.x, o.y - fh(o.tg) - 20, 10, 5, 14, '#5ad46a', false); } }});
   sfx('perk'); hkPop(p, `@EVERYONE (${n})`, '#5ad46a'); }};
 hkKind('bubble',o=>{if(o.by&&live(o.tg)&&inAutoRange(o.tg,o.by.x,o.by.y))queueTargetMark(o.tg,'jade-orbs','#86ffb1',o);},true);
 HULT.ponyma = {pvpStage:pvpAcquireOpening(42),tick:(p, T, fire) => { if(!fire) return; if(G.pvp)finishPaintReadOpening(p); p.dealt0 = p.dealt || 0; const L = autoFoes(p);
-  for(const e of L){ e.stun = Math.max(e.stun|0, 180); e.rooted = Math.max(e.rooted|0, 180); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } releaseToken(e); }
+  for(const e of L){ e.stun = Math.max(e.stun|0, 180); e.rooted = Math.max(e.rooted|0, 180); if(e.isP) stunP(e, e.stun|0, true); else { e.state = 'hurt'; e.t = 0; } releaseToken(e); }
   hkFx({kind:'read', by:p, x:W/2, y:0, life:180, tgs:L, a:T, end:o => { const q = o.by, d = Math.min(150, ((q.dealt||0) - (q.dealt0||0))*0.6 + 20 + 8*(o.a - 1));
     for(const e of o.tgs) if(live(e)) hkHit(q, e, {dmg:d, kb:8, knockdown:true, stagger:80, ult:true, noMeter:true, el:'flow'}); G.flash = 0.4; sfx('boom'); popText(W/2, 220, `REPLIED: ${Math.round(d)} EACH`, '#5ad46a', 26, 60); }});
   p.state = 'idle'; p.t = 0; }};
