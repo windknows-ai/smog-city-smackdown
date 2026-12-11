@@ -75,8 +75,7 @@ const CONF_CINE = (() => {
       drawWidePaint('confucius-gate',cx,H*.52,W*.56,H*.86,.87,0);
     }
     const bellY=mix(50,215,raise), sway=still?0:(.16+struck*.34)*Math.sin((k-.54)*27)*(1-hush);
-    drawWidePaint('confucius-sash',cx+sway*18,bellY-70,17,107,.84,sway*.3);
-    drawWidePaint('confucius-bell',cx+sway*46,bellY,111+struck*11,180,sat(.35+raise),sway*.78);
+    drawWidePaint('confucius-bell',cx+32+sway*24,bellY+33,58+struck*7,88,sat(.30+raise)*.86,sway*.72);
     const f1=fxOk('confucius-poses'), body=CONF_BODY[struck>.25?5:4], [sx,sy,sw,sh]=body, art=FXI['confucius-poses'];
     if(f1){
       ctx.save();ctx.globalAlpha*=from(k,.13,.40);
