@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),pw=require('puppeteer-core'),fs=require('node:fs');
 const url=process.argv[2]||'http://127.0.0.1:53775/';assert.equal(new URL(url).hostname,'127.0.0.1');
-const roster=['ranger','musk','mrbeast','greta','carney','leijun','ronaldo','jackma','ponyma','trump'];
+const roster=['ranger','musk','mrbeast','greta','carney','leijun','ronaldo','jackma','ponyma','trump',...(process.argv[3]||'').split(',').filter(Boolean)];
 (async()=>{
 const b=await pw.launch({headless:true,executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
 try{
