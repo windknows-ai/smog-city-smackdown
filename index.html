@@ -5,7 +5,8 @@
 <title>Smog City Smackdown</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-html,body{margin:0;height:100%;background:#0b120e;overflow:hidden;font-family:Bahnschrift,"Segoe UI",Roboto,Arial,sans-serif}
+:root{--smog-ui-font:system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif}
+html,body{margin:0;height:100%;background:#0b120e;overflow:hidden;font-family:var(--smog-ui-font)}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
 canvas{box-shadow:0 0 60px #000;border-radius:6px;background:#000}
 </style>
@@ -97,7 +98,7 @@ try{ for(const key of ((SOLO_ROUTE_SAMPLE || SOLO_CONNECTED || SOLO_DUNGEON) ? [
    ========================================================= */
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const H = 540; let W=960, GT=335, GB=505;
-const UIF = 'Bahnschrift, "Segoe UI Variable Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", sans-serif';   // clean, slightly condensed game-UI face
+const UIF = getComputedStyle(document.documentElement).getPropertyValue('--smog-ui-font').trim(); // shared DOM and Canvas UI stack
 let RS = 1;   // backing-store pixels per game pixel: keeps the canvas sharp on big and hi-DPI screens
 let RSCAP = 3, FXQ = 1;   // FXQ: particle density, lowered only while frames are slow // lowered step by step only if this computer cannot hold ~60 fps at full sharpness
 const FRT = [];
@@ -8042,7 +8043,7 @@ function drawCarbonZone(o){
       vfxRangeOval(p.x,p.y,AUTO_TARGET_RANGE,AUTO_TARGET_RANGE/1.6,'#8fdfae',.70);
       // Keep the functional warning legible even when the true edge is offscreen.
       const x=clamp(p.x,68,W-68),y=clamp(p.y+26,GT+18,GB-12),u=clamp(o.t/o.life,0,1);
-      ctx.save();ctx.textAlign='center';ctx.font='700 12px system-ui,"Microsoft YaHei",sans-serif';
+      ctx.save();ctx.textAlign='center';ctx.font='700 12px '+UIF;
       const label=LANG==='en'?'BOOM INCOMING':'经济复苏预警';
       ctx.lineWidth=3;ctx.strokeStyle='#142b2a';ctx.strokeText(label,x,y);ctx.fillStyle='#b5f3cb';ctx.fillText(label,x,y);
       ctx.fillStyle='#254133';ctx.fillRect(x-36,y+5,72,3);ctx.fillStyle='#b5f3cb';ctx.fillRect(x-36,y+5,72*u,3);ctx.restore();

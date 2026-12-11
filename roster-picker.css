@@ -1,6 +1,6 @@
 /* Smog City selection display. Images never receive skew or stretch transforms. */
 #smog-roster[hidden]{display:none!important}
-#smog-roster{position:fixed;inset:0;margin:auto;width:min(100vw,177.7778dvh);height:min(100dvh,56.25vw);isolation:isolate;z-index:30;display:grid;grid-template-columns:minmax(0,28fr) minmax(0,27fr) minmax(0,45fr);grid-template-areas:"top top top" "art detail roster" "bottom bottom bottom";grid-template-rows:auto minmax(0,1fr) auto;box-sizing:border-box;overflow:hidden;color:#f3f7f2;background:#111817;font:600 14px/1.28 system-ui,"Microsoft YaHei",sans-serif;container-type:size;--hero:#9ee8bb}
+#smog-roster{position:fixed;inset:0;margin:auto;width:min(100vw,177.7778dvh);height:min(100dvh,56.25vw);isolation:isolate;z-index:30;display:grid;grid-template-columns:minmax(0,28fr) minmax(0,27fr) minmax(0,45fr);grid-template-areas:"top top top" "art detail roster" "bottom bottom bottom";grid-template-rows:auto minmax(0,1fr) auto;box-sizing:border-box;overflow:hidden;color:#f3f7f2;background:#111817;font:600 14px/1.28 var(--smog-ui-font);container-type:size;--hero:#9ee8bb}
 #smog-roster *,#smog-roster *::before,#smog-roster *::after{box-sizing:border-box}
 #smog-roster button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #smog-roster button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
@@ -15,7 +15,7 @@
 .roster-pill[aria-pressed=true]{color:#101a15!important;background:#c7f1cf;border-color:#c7f1cf}
 .roster-spotlight{grid-area:art;min-height:0;position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:0 5% 3%;background:linear-gradient(100deg,#a9d3b007,transparent 32%,#0004)}
 .roster-spotlight::before{content:"";position:absolute;inset:0;background:linear-gradient(109deg,transparent 64%,#b8e5d630 64.1% 64.4%,#0f1918 64.7%);pointer-events:none}
-.roster-idmark{position:absolute;left:4%;top:2%;font:900 clamp(40px,14cqw,170px)/1 system-ui,sans-serif;letter-spacing:-.10em;color:#dbe9d816;user-select:none;pointer-events:none}
+.roster-idmark{position:absolute;left:4%;top:2%;font:900 clamp(40px,14cqw,170px)/1 var(--smog-ui-font);letter-spacing:-.10em;color:#dbe9d816;user-select:none;pointer-events:none}
 .roster-portrait{position:absolute;left:0;bottom:0;height:100%;width:100%;object-fit:contain;object-position:center bottom;mask-image:linear-gradient(90deg,transparent 3%,#000 15% 83%,transparent 100%);filter:drop-shadow(0 8px 8px #08110fd9);pointer-events:none}
 .roster-portrait.arrive{animation:roster-arrive .20s ease-out both}
 @keyframes roster-arrive{from{opacity:.2;translate:-10px 0}to{opacity:1;translate:0 0}}
