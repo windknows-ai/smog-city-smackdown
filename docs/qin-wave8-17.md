@@ -32,4 +32,3 @@ Actual host and guest refreshed after F status timing and waited for natural exp
 - `node qin-geometry-audio.cjs http://127.0.0.1:53914/`, `geometry-audio.log` exit0 (18 actual movement-input lanes mirrored; contact traces, passive, synergy, resting scales, native audio).
 - `node qin-visual.cjs http://127.0.0.1:53914/ <this-proof-folder>`, `visual-before-art.log` (filename historical; capture is exact candidate; 11 actual PNGs).
 - Original shared settings, actual physical phone/network/gamer behavior, separate Claude campaign, and formal release not approved or touched.
-
