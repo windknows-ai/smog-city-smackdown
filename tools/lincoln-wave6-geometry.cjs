@@ -52,7 +52,7 @@ const {chromium}=require(process.env.APPDATA+'/npm/node_modules/@playwright/cli/
  if(process.env.ASSERT_LN)for(const d of [1,-1]){
    assert.ok(a('gale','lane',d).hits.length);assert.equal(a('gale','depth',d).hits.length,0);assert.equal(a('gale','high',d).hits.length,0);
    assert.equal(a('root','lane',d).pin.length,90);assert.equal(a('root','depth',d).pin.length,0);
-   for(const tag of ['close','lane','edge'])assert.equal(a('beam',tag,d).hits.length,1,tag); 
+   for(const tag of ['close','lane','edge'])assert.equal(a('beam',tag,d).hits.length,1,tag);
    assert.equal(a('beam','depth',d).hits.length,0);assert.equal(a('beam','high',d).hits.length,0);assert.equal(a('beam','outside',d).hits.length,0);
  }
  }finally{await b.close()}
