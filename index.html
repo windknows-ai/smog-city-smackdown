@@ -3453,6 +3453,7 @@ function trySkills(){
   for(const k of ['gale','root','vac','beam','taunt','parry']){
     if(p.buf[k] <= 0 || !canCast()) continue;
     take(k);
+    if(k==='taunt' && window.DungeonWorld?.active()) continue;   // no taunt in the dungeon (2026-12-10)
     if(k==='parry'){ p.state='cast'; p.cast='parry'; p.t=0; p.running=false; p.vx = 0; sfx('swing'); return; }
     if(k==='taunt'){
       p.state='cast'; p.cast='taunt'; p.t=0; p.running=false; sfx('taunt');
@@ -12749,7 +12750,7 @@ function skillFrac(p, b){
 }
 function drawSkillRow(p, x0, y, s, gap, big){
   const keys = KEYLAB[p.keys] || KEYLAB.solo;
-  skillBar(p).map((b,i)=>[b,i]).filter(([b])=>!pvePolicy()||b[0]!=='grab').forEach(([b,i],column) => {
+  skillBar(p).map((b,i)=>[b,i]).filter(([b])=>(!pvePolicy()||b[0]!=='grab')&&!(b[0]==='taunt'&&window.DungeonWorld?.active())).forEach(([b,i],column) => {
     const x = x0 + column*(s+gap), frac = skillFrac(p,b), ready = frac<=0, acc = b[0]==='ult' ? '#ffd84a' : classOf(p).col;
     const tg = ctx.createLinearGradient(0,y,0,y+s); tg.addColorStop(0, ready ? hexA(acc,0.32) : 'rgba(40,48,52,0.75)'); tg.addColorStop(1, 'rgba(0,0,0,0.7)');
     ctx.fillStyle = tg; ctx.beginPath(); ctx.roundRect(x,y,s,s,6); ctx.fill();
@@ -13287,7 +13288,7 @@ function skRows(p){
   });
   if(!pvePolicy()) rows.push({key:kl[4], name:'Grab / Throw', type:'THROW', cd:'no cooldown',
     body:L(G.pvp ? 'Grab a nearby opponent who is standing on the ground' : 'Grab a stunned monster, throw it into others')});
-  rows.push({key:kl[5], name:'Taunt', type:'TAUNT', cd:G.pvp ? '1.7 s' : '5 s focus', body:L(G.pvp ? 'Bait for 1.7 s: not hit = +12 energy, hit = ×1.5 damage' : 'Monsters focus you (75%) and attack 30% faster; +10 energy')});
+  if(!window.DungeonWorld?.active()) rows.push({key:kl[5], name:'Taunt', type:'TAUNT', cd:G.pvp ? '1.7 s' : '5 s focus', body:L(G.pvp ? 'Bait for 1.7 s: not hit = +12 energy, hit = ×1.5 damage' : 'Monsters focus you (75%) and attack 30% faster; +10 energy')});
   rows.push({key:kl[7] || 'O', name:'Parry', type:'BLOCK', cd:'0.1 s startup', body:L('Tap right before a hit: 0.1 s startup, then 0.17 s that blocks all damage (not ultimates or throws in PvP). A block gives +8 energy and you can act at once; a miss leaves you open for 0.4 s.')});
   const tiers = matchUltimateTiers(p.cls, versus, p, scale);
   rows.push({key:kl[6], name:C.ult, type:'ULTIMATE', ult:true, cd:[L(`${tiers[0].cost} energy`),pvePolicy()? (LANG==='zh'?'冷却 5 秒':'CD 5s'):''].filter(Boolean).join(' · '), locked:run && !RUN.ult,

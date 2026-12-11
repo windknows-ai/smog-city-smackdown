@@ -1,0 +1,11 @@
+const pp=require('puppeteer-core');
+(async()=>{const b=await pp.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+const page=await b.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));await page.setViewport({width:1280,height:720});
+await page.goto('http://127.0.0.1:8775/?soloDungeon=1&soloDungeonPurification=1&soloDungeonCampaign=1&seed=51');
+await page.waitForSelector('[data-dungeon-hero=gojo]');await page.click('[data-dungeon-hero=gojo]');await new Promise(r=>setTimeout(r,1500));
+await page.keyboard.press('KeyT');await new Promise(r=>setTimeout(r,200));
+const st=await page.evaluate(()=>G.players[0].state+'/'+G.players[0].cast);
+await page.screenshot({path:'D:/Documents/smog-claude-tools/shots/taunt.png'});
+await page.keyboard.press('KeyC');await new Promise(r=>setTimeout(r,800));
+await page.screenshot({path:'D:/Documents/smog-claude-tools/shots/taunt-panel.png'});
+console.log(st,errs);await b.close();})();

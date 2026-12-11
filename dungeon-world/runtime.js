@@ -874,7 +874,7 @@ function depth(ents){V.depth(ctx,S,ents);}
 function hud(){
  const p=G.players[0];V.hud(ctx,S,S.labels,p);
  if(!matchMedia('(pointer:coarse)').matches){
-  drawSkillRow(p,353,491,38,5,true);
+  drawSkillRow(p,375,491,38,5,true);   // 5 buttons (Q E R F I) centred: taunt removed in the dungeon
   for(const [i,k] of RANKS.entries()){const cost=classOf(p).sk[i][3]||0;txt(cost+' EN',372+43*i,536,8,700,'#c4dfd5','center');}
  }
  if(shell&&G.frame%7===0){
