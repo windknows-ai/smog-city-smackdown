@@ -27,4 +27,3 @@ const A=require('node:assert/strict'),pp=require('puppeteer-core');
  }
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
-
