@@ -3115,7 +3115,7 @@ function startAtk(id){
   if(a.air){ p.airAtks++; if(p.vz<1.4 && p.airAtks<=7) p.vz = 1.4; }
   if(!a.slide) p.running = false;
 }
-const DASH_STOCK = 2, DASH_REFILL_FRAMES = 90, EXTRA_JUMP_REFILL_FRAMES = 90;
+const DASH_STOCK = 2, DASH_REFILL_FRAMES = 90, EXTRA_JUMP_REFILL_FRAMES = 90, PVE_DASH_MAX = 2, PVE_DASH_CD = 105;
 function startDash(mx){
   const p = ME;
   if(pinned(p) || (p.z>0 && p.airDashed)) return false;
@@ -3124,6 +3124,11 @@ function startDash(mx){
     if(p.dashStock<=0) return false;
     p.dashStock--;
     p.dashRefill = G.frame + DASH_REFILL_FRAMES;
+  } else if(window.DungeonWorld?.active()){
+    // Dungeon (2026-12-10): at most two dashes in a row, then a 1.75 s cooldown before both come back.
+    if(!(G.frame < p.pveDashReady)) p.pveDashN = 0;
+    if((p.pveDashN|0) >= PVE_DASH_MAX){ if(G.frame - (p.pveDashWarn|0) > 30){ p.pveDashWarn = G.frame; popText(p.x, p.y-p.z-110, LANG==='zh' ? '闪避冷却' : 'DASH RECHARGING', '#9fe0ff', 13, 26); } return false; }
+    p.pveDashN = (p.pveDashN|0) + 1; p.pveDashReady = G.frame + PVE_DASH_CD;
   }
   if(p.z>0) p.airDashed = true;
   dropCarry(p);
