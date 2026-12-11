@@ -39,6 +39,8 @@ const assert=require('node:assert/strict'),pw=require('puppeteer-core'),path=req
       for(const o of G.hk.filter(o=>o.kind.startsWith('lb-')))if(!phases.includes(o.z)){
        phases.push(o.z);const row=unpackSkillFx(packSkillFx(o));check(row.kind===o.kind&&row.z===o.z,'old FX wire index or integer phase changed');
       }
+      if(i<=23&&!picks.includes(i)){G.flash=0;render();}
+      if(a.state==='cast'||a.state==='ult') HERO_ACT_POSE.lubu(a);
       if(picks.includes(i)){G.flash=0;render();frames[(pvp?'pvp':'pve')+'-'+slot+'-'+i]=ctx.canvas.toDataURL();}
      }
     }finally{ctx.drawImage=old;}

@@ -15,7 +15,16 @@
     g.save();g.translate(x,y);g.rotate(angle);g.scale(face,lean);g.globalAlpha*=unit(a);
     g.drawImage(im,i*sw,0,sw,sh,-w/2,-h,w,h);g.restore();return true;
   }
-  globalThis.LUBU_ART={art,ready,mode};
+  const basics={},weights={'light-wind':[.474,.969],'light-hit':[.416,.950],'heavy-wind':[.481,1.141],'heavy-hit':[.420,.957]};
+  const prewarmBasic=()=>{for(const k of Object.keys(weights))if(!basics[k]){const im=basics[k]=new Image();im.src='spr/lubu-'+k+'.webp';}};
+  function basicFrame(p,ghost=false){
+    if(ghost||p.cls!=='lubu'||p.state!=='atk'||p.atk?.air||!['L1','L2','L3','L4','H','HC'].includes(p.atk?.id))return null;
+    if(p.t>p.atk.a1+4)return null;
+    prewarmBasic();
+    const key=(p.atk.id[0]==='H'?'heavy-':'light-')+(p.t>=p.atk.a0?'hit':'wind'),im=basics[key];
+    return im.naturalWidth?{im,pivot:weights[key][0],height:weights[key][1]}:null;
+  }
+  globalThis.LUBU_ART={art,ready,mode,basicFrame,prewarmBasic};
   (globalThis.SMOG_DEBUT ||= []).push({roster:[],install(){
     const shot={lbRush:[0,1,3,16,112,116],lbSweep:[2,3,8,21,113,119],lbTempo:[4,5,6,14,115,115],
       lbBreak:[6,7,7,19,116,120],ultimate:[8,9,42,70,119,125]};
@@ -31,6 +40,12 @@
       return art(ctx,'acts',s[strike?1:0],0,0,s[strike?5:4],1);
     };
     Object.assign(HERO_SFX,{
+      'lb-basic-flick':()=>{noise(.10,.24,1370,1.13,'bandpass',0,.048,2480);tone('triangle',657,467,.09,.10,.011,.047);},
+      'lb-basic-sweep':()=>{noise(.21,.30,1050,.90,'bandpass',0,.10,2440);tone('triangle',448,194,.16,.15,.016,.075);},
+      'lb-basic-hit':()=>{tone('triangle',632,353,.12,.15);noise(.11,.19,2080,1.2,'bandpass',.003,.056,1100);},
+      'lb-basic-heavy':()=>{tone('sine',179,65,.20,.27);noise(.16,.24,1390,1.1,'bandpass',.012,.077,510);},
+      'lb-basic-guard':()=>{tone('square',832,491,.091,.061);tone('triangle',1228,654,.12,.10,.019);},
+      'lb-basic-shield':()=>{tone('sine',410,228,.15,.14);noise(.13,.14,682,1.3,'bandpass',.018,.04,327);},
       'lb-cleat':()=>{noise(.13,.30,426,1.3,'bandpass',0,.055,220);tone('sine',138,72,.13,.20,.018,.04);},
       'lb-edge':()=>{noise(.17,.31,1840,1.15,'bandpass',0,.08,3290);tone('triangle',643,256,.15,.13,.018,.09);},
       'lb-sash':()=>{noise(.22,.15,1570,.92,'bandpass',0,.085,880);tone('triangle',274,442,.15,.16,.017,.087);},

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),pw=require('puppeteer-core');
 const browser=await pw.launch({executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
 try{
 const err=[]; const expectLocal=process.argv.includes("--local");
-async function open(){const p=await(await browser.createBrowserContext()).newPage();p.on('pageerror',e=>err.push(e.message));await p.goto(process.argv[2]?.startsWith('http')?process.argv[2]:'http://127.0.0.1:52073/index.html');return p;}
+async function open(){const p=await(await browser.createBrowserContext()).newPage();p.on('pageerror',e=>err.push(e.message));await p.evaluateOnNewDocument(local=>{const WS=WebSocket,F=fetch,RTC=RTCPeerConnection;window.WebSocket=class extends WS{constructor(input,...args){const u=new URL(input);if(u.hostname==="smog-city-relay.smogcity.workers.dev")input=local.replace(/^http/,"ws")+u.pathname.slice(1)+u.search;else if(u.hostname!=="127.0.0.1")throw Error("non-loopback socket "+u.hostname);super(input,...args);}};window.fetch=(input,...args)=>{const u=new URL(typeof input==="string"?input:input.url,location.href);if(u.hostname==="smog-city-relay.smogcity.workers.dev"&&u.pathname==="/turn")return F(local+"turn",...args);if(u.hostname!=="127.0.0.1")return Promise.reject(Error("non-loopback fetch "+u.hostname));return F(input,...args);};window.RTCPeerConnection=class extends RTC{constructor(q){super({...q,iceServers:[]});}};}, process.env.LUBU_RELAY||"http://127.0.0.1:53767/");await p.goto(process.argv[2]?.startsWith('http')?process.argv[2]:'http://127.0.0.1:52073/index.html');return p;}
 const [h,g]=await Promise.all([open(),open()]);
 const both=(f,...args)=>Promise.all([h,g].map(p=>p.waitForFunction(f,{timeout:10000},...args)));
 await h.evaluate(()=>netHost());await h.waitForFunction(()=>NET.room&&NET.code,{timeout:15000});
@@ -29,7 +29,7 @@ for(const [slot,kind,z,pose] of specs){
   Object.assign(b,{x:421,y,z:0,face:-1,state:'idle',inv:0,hp:650,maxHp:650,barrier:0,barrierT:0});
  },slot);
  await g.waitForFunction(()=>G.players[0].hp===650&&G.players[1].hp===40&&G.players[1].x===280,{timeout:7000});
- await g.evaluate(slot=>{devRelease(DEV.solo,slot);devPress(DEV.solo,slot);},slot);
+ await g.bringToFront();await g.keyboard.press({gale:"KeyQ",root:"KeyE",vac:"KeyR",beam:"KeyF",ult:"KeyI"}[slot],{delay:85});
  if(['beam','ult'].includes(slot)){
    await both((s,local)=>pvpCinematicView()?.slot===s&&pvpCinematicView().player===1&&(s==='ult'?window.movie.ult>0:!local||window.localPaints>0),slot,expectLocal);
    const frozen=p=>p.evaluate(()=>[G.frame,G.pvp.time,G.players[0].hp,pvpCinematicView()?.id,pvpCinematicView()?.progress]);
@@ -43,7 +43,7 @@ for(const [slot,kind,z,pose] of specs){
  await both((kind,z,pose)=>G.hk.some(o=>o.kind===kind&&o.z===z)&&window.poses.has(pose),kind,z,pose);
  if(slot==='vac')await both(()=>G.players[0].hp===650&&G.hk.some(o=>o.kind==='lb-circle'&&o.z===58));
  else await both(()=>G.players[0].hp<650);
- console.log('PASS actual Lu Bu guest '+slot+'; both peers drew its authored release and observed its native effect'+(['beam','ult'].includes(slot)?' after the real synchronized hold':''));
+ console.log('PASS physical-key Lu Bu guest '+slot+'; both peers drew its authored release and observed its native effect'+(['beam','ult'].includes(slot)?' after the real synchronized hold':''));
 }
 assert.deepEqual(err,[]);
 }finally{await browser.close();}
