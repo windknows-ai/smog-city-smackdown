@@ -45,6 +45,20 @@ const BRUCE_ART=(()=>{
   }
   function counterActive(p){return Boolean(assets['pose-deflect'].naturalWidth&&latest(p,'inch',o=>o.b===F.redirect));}
   function kickHeight(beat,last){return last?53:[69,81,61][beat%3];}
+  const basicKeys={L1:'pose-punch',L2:'pose-deflect',L3:'pose-side',H:'pose-heel',HC:'pose-hook'};
+  const basicKey=p=>p.state==='atk'&&!p.atk?.air ? basicKeys[p.atk?.id] : null;
+  function basicPose(g,p){
+    const key=basicKey(p);if(!key||!assets[key]?.naturalWidth)return false;
+    const {a0,a1}=p.atk,t=p.t;
+    const prep=key==='pose-side'||key==='pose-heel'||key==='pose-hook'?'pose-spring':'pose-chamber-punch';
+    return figure(g,t<a0?prep:t<=a1+4?key:'pose-guard');
+  }
+  function basicTrail(g,p){
+    const key=basicKey(p);if(!key||p.t<p.atk.a0||p.t>p.atk.a1+3)return;
+    const feet=['L3','H','HC'].includes(p.atk.id),low=p.atk.id==='H';
+    fit(g,feet?'foot-sweep':'water',p.x+p.face*(feet?53:43),p.y-p.z-(low?43:67),feet?72:52,feet?35:31,
+      .55*(1-u(p.t,p.atk.a0,p.atk.a1+4)),p.face);
+  }
   function body(g,p){
     if(p.hp<=0)return false;
     const t=p.t||0;let k='',r=0,x=0,y=0;
@@ -253,6 +267,9 @@ const BRUCE_ART=(()=>{
       'bl-inch':()=>{tone('triangle',158,49,.24,.18,0,.21);noise(.15,.19,1160,1.1,'bandpass',0,.19,300);},
       'bl-redirect':()=>noise(.13,.18,4090,2,'bandpass',0,.16,520),
       'bl-counter':()=>{tone('triangle',211,69,.20,.19,.042,.16);noise(.18,.17,892,.92,'bandpass',.012,.22,396);},
+      'bl-body-hit':()=>{noise(.073,.32,1655,1.26,'bandpass',0,.17,420);tone('triangle',157,72,.093,.19,0,.07);},
+      'bl-body-heel':()=>{noise(.133,.38,835,.88,'bandpass',0,.24,200);tone('sine',104,36,.154,.25,.013,.14);},
+      'bl-body-guard':()=>noise(.07,.30,2420,1.55,'bandpass',0,.14,710),
       'bl-kick':v=>{noise(.081,.16,1300+340*v,1.2,'bandpass',0,.14,540);tone('triangle',130+26*v,52,.115,.11,.028,.21);},
       'bl-heel':()=>{tone('triangle',192,51,.30,.20,0,.24);noise(.19,.16,1740,1.1,'bandpass',0,.24,350);},
       'bl-duel':()=>{noise(.24,.096,1700,1,'bandpass',0,.28,650);tone('sine',109,84,.43,.135,0,.43,.028);},
@@ -260,5 +277,5 @@ const BRUCE_ART=(()=>{
       'bl-final':()=>{tone('triangle',171,33,.38,.24,0,.42);noise(.31,.19,780,.95,'bandpass',0,.42,160);}
     });
   }
-  return {ready:READY,F,stage,strikeLife,vitality,effects,duelUnder,duelFront,passive,ownsImmune,counterActive,kickHeight,liveUlt,cueActor,cineFront,install};
+  return {ready:READY,F,stage,strikeLife,vitality,effects,duelUnder,duelFront,passive,ownsImmune,counterActive,kickHeight,liveUlt,cueActor,cineFront,basicKey,basicPose,basicTrail,install};
 })();
