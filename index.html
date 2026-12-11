@@ -1571,7 +1571,7 @@ function hitPvP(q, a, dir){
   gainMeter(q, dmg*0.45, true, true);                              // getting hit charges your ultimate too
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
   const big = a.dmg >= 10;
-  sfx(by?.cls==='picasso'&&ATK[a.id] ? (blocked?'pc-brush-guard':dmg<=.001?'pc-brush-shield':gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (blocked?'dw-staff-guard':dmg<=.001?'dw-staff-shell':gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (blocked?'jackma-bead-guard':dmg<=.001?'jackma-bead-shield':gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (blocked?'greta-sign-guard':gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : blocked ? 'clang' : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big ? 'heavy' : 'hit');
+  sfx(by?.cls==='mendeleev'&&ATK[a.id] ? (blocked?'md-staff-guard':dmg<=.001?'md-staff-shield':gretaHeavyBasic(a)?'md-staff-heavy':'md-staff-hit') : by?.cls==='picasso'&&ATK[a.id] ? (blocked?'pc-brush-guard':dmg<=.001?'pc-brush-shield':gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (blocked?'dw-staff-guard':dmg<=.001?'dw-staff-shell':gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (blocked?'jackma-bead-guard':dmg<=.001?'jackma-bead-shield':gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (blocked?'greta-sign-guard':gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : blocked ? 'clang' : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big ? 'heavy' : 'hit');
   sparks(q.x, q.y-q.z-44, dir, big ? 14 : 7, big);
   if(blocked){ popText(q.x, q.y-q.z-104, 'BLOCK', '#ffb36b', 15, 24); q.vx = dir*2; if(q.hp<=0) pvpKO(q, by, dir); return; }
   if(q.held && q.held.isP){ const h = q.held; h.state='hurt'; h.t=0; h.stun=24; }
@@ -2362,7 +2362,7 @@ function hitEnemy(e, a, dir){
       G.combo++; G.comboT = 120; G.comboPop = 8;
       return;
     }
-    popText(e.x+e.face*20, e.y-e.z-T.h-10, 'BLOCKED', '#d0d0d0', 16, 24); sfx(by?.cls==='picasso'&&ATK[a.id]?'pc-brush-guard':by?.cls==='darwin'&&ATK[a.id]?'dw-staff-guard':'clang');
+    popText(e.x+e.face*20, e.y-e.z-T.h-10, 'BLOCKED', '#d0d0d0', 16, 24); sfx(by?.cls==='mendeleev'&&ATK[a.id]?'md-staff-guard':by?.cls==='picasso'&&ATK[a.id]?'pc-brush-guard':by?.cls==='darwin'&&ATK[a.id]?'dw-staff-guard':'clang');
     G.hitstop = Math.max(G.hitstop,3); sparks(e.x+e.face*26, e.y-e.z-T.h*0.5, -dir, 5, false);
     if(by && Math.abs(by.x-e.x)<140) by.vx = -dir*4;
     return;
@@ -2405,7 +2405,7 @@ function hitEnemy(e, a, dir){
   G.score += Math.round(dmg*10*(1+G.combo*0.1));
   const big = a.dmg >= 10;
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
-  sfx(by?.cls==='picasso'&&ATK[a.id] ? (gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big?'heavy':'hit');
+  sfx(by?.cls==='mendeleev'&&ATK[a.id] ? (gretaHeavyBasic(a)?'md-staff-heavy':'md-staff-hit') : by?.cls==='picasso'&&ATK[a.id] ? (gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big?'heavy':'hit');
   sparks(e.x, e.y-e.z-T.h*0.5, dir, big?16:8, big);
   if(by && by.cls && THEME[by.cls] && !a.ult && !a.toss && G.frame - (by.mpopT||-99) > 5){ by.mpopT = G.frame; motifBurst(e.x, e.y-e.z-T.h*0.55, big ? 3 : 1, THEME[by.cls]); }
   popText(e.x+rand(-10,10), e.y-e.z-T.h-6, Math.round(dmg)+'', big?'#ffd84a':(by && nP()>1 ? by.col.tag : '#ffffff'), big?24:17, 35, -1.6);
@@ -3909,7 +3909,7 @@ function updatePlayerBody(p){
       }
       if(p.t===a.a0){
         fireBasic(p, a);
-        p.vx += p.face*(a.lunge||0); sfx(p.cls==='picasso' ? (gretaHeavyBasic(a)?'pc-brush-sweep':'pc-brush-flick') : p.cls==='darwin' ? (gretaHeavyBasic(a)?'dw-staff-sweep':'dw-staff-flick') : p.cls==='jackma' ? (gretaHeavyBasic(a)?'jackma-bead-sweep':'jackma-bead-flick') : p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):p.cls==='trump'&&TRUMP_VIS.basicKey(p)?(['H','HC','SL'].includes(a.id)?'tr-gavel-heavy':'tr-gavel-light'):p.cls==='biden'&&!a.air?(['H','HC','SL'].includes(a.id)?'bd-staff-heavy':'bd-staff-light'):p.cls==='shakespeare'&&!a.air?(['H','HC','SL'].includes(a.id)?'sk-quill-heavy':'sk-quill-light'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
+        p.vx += p.face*(a.lunge||0); sfx(p.cls==='mendeleev' ? (gretaHeavyBasic(a)?'md-staff-sweep':'md-staff-flick') : p.cls==='picasso' ? (gretaHeavyBasic(a)?'pc-brush-sweep':'pc-brush-flick') : p.cls==='darwin' ? (gretaHeavyBasic(a)?'dw-staff-sweep':'dw-staff-flick') : p.cls==='jackma' ? (gretaHeavyBasic(a)?'jackma-bead-sweep':'jackma-bead-flick') : p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):p.cls==='trump'&&TRUMP_VIS.basicKey(p)?(['H','HC','SL'].includes(a.id)?'tr-gavel-heavy':'tr-gavel-light'):p.cls==='biden'&&!a.air?(['H','HC','SL'].includes(a.id)?'bd-staff-heavy':'bd-staff-light'):p.cls==='shakespeare'&&!a.air?(['H','HC','SL'].includes(a.id)?'sk-quill-heavy':'sk-quill-light'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
         if(a.slide) p.vx = p.face*10;
         if(a.id==='AS'){ p.vz = -13; p.vx = p.face*4; }
       }
@@ -8517,6 +8517,12 @@ function mdContact(p,e,element,kind=0){
 const MD_TABLE_DESC='Five marked cells burst. In PvP, only the first cell locks opponents in its blast; move out of later marks before they burst.';
 I18N.s[MD_TABLE_DESC]='五格元素依次引爆。PvP 仅首格锁定爆炸范围内的敌人；后四格可在引爆前走出标记范围。';
 I18N_LC.set(MD_TABLE_DESC.toLowerCase(),I18N.s[MD_TABLE_DESC]);
+I18N.s['one vial: blast 22 · wave 16 · roots: 5 per pulse and 1.5 s grounded control once · crush 30 · smog 10 and blind']='\u4e00\u74f6\u8bd5\u5242\uff1a\u80fd\u91cf 22 \u3001\u6c34\u6d41 16 \u3001\u81ea\u7136\u6bcf\u8df3 5 \u70b9\u4f24\u5bb3\u5e76\u4e00\u6b21\u7981\u9522 1.5 \u79d2\u3001\u94a2\u94c1 30 \u3001\u96fe\u973e 10 \u5e76\u81f4\u76f2\u602a\u7269\u3002';
+for(const [en,zh] of [
+ ['drift 220 through foes. In PvE, invulnerable and gas roots ordinary monsters for 1.5 s','\u7a7f\u8fc7\u654c\u4eba 220\uff1bPvE \u4e2d\u65e0\u654c\uff0c\u6c14\u4f53\u7981\u9522\u666e\u901a\u602a\u7269 1.5 \u79d2\u3002'],
+ ['Throw a vial of your current element: Energy blasts, Flow washes, Nature roots, Steel crushes, Smog blinds monsters','\u6295\u51fa\u5f53\u524d\u5143\u7d20\u7684\u8bd5\u5242\uff1a\u80fd\u91cf\u7206\u70b8\u3001\u6c34\u6d41\u51b2\u51fb\u3001\u81ea\u7136\u7981\u9522\u3001\u94a2\u94c1\u91cd\u51fb\u3001\u96fe\u973e\u4f7f\u602a\u7269\u81f4\u76f2\u3002'],
+ ['the reaction also stuns ordinary enemies for 1.5 s','\u5316\u5b66\u53cd\u5e94\u8fd8\u4f1a\u4f7f\u666e\u901a\u654c\u4eba\u7729\u6655 1.5 \u79d2\u3002'],
+]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
 hkHero('mendeleev', {ult:'THE PERIODIC TABLE', ud:MD_TABLE_DESC,
   sig:{name:'Periodic Law', desc:'Inspired by the periodic table. Every 8 s his element changes, cycling through Energy, Flow, Nature, Steel and Smog. The badge shows the current and next elements.',
     tick:p => {
@@ -8528,19 +8534,19 @@ hkHero('mendeleev', {ult:'THE PERIODIC TABLE', ud:MD_TABLE_DESC,
     dmg:(p, e, a) => p.catT > G.frame && isSkill(a) ? (p.catLv >= 3 ? 2 : 1.5) : 1},
   sk:[
     ['mdgas','Noble Gas',300,0,'Turn into an inert gas and drift straight through foes','MOVE',
-      ['drift 220 through foes. In PvE, invulnerable and gas briefly roots monsters','drifts 300; the gas lingers 2 s','foes you pass through take 8 and are blinded for 1.5 s']],
-    ['mdvial','Reagent',330,0,'Throw a vial of your current element: Energy blasts, Flow washes, Nature roots, Steel crushes, Smog blinds','DAMAGE',
-      ['one vial: blast 22 · wave 16 · roots 5/0.5 s · crush 30 · smog 10 and blind','+25% damage','throws two: your element and the next one']],
+      ['drift 220 through foes. In PvE, invulnerable and gas roots ordinary monsters for 1.5 s','drifts 300; the gas lingers 2 s','foes you pass through take 8 and are blinded for 1.5 s']],
+    ['mdvial','Reagent',330,0,'Throw a vial of your current element: Energy blasts, Flow washes, Nature roots, Steel crushes, Smog blinds monsters','DAMAGE',
+      ['one vial: blast 22 · wave 16 · roots: 5 per pulse and 1.5 s grounded control once · crush 30 · smog 10 and blind','+25% damage','throws two: your element and the next one']],
     ['mdcat','Catalyst',660,0,'Refresh Q, E and F in PvE or halve their remaining cooldowns in PvP; Ultimate cooldown is unchanged','DAMAGE',
       ['Q/E/F cooldowns reset in PvE and halve in PvP; Ultimate unchanged. +50% skill damage for 3 s, subject to PvP caps.','also +20 energy','skills deal +100% for 3 s']],
     ['mdreact','Chemical Reaction',420,50,'Set off every element on the field at once: the more different elements, the bigger the blast','DAMAGE',
-      ['12 + 8 per element present (foes, your vials, you) to every foe nearby','15 + 10 per element','the reaction also stuns for 1 s']]],
+      ['12 + 8 per element present (foes, your vials, you) to every foe nearby','15 + 10 per element','the reaction also stuns ordinary enemies for 1.5 s']]],
   tips:['Watch the badge: wait for the element that beats your target.','Throw different vials before Chemical Reaction: every new element adds damage.','Use Catalyst after Q, E or F to get those moves back sooner. It does not shorten the Ultimate cooldown.']});
 hkKind('mdbadge',o=>MEND_ART.badge(ctx,o),true);
 HK.mdgas = {at:1, dur:16, move:true, fn:(p, lv) => {
   const ox = p.x, d = lv >= 2 ? 300 : 220; if(!G.pvp) p.inv = Math.max(p.inv, 20); hkDash(p, p.x + p.face*d, p.y);
   if(lv >= 3) for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - p.y) < 50){ hkHit(p, e, {dmg:8, kb:2, stun:20, el:p.el}); blind(p, e, 90); }
-  hkFx({kind:'gas', by:p, x:(ox + p.x)/2, y:p.y, r:Math.max(40,Math.abs(p.x-ox)/2),a:ox,b:p.x,z:p.z,px:G.pvp?0:1,py:lv,life:lv>=2?120:40, tick:o => { if(G.pvp || o.t % 15) return; for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < o.r && Math.abs(e.y - o.y) < 50) pinE(e, o, 16, 28); }});
+  hkFx({kind:'gas', by:p, x:(ox + p.x)/2, y:p.y, r:Math.max(40,Math.abs(p.x-ox)/2),a:ox,b:p.x,z:p.z,px:G.pvp?0:1,py:lv,life:lv>=2?120:40, tick:o => { if(G.pvp || o.t % 15) return; for(const e of foes(o.by)) if(live(e) && Math.abs(e.x - o.x) < o.r && Math.abs(e.y - o.y) < 50) pinE(e, o, 16, 90); }});
   sfx('md-gas'); hkPop(p,'NOBLE GAS!','#c08bff'); }};
 hkKind('gas',o=>MEND_ART.gas(ctx,o));
 function mdVial(p, el, x, y, lv){
@@ -8550,7 +8556,7 @@ function mdVial(p, el, x, y, lv){
   const k = lv >= 2 ? 1.25 : 1;
   if(el === 'energy'){dust(x,y,8);hkArea(p,x,y,100,{dmg:22*k,el,kb:9,knockdown:true,hs:4,shake:6});G.shake=Math.max(G.shake,7);}
   else if(el === 'flow'){ for(const e of foes(p)) if(live(e) && Math.abs(e.y - y) < 60 && Math.abs(e.x - x) < 200) hkHit(p, e, {dmg:16*k, kb:14, knockdown:true, el}, e.x >= x ? 1 : -1); }
-  else if(el === 'nature') hkFx({kind:'thorns', by:p, x, y, r:90, life:150, tick:q => { if(q.t % 30 !== 1) return; for(const e of foes(q.by)) if(live(e) && Math.hypot(e.x - q.x, (e.y - q.y)*2) < q.r + fw(e)*0.3){ e.rooted = Math.max(e.rooted|0, 60); hkHit(q.by, e, {dmg:5*k, kb:0, stun:16, el:'nature', hs:0, shake:0}); } }});
+  else if(el === 'nature') hkFx({kind:'thorns', by:p, x, y, r:90, life:150, tick:q => { if(q.t % 30 !== 1) return; for(const e of foes(q.by)) if(live(e) && Math.hypot(e.x - q.x, (e.y - q.y)*2) < q.r + fw(e)*0.3){ e.rooted = Math.max(e.rooted|0, 60); if(e.isP||(!hugeE(e)&&!e.mini))pinE(e,q,90,90); hkHit(q.by, e, {dmg:5*k, kb:0, stun:16, el:'nature', hs:0, shake:0}); } }});
   else if(el === 'steel'){const e=hkNear(p,x,y,130);if(e){
     impact.tg=e;impact.px=e.x;impact.py=e.y;impact.z=(e.z||0)+fh(e)*.54;
     hkHit(p,e,{dmg:30*k,kb:12,knockdown:true,breaker:true,stagger:60,el,hs:8,shake:8});} dust(x,y,8);sfx('heavy');}
@@ -8580,7 +8586,7 @@ HK.mdreact = {at:12,dur:26,tick:(p,t)=>{
   const o=p.mdRxArt;
   if(o&&!o.dead)Object.assign(o,{a:mdMask(S),b:1,x:p.x,y:p.y,z:p.z});
   for(const e of foes(p).slice())if(live(e)&&Math.abs(e.x-p.x)<440&&Math.abs(e.y-p.y)<160){
-    const before=mdImpactState(e);hkHit(p,e,{dmg:d,kb:6,stun:lv>=3?60:20,el:p.el,hs:4,shake:6});
+    const before=mdImpactState(e);hkHit(p,e,{dmg:d,kb:6,stun:lv>=3?(hugeE(e)||e.mini?60:90):20,el:p.el,hs:4,shake:6});
     const el=pick(L);if(mdImpactState(e)<before)mdContact(p,e,mdElAt(el),0);
   }
   sfx('md-reaction');hkPop(p, `CHEMICAL REACTION ×${n}`, '#c08bff');
@@ -11754,6 +11760,7 @@ for(const {id} of ROSTER){
   for(const [frame,suffix] of [[1,"_w"],[2,"_h"]]) lazyArt(SPRK[id],frame,"spr/"+id+suffix+".webp");
 }
 function warmCombatFighter(id){
+  if(id==='mendeleev'&&typeof MEND_ART!=='undefined')MEND_ART.prewarmBasic();
   if(id==='picasso'&&typeof PICASSO_BATTLE!=='undefined')PICASSO_BATTLE.prewarmBasic();
   if(id==='darwin')DARWIN_ART.prewarm();
   // Access all real frames once when the fighter first renders, not at application startup.
@@ -11869,7 +11876,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     else if(p.cast==='debutWuStaff'){rot=fr===1?-.055:.095;}
     else rot = fr===1 ? -0.03 : 0.03;
   }
-  const gretaBasic=gretaBasicFrame(p,ghost)||jackmaBasicFrame(p,ghost)||DARWIN_ART.basicFrame(p,ghost)||(p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined'&&PICASSO_BATTLE.basicFrame(p,ghost));
+  const gretaBasic=gretaBasicFrame(p,ghost)||jackmaBasicFrame(p,ghost)||DARWIN_ART.basicFrame(p,ghost)||(p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined'&&PICASSO_BATTLE.basicFrame(p,ghost))||(p.cls==='mendeleev'&&typeof MEND_ART!=='undefined'&&MEND_ART.basicFrame(p,ghost));
   const trumpBasic=!ghost&&p.cls==='trump'&&TRUMP_VIS.basicFrame(p);
   const ponyBasic=!ghost&&p.cls==='ponyma'?PONY_NET.basicFrame(p):null;
   const dvBasic=!ghost&&p.cls==='davinci'?DV_BATTLE.basicFrame(p):null;

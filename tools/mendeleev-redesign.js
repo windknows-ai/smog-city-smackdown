@@ -9,14 +9,15 @@ const URL=process.argv[2]||'http://127.0.0.1:51933/';
    page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.text().includes('Cinematic artwork skipped'))errs.push(m.text());});
    await page.setViewport({width:960,height:540});
    if(!animate)await page.evaluateOnNewDocument(()=>{window.requestAnimationFrame=()=>1;});
-   await page.goto(URL);
+   await onlyLocal(page);await page.goto(URL);
    return page;
  }
  try{
   const page=await newPage(false);
   assert.deepEqual(await page.evaluate(()=>CINE_PROFILE.mendeleev),{beam:.90,ult:1.80},'index must register authored F/U cinematics on the real clock');
   assert.deepEqual(await page.evaluate(()=>['mdgas','mdvial','mdcat','mdreact'].filter(k=>CST.includes(k))),['mdgas','mdvial','mdcat','mdreact'],'Guest must retain the actual Mendeleev cast IDs');
-  await page.waitForFunction(()=>['gas','vial','valve','react','table'].every(k=>fxOk('mendeleev-pose-'+k)));
+  await page.evaluate(()=>warmCombatFighter('mendeleev'));
+  await page.waitForFunction(()=>SPR.mendeleev?.naturalWidth&&['gas','vial','valve','react','table'].every(k=>fxOk('mendeleev-pose-'+k)),{polling:55});
   const lab=await page.evaluate(()=>{
    const stages=[], track=f=>{
     const draw=ctx.drawImage,p=[];
@@ -75,7 +76,7 @@ const URL=process.argv[2]||'http://127.0.0.1:51933/';
    const cast=(p,k)=>{p.buf[k]=6;trySkills();};
    const pose=(p,key)=>{
     let hit=false;const orig=ctx.drawImage;
-    ctx.drawImage=function(im,...a){hit ||= im===FXI[key];return orig.call(this,im,...a);};
+    ctx.drawImage=function(im,...a){if(im===FXI[key]){hit=true;if(a.length!==4||Math.abs(a[2]/a[3]-im.naturalWidth/im.naturalHeight)>.002)throw Error('Mendeleev pose aspect mismatch: '+key);}return orig.call(this,im,...a);};
     try{drawPlayer(p);}finally{ctx.drawImage=orig;}return hit;
    };
    const cases=[];
@@ -162,7 +163,7 @@ const URL=process.argv[2]||'http://127.0.0.1:51933/';
       p.cds[slot]=0;p.buf[slot]=0;
      }
     },slot,i);
-    await [host,guest][i].evaluate(s=>{devRelease(DEV.solo,s);devPress(DEV.solo,s);},slot);
+    const input=[host,guest][i];await input.bringToFront();await input.keyboard.press({gale:'KeyQ',root:'KeyE',vac:'KeyR',beam:'KeyF',ult:'KeyI'}[slot],{delay:85});
     if(slot==='beam'||slot==='ult'){
      const id=await host.waitForFunction((s,i)=>G.cine?.slot===s&&G.cine.player===i&&G.cine.id,{timeout:10000},slot,i).then(x=>x.jsonValue());
      for(const p of [host,guest]){
@@ -176,6 +177,30 @@ const URL=process.argv[2]||'http://127.0.0.1:51933/';
     console.log('Real host/guest: '+slot);
    }
   }
+  if(process.env.MD_AUDIO==='1')await audio(browser,URL);
   assert.deepEqual(errs,[]);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+async function onlyLocal(page){
+ if(!process.env.MD_RELAY)return;
+ await page.evaluateOnNewDocument(local=>{
+  const WS=WebSocket,F=fetch,RTC=RTCPeerConnection;
+  window.WebSocket=class extends WS{constructor(input,...args){const u=new URL(input);if(u.hostname==='smog-city-relay.smogcity.workers.dev')input=local.replace(/^http/,'ws')+u.pathname.slice(1)+u.search;else if(u.hostname!=='127.0.0.1')throw Error('non-local socket blocked');super(input,...args);}};
+  window.fetch=(input,...args)=>{const u=new URL(typeof input==='string'?input:input.url,location.href);if(u.hostname==='smog-city-relay.smogcity.workers.dev'&&u.pathname==='/turn')return F(local+'turn',...args);if(u.hostname!=='127.0.0.1')return Promise.reject(Error('non-local fetch blocked'));return F(input,...args);};
+  window.RTCPeerConnection=class extends RTC{constructor(q){super({...q,iceServers:[]});}};
+ },process.env.MD_RELAY);
+}
+async function audio(browser,url){
+ const p=await browser.newPage();await onlyLocal(p);await p.goto(url,{waitUntil:'domcontentloaded'});
+ const out=await p.evaluate(async()=>{
+  initAudio();await AC.resume();const a=AC.createAnalyser();a.fftSize=1024;master.connect(a);const d=new Float32Array(a.fftSize);
+  const read=()=>{a.getFloatTimeDomainData(d);return Math.sqrt(d.reduce((s,v)=>s+v*v,0)/d.length);},delay=t=>new Promise(r=>setTimeout(r,t)),rows=[];
+  for(const k of ['beam','ult','md-vial','md-ratchet','md-reaction','md-staff-flick','md-staff-sweep','md-staff-hit','md-staff-heavy','md-staff-guard','md-staff-shield']){
+   await delay(310);if(k==='beam'||k==='ult')CINE_ART.mendeleev.sound({slot:k});else sfx(k);
+   const xs=[];for(let i=0;i<27;i++){await delay(25);xs.push(read());}
+   rows.push([k,+Math.max(...xs).toFixed(5),+Math.max(...xs.slice(17)).toFixed(5)]);
+  }return rows;
+ });
+ await p.close();assert.ok(out.every(v=>v[1]>.002),JSON.stringify(out));console.log('PASS actual WebAudio signal '+JSON.stringify(out));
+}

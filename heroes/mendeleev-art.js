@@ -2,6 +2,20 @@
    come from the effect packet; no rendering function can hit or select a target. */
 const MEND_ART=(()=>{
   'use strict';
+  const basics=[];
+  const basicRows=[['light-wind',.35,1],['light-hit',.32,1.01],['heavy-wind',.50,1.13],['heavy-hit',.35,1.02]];
+  function prewarmBasic(){
+    if(basics.length)return;
+    for(const [key,pivot,height] of basicRows){
+      const im=new Image();im.decoding='async';im.src='spr/mendeleev-'+key+'.webp';basics.push({im,pivot,height});
+    }
+  }
+  function basicFrame(p,ghost){
+    if(ghost||p.cls!=='mendeleev'||p.state!=='atk'||!['L1','L2','L3','H','HC'].includes(p.atk?.id)||p.t>p.atk.a1+4)return null;
+    prewarmBasic();
+    const row=basics[(['H','HC'].includes(p.atk.id)?2:0)+(p.t>=p.atk.a0?1:0)];
+    return row.im.naturalWidth?row:null;
+  }
   const materials=new Image();materials.decoding='async';materials.src='fx/mendeleev-lab-materials.webp';
   const spark=new Image();spark.decoding='async';spark.src='fx/mendeleev-reaction.webp';
   const PLATE=[28,29,923,392],DORMANT=[1126,97,293,290],
@@ -472,6 +486,12 @@ const MEND_ART=(()=>{
     }
   };
   const fxSounds={
+    'md-staff-flick':()=>{noise(.047,.11,2315,1.22,'bandpass');tone('triangle',639,384,.052,.10);},
+    'md-staff-sweep':()=>{noise(.124,.19,935,1.32,'bandpass');tone('triangle',384,116,.118,.14);},
+    'md-staff-hit':()=>{tone('triangle',768,306,.070,.22);noise(.042,.17,1670,1.45,'bandpass');},
+    'md-staff-heavy':()=>{tone('sine',169,57,.145,.26);tone('triangle',681,226,.080,.09);noise(.088,.30,1150,1.26,'bandpass');},
+    'md-staff-guard':()=>{tone('triangle',924,592,.065,.19);noise(.05,.23,3550,1.12,'highpass');},
+    'md-staff-shield':()=>{tone('sine',947,681,.084,.17);tone('triangle',655,352,.090,.075,.018);},
     'md-gas':()=>{noise(.18,.26,1350,1.4,'bandpass',0,.14,2600);tone('triangle',382,214,.09,.14,.11,.10);},
     'md-vial':()=>{tone('sine',920,634,.059,.20);noise(.10,.17,3400,2.1,'bandpass',.04,.2,1520);},
     'md-ratchet':()=>{for(let i=0;i<3;i++)tone('triangle',390+i*106,221+i*122,.07,.19,i*.048);},
@@ -483,5 +503,5 @@ const MEND_ART=(()=>{
     'md-el-3':()=>{tone('triangle',517,286,.17,.24);tone('sine',159,79,.15,.26,.01);},
     'md-el-4':()=>{noise(.25,.17,640,.75,'lowpass',0,.19,145);tone('sine',219,101,.20,.11,.08);}
   };
-  return {pose,badge,gas,lob,impact,catalyst,reaction,hit,table,cell,localF,cinema,fxSounds,profile:Object.freeze({beam:.90,ult:1.80})};
+  return {pose,basicFrame,prewarmBasic,badge,gas,lob,impact,catalyst,reaction,hit,table,cell,localF,cinema,fxSounds,profile:Object.freeze({beam:.90,ult:1.80})};
 })();
