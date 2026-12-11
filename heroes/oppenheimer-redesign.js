@@ -44,13 +44,16 @@ const OP_ART=(()=>{
   }},
   opveil:{at:6,dur:18,move:true,fn:(p,lv)=>{
    const x=p.x,y=p.y,r=lv===3?106:83;
-   p.barrier=Math.min(25,(p.barrier||0)+4+lv*2);p.barrierT=Math.max(p.barrierT||0,180);
-   hkFx({kind:'new-screen',by:p,x:p.x,y:p.y,z:p.z,a:3,r:31,life:180,tick:o=>{
-    o.x=p.x;o.y=p.y;o.z=p.z;if(!live(p)||p.barrier<=0)o.dead=true;
-   }});
+   const ward=p.barrier||0,nextWard=Math.min(25,ward+4+lv*2);
+   if(nextWard>ward){
+    p.barrier=nextWard;p.barrierT=Math.max(p.barrierT||0,180);
+    hkFx({kind:'new-screen',by:p,x:p.x,y:p.y,z:p.z,a:3,r:31,life:180,tick:o=>{
+     o.x=p.x;o.y=p.y;o.z=p.z;if(!live(p)||p.barrier<=0)o.dead=true;
+    }});
+   }
    hkDash(p,ahead(p,-110),y);
    emit(p,x,y,{r,b:paint.veil,a:dir(p),life:129,tick:o=>{
-    for(const e of foes(p))if(Math.hypot(e.x-x,(e.y-y)*1.85)<=r)pinE(e,o,18,32);
+    for(const e of foes(p))if(Math.hypot(e.x-x,(e.y-y)*1.85)<=r)pinE(e,o,90,90);
    }});
    sfx('op-veil');
   }},
@@ -300,5 +303,11 @@ const OP_ART=(()=>{
    'op-rings':()=>{tone('triangle',314,590,.22,.20,0,.12,.024);noise(.24,.20,870,1.17,'bandpass',.05,.08,1872);}
   });
  }
- return {slots,ult,passive,ready,forewarn,install};
+ const basics={},specs={L1:['jab',.48,117],L2:['sweep',.45,120],H:['heavy',.45,103],HC:['heavy',.45,103]};
+ function warmBasics(){return ['jab','sweep','heavy'].map(k=>basics[k]||=sharedArt('spr/oppenheimer-'+k+'.webp')).every(im=>im.naturalWidth);}
+ function basicFrame(p){
+  const a=p.atk,b=specs[a?.id],im=b&&basics[b[0]];
+  return p.state==='atk'&&im?.naturalWidth&&p.t>=a.a0&&p.t<=a.a1+3?[im,b[1],b[2]]:null;
+ }
+ return {basicFrame,warmBasics,slots,ult,passive,ready,forewarn,install};
 })();

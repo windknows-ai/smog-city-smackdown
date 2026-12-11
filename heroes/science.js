@@ -505,7 +505,7 @@
         [['One thread.','一道星光。'],['Increased thread damage.','星光伤害提高。'],['A second parallel thread.','平行路线额外放出一道。']]],
       ['oporbit',['Orbital Pattern','轨道图案'],380,['Star cells shine in sequence and collect star motes on hit.','星格依次闪耀；命中积攒星尘。'],'ZONE',
         [['Three sequential cells.','三个星格依次爆发。'],['The cells hit harder.','星格伤害提高。'],['Adds a fourth cell.','追加第四个星格。']]],
-      ['opveil',['Quiet Nebula','静谧星云'],410,['Shield yourself and step back, leaving a cloud that briefly roots foes on entry.','获得护盾并后撤，留下星云短暂定身进入的敌人。'],'SHIELD',
+      ['opveil',['Quiet Nebula','静谧星云'],410,['Shield yourself and step back. The cloud roots ordinary foes for 1.5 s on first entry; bosses resist.','获得护盾并后撤。普通敌人首次进入星云时定身 1.5 秒，首领有抗性。'],'SHIELD',
         [['Step back and gain 6 shield.','后撤并获得 6 点护盾。'],['Gain 8 shield.','获得 8 点护盾。'],['Gain 10 shield and leave a wider cloud.','获得 10 点护盾及更宽的星云。']]],
       ['opnova',['Nova Pulse','新星脉冲'],520,['Consume stored stars for a stronger delayed burst. Works even without stars.','消耗星尘加强延迟爆发；没有星尘也能使用。'],'DAMAGE',
         [['Up to three stars increase pulse damage.','最多三层星尘可强化爆发。'],['A wider pulse.','脉冲范围增加。'],['Stars add more damage.','每层星尘提供更多伤害。']]]
