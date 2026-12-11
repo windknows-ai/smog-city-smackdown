@@ -65,9 +65,11 @@ async function enterFromHQ(tag){
  s=await hq();if(s.near!=='solo')throw Error('portal prompt missing '+JSON.stringify(s));
  await press('KeyE');await wait(400);
  await p.click('[data-lobby-connected]');
- await p.waitForSelector('[data-dungeon-hero]',{timeout:20000});await wait(800);
+ await p.waitForSelector('#smog-roster:not([hidden]) .roster-card[data-hero='+hero+']',{timeout:20000});
  await shot(tag+'-pick');
- await p.click('[data-dungeon-hero='+hero+']:enabled');await wait(1200);
+ await p.click('#smog-roster .roster-card[data-hero='+hero+']');
+ await Promise.all([p.waitForNavigation({timeout:25000}),p.keyboard.press('Enter')]);
+ await p.waitForFunction(()=>typeof G!=='undefined'&&G.state==='play'&&window.DungeonWorld?.active(),{timeout:30000});
 }
 // ---------- dungeon ----------
 let dodges=0;
@@ -228,7 +230,7 @@ async function playFloor(){
 try{
  await enterFromHQ('run1');
  let s=await read();
- if(s.campaignStage!=='1-1'||s.credits!==0)throw Error('not a fresh 1-1 '+JSON.stringify(s));
+ if(s.campaignStage!=='1-1'||s.credits!==220)throw Error('not a fresh 1-1 '+JSON.stringify(s));
  await shot('run1-1-1');
  for(let f=1;f<=floorLimit;f++){
   s=await read();const rec=await playFloor();result.floors.push(rec);log('FLOOR DONE',JSON.stringify(rec));
