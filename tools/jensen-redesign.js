@@ -12,6 +12,8 @@ const url=process.argv[2]||'http://127.0.0.1:51942/';
    await p.goto(url,{waitUntil:'domcontentloaded'});return p;
   }
   const p=await page(false);
+  await p.evaluate(()=>warmCombatFighter('jensen'));
+  await p.waitForFunction(()=>SPR.jensen,{polling:50});
   assert.deepEqual(await p.evaluate(()=>CINE_PROFILE.jensen),{beam:.79,ult:1.78},'Jensen has two designed presentations registered on the existing clock');
   const art=['card','coolant','crystal','rack','packet','mist','stage','pose-roll','pose-array','pose-cool','pose-trace','pose-rack','pose-rise'];
   await p.waitForFunction(keys=>keys.every(k=>fxOk('jensen-auth-'+k)),{polling:50,timeout:16000},art);
@@ -51,9 +53,9 @@ const url=process.argv[2]||'http://127.0.0.1:51942/';
     G.hitstop=0;run(6);
     const r=[rp,!!cool,p.coolT>G.frame,p.steadyT>G.frame,SIG.jensen.hurt(p,10)===7,p.cds.root<=cd-10,!!pick('jh-coolhit'),!p.barrier];
 
-    [p,e]=reset(mode);p.buf.beam=6;trySkills();const paid=p.meter===250;run(12);
+    [p,e]=reset(mode);p.buf.beam=6;trySkills();const paid=p.meter===250;run(3);const fPose=pose(p,'trace');run(9);
     const ray=pick('rays');
-    const f=[paid,pose(p,'trace'),ray?.pts?.length===7,ray?.tg===undefined,e.hp<820,!!ray?.b,!G.cine];
+    const f=[paid,fPose,ray?.pts?.length===7,ray?.tg===undefined,e.hp<820,!!ray?.b,!G.cine];
 
     [p,e]=reset(mode);p.meter=ultCost(1,p);startUlt();const up=pose(p,'rack');
     for(let i=0;i<125&&!pick('racks');i++)step();
@@ -117,7 +119,8 @@ const url=process.argv[2]||'http://127.0.0.1:51942/';
    for(const page of both){
     await page.keyboard.press('KeyX');
     await page.evaluate(()=>{
-     const orig=CINE_ART.jensen,local=CINE_F_LOCAL.jensen;window.jhProof={rows:[],audio:[]};
+     const orig=CINE_ART.jensen,local=CINE_F_LOCAL.jensen,contact=HERO_SFX['jh-contact'];window.jhProof={rows:[],audio:[],contacts:0};
+     if(contact)HERO_SFX['jh-contact']=()=>{jhProof.contacts++;return contact();};
      const spy=(p,c,g,draw)=>{jhProof.rows.push([c.id,c.slot,c.progress,G.frame,G.players.map(p=>p.hp)]);return draw(p,c,g);};
      CINE_ART.jensen=(p,c,g)=>spy(p,c,g,orig);CINE_F_LOCAL.jensen=(p,c,g)=>spy(p,c,g,local);
      CINE_ART.jensen.sound=(c,p)=>{jhProof.audio.push([c.id,AC?.state]);return orig.sound(c,p);};
@@ -138,6 +141,8 @@ const url=process.argv[2]||'http://127.0.0.1:51942/';
       p.cds[slot]=0;p.buf[slot]=0;
      }
     },slot,id);
+    const wantsContact=process.argv.includes('--expect-contact')&&['gale','root','beam'].includes(slot);
+    if(wantsContact)await Promise.all(both.map(p=>p.evaluate(()=>{jhProof.contacts=0;})));
     await both[id].evaluate(s=>{if(s==='root')devPress(DEV.solo,'down');devPress(DEV.solo,s);},slot);
     if(slot==='beam'||slot==='ult'){
      const cueId=await host.waitForFunction((s,i)=>G.cine?.slot===s&&G.cine.player===i&&G.cine.id,{timeout:12000},slot,id).then(x=>x.jsonValue());
@@ -156,6 +161,12 @@ const url=process.argv[2]||'http://127.0.0.1:51942/';
     if(slot==='beam'||slot==='ult'||slot==='root')await guest.waitForFunction(i=>G.players[1-i].hp<650&&!pvpCinematicView(),{timeout:14000},id);
     if(slot==='ult'&&process.argv.includes('--expect-35')){
       for(const page of both)await page.waitForFunction(()=>Math.abs(G.players[1].hp-615)<.05&&G.hk.some(o=>o.kind==='jh-dispatch'&&o.a===5&&o.r===1),{timeout:14000});
+    }
+    if(wantsContact){
+     for(const p of both)await p.waitForFunction(()=>jhProof.contacts===1,{timeout:4000});
+     await new Promise(r=>setTimeout(r,180));
+     for(const p of both)assert.equal(await p.evaluate(()=>jhProof.contacts),1,slot+' cue must not replay with duplicate snapshots');
+     console.log('Accepted contact plays once on both clients: '+slot);
     }
     console.log('Actual host/guest: '+slot);
    }
