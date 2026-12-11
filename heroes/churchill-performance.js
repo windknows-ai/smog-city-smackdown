@@ -41,7 +41,14 @@
   }
   const width=(p,a)=>fw(foes(p).find(live)||p)*a;
   const tr=(s,zh)=>{I18N.s[s]=zh;I18N_LC.set(s.toLowerCase(),zh);return s;};
-  globalThis.CC_CIVIC={ready,paint,lim,ease,mode,nativeUlt,immune,braceOwned};
+  const heavy=a=>['H','HC','AS'].includes(a?.id);
+  function basic(p){
+    const a=p.atk;if(p.state!=='atk'||!a||p.t<a.a0||p.t>a.a1+3)return;
+    const h=heavy(a),d=face(p),t=p.t-a.a0,alpha=p.t<=a.a1?.72:.31;
+    prop(h?8:3,p.x+d*(h?51:33),p.y-p.z-(h?37:46),h?83:55,h?59:37,alpha,(h?.30:-.21+t*.12)*d,d);
+  }
+  const ownsBody=(p,c)=>c?.slot==='ult'&&c.uid===p.uid&&c.progress>=.12&&c.progress<=.87;
+  globalThis.CC_CIVIC={ready,paint,lim,ease,mode,nativeUlt,immune,braceOwned,ownsBody,basic,heavy};
   (globalThis.SMOG_DEBUT||=[]).push({roster:[],install(){
     const poses={ccbull:[0,1,4,26,111,115],ccv:[2,3,6,16,116,119],ccnever:[4,5,2,16,114,118],ult:[8,9,42,78,119,119]};
     HERO_ACT_POSE.churchill=p=>{
@@ -57,6 +64,8 @@
       return paint(ctx,'actor',strike?s[1]:s[0],0,0,scale,scale);
     };
     Object.assign(HERO_SFX,{
+      'cc-basic-light':()=>{noise(.075,.15,1280,1.4,'bandpass',0,.08,680);tone('triangle',246,149,.085,.11);},
+      'cc-basic-heavy':()=>{tone('sine',151,48,.22,.17);noise(.12,.18,671,1.34,'bandpass',.013,.11,249);},
       'cc-brick-step':()=>{noise(.09,.22,338,1.35,'bandpass',0,.052,174);tone('triangle',158,96,.1,.11);},
       'cc-brick-hit':()=>{noise(.19,.27,665,1.25,'bandpass',0,.12,267);tone('sine',166,54,.15,.25);},
       'cc-wedges':()=>{tone('triangle',435,834,.115,.145,0,.07);tone('triangle',599,397,.17,.15,.035,.12);},
@@ -85,6 +94,7 @@
         return saved;
       };
       k.sk[0][6][0]=tr('Step forward up to 255 units, hitting each foe in the corridor once for 10 damage and knockdown.','向前冲步最多 255 距离；路径内每个敌人只被命中一次，受到 10 伤害并被击倒。');
+      k.sk[3][4]=tr('Four close forward punches, with a strong finisher.','向前打出四记近身拳，最后一拳更重。');
       k.sk[1][4]=tr('Two wedges cross in front. Hold Down at release to keep them on separate lanes.','两道楔刃在前方交叉。出手时按住下键，可让两道楔刃沿两条平行路线前进。');
       k.ud=tr('The civic bell hits and stuns foes inside the marked reach, and grants 30% damage for 8 seconds.','钟声命中并震晕标示范围内的敌人，同时自身伤害提高 30%，持续 8 秒。');
     }
@@ -132,7 +142,7 @@
       const i=beats.indexOf(t);
       if(i<0)return ft(p,t,l);
       const next=pinned(p)?p.x:clamp(p.x+p.face*12,30,W-30),cx=next+p.face*50;
-      const e=hkNear(p,cx,p.y,100),hp=e?.hp;
+      const e=ccFrontTarget(p,cx),hp=e?.hp;
       ft(p,t,l);
       emit(mode.combo,p,{x:p.x,y:p.y,r:i+1,life:i===3?22:15,tg:e&&e.hp<hp?e:null});
       if(i===3&&l>=3)emit(mode.quake,p,{x:p.x+p.face*60,y:p.y,r:120,life:18});

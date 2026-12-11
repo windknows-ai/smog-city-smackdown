@@ -9,8 +9,7 @@
   function local(o,c,g){
     const t=c.progress,d=o.face<0?-1:1,x=o.x,y=o.y-(o.z||0)-38,a=dim(t);
     const grip=span(t,.05,.45),wind=span(t,.44,.80);
-    p(g,5,x+d*(31+13*grip),y-14,85,73,a*.92,d*(-.53+.62*grip-.25*wind),d);
-    p(g,5,x+d*(4+9*grip),y-44,58,57,a*.70,d*(.72-.47*grip),d);
+    p(g,5,x+d*(45+13*grip),y-14,62,60,a*.86,d*(-.53+.62*grip-.25*wind),d);
     p(g,0,x-d*(13+2*wind),y+56,91,60,a*.80*grip,-.15*d,d);
     if(t>.44)p(g,3,x+d*(39+12*wind),y-14,67+18*wind,75,a*.56*span(t,.45,.72),d*.43,d);
   }
@@ -30,8 +29,6 @@
     const amber=g.createRadialGradient(lx,237,12,lx,237,375);
     amber.addColorStop(0,'rgba(235,177,114,.41)');amber.addColorStop(.58,'rgba(152,99,71,.24)');amber.addColorStop(1,'rgba(25,17,23,0)');
     g.fillStyle=amber;g.fillRect(0,0,960,540);
-    g.fillStyle='rgba(212,171,107,.15)';
-    for(let i=0;i<8;i++)g.fillRect(568+i*29+18*cast*m,54,6,432);
     g.translate(-22*cast*m,0);
     p(g,11,424,578,914,218,.93*desk);
     const boom=reply>.02;

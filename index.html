@@ -704,6 +704,7 @@ function lightShotOf(p){
   return FIN[p.cls] || (st === 'kick' ? 'ball' : isShooter(p) ? st : null) || (p.odT > 0 ? 'wave' : null);
 }
 function fireBasic(p, a){
+  if(p.cls==='churchill')sfx(CC_CIVIC.heavy(a)?'cc-basic-heavy':'cc-basic-light');
   if(p.cls==='lincoln')sfx(LINCOLN_BATTLE.heavy(a)?'lincoln-basic-heavy':'lincoln-basic-light');
   if(p.cls==='confucius')sfx(['H','HC','AS'].includes(a.id)?'cf_basic_heavy':'cf_basic_light');
   if(p.cls==='mozart')sfx(MOZART_ART.heavyBasic(a)?'mz-basic-down':'mz-basic-up');
@@ -9628,6 +9629,22 @@ hkKind('racks',o=>JH_ART.rackGround(ctx,o));
 HKD.racks.foreground=o=>JH_ART.rack(ctx,o);
 
 /* ===================== CHURCHILL · never surrender ===================== */
+const CC_BULL_III='A clean charge hit hinders ordinary monsters for 1.5 s while preserving the knockdown.';
+for(const [en,zh] of [[CC_BULL_III,'冲锋有效命中普通怪物会造成击倒，并限制移动 1.5 秒。']]){
+  I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);
+}
+function ccFrontTarget(p,x=p.x+p.face*50){
+  return hkNear(p,x,p.y,100,new Set(foes(p).filter(e=>(e.x-(x-p.face*50))*p.face<0||e.z>p.z+76)));
+}
+function ccWedgeTick(q){
+  q.x+=q.vx;q.y=clamp(q.y+(q.vy||0),GT,GB);q.hit||=new Set();
+  if(q.x< -40||q.x>W+40){q.dead=true;return;}
+  for(const e of foes(q.by)){
+    if(!live(e)||q.hit.has(e)||Math.abs(e.x-q.x)>=fw(e)*.5+q.rad||Math.abs(e.y-q.y)>=36||e.z>q.z+18)continue;
+    q.hit.add(e);q.onHit(q,e);
+    if(!q.pierce){q.dead=true;break;}
+  }
+}
 hkHero('churchill', {ult:'THEIR FINEST HOUR', ud:'Stun nearby foes with a speech and gain 30% damage for 8 s.',
   sig:{name:'Bulldog Spirit', desc:'Inspired by his wartime defiance. Lower HP grants up to 40% damage reduction. In PvE, he survives the first fatal hit of a stage at 1 HP and gains 30% damage for 5 s.',
     descPvp:'Inspired by his wartime defiance. The lower his HP, the less damage he takes, up to 40% reduction.',
@@ -9637,7 +9654,7 @@ hkHero('churchill', {ult:'THEIR FINEST HOUR', ud:'Stun nearby foes with a speech
     dmg:p => (p.furyT > G.frame ? 1.3 : 1) * (p.fhT > G.frame ? 1.3 : 1) * (p.nsT > G.frame && p.nsLv >= 3 ? 1.3 : 1)},
   sk:[
     ['ccbull','Bulldog Charge',300,0,'Head down and charge; nothing knocks him back','MOVE',
-      ['charge 240, 10 damage and knockdown to foes in the way','13 damage','foes hit are stunned 1 s']],
+      ['charge 240, 10 damage and knockdown to foes in the way','13 damage',CC_BULL_III]],
     ['ccv','V for Victory',330,0,'Two energy blades fly out in a crossing V','DAMAGE',
       ['two blades, 12 damage each','15 each','the blades pass through foes']],
     ['ccnever','Never Surrender',540,0,'For 3 s he cannot fall below 1 HP or be knocked down','SHIELD',
@@ -9647,19 +9664,19 @@ hkHero('churchill', {ult:'THEIR FINEST HOUR', ud:'Stun nearby foes with a speech
   tips:['He gets tougher as he gets hurt: don\'t panic at low health.','Never Surrender lets you trade hits at 1 HP.','The fourth punch of Blood, Toil, Tears and Sweat is the big one.']});
 HK.ccbull = {at:4, dur:26, move:true, fn:(p, lv) => { p.ccb = {hit:new Set(), k:0}; p.steadyT = Math.max(p.steadyT||0, G.frame + 26); sfx('swing'); hkPop(p, 'BULLDOG CHARGE!', '#c9a36a'); }, tick:(p, t, lv) => {
   const s = p.ccb; if(!s || t < 4 || t > 20) return; const ox = p.x; hkDash(p, p.x + p.face*15, p.y);
-  for(const e of foes(p)) if(live(e) && !s.hit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 26 && Math.abs(e.y - p.y) < 40){ s.hit.add(e); hkHit(p, e, {dmg:lv >= 2 ? 13 : 10, kb:10, knockdown:true, stun:lv >= 3 ? 60 : 20, el:'steel'}, p.face); } }};
-HK.ccv = {at:6, dur:16, fn:(p, lv) => { for(const s of [-1, 1]) hkShot(p, 'vblade', {x:p.x + p.face*30, y:clamp(p.y + s*40, GT, GB), z:60, vx:p.face*12, vy:-s*1.6, a:p.face, b:s, life:60, pierce:lv >= 3, onHit:(q, e) => hkHit(q.by, e, {dmg:lv >= 2 ? 15 : 12, kb:5, stun:20, el:'steel', hs:2, shake:2}, Math.sign(q.vx))});
+  for(const e of foes(p)) if(live(e) && !s.hit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 26 && Math.abs(e.y - p.y) < 40 && Math.abs(e.z-p.z)<=62){ s.hit.add(e); hkHit(p, e, {dmg:lv >= 2 ? 13 : 10, kb:10, knockdown:true, stun:lv >= 3 ? 60 : 20, pin:lv>=3&&!e.isP&&!bossy(e)?s:null,pinEnemyFrames:90,el:'steel'}, p.face); } }};
+HK.ccv = {at:6, dur:16, fn:(p, lv) => { for(const s of [-1, 1]) hkShot(p, 'vblade', {x:p.x + p.face*30, y:clamp(p.y + s*40, GT, GB), z:60, vx:p.face*12, vy:-s*1.6, a:p.face, b:s, life:60, pierce:lv >= 3,tick:ccWedgeTick, onHit:(q, e) => hkHit(q.by, e, {dmg:lv >= 2 ? 15 : 12, kb:5, stun:20, el:'steel', hs:2, shake:2}, Math.sign(q.vx))});
   sfx('swing'); hkPop(p, 'V FOR VICTORY!', '#c9a36a'); }};
 hkKind('vblade', o => skillProp(o,'arc-cut',55,24,0,artFade(o,2,6),Math.atan2(-(o.b||1)*1.6,(o.a||1)*12)));
-HK.ccnever = {at:2, dur:16, fn:(p, lv) => { const T = lv >= 2 ? 240 : 180; p.nsT = G.frame + T; p.nsLv = lv; p.steadyT = Math.max(p.steadyT||0, G.frame + T); ring(p.x, p.y-p.z-60, 26, 5, 20, '#c9a36a', false); sfx('taunt'); hkPop(p, 'WE SHALL NEVER SURRENDER', '#c9a36a');
+HK.ccnever = {at:2, dur:16, fn:(p, lv) => { const T = lv >= 2 ? 240 : 180; p.nsT = G.frame + T; p.nsLv = lv; p.steadyT = Math.max(p.steadyT||0, G.frame + T); sfx('taunt'); hkPop(p, 'WE SHALL NEVER SURRENDER', '#c9a36a');
   hkFx({kind:'bark', by:p, x:p.x, y:p.y, life:T}); }};
 HK.ccblood = {at:6, dur:52, fn:() => {}, tick:(p, t, lv) => { const hits = [8, 18, 28, 40]; const i = hits.indexOf(t); if(i < 0) return;
   const last = i === 3, d = last ? (lv >= 2 ? 20 : 16) : (lv >= 2 ? 10 : 8); hkDash(p, p.x + p.face*12, p.y);
-  const e = hkNear(p, p.x + p.face*50, p.y, 100); if(e) hkHit(p, e, {dmg:d, kb:last ? 12 : 2, stun:30, knockdown:last && lv < 3, launch:last && lv >= 3 ? 12 : 0, el:'steel', hs:last ? 10 : 3, shake:last ? 8 : 2}, p.face);
-  if(last && lv >= 3){ ring(p.x + p.face*50, p.y - 30, 20, 10, 18, '#c9a36a', true); hkArea(p, p.x + p.face*60, p.y, 120, {dmg:10, kb:10, knockdown:true, el:'steel'}); }
+  const e = ccFrontTarget(p); if(e) hkHit(p, e, {dmg:d, kb:last ? 12 : 2, stun:30, knockdown:last && lv < 3, launch:last && lv >= 3 ? 12 : 0, el:'steel', hs:last ? 10 : 3, shake:last ? 8 : 2}, p.face);
+  if(last && lv >= 3){ hkArea(p, p.x + p.face*60, p.y, 120, {dmg:10, kb:10, knockdown:true, el:'steel'},e=>e.z<=48); }
   popText(p.x + p.face*40, p.y-p.z-110, ['BLOOD!', 'TOIL!', 'TEARS!', 'AND SWEAT!'][i], '#c9a36a', last ? 22 : 16, 30); sfx(last ? 'heavy' : 'hit'); }};
 HULT.churchill = {pvpStage:pvpPulseStage(11,26),tick:(p, T, fire) => { if(!fire) return;
-  for(const e of autoFoes(p)){ if(e.isP) stunP(e, 120); else { e.stun = Math.max(e.stun|0, 120); e.state = 'hurt'; e.t = 0; } }
+  for(const e of autoFoes(p)){ if(e.isP) stunP(e, 120, true); else { e.stun = Math.max(e.stun|0, 120); e.state = 'hurt'; e.t = 0; } }
   ultHitAll(p, {dmg:18 + 8*(T-1), kb:6, stun:120, el:'steel'}); p.fhT = G.frame + 480; G.shake = 14;
   popText(W/2, 220, 'THIS WAS THEIR FINEST HOUR', '#c9a36a', 26, 80); }};
 HULT.churchill.draw = (p,T,k) => {
@@ -11670,6 +11687,7 @@ function drawPlayer(p, ghost, locked=false){
   if(!ghost&&p.cls==='mozart'&&MOZART_ART.ownsBody(p,pvpCinematicView()))return;
   if(!ghost&&p.cls==='confucius'&&typeof CONF_CINE!=='undefined'&&CONF_CINE.ownsBody(p,pvpCinematicView()))return;
   if(!ghost&&p.cls==='lincoln'&&globalThis.LINCOLN_FILM?.ownsBody(p,pvpCinematicView()))return;
+  if(!ghost&&p.cls==='churchill'&&globalThis.CC_CIVIC?.ownsBody(p,pvpCinematicView()))return;
   if(!ghost&&p.cls==='leijun'&&typeof LEI_ART!=='undefined'&&(LEI_ART.mount(p)||LEI_ART.keynoteOwnsBody(p,pvpCinematicView())))return;
   if(!ghost) drawAura(p);
   const SPI = sprOf(p);
@@ -12033,7 +12051,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   };
   if(!jbBasic&&!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!leiAttack&&!bidenBasic&&!skBasic&&xf&&!(p.cls==='newton'&&nwLightPose(p))&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
-  if(!jbBasic&&!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!leiAttack&&!bidenBasic&&!skBasic&&!(p.cls==='newton'&&nwLightPose(p))&&p.cls!=='mozart'&&p.cls!=='lincoln'&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
+  if(!jbBasic&&!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!leiAttack&&!bidenBasic&&!skBasic&&!(p.cls==='newton'&&nwLightPose(p))&&p.cls!=='mozart'&&p.cls!=='lincoln'&&p.cls!=='churchill'&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
     ctx.save(); ctx.shadowColor='#ff515e'; ctx.shadowBlur=7*RS; body(); ctx.restore();
   } else body();
@@ -12048,8 +12066,9 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     drawWidePaint(h?'confucius-slip':'confucius-tablet',p.x+p.face*(h?41:29),p.y-p.z-(h?54:70),h?90:49,h?48:39,p.t<=p.atk.a1?.91:.44,(h?.38:-.50+k*.12)*p.face,p.face);
   }
   if(!ghost&&p.cls==='lincoln')LINCOLN_BATTLE.basic(p);
+  if(!ghost&&p.cls==='churchill')CC_CIVIC.basic(p);
   // attack trails: textured slash for weapons, impact bursts for fists and kicks
-  if(p.cls!=='lincoln' && p.cls!=='mozart' && p.cls!=='confucius' && !blBasic && !jbBasic && !gretaBasic && !trumpBasic && !bidenBasic && !skBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
+  if(p.cls!=='churchill' && p.cls!=='lincoln' && p.cls!=='mozart' && p.cls!=='confucius' && !blBasic && !jbBasic && !gretaBasic && !trumpBasic && !bidenBasic && !skBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
     const a = p.atk, sty = styleOf(p), big = a.id==='HC' ? 1.35 : 1, al = p.t <= a.a1 ? 0.95 : 0.4;
     ctx.save(); ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
     if(!sty){
