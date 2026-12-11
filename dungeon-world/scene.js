@@ -339,7 +339,7 @@ function mini(ctx,S){
   if(['shop','chest','elite','boss','exit'].includes(r.type)){const [cx,cy]=center(r);miniIcon(ctx,r.type,ox+cx*k,oy+cy*k,status.visited&&status.clear&&(r.type==='elite'||r.type==='boss'));}}
  const p=G.players[0];ctx.fillStyle='#f7dea0';ctx.beginPath();ctx.arc(ox+p.x*k,oy+p.y*k,3.1,0,Math.PI*2);ctx.fill();
 }
-const interactionCards=new WeakMap(), interactKey="G", cardScale=.5;
+const interactionCards=new WeakMap(), interactKey="E", cardScale=.5;
 function labelFit(ctx,s,x,y,max,style='#ebf5eb',size=14,align='left'){
  ctx.save();ctx.font='750 '+size+'px system-ui,"Microsoft YaHei",sans-serif';ctx.fillStyle=style;ctx.textAlign=align;
  let v=String(s??'');

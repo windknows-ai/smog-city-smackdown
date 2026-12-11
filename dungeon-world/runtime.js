@@ -964,7 +964,9 @@ function boot(){
  document.body.append(overlay);
  Promise.all([V.ready,soloPurificationReady,puriArtReady]).then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();if(autoHero)begin(autoHero);}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
 }
-addEventListener('keydown',e=>{if(active()&&!e.repeat&&e.code==='Key'+V.interactKey)S.interact=true;});
+// E is both the interact key and the E skill (2026-12-10): near something interactable (shop item, chest, exit portal) E interacts
+// and the skill is not cast; otherwise the key falls through to the normal skill input. Capture phase so it runs before the game's own key handler.
+addEventListener('keydown',e=>{if(!active()||e.code!=='Key'+V.interactKey||G.state!=='play'||!S.prompt?.do)return;e.stopImmediatePropagation();e.preventDefault();if(!e.repeat)S.interact=true;},true);
 window.DungeonWorld=Object.freeze({active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,lootScale,queueCampaignBloblings,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,purificationPose,growthSnapshot,augmentContact,campaignEquipment:p=>{const kit=campaignEquipment(p);return kit?{...kit}:null;}});
 if(growthFixture)window.__DUNGEON_GROWTH_TEST__=Object.freeze({queue:queueGrowthReward,dispatch:growthDispatch,preview:growthPreview,augmentationEvents:()=>growthActive()?S.events.filter(x=>x.kind==='skill-augmentation').map(x=>({...x})):[]});
 document.addEventListener('DOMContentLoaded',boot,{once:true});
