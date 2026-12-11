@@ -7530,14 +7530,15 @@ HULT.carney = {pvpStage:{...pvpPulseStage(42,78),carneyOpening:true},tick:(p, T,
 },draw:(p,T,t)=>CARNEY_VIS.ultWorld(ctx,p,t)};
 
 /* ===================== JACK MA — dispatch, checkout, escrow, auction ===================== */
-const JM_CART_PVP='The cart carries fighters to checkout. Time Parry just as the cart reaches you to refuse that ride without taking its checkout hit.';
-const JM_F_DESC='Open a freight gate. The wide intake pulls foes for 1 s; only the narrow marked dispatch area deals damage and launches when the doors close.';
+const JM_CART_PVP='The cart carries fighters to checkout and restricts grounded movement for at least 1.5 s from capture. Time Parry just as the cart reaches you to refuse that ride without taking its checkout hit.';
+const JM_CART_DESC='Push a cart that scoops up foes, restricts grounded movement for at least 1.5 s from capture, and smashes into the wall. Bosses resist being carried.';
+const JM_F_DESC='Open a freight gate. The wide intake pulls for 1 s and restricts ground movement of ordinary foes for at least 1.5 s from capture; only the narrow marked dispatch area deals damage and launches when the doors close.';
 const JM_U_DESC='Select up to eight foes in reach. Their crates follow them and strike in sequence. Rewards go to the original shipping addresses.';
 hkHero('jackma',{heal:true,ult:'GLOBAL SHOPPING FESTIVAL',ud:JM_U_DESC,
   sk:[
     ['jmparcel','Express Delivery',300,0,'Toss a parcel; press again to teleport to it','MOVE',
       ['the parcel lands 260 away for 8 damage — press again: teleport to it','10 damage, flies 340','arriving bursts for 10 damage around you']],
-    ['jmcart','Shopping Cart',360,0,'Push a cart that scoops up foes and smashes into the wall','DAMAGE',
+    ['jmcart','Shopping Cart',360,0,JM_CART_DESC,'DAMAGE',
       ['16 damage +4 for each foe in the cart','20 base','the crash explodes']],
     ['jmescrow','Escrow',540,0,'For 3 s, hold every hit in escrow; half of it comes back as health','HEAL',
       ['absorb all damage for 3 s, then heal 32.5% of it','heal 45.5% of the escrowed damage','lasts 4 s']],
@@ -7594,6 +7595,8 @@ HK.jmcart={at:6,dur:16,fn:(p,lv)=>{
         continue;
       }
       o.load.push(e);
+      // Maintain authored checkout; any remaining floor is grounded control, not extra carriage.
+      pinE(e,o,90,90);
       JM_ART.emit(JM_ART.K.load,o.by,o.x,o.y,{b:o.a,tg:e,life:13});sfx('jm-load');
     }
     for(const e of o.load)if(!e.dead){
@@ -7646,7 +7649,10 @@ HK.jmsesame={at:10,dur:20,fn:(p,lv)=>{
           // changes the target into the normal protected knockdown state.
           pinE(e,o,90,6);
         }else if(o.t%12===0)stunP(e,24);
-      }else e.stun=Math.max(e.stun|0,6);
+      }else{
+        pinE(e,o,90,90);
+        e.stun=Math.max(e.stun|0,6);
+      }
       if(caught.length<16)caught.push(e);
     }
     o.tgs=caught.length?caught:undefined;
