@@ -2601,7 +2601,7 @@ function releaseCast(p){ p.cast = null; p.ultBeams = null; }
 const dodgeHeal = p => clamp(Math.round(classOf(p).hp*0.08), 7, 12);   // 85 HP → 7 … 150 HP → 12
 function perfectDodge(p){
   if(sigOf(p).dodgeBuff) p.sigBuff = sigOf(p).dodgeBuff;
-  G.slow = 75; G.dodges++; gainMeter(p, 15, false, 'combat'); p.inv = Math.max(p.inv, 24);
+  G.slow = 75; G.dodges++; gainMeter(p, 15, false, 'combat'); p.dodgeInv = p.inv <= 24 ? 24 : 0; p.inv = Math.max(p.inv, 24);
   if(p.hp > 0 && G.frame - (p.dodgeHealT??-999) > 60){
     p.dodgeHealT = G.frame;
     if(!G.pvp && p.isP && window.DungeonWorld?.active()) restoreHp(p, 12, p.maxHp, 'dungeon-perfect-dodge');
@@ -3913,7 +3913,7 @@ function updatePlayerBody(p){
   const pinX = p.x, pinY = p.y;
   const limitedMovement = G.pvp || G.training;
   if(p.z<=0 && p.vz<=0) p.extraJumpChain = false;
-  p.t++; p.anim++; if(p.inv>0) p.inv--; if(p.kneeT>0) p.kneeT--;
+  p.t++; p.anim++; if(p.inv>0) p.inv--; else p.dodgeInv = 0; if(p.kneeT>0) p.kneeT--;
   if(p.hp<=0 && nP()>1 && !G.pvp && !G.training) updateRevive(p);
   if(G.pvp){
     if(p.rooted>0) p.rooted = Math.max(0, p.rooted-2);
@@ -12075,7 +12075,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     else if(!ghost && p.cls==='confucius' && st==='cast' && p.cast==='cfren') fr=p.t<3?0:p.t<11?1:0;
     else if(!ghost && p.cls==='confucius' && st==='cast' && p.cast==='cfteach') fr=p.t<3?0:p.t<10?1:p.t<17?2:0;
     else if(st==='cast' || st==='ult') fr = (p.t|0) < 8 ? 1 : 2;
-    else if(st==='dash') fr = 2;
+    // dash / perfect dodge: keep the stance frame (leaned by rot/sk above). The strike frame made every dodge look like an attack.
     if(fr && !KF[fr]) fr = 0;
   }
   if(fr){
@@ -12227,9 +12227,11 @@ function statusFxMask(e){
   const reduced = e.isP && (apron || e.guard>0 || e.awT>0 || e.coverT>f || e.vaccineT>f ||
     e.barkT>f || e.againT>f || e.gridT>f || e.coolT>f || e.vfT>f || e.moatT>f ||
     e.nsT>f || e.palT>f || e.tankT>f || e.renT>f || (e.state==='cast' && e.cast==='ljcharge' && e.chLv>=3) || inPaddy(e));
-  const immune = trainingTargetInvincible(e) || (e.isP && (e.inv>0 || (e.immT>0 && e.immAll) || e.parryT>0 ||
+  // PvE: a dash / perfect dodge is not shown as an invulnerability bubble (it read as a wrong sprite). PvP keeps the cue.
+  const dodgeOnly = e.isP && !G.pvp && e.dodgeInv>0 && e.inv<=e.dodgeInv;
+  const immune = trainingTargetInvincible(e) || (e.isP && ((e.inv>0 && !dodgeOnly) || (e.immT>0 && e.immAll) || e.parryT>0 ||
     e.escT>f || e.poseT>f ||
-    (e.state==='ult'&&!NW_HOMELANDER.own(e)) || e.state==='qte' || (e.state==='dash' && e.t<=13) || parryOn(e)));
+    (e.state==='ult'&&!NW_HOMELANDER.own(e)) || e.state==='qte' || (e.state==='dash' && e.t<=13 && G.pvp) || parryOn(e)));
   return (ice ? S.ice : 0) | (!ice && (pinned(e) || e.rooted>0) ? S.root : 0) |
     (!ice && stunned ? S.stun : 0) | (shield ? S.shield : 0) | (reduced ? S.reduce : 0) |
     (immune ? S.immune : 0) | (apron ? S.apron : 0) |
