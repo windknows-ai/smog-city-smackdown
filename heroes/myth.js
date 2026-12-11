@@ -68,7 +68,7 @@
     ],
     odin:[
       ['Send two ravens across adjacent lanes; strikes mark their target.','派两只渡鸦飞过相邻线路，命中后标记对手。','CONTROL',360,0],
-      ['Lay a visible runic gate that briefly roots and harms foes on first entry.','布置可见卢恩之门，首次踏入的敌人会受伤并被短暂定身。','CONTROL',450,0],
+      ['A visible rune gate damages foes on first entry and roots eligible grounded foes for 1.5 s (bosses resist).','布置卢恩之门，首次踏入的敌人受伤；符合条件的落地目标定身 1.5 秒，Boss 有抗性。','CONTROL',450,0],
       ['Gain a shield and grant smaller shields to teammates within reach.','为自己获得护盾，并给附近队友较小的护盾。','SHIELD',570,0],
       ['Pierce a lane with a spear that punishes raven-marked targets.','用长矛穿过一条线路，对渡鸦标记的目标追加伤害。','DAMAGE',500,50],
     ],
@@ -1312,7 +1312,8 @@
       'od-cine-spear':()=>{tone('triangle',113,337,.57,.33,0,.25,.09);noise(.36,.25,2982,1.24,'bandpass',.33,.18,1198);},
       'od-cine-root':()=>{pad([54,81,126],1.48,.44,'triangle',0,.48);noise(.83,.28,312,1.45,'bandpass',.24,.26,103);},
     });
-    const odinUd=tr('Yggdrasil roots rise in three marked areas. Each burst briefly pins opponents it can reach.','世界树根在三处标示区域依次突起；命中时可短暂定身。');
+    const OD_ROOT_FRAMES=90;
+    const odinUd=tr('Yggdrasil roots rise in three marked areas. Each burst roots eligible grounded foes for 1.5 s (bosses resist).','世界树根先后在三个标示区域升起；每次突起都能使符合条件的落地敌人定身 1.5 秒，Boss 有抗性。');
     const odinTrait=tr('A basic hit against a foe marked by your ravens restores 3 energy, once every 3 s.','普攻命中被你的渡鸦标记的敌人时回复 3 能量，3 秒最多触发一次。');
     function oMark(p,e){
       if(e.odinFeatherMark)e.odinFeatherMark.dead=true;
@@ -1365,7 +1366,7 @@
         for(const e of foes(p))if(live(e)&&!seen.has(e)&&Math.hypot((e.x-x)/r,(e.y-y)/ry)<=1){
           seen.add(e);
           const pin=e.pinUntil||0,hp=e.hp,shield=e.barrier||0;
-          hkHit(p,e,attack(tier(l,13,3),'nature',{pin:o,kb:0}));
+          hkHit(p,e,attack(tier(l,13,3),'nature',{pin:o,pinFighterFrames:OD_ROOT_FRAMES,pinEnemyFrames:OD_ROOT_FRAMES,kb:0}));
           if((e.pinUntil||0)>pin&&pinned(e)){oEvent(p,45,e,17);sfx('od-gate-bind');}
           else if(e.hp<hp||(e.barrier||0)<shield)oEvent(p,46,e,10);
         }
@@ -1405,7 +1406,7 @@
         fx('odinGlyph',p,x,y,128,82,warm,11+i,warm+20,{px:p.face,py:y,tick:o=>{
           if(o.t!==warm||(stage&&G.ultStage!==stage))return;
           const pins=foes(p).map(e=>[e,e.pinUntil||0]);
-          hkArea(p,x,y,128,attack(tier(T,38,9),'nature',{ult:true,noMeter:true,pin:{},kb:2}),undefined,82);
+          hkArea(p,x,y,128,attack(tier(T,38,9),'nature',{ult:true,noMeter:true,pin:{},pinFighterFrames:OD_ROOT_FRAMES,pinEnemyFrames:OD_ROOT_FRAMES,kb:2}),undefined,82);
           for(const [e,prior] of pins)if((e.pinUntil||0)>prior&&pinned(e))oEvent(p,47,e,16);
           sfx('od-tree-shift',i);
           if(stage){
