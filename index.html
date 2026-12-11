@@ -1563,7 +1563,7 @@ function hitPvP(q, a, dir){
   gainMeter(q, dmg*0.45, true, true);                              // getting hit charges your ultimate too
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
   const big = a.dmg >= 10;
-  sfx(by?.cls==='jackma'&&ATK[a.id] ? (blocked?'jackma-bead-guard':dmg<=.001?'jackma-bead-shield':gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (blocked?'greta-sign-guard':gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : blocked ? 'clang' : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big ? 'heavy' : 'hit');
+  sfx(by?.cls==='darwin'&&ATK[a.id] ? (blocked?'dw-staff-guard':dmg<=.001?'dw-staff-shell':gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (blocked?'jackma-bead-guard':dmg<=.001?'jackma-bead-shield':gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (blocked?'greta-sign-guard':gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : blocked ? 'clang' : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big ? 'heavy' : 'hit');
   sparks(q.x, q.y-q.z-44, dir, big ? 14 : 7, big);
   if(blocked){ popText(q.x, q.y-q.z-104, 'BLOCK', '#ffb36b', 15, 24); q.vx = dir*2; if(q.hp<=0) pvpKO(q, by, dir); return; }
   if(q.held && q.held.isP){ const h = q.held; h.state='hurt'; h.t=0; h.stun=24; }
@@ -2354,7 +2354,7 @@ function hitEnemy(e, a, dir){
       G.combo++; G.comboT = 120; G.comboPop = 8;
       return;
     }
-    popText(e.x+e.face*20, e.y-e.z-T.h-10, 'BLOCKED', '#d0d0d0', 16, 24); sfx('clang');
+    popText(e.x+e.face*20, e.y-e.z-T.h-10, 'BLOCKED', '#d0d0d0', 16, 24); sfx(by?.cls==='darwin'&&ATK[a.id]?'dw-staff-guard':'clang');
     G.hitstop = Math.max(G.hitstop,3); sparks(e.x+e.face*26, e.y-e.z-T.h*0.5, -dir, 5, false);
     if(by && Math.abs(by.x-e.x)<140) by.vx = -dir*4;
     return;
@@ -2397,7 +2397,7 @@ function hitEnemy(e, a, dir){
   G.score += Math.round(dmg*10*(1+G.combo*0.1));
   const big = a.dmg >= 10;
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
-  sfx(by?.cls==='jackma'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big?'heavy':'hit');
+  sfx(by?.cls==='darwin'&&ATK[a.id] ? (gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big?'heavy':'hit');
   sparks(e.x, e.y-e.z-T.h*0.5, dir, big?16:8, big);
   if(by && by.cls && THEME[by.cls] && !a.ult && !a.toss && G.frame - (by.mpopT||-99) > 5){ by.mpopT = G.frame; motifBurst(e.x, e.y-e.z-T.h*0.55, big ? 3 : 1, THEME[by.cls]); }
   popText(e.x+rand(-10,10), e.y-e.z-T.h-6, Math.round(dmg)+'', big?'#ffd84a':(by && nP()>1 ? by.col.tag : '#ffffff'), big?24:17, 35, -1.6);
@@ -3894,7 +3894,7 @@ function updatePlayerBody(p){
       }
       if(p.t===a.a0){
         fireBasic(p, a);
-        p.vx += p.face*(a.lunge||0); sfx(p.cls==='jackma' ? (gretaHeavyBasic(a)?'jackma-bead-sweep':'jackma-bead-flick') : p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):p.cls==='trump'&&TRUMP_VIS.basicKey(p)?(['H','HC','SL'].includes(a.id)?'tr-gavel-heavy':'tr-gavel-light'):p.cls==='biden'&&!a.air?(['H','HC','SL'].includes(a.id)?'bd-staff-heavy':'bd-staff-light'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
+        p.vx += p.face*(a.lunge||0); sfx(p.cls==='darwin' ? (gretaHeavyBasic(a)?'dw-staff-sweep':'dw-staff-flick') : p.cls==='jackma' ? (gretaHeavyBasic(a)?'jackma-bead-sweep':'jackma-bead-flick') : p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):p.cls==='trump'&&TRUMP_VIS.basicKey(p)?(['H','HC','SL'].includes(a.id)?'tr-gavel-heavy':'tr-gavel-light'):p.cls==='biden'&&!a.air?(['H','HC','SL'].includes(a.id)?'bd-staff-heavy':'bd-staff-light'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
         if(a.slide) p.vx = p.face*10;
         if(a.id==='AS'){ p.vz = -13; p.vx = p.face*4; }
       }
@@ -4098,6 +4098,7 @@ function skillLevels(cls, i){
 I18N.s['A thorn burst roots a grounded fighter for 1.5 s on a clean hit.']='荆棘爆发干净命中地面角色时，定身 1.5 秒。';
 I18N.s['Push and stun a fighter for 1.5 s on a clean frontal hit. Guard and dodge prevent the fear effect.']='正面干净命中时推开对手并眩晕 1.5 秒。格挡或闪避可阻止恐惧效果。';
 const PVP_SKILL_COPY = {
+  dwselect: 'Strike opposing fighters and gain an 18 HP personal shield for 4 s unless a stronger shield is active.',
   rgseed:'A thorn burst roots a grounded fighter for 1.5 s on a clean hit.',
   cnreserve:'Spend 30 energy to gain a 20 HP shield. The reserve grows while the shield holds.',
   tpwire:'Leap to a fighter in range with lightning. Its lock-on is shorter in PvP.',
@@ -4157,6 +4158,8 @@ const PVP_SKILL_COPY = {
   nwglide:'Slide forward and rebound at a wall. An eligible grounded opponent is rooted for 1.5 s once per cast.',
   nwthird:'For 6 s, block up to 3 incoming hits. Return twice the damage that reached Third Law to the original attacker before their defenses, within R’s per-target cap. Hazards, protected attackers, and returns that cannot land only spend one charge to block.',
 };
+I18N.s[PVP_SKILL_COPY.dwselect]='\u6253\u51fb\u654c\u65b9\u6597\u58eb\uff0c\u5e76\u83b7\u5f97\u6301\u7eed 4 \u79d2\u7684 18 \u70b9\u4e2a\u4eba\u62a4\u76fe\uff1b\u5df2\u6709\u66f4\u5f3a\u7684\u62a4\u76fe\u65f6\u4e0d\u8986\u76d6\u3002';
+I18N_LC.set(PVP_SKILL_COPY.dwselect.toLowerCase(),I18N.s[PVP_SKILL_COPY.dwselect]);
 I18N.s[PVP_SKILL_COPY.ljcharge]='在 2 秒内回复 5.2 生命值，随后重置 Q 和 E 中剩余冷却较长的一招。';
 I18N_LC.set(PVP_SKILL_COPY.ljcharge.toLowerCase(),I18N.s[PVP_SKILL_COPY.ljcharge]);
 const CN_PVP_CYCLE_DESC = 'Recession roots eligible opening targets for 1.5 s and makes them take more damage. Delayed Boom resets cooldowns and can only damage opening foes still in the warned area around Carney.';
@@ -11677,6 +11680,7 @@ for(const {id} of ROSTER){
   for(const [frame,suffix] of [[1,"_w"],[2,"_h"]]) lazyArt(SPRK[id],frame,"spr/"+id+suffix+".webp");
 }
 function warmCombatFighter(id){
+  if(id==='darwin')DARWIN_ART.prewarm();
   // Access all real frames once when the fighter first renders, not at application startup.
   if(warmedCombatFighters.has(id) || !ROSTER.some(r=>r.id===id)) return;
   warmedCombatFighters.add(id);
@@ -11790,7 +11794,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     else if(p.cast==='debutWuStaff'){rot=fr===1?-.055:.095;}
     else rot = fr===1 ? -0.03 : 0.03;
   }
-  const gretaBasic=gretaBasicFrame(p,ghost)||jackmaBasicFrame(p,ghost);
+  const gretaBasic=gretaBasicFrame(p,ghost)||jackmaBasicFrame(p,ghost)||DARWIN_ART.basicFrame(p,ghost);
   const trumpBasic=!ghost&&p.cls==='trump'&&TRUMP_VIS.basicFrame(p);
   const ponyBasic=!ghost&&p.cls==='ponyma'?PONY_NET.basicFrame(p):null;
   const dvBasic=!ghost&&p.cls==='davinci'?DV_BATTLE.basicFrame(p):null;

@@ -4,8 +4,20 @@ const DARWIN_ART=(()=>{
 const PI=Math.PI, T=PI*2, sat=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)), mix=(a,b,u)=>a+(b-a)*u;
 const ease=u=>u*u*(3-2*u), beat=(u,a,b)=>ease(sat((u-a)/(b-a)));
 const fade=(o,a=3,b=8)=>sat((o.t+1)/a)*sat((o.life-o.t)/b), phase=o=>sat(o.t/o.life);
-const shell=['#f1ddba','#bd9d75','#76543c','#4c332e'];
-const birds=[['#8f6b4b','#d9b487','#352b33'],['#687c50','#bec093','#263a32'],['#75656a','#cca9a0','#44323a'],['#9a6649','#efd396','#4e3832'],['#5b6a6e','#bcd4bb','#203639']];
+const frameKeys=['light-wind','light-hit','heavy-wind','heavy-hit'];
+const framePivots=[.42,.35,.50,.38], frameHeights=[1.0,1.0,1.14,1.02];
+const artCache=Object.create(null);
+function art(key){
+ const old=artCache[key];if(old)return old;
+ const im=new Image();im.decoding='async';im.src=(frameKeys.includes(key)?'spr/':'fx/')+'darwin-'+key+'.webp';
+ return artCache[key]=im;
+}
+function prewarm(){for(const key of [...frameKeys,'finch-low','finch-high','finch-glide','feather'])art(key);}
+function basicFrame(p,ghost){
+ if(ghost||p.cls!=='darwin'||p.evoT>0||p.state!=='atk'||!['L1','L2','L3','H','HC'].includes(p.atk?.id)||p.t>p.atk.a1+4)return null;
+ const i=(['H','HC'].includes(p.atk.id)?2:0)+(p.t>=p.atk.a0?1:0),im=art(frameKeys[i]);
+ return im.naturalWidth?{im,pivot:framePivots[i],height:frameHeights[i]}:null;
+}
 const wardCol=['#d8b597','#ffcf66','#83d2e4','#a6db71','#c7d0c1','#ceadc7','#eee6bc'];
 function box(g,x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h);}
 function trace(g,a,fill,stroke,w=1){g.beginPath();g.moveTo(a[0],a[1]);for(let i=2;i<a.length;i+=2)g.lineTo(a[i],a[i+1]);
@@ -40,25 +52,23 @@ function pose(g,p,bob=0){
  return c?body(g,c,0,y,k,{ax,rot:r}):false;
 }
 function avian(g,x,y,size,d,u,type=0,a=1,wide=false){
- const palette=birds[Math.abs(type|0)%birds.length], flap=Math.sin(u),lift=flap*(wide?19:13);
- trans(g,x,y,size,a,.07*Math.cos(u),d);
- // Feather silhouette, not an icon. The real bird's projectile position is its body.
- curve(g,p=>{p.moveTo(-7,1);p.quadraticCurveTo(-9,-6,-23,-9-lift);p.quadraticCurveTo(-20,3-lift*.7,-1,6);p.closePath();},palette[2]);
- curve(g,p=>{p.moveTo(4,2);p.quadraticCurveTo(-2,-8,-8,-12-lift);p.quadraticCurveTo(-14,-11-lift,-23,-2-lift*.92);
-  p.lineTo(-14,0-lift*.4);p.lineTo(-18,3-lift*.3);p.quadraticCurveTo(-4,6,4,2);p.closePath();},palette[0],'#30251f',.9);
- curve(g,p=>{p.moveTo(-8,0);p.quadraticCurveTo(-17,1,-21,5);p.lineTo(-13,4);p.lineTo(-16,8);p.lineTo(-5,5);p.closePath();},palette[2]);
- curve(g,p=>{p.moveTo(-10,3);p.quadraticCurveTo(-14,4,-2,-3);p.quadraticCurveTo(2,-8,9,-6);
-  p.quadraticCurveTo(15,-1,8,3);p.quadraticCurveTo(-1,8,-10,3);p.closePath();},palette[1],'#30251f',.85);
- trace(g,[9,-3,16,-1,9,1],type%2?'#cfb27e':'#d59f60','#44301b',.65);
- line(g,'#fff1d66b',1,-4,2,0,3,4,1);
- ellipse(g,6,-3,1.25,1.25,'#171020');
- g.restore();
+ const flap=Math.sin(u),key=flap>.31?'finch-high':flap<-.31?'finch-low':'finch-glide', im=art(key);
+ if(!im.naturalWidth)return;
+ const ww=wide?44:37, hh=ww*im.naturalHeight/im.naturalWidth,
+   cx=key==='finch-glide'?.59:key==='finch-low'?.60:.65,
+   cy=key==='finch-glide'?.46:key==='finch-low'?.35:.69;
+ trans(g,x,y,size,a,.055*Math.cos(u),d);
+ if(type%3===1)g.filter='saturate(.82) hue-rotate(9deg)';
+ else if(type%3===2)g.filter='saturate(.92) brightness(.92)';
+ g.drawImage(im,-ww*cx,-hh*cy,ww,hh);g.restore();
 }
 function feather(g,x,y,k,r,a,col='#d8b782'){
- trans(g,x,y,k,a,r);
- curve(g,p=>{p.moveTo(-8,5);p.quadraticCurveTo(-2,-8,14,-7);p.quadraticCurveTo(6,6,-8,5);},col);
- line(g,'#faf1c5a0',.9,-10,7,11,-5);line(g,'#e8ce9f80',.8,-5,5,0,-2,2,1,8,-3);
- g.restore();
+ const im=art('feather');if(!im.naturalWidth||a<=0)return;
+ const w=24,h=w*im.naturalHeight/im.naturalWidth;
+ trans(g,x,y,k,a,r+.38);
+ if(['#a8ca70','#b0c87b','#aea767','#8c9d65'].includes(col))g.filter='saturate(.85) hue-rotate(24deg)';
+ else if(['#e6d7a0','#e3c086','#bdce83','#e5c68a'].includes(col))g.filter='brightness(1.20)';
+ g.drawImage(im,-w*.5,-h*.5,w,h);g.restore();
 }
 function lift(g,o){
  const u=phase(o),y=o.y-o.z,x=o.x,d=o.by?.face||o.a||1,a=fade(o,3,9);
@@ -164,7 +174,7 @@ function fossilWard(g,o){
 function shellFlake(g,o){
  const u=phase(o),a=fade(o,1,14),n=o.a?9:4;
  for(let i=0;i<n;i++){const d=i%2?1:-1,x=o.x+d*(17+i*6)*u,y=o.y-o.z+46*u*u-i*4*u;
-  trans(g,x,y,1,a,d*u*3.2);trace(g,[-1,-7,4,-4,4,6,-4,3],shell[i%4],'#f5d8a277',.7);g.restore();}
+  ammonite(g,x,y,.037+.007*(i%4),a,d*u*3.2,1);}
 }
 function evo(g,o){
  const p=o.by;if(!p)return;const left=o.life-o.t, y=p.y-p.z, x=p.x;
@@ -285,6 +295,12 @@ cinema.sound=cue=>{
  }
 };
 const fxSounds={
+ 'dw-staff-flick':()=>{noise(.055,.12,1650,1.4,'bandpass');tone('triangle',348,263,.04,.09);},
+ 'dw-staff-sweep':()=>{noise(.13,.2,1170,1.4,'bandpass');tone('triangle',267,119,.10,.12);},
+ 'dw-staff-hit':()=>{tone('triangle',457,226,.069,.22);noise(.038,.16,1840,1.4,'bandpass');},
+ 'dw-staff-heavy':()=>{tone('sine',142,72,.13,.25);noise(.077,.28,950,1.4,'bandpass');},
+ 'dw-staff-guard':()=>{tone('triangle',720,476,.065,.19);noise(.054,.21,3130,1.4,'highpass');},
+ 'dw-staff-shell':()=>{tone('sine',945,590,.097,.17);tone('triangle',498,342,.09,.12,.012);},
  'dw-lift':()=>{noise(.16,.14,1550,1.2,'bandpass',0,.1,2600);tone('sine',534,693,.11,.14,.025,.1);},
  'dw-land':()=>{noise(.13,.22,560,1.2,'bandpass',0,.13,230);tone('sine',247,352,.11,.14,.043,.09);},
  'dw-flock':()=>{for(let i=0;i<3;i++)tone('sine',690+i*107,542+i*91,.076,.11,i*.058,.21);noise(.16,.12,1830,1.5,'bandpass',0,.1,900);},
@@ -295,5 +311,5 @@ const fxSounds={
  'dw-shell':()=>{noise(.11,.24,2841,1.65,'bandpass',0,.13,860);tone('triangle',584,210,.10,.19,.012,.06);},
  'dw-evolve':()=>{tone('triangle',227,375,.29,.16,0,.22);tone('sine',109,59,.29,.25,.07,.14);noise(.23,.16,1460,1,'bandpass',.04,.13,588);}
 };
-return {pose,lift,land,flock,peck,seed,ward,shift,sample,selectionPreview,selectionHit,fossilWard,shellFlake,evo,evoHit,cinema,fxSounds,profile:Object.freeze({beam:.88,ult:1.82})};
+return {pose,basicFrame,prewarm,lift,land,flock,peck,seed,ward,shift,sample,selectionPreview,selectionHit,fossilWard,shellFlake,evo,evoHit,cinema,fxSounds,profile:Object.freeze({beam:.88,ult:1.82})};
 })();

@@ -7,12 +7,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
   async function launch(auto){
    const p=await (await browser.createBrowserContext()).newPage();
    p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.text().includes('Cinematic artwork skipped'))errors.push(m.text());});
-   await p.setViewport({width:960,height:540});if(!auto)await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>1;});await p.goto(url);return p;
+   await p.setViewport({width:960,height:540});if(!auto)await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>1;});if(process.env.DR_RELAY)await p.evaluateOnNewDocument(local=>{ const WS=WebSocket,F=fetch,RTC=RTCPeerConnection;window.WebSocket=class extends WS{constructor(input,...args){const u=new URL(input);if(u.hostname==='smog-city-relay.smogcity.workers.dev')input=local.replace(/^http/,'ws')+u.pathname.slice(1)+u.search;else if(u.hostname!=='127.0.0.1')throw Error('non-local socket blocked');super(input,...args);}};window.fetch=(input,...args)=>{const u=new URL(typeof input==='string'?input:input.url,location.href);if(u.hostname==='smog-city-relay.smogcity.workers.dev'&&u.pathname==='/turn')return F(local+'turn',...args);if(u.hostname!=='127.0.0.1')return Promise.reject(Error('non-local fetch blocked'));return F(input,...args);};window.RTCPeerConnection=class extends RTC{constructor(q){super({...q,iceServers:[]});}};},process.env.DR_RELAY);await p.goto(url);return p;
   }
-  const page=await launch(false);
+  const page=await launch(false); await page.evaluate(()=>warmCombatFighter('darwin'));
   assert.deepEqual(await page.evaluate(()=>CINE_PROFILE.darwin),{beam:.88,ult:1.82},'Darwin must opt in to both real PvP clock slots');
   const images=['lift','flock','adapt','fossil','evolve','evolved'];
-  await page.waitForFunction(keys=>keys.every(k=>fxOk('darwin-pose-'+k)),{timeout:10000},images);
+  await page.waitForFunction(keys=>!!sprOf({cls:'darwin'})&&keys.every(k=>fxOk('darwin-pose-'+k)),{timeout:10000},images);
   const stats=await page.evaluate(()=>{
    function reset(mode,lv=1){
     toTitle();startTraining('darwin',mode);Object.assign(G.training,{collapsed:true,level:lv,noCooldown:false,unlimitedEnergy:false,invincible:false});
@@ -76,6 +76,21 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
   });
   assert.equal(new Set(frames.map(f=>f.sum)).size,8);assert.ok(frames.every(f=>f.slot==="beam"?f.count>6&&f.count<1750:f.count>20000),JSON.stringify(frames.map(({slot,progress,count})=>({slot,progress,count}))));
   if(process.env.DR_SHOTS)for(const f of frames)fs.writeFileSync(path.join(process.env.DR_SHOTS,f.slot+'-'+f.progress+'.png'),Buffer.from(f.png.split(',')[1],'base64'));
+    const academy=await page.evaluate(async()=>{
+   warmCombatFighter('darwin');
+   await new Promise(r=>setTimeout(r,300));
+   const names=new Set(),native=ctx.drawImage;
+   ctx.drawImage=function(im,...args){if(/darwin-(?:finch|feather)/.test(im.src||''))names.add(im.src.split('/').at(-1));return native.call(this,im,...args);};
+   try{
+    const p=G.players[0], x=p.x, y=p.y;
+    for(let t=2;t<40;t++){
+     DARWIN_ART.lift(ctx,{kind:'birds',by:p,x,y,z:30,t,life:40,a:1});
+     DARWIN_ART.flock(ctx,{kind:'finch',by:p,x,y,z:58,t,life:150,a:9,r:1});
+    }
+   }finally{ctx.drawImage=native;}
+   return [...names];
+  });
+  assert.equal(academy.length,4,JSON.stringify(academy));console.log('PASS drawn from the authored finch and feather textures '+JSON.stringify(academy));
   if(process.env.DR_NET==='1'){
    const host=await launch(true),guest=await launch(true),pages=[host,guest];
    for(const p of pages)await p.evaluate(()=>{
@@ -121,6 +136,21 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
     console.log('Actual host/guest: '+slot);
    }
   }
+  if(process.env.DR_AUDIO==='1')await audio(browser,url);
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+async function audio(browser,url){
+ const p=await browser.newPage();await p.goto(url,{waitUntil:'domcontentloaded'});
+ const out=await p.evaluate(async()=>{
+  initAudio();await AC.resume();const a=AC.createAnalyser();a.fftSize=1024;master.connect(a);const d=new Float32Array(a.fftSize);
+  const read=()=>{a.getFloatTimeDomainData(d);return Math.sqrt(d.reduce((s,v)=>s+v*v,0)/d.length);},delay=t=>new Promise(r=>setTimeout(r,t)),rows=[];
+  for(const k of ['beam','ult','dw-flock','dw-staff-flick','dw-staff-sweep','dw-staff-hit','dw-staff-heavy','dw-staff-guard','dw-staff-shell']){
+   await delay(310);if(k.startsWith('dw-'))sfx(k);else CINE_ART.darwin.sound({slot:k});
+   const xs=[];for(let i=0;i<27;i++){await delay(25);xs.push(read());}
+   rows.push([k,+Math.max(...xs).toFixed(5),+Math.max(...xs.slice(17)).toFixed(5)]);
+  }return rows;
+ });
+ await p.close();assert.ok(out.every(v=>v[1]>.002),JSON.stringify(out));console.log('PASS actual WebAudio signal '+JSON.stringify(out));
+}
