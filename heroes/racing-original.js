@@ -2,7 +2,7 @@ const NW_RACING=(()=> {
 'use strict';
 const active=globalThis.SMOG_PRIVATE_ROSTER_PORTS.includes(location.port)&&['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).get('newKits')==='private-eighteen-release';
 const own=p=>active&&(p?.cls==='hamilton'||p?.cls==='verstappen');
-let registerFx=()=>{};
+let registerFx=()=>{},prewarmMaxBasics=()=>{};
 if(!active)return {active,own,registerFx};
 
 const plan={
@@ -27,6 +27,12 @@ const roster=Object.entries(plan).map(([id,c])=>({id,name:c.name,zh:c.zh,title:c
 function install(){
  HERO_SFX['lh-hit']=()=>{noise(.057,.17,2150,1.6,'bandpass');tone('triangle',323,188,.069,.15);};
  HERO_SFX['lh-finish']=()=>arp([392,494,658],.030,.076,.13,'triangle');
+ HERO_SFX['mv-tap']=()=>{noise(.058,.17,1420,1.2,'bandpass',0,.06,2570);tone('triangle',280,164,.094,.22);};
+ HERO_SFX['mv-cross']=()=>{noise(.10,.25,870,1.26,'bandpass',0,.056,1730);tone('sine',172,71,.16,.34);};
+ HERO_SFX['mv-guard']=()=>{tone('triangle',478,250,.11,.15);noise(.064,.23,2170,1.5,'bandpass',0,.12,4040);};
+ HERO_SFX['mv-road-hit']=()=>{noise(.095,.26,720,1.25,'bandpass',0,.08,1840);tone('triangle',192,101,.085,.19);};
+ HERO_SFX['mv-apex']=()=>{noise(.14,.18,1730,1.25,'bandpass',0,.10,3890);tone('sine',97,163,.15,.22,.019,.23);};
+ HERO_SFX['mv-shadow']=()=>{tone('sine',105,205,.24,.18,0,.33);noise(.19,.17,1270,1.2,'bandpass',.065,.23,3110);};
  const start=()=>G.frame, legal=()=>!G.pvp||G.pvp.st==='fight';
  const bound=(x,y)=>({x:clamp(x,31,W-31),y:clamp(y,GT+10,GB)});
  const qpos=p=>[p.x,p.y];
@@ -72,7 +78,7 @@ function install(){
       if(q.hp>=hp&&(q.barrier||0)>=shield)continue;
       noteApex(p,q,slot,side||Math.sign(q.y-p.y));
       effect(p,3,q.x,q.y,18);
-      if(p.cls==='hamilton'&&!blocked&&q.hp<hp)sfx('lh-hit');
+      if(!blocked&&q.hp<hp){if(p.cls==='hamilton')sfx('lh-hit');else if(p.cls==='verstappen')sfx('mv-road-hit');}
    }
  }
  function refund(p,q){
@@ -97,6 +103,13 @@ function install(){
    ctx.restore();return true;
  }
  const effect=(p,r,x,y,life,more={})=>hkFx({kind:[0,1,2,6,8,9].includes(r)?'race-ground':'race-authored',by:p,x,y,life,r,pvpRound:G.pvp?.round,...more});
+ const maxBasicPivot={'basic-jab':.43,'basic-cross':.42,'basic-rise':.53,'basic-heavy':.44};
+ prewarmMaxBasics=()=>Object.keys(maxBasicPivot).forEach(k=>media('verstappen',k));
+ function maxBasic(p){
+   if(p.cls!=='verstappen'||p.state!=='atk'||!p.atk||p.atk.air||p.t<p.atk.a0||p.t>p.atk.a1+3)return null;
+   const key=({L1:'basic-jab',L2:'basic-cross',L3:'basic-rise',H:'basic-heavy',HC:'basic-heavy'})[p.atk.id];
+   return key&&painted(media('verstappen',key))?key:null;
+ }
  const poseKeys=['q','e','r','f','i'];
  function drawFx(o){
    const p=o.by;if(!p)return;
@@ -162,6 +175,12 @@ function install(){
      out.push(effect(p,danger?2:1,part[0][0],part[0][1],life,{pts:part}));
    }
    return out;
+ }
+ function maxRacingGuide(p,pts,life,r){
+   const actual=pts.filter((pt,i)=>!i||dist(pt,pts[i-1])>.005);
+   const marks=[];
+   for(let j=0;j<actual.length-1;j+=15){const part=actual.slice(j,j+16);marks.push(effect(p,10,part[0][0],part[0][1],life,{a:r,pts:part}));}
+   return ()=>marks.forEach(o=>{o.dead=true;});
  }
  function optRoad(p,pts,alive){
    // Limit only draw samples; the replay and capture always use measured points.
@@ -366,7 +385,10 @@ function install(){
      v=moving?{d:Math.sign(p.vx)||a.d,s:Math.sign(p.vy)}:p.rcCorner&&start()-p.rcCorner.at<160?p.rcCorner:a;
    p.rcMotion={d:v.d,s:v.s,seen:new Set(),proof:AUTHORS_COMBAT.issue(p,SRC,'beam','rcLock')};
    startMove(p);pose(p,'f',19);
-   visualRoad(p,layLine(p.x,p.y,v.d,v.s,140,0),16,true);
+   // Match the 14 actual movement steps and the collision capsule, not a cosmetic center line.
+   const pts=[qpos(p)];
+   for(let n=0;n<14;n++){const [x,y]=pts.at(-1),q=bound(x+v.d*10.2,y+v.s*10.2*.46);pts.push([q.x,q.y]);}
+   maxRacingGuide(p,pts,16,27);
  },tick:(p,t)=>{
    const a=p.rcMotion;if(!a||t<6||t>19)return;
    const [x,y]=drive(p,a.d,a.s,10.2);if(t===10||t===16)effect(p,9,p.x,p.y,19,{b:3,a:a.d});strike(p,e=>tube(e,x,y,27),18,{slot:'F',proof:a.proof,seen:a.seen,side:a.s,kb:6});
@@ -380,8 +402,9 @@ function install(){
    if(a.path.length<3||totalPath(a.path)<35)return; // stationary setup consumes the cast but creates no unavoidable point.
    const actual=a.timed.slice(), stage=G.pvp?AUTHORS_COMBAT.capture(p,a.src,q=>road(actual,27,q),actual.length+4):null;
    if(G.pvp&&!stage)return;
-   const out=optRoad(p,a.path,actual.length+5);
-   if(G.pvp)effect(p,4,p.x,p.y,31);
+   const out=maxRacingGuide(p,actual,actual.length+5,27);
+   if(G.pvp){new18UltCueMark(p);pose(p,'i',12);}
+   sfx('mv-shadow');
    const seen=new Set();p.rcReplay={start:start(),end:start()+actual.length,src:a.src,stage};
    srcRun(a.src,()=>tracks(p,actual,actual.length-1,(o,x,y)=>{
       if(stage&&!AUTHORS_COMBAT.active(p,stage.proof)){o.dead=true;out();p.rcReplay=null;return;}
@@ -411,13 +434,14 @@ function install(){
  AUTHORS_COMBAT.register('verstappen',{beam:'rcLock',ult:'shadow-replay',actorFree:true,fixedUlt:true,canIntro:()=>false});
  for(const [id,c] of Object.entries(plan)){
    hkHero(id,{ult:c.ult[0],ud:c.ult[2],sig:{
-      unit:100,pips:1,name:c.passive[0],desc:c.passive[1],reset,fieldPose:p=>!!activePose(p),tick:p=>{
+      unit:100,pips:1,name:c.passive[0],desc:c.passive[1],reset,fieldPose:p=>!!activePose(p)||!!maxBasic(p),tick:p=>{
         if(!p.rcTrail)reset(p);
         if(id==='hamilton')tickHamilton(p);else tickMax(p);
         p.sigS=+(G.frame-p.rcPassive>=(id==='hamilton'?420:360));
       }
    },sk:c.sk.map(([key,name,cn,cd,d,type,desc],i)=>[key,name,cd,i===3?50:0,desc,type,[desc,desc,desc]])});
    HERO_ACT_POSE[id]=p=>{
+      const basic=maxBasic(p);if(basic){const im=art.verstappen[basic],h=122,w=h*im.naturalWidth/im.naturalHeight;ctx.drawImage(im,-w*maxBasicPivot[basic],-h,w,h);return true;}
       const k=activePose(p),i=art[id]?.[k];if(!painted(i))return false;
       const [pivot,ground,bias]=racePoseMeta[id]?.[k]||[.5,.98,1];
       const f=122*bias/i.height;ctx.drawImage(i,-i.width*f*pivot,-i.height*f*ground,i.width*f,i.height*f);return true;
@@ -425,8 +449,9 @@ function install(){
    CINE_PROFILE[id]={beam:.58,ult:0,paintTitle:drawPlaque};
    CINE_F_LOCAL[id]=(p,c)=>picture(p,'car',p.x+p.face*(42+29*c.progress),p.y-18,93,52,Math.sin(c.progress*Math.PI),p.face);
    CINE_ART[id]=(p,c)=>{if(c.slot==='beam')CINE_F_LOCAL[id](p,c);};
+   if(id==='verstappen')CINE_ART[id].sound=c=>{if(c.slot==='beam')sfxX('mv-apex',1);};
  }
 }
 (globalThis.SMOG_DEBUT||=[]).push({roster,install,zhPairs:Object.values(plan).flatMap(c=>[[c.ult[0],c.ult[1]],...c.sk.map(([,en,zh])=>[en,zh])])});
-return {active,own,registerFx:()=>registerFx()};
+return {active,own,registerFx:()=>registerFx(),prewarmMaxBasics:()=>prewarmMaxBasics()};
 })();
