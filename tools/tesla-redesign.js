@@ -6,8 +6,9 @@ try{
  async function page(auto){const p=await(await b.createBrowserContext()).newPage();p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.text().includes('Cinematic artwork skipped'))errors.push(m.text());});await p.setViewport({width:960,height:540});if(!auto)await p.evaluateOnNewDocument(()=>{window.requestAnimationFrame=()=>1;});await p.goto(url,{waitUntil:'domcontentloaded'});return p;}
  const p=await page(false);
  assert.deepEqual(await p.evaluate(()=>CINE_PROFILE.tesla),{beam:.83,ult:1.87},'separate authored Tesla clock profiles');
+ await p.evaluate(()=>warmCombatFighter('tesla'));
  const assets=['pose-wire','pose-coil','pose-cage','pose-ray','pose-raise','pose-conduct','coil','cage','lens','tower','arc','case','stage'];
- await p.waitForFunction(keys=>keys.every(k=>fxOk('ts-auth-'+k)),{polling:75},assets);
+ await p.waitForFunction(keys=>keys.every(k=>fxOk('ts-auth-'+k))&&SPR.tesla?.naturalWidth,{polling:75},assets);
 
  const stats=await p.evaluate(()=>{
   const get=(k,a)=>G.hk.find(o=>o.kind===k&&(a===undefined||o.a===a)),run=n=>{while(n-->0)step();};
@@ -171,6 +172,36 @@ try{
    }
    await both[id].evaluate(s=>{devRelease(DEV.solo,s);if(s==='root')devRelease(DEV.solo,'down');},slot);
    console.log('Actual host/guest:',slot);
+  }
+  for(const slot of ['root','vac']){
+   await host.waitForFunction(()=>G.frame>=(G.cineNext||0)&&!G.cine&&!G.ultStage,{timeout:10000});
+   await host.evaluate(slot=>{
+    G.hk=[];G.hitstop=0;const y=(GT+GB)/2,[d,p]=G.players;
+    Object.assign(d,{x:432,y,z:0,vx:0,vy:0,vz:0,pinUntil:0,rooted:0,inv:0,state:'idle',t:0,guard:0,barrier:0,face:1,hp:650,maxHp:650});
+    Object.assign(p,{x:475,y,z:0,vx:0,vy:0,vz:0,pinUntil:0,rooted:0,inv:0,state:'idle',t:0,face:-1,meter:160,hp:650,maxHp:650});
+    p.cds[slot]=0;p.buf[slot]=0;
+    const original=step;
+    window.tsHold={start:null,until:null,left:null,x:null,drift:0};
+    step=function(...args){
+     const r=original(...args),h=window.tsHold,target=G.players[0],active=target.pinUntil>G.frame;
+     if(active&&h.start===null){h.start=G.frame;h.until=target.pinUntil;h.x=target.x;devPress(DEV.solo,'left');}
+     if(active&&h.start!==null)h.drift=Math.max(h.drift,Math.abs(h.x-target.x));
+     if(!active&&h.start!==null&&h.left===null){h.left=G.frame;step=original;}
+     return r;
+    };
+   },slot);
+   await guest.evaluate(s=>{devRelease(DEV.solo,s);devPress(DEV.solo,s);},slot);
+   const proof=await host.waitForFunction(()=>tsHold.start!==null,{timeout:12000}).then(()=>host.evaluate(()=>tsHold));
+   assert.equal(proof.until-proof.start,90);
+   await host.waitForFunction(()=>G.frame>=tsHold.until-7,{timeout:6000});
+   const remoteX=await guest.evaluate(()=>G.players[0].x);
+   assert.ok(Math.abs(remoteX-proof.x)<2);
+   await host.waitForFunction(()=>tsHold.left!==null&&G.players[0].x<tsHold.x-8,{timeout:6000});
+   await guest.waitForFunction(x=>G.players[0].x<x-8,{timeout:6000},proof.x);
+   const finish=await host.evaluate(()=>{devRelease(DEV.solo,'left');return tsHold;});
+   await guest.evaluate(s=>devRelease(DEV.solo,s),slot);
+   assert.equal(finish.left-finish.start,90);assert.ok(finish.drift<.01);
+   console.log('Actual linked Tesla root, held actual host input and resumed on both:',slot,JSON.stringify(finish));
   }
  }
 
