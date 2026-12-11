@@ -113,7 +113,13 @@ const url=process.argv[2]||'http://127.0.0.1:51938/';
   if(process.env.JB_NET==='1'){
    const host=await open(true),guest=await open(true),pages=[host,guest];
    for(const t of pages)await t.evaluate(()=>{
-    const n=CINE_ART.jobs;window.jobsProof={rows:[],audio:[]};
+    const n=CINE_ART.jobs;window.jobsProof={rows:[],audio:[],effects:[]};
+    const unpack=unpackSkillFx;
+    unpackSkillFx=function(...args){
+     const out=unpack(...args);
+     if(out?.by?.cls==='jobs')jobsProof.effects.push({kind:out.kind,owner:out.by.idx,r:out.r});
+     return out;
+    };
     const write=(p,c,g,draw)=>{jobsProof.rows.push([c.id,c.slot,c.progress,G.frame,G.players.map(p=>p.hp)]);return draw(p,c,g);};
     CINE_ART.jobs=(p,c,g)=>write(p,c,g,n);
     CINE_ART.jobs.sound=(c,p)=>{jobsProof.audio.push(c.id);return n.sound(c,p);};
@@ -135,6 +141,7 @@ const url=process.argv[2]||'http://127.0.0.1:51938/';
      }
      if(slot==='beam'){const e=G.players[1-i];e.keynoteBy=G.players[i];e.keynoteUntil=G.frame+260;e.keynoteK=1.3;}
     },slot,i);
+    await guest.evaluate(()=>{jobsProof.effects.length=0;});
     await pages[i].evaluate((s,up)=>{if(up)devPress(DEV.solo,'up');devPress(DEV.solo,s);},slot,slot==='root'||slot==='beam');
     if(slot==='beam'||slot==='ult'){
      const id=await host.waitForFunction((s,i)=>G.cine?.slot===s&&G.cine.player===i&&G.cine.id,{timeout:11000},slot,i).then(x=>x.jsonValue());
@@ -144,8 +151,8 @@ const url=process.argv[2]||'http://127.0.0.1:51938/';
       assert.equal(got.a,1);assert.ok(got.r.every(r=>r[3]===got.r[0][3]&&r[4].every(h=>h===650)));
      }
     }
-    await guest.waitForFunction((k,i)=>G.hk.some(o=>o.kind===k&&o.by===G.players[i]),{timeout:13000},fx,i);
-    if(slot==='beam')assert.equal(await guest.evaluate(()=>G.hk.find(o=>o.kind==='cut')?.r),1);
+    await guest.waitForFunction((k,i)=>jobsProof.effects.some(o=>o.kind===k&&o.owner===i)||G.hk.some(o=>o.kind===k&&o.by===G.players[i]),{timeout:13000},fx,i);
+    if(slot==='beam')assert.equal(await guest.evaluate(i=>jobsProof.effects.find(o=>o.kind==='cut'&&o.owner===i&&o.r===1)?.r??G.hk.find(o=>o.kind==='cut')?.r,i),1);
     if(slot==='beam'||slot==='ult')await guest.waitForFunction(i=>G.players[1-i].hp<650&&!pvpCinematicView(),{timeout:12000},i);
     await pages[i].evaluate(()=>devRelease(DEV.solo,'up'));
     console.log('Actual host/guest: '+slot);
