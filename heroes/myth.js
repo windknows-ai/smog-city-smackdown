@@ -63,7 +63,7 @@
     zeus:[
       ['Warn a forward circle, then call a focused lightning bolt.','预警前方圆形区域，再降下一道闪电。','DAMAGE',345,0],
       ['Send successive narrow bolts zigzagging between nearby lanes.','连续闪电在相邻区域之间交错前进。','DAMAGE',425,0],
-      ['Step back and leave a charged cloud that jolts pursuers.','后撤并留下雷云，电击追来的敌人。','MOVE',490,0],
+      ['Step back and leave a charged cloud that stuns clean targets for 1.5 s.','后撤并留下雷云；雷云有效命中时使目标眩晕 1.5 秒。','MOVE',490,0],
       ['Start a three-bolt storm. Stored charge empowers each bolt.','召唤三连雷暴；储存的雷电强化每一道闪电。','DAMAGE',510,50],
     ],
     odin:[
@@ -945,47 +945,42 @@
     };
     if(typeof CINE_ART!=='undefined'){
       CINE_PROFILE.zeus={beam:1.02,ult:1.78};
-      const cutIn=(p,c,g)=>{
-        const u=c.reducedMotion ? .69 : c.progress,x=p.x,y=p.y-p.z,d=p.face||1,k=zeusChargeShown(p);
-        g.save();
-        if(c.slot==='beam'){
-          const dy=y-160;
-          const grad=g.createLinearGradient(0,40,0,y+35);
-          grad.addColorStop(0,'rgba(9,37,63,.56)');grad.addColorStop(.65,'rgba(8,34,51,.29)');grad.addColorStop(1,'rgba(7,22,35,.62)');
-          g.fillStyle=grad;g.fillRect(0,0,W,H);
-          zdrawPose(p,u<.57?'gather':'conduct',121,u<.57?-.06:.04);
-          let ax=x+d*18,ay=y-75;
-          for(let i=0;i<3;i++){
-            const a=clamp(u*1.48-i*.18,.08,1),tx=clamp(x+d*(74+84*i),72,W-72);
-            const nx=lerp(x+d*18,tx,a),ny=lerp(y-76,dy-11*i+8*(i%2),a);
-            zarc(ax,ay,nx,ny,.48+.45*a,i<k?"braid":"fork");
-            zcharge(nx,ny,18+i*4,a,i<k);
-            if(i<k)zcharge(nx+d*11,ny+7,9,a,true);
-            if(i>0&&a>.45){
-              const angle=Math.atan2(ny-ay,nx-ax)-Math.PI*.5;
-              zpaint('braid',(ax+nx)*.5,(ay+ny)*.5,100,Math.min(113,22+Math.hypot(nx-ax,ny-ay)),a*.53,angle,d);
-            }
-            ax=nx;ay=ny;
-          }
-        }else{
-          const ax=clamp(x+d*(115+58*u),159,W-159),sk=y-205;
-          const layer=g.createLinearGradient(0,0,0,H);
-          layer.addColorStop(0,'rgba(13,11,37,.91)');layer.addColorStop(.62,'rgba(23,29,47,.40)');layer.addColorStop(1,'rgba(13,20,36,.66)');
-          g.fillStyle=layer;g.fillRect(0,0,W,H);
-          for(let j=2;j>=0;j--){
-            const sx=ax+d*(j-1)*(137+u*29),sy=sk+17*j;
-            zpaint('canopy',sx,sy,352+u*160,128+j*13,.52+j*.17,-.04+j*.035,d);
-            zarc(sx-33,sy+17,sx+24,sy+28,.42+u*.34,'sheet');
-          }
-          zdrawPose(p,'olympus',125,-.032);
-          zcharge(x+d*18,y-119,14+u*12,.85,true);
+      // Local F already has a dedicated world pose. Paint only the authored
+      // arcs and charge near its hand; the engine clips it to the local region.
+      if(typeof CINE_F_LOCAL!=='undefined')CINE_F_LOCAL.zeus=(p,c)=>{
+        const u=c.reducedMotion?.69:c.progress,x=p.x,y=p.y-p.z,d=p.face||1,k=zeusChargeShown(p);
+        let ax=x+d*18,ay=y-73;
+        for(let i=0;i<3;i++){
+          const a=clamp(u*1.48-i*.18,.08,1),tx=clamp(x+d*(62+55*i),32,W-32);
+          const nx=lerp(x+d*18,tx,a),ny=lerp(y-76,y-133-8*i+5*(i%2),a);
+          zarc(ax,ay,nx,ny,.52+.41*a,i<k?'braid':'fork');
+          zcharge(nx,ny,15+i*3,a,i<k);
+          ax=nx;ay=ny;
         }
+      };
+      const cutIn=(p,c,g)=>{
+        if(c.slot==='beam')return;
+        const u=c.reducedMotion?.69:c.progress,x=p.x,y=p.y-p.z,d=p.face||1;
+        g.save();
+        const ax=clamp(x+d*(115+58*u),159,W-159),sk=y-205;
+        const layer=g.createLinearGradient(0,0,0,H);
+        layer.addColorStop(0,'rgba(13,11,37,.91)');layer.addColorStop(.62,'rgba(23,29,47,.40)');layer.addColorStop(1,'rgba(13,20,36,.66)');
+        g.fillStyle=layer;g.fillRect(0,0,W,H);
+        for(let j=2;j>=0;j--){
+          const sx=ax+d*(j-1)*(137+u*29),sy=sk+17*j;
+          zpaint('canopy',sx,sy,352+u*160,128+j*13,.52+j*.17,-.04+j*.035,d);
+          zarc(sx-33,sy+17,sx+24,sy+28,.42+u*.34,'sheet');
+        }
+        zdrawPose(p,'olympus',125,-.032);
+        zcharge(x+d*18,y-119,14+u*12,.85,true);
         g.restore();return true;
       };
       cutIn.sound=c=>{if(AC?.state==='running')sfxX(c.slot==='ult'?'ze-cine-gale':'ze-cine-charge',1);};
       CINE_ART.zeus=cutIn;
     }
     Object.assign(HERO_SFX,{
+      'ze-basic-light':()=>{tone('triangle',625,335,.12,.17);noise(.07,.13,3100,1.2,'bandpass');},
+      'ze-basic-heavy':()=>{tone('sine',143,55,.20,.26);noise(.18,.24,870,1.2,'bandpass',.01);},
       sk_debutZeusBolt:()=>tone('triangle',899,1384,.136,.167,0,.15),
       'ze-needle':()=>{noise(.14,.33,5342,1.2,'bandpass',0,.08,1300);tone('sine',189,86,.22,.27,.045,.19);},
       sk_debutZeusRoll:()=>noise(.15,.20,1370,1.4,'bandpass',0,.06,2210),
@@ -1004,7 +999,26 @@
     const zeusTrait=tr('Landing Q or E builds one charge, up to three. F spends the stored charges to power its storm.','Q 或 E 命中可积蓄一层雷电，最多三层；F 消耗层数强化雷暴。');
     const zeusMark=(p,x,y,r,ry,warm,dmg,z,mod,sound,volume=1,meta={})=>fx('zeusStorm',p,x,y,r,ry,warm,z,warm+20,{...meta,tick:o=>{
       if(o.t!==warm)return;
-      hkArea(p,x,y,r,attack(dmg,'energy',mod),undefined,ry);
+      if(z===5){
+        const targets=new Map(),a=attack(dmg,'energy',mod);
+        hkArea(p,x,y,r,a,e=>{
+          const dir=e.x>=x?1:-1;
+          targets.set(e,{hp:e.hp,eligible:e.state!=='hurt'||e.t!==0||e.stun!==36,
+            blocked:e.isP&&e.guard>0&&dir===-e.face});
+          return true;
+        },ry);
+        for(const [e,before] of targets){
+          if(!live(e)||e.hp>=before.hp||!before.eligible||before.blocked||e.state!=='hurt'||e.t!==0)continue;
+          if(e.isP&&e.stun===36&&e.z<=2&&!e.brk){
+            const until=G.frame+90;
+            e.pvpSkillStunUntil=Math.max(e.pvpSkillStunUntil||0,until);
+            e.hardStun=Math.max(e.hardStun||0,until);
+          }else if(!e.isP&&!hugeE(e)&&e.stun===36){
+            // The engine dedicated hold deadline survives an ordinary follow-up hit.
+            e.stun=90; e.skStunUntil=Math.max(e.skStunUntil||0,G.frame+90);
+          }
+        }
+      }else hkArea(p,x,y,r,attack(dmg,'energy',mod),undefined,ry);
       sfx(sound,volume);
     }});
     function zeusPips(p){
@@ -1020,6 +1034,14 @@
     }
     hkHero('zeus',{ult:'Wrath of Olympus',ud:zeusUd,sig:{
       name:'Static Charge',desc:zeusTrait,authoredCast:(p,ult)=>ult||!!zeusCasts[p.cast],
+      basicSound:a=>['H','HC','AS'].includes(a.id)?'ze-basic-heavy':'ze-basic-light',
+      basicPaint:p=>{
+        const a=p.atk;if(!a||p.state!=='atk'||p.t<a.a0||p.t>a.a1+3)return;
+        const heavy=['H','HC','AS'].includes(a.id),u=clamp((p.t-a.a0)/(a.a1-a.a0+3),0,1),d=p.face||1;
+        const x=p.x+d*((heavy?58:42)+u*12),y=p.y-p.z-(heavy?45:65);
+        zpaint(heavy?'crest':'fork',x,y,heavy?52:28,heavy?23:24,(1-u)*(heavy?.85:.63),d*(heavy?.11:.55),d);
+      },
+      ownsCinematicBody:(p,c)=>fxOk('zeus-pose-olympus')&&c?.slot==='ult'&&c.uid===p.uid,
       reset:p=>{p.zeusCharge=0;p.zeusPips=null;},
       tick:p=>{if(p.zeusCharge&&p.hp>0&&(!p.zeusPips||p.zeusPips.dead||!G.hk?.includes(p.zeusPips)))zeusPips(p);},
       hit:(p,e,a,d,blocked)=>{
