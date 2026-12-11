@@ -339,6 +339,16 @@ const feedStyle={
  gear:['#f5ce86','gear','生命上限'],bless:['#c5a7ec','star','祝福']
 };
 const tierAccent=['#9cbbc6','#f5ce86','#95c7f3','#c7a3f3','#f0a57a','#ffe28b'];
+// Boss / mini-boss HP plus its armour (poise) bar: empty it to ARMOR BREAK the boss.
+function bossHud(ctx){
+ const b=G.boss&&!G.boss.dead?G.boss:G.enemies.find(e=>!e.dead&&!e.remove&&(e.mini||e.T?.boss));
+ if(!b)return;
+ textAt(ctx,G.boss===b?'污染核心':'首领',480,39,'#ffd1ac',15);bar(360,47,240,12,b.hp/b.maxHp,'#823b4c','#ff9275','');
+ const pm=typeof poiseMax==='function'?poiseMax(b):0;if(!pm)return;
+ const broke=b.stagger>0,k=broke?0:Math.max(0,Math.min(1,b.poise/pm));
+ rect(ctx,360,63,240,7,'#0b1318d8');rect(ctx,361,64,238*k,5,broke?'#ff8a3d':'#d9dee2');
+ textAt(ctx,broke?'破甲！':'护甲',356,70,broke?'#ff9d5c':'#c9d3d8',10,'right');
+}
 function pickupFeed(ctx,S){
  const list=(S.pickups??[]).slice(0,4),now=S.clock;
  for(const [i,r] of list.entries()){
@@ -427,7 +437,7 @@ function hud(ctx,S,labels,p){
  textAt(ctx,classOf(p).name,26,35,'#ecf7f1',14,'left');textAt(ctx,RUN.cr+' CR',239,35,'#ffdd9a',13,'right');
  bar(25,46,212,15,p.hp/p.maxHp,'#934745','#f08d78','HP '+hpText(p.hp));drawHealthShield(p,25,40,212);meterBar(p,25,72,212,10);textAt(ctx,'能量 '+Math.floor(p.meter)+' / '+MAXM,25,96,'#bce8dc',11,'left');
  mini(ctx,S);textAt(ctx,floorLabel(S),938,147,'#e3f6eb',13,'right');
- if(G.boss&&!G.boss.dead){textAt(ctx,'污染核心',480,39,'#ffd1ac',15);bar(360,47,240,12,G.boss.hp/G.boss.maxHp,'#823b4c','#ff9275','');}
+ bossHud(ctx);
  if(S.until>G.frame){rect(ctx,306,432,348,27,'#0d1922dc');textAt(ctx,S.msg,480,450,'#e9efc5',13);}
  pickupFeed(ctx,S);
  interactionCard(ctx,S);

@@ -527,6 +527,7 @@ function spawnPressureBoss(r){
   Object.assign(e,{x,y,z:0,hp,maxHp:hp,shield:0,trainingDummy:true,_puriPart:kind,
    _dungeonRoom:r.id,_worldSpawnF:S.clock,face:1,type:'puri-siphon-'+kind,
    T:{...e.T,w,h,fly:false,poise:99}});
+  e.poise=poiseMax(e);
   G.enemies.push(e);enemyBound(e,[x,y]);e._puriAnchor=[e.x,e.y];return e;
  };
  const body=make('body',x,y+38,502,86,150);

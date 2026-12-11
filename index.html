@@ -1307,7 +1307,8 @@ function drawLevelPick(x, y, canPick){
   txt(L.name, x+14, y+40, 16, 900, '#fff');
   txt(canPick ? 'W / S or ↑ / ↓ change level' : L.sub, x+14, y+57, 11, 600, UI.mute);
 }
-const MINI_POISE = 110;
+// Boss / mini-boss armour (poise) doubled 2026-12-10; MOB_TOUGH: regular monsters need 2x the hits to flinch / fall.
+const BOSS_POISE_K = 2, MINI_POISE = 110*BOSS_POISE_K, MOB_TOUGH = 2;
 const DIFFS = [
   {id:'EASY',      hp:0.7,  dmg:0.65, tok:-1, col:'#8dffb0', d:'Gentler monsters, softer hits'},
   {id:'NORMAL',    hp:1,    dmg:1,    tok:0,  col:'#ffe08a', d:'The intended challenge'},
@@ -1317,7 +1318,7 @@ const DIFFS = [
 let DIFF = 1;
 try { const v = parseInt(localStorage.getItem('ssm_diff'), 10); if(v>=0 && v<DIFFS.length) DIFF = v; } catch(err){}
 const dif = () => DIFFS[G && G.diff!=null ? G.diff : DIFF] || DIFFS[1];
-const poiseMax = e => e.mini ? MINI_POISE : (e.T.poise || 0);
+const poiseMax = e => e.mini ? MINI_POISE : (e.T.poise || 0)*BOSS_POISE_K;
 const MINI_NAME = {gob:'Goblin King', blob:'Smog Titan', bot:'Exhaust Overlord', brute:'Oil Baron', drone:'Spray Queen'};
 const dIdx = () => { const w = G && G.waves && G.waves[G.wave]; return w && w.d!==undefined ? w.d : Math.max(0, G ? G.wave : 0); };
 function genWaves(lv){
@@ -2329,7 +2330,7 @@ function updateTruck(){
 function mkEnemy(type, side){
   const T = ET[type]; side = side || (Math.random()<0.5?-1:1);
   return {type,T,x:side<0?-60:W+60,y:rand(GT+20,GB-10),z:T.fly?90:0,vx:0,vz:0,face:-side,state:'move',t:0,hp:T.hp,maxHp:T.hp,
-    flash:0,squash:0,juggle:0,bounced:false,cd:rand(40,90),token:false,acc:0,dead:false,remove:false,poise:T.poise||0,
+    flash:0,squash:0,juggle:0,bounced:false,cd:rand(40,90),token:false,acc:0,dead:false,remove:false,poise:(T.poise||0)*BOSS_POISE_K,
     stagger:0,seed:Math.random(),atkHit:false,flying:false,bowled:null,spin:0,move:null,isAdd:false,stun:0,anim:rand(0,100),rooted:0,
     shield:T.shield||0,turnT:0,spCd:rand(90,200),ward:0,id:++G.uid,lastBy:null,lastByT:-999};
 }
@@ -2457,6 +2458,12 @@ function hitEnemy(e, a, dir){
   if(e.hp<=0 && !protectedTarget){ kill(e, dir, a); return; }
   if(a.keepHeld) return;
   if(e.state==='down' || e.state==='getup'){ e.vx += dir*0.4; return; }
+  // PvE toughness: a regular monster standing free shrugs off every other hit, and only every other knockdown / launch
+  // actually floors it (the rest just stagger). Ultimates, throws and grabs always land. Juggles already in the air are untouched.
+  if(!G.pvp && !T.boss && !e.mini && !a.ult && !a.toss && !a.grab && !a.keepHeld){
+    if(a.launch || a.knockdown || a.spike){ e.kdTough = (e.kdTough|0) + 1; if(e.kdTough % MOB_TOUGH) a = Object.assign({}, a, {launch:0, knockdown:false, spike:false}); }
+    if(e.state!=='hurt' && e.state!=='air' && ((e.tough = (e.tough|0) + 1) % MOB_TOUGH)){ e.vx += dir*0.5/T.weight; return; }
+  }
   if(a.launch || a.knockdown) e.rooted = 0;
   const w = T.weight, decay = Math.max(0.3, 1 - e.juggle*0.09);
   if(a.spike && e.z>2){ e.state='air'; e.vz=-15; e.vx=dir*1.5; e.flying=false; e.bounced=false; }
