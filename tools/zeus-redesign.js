@@ -95,11 +95,20 @@ async function gameplay(b){
   for(const k of c.no||[])assert.ok(!s.modes.includes(k),n+' unexpected stage '+k);
   for(const k of c.art||[])assert.ok(s.draw.includes(k),n+' did not draw '+k);
   if(c.id==='e-chain')assert.equal(s.charge.length,1,n+' charge shared');
-  if(c.id==='r-cloud')assert.equal(s.hit[0][3],36,n+' preserves R stun');
+  if(c.id==='r-cloud')assert.equal(s.hit[0][3],v?36:90,n+' verifies authored R hit/ordinary stun');
   if(c.id==='r-blocked-retreat')assert.equal(s.move.length,0,n+' blocked dash');
   if(v&&['f-empty','f-full','u-overlap'].includes(c.id))assert.ok(Math.abs(s.hit.reduce((a,h)=>a+h[1],0)-(c.slot==='ult'?35:20))<.001,n+' shared cap');
   if(c.id==='f-poor')assert.equal(s.debit+s.cd,0,n+' F 50 energy gate');
-  if(old){const ref=await fight(old.p,c,v,l,false,false);for(const k of ['hit','charge','fxTime','move','final','debit','cd'])assert.deepEqual(s[k],ref[k],n+' changed '+k);}
+  if(old){
+   const ref=await fight(old.p,c,v,l,false,false);
+   const intendedSoloControl=!v&&['r-cloud','r-blocked-retreat'].includes(c.id);
+   if(intendedSoloControl){
+    assert.deepEqual(s.hit.map(([t,h,state,_,pin])=>[t,h,state,pin]),ref.hit.map(([t,h,state,_,pin])=>[t,h,state,pin]),n+' changed base impact');
+    assert.deepEqual(s.hit.map(h=>h[3]),[90],n+' dedicated ordinary stun');
+    assert.deepEqual(ref.hit.map(h=>h[3]),[36],n+' exact baseline ordinary stun');
+   }else assert.deepEqual(s.hit,ref.hit,n+' changed an unrelated hit');
+   for(const k of ['charge','fxTime','move','final','debit','cd'])assert.deepEqual(s[k],ref[k],n+' changed '+k);
+  }
   if(proof)for(const [t,u] of Object.entries(s.img))fs.writeFileSync(path.join(folder,c.id+'-'+t+'.png'),Buffer.from(u.split(',')[1],'base64'));
   out.push([n,s.hit,s.charge]);
  }

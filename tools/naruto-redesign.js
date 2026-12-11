@@ -108,7 +108,13 @@ async function checked(b){
   if(c.id==='f-poor')assert.equal(r.debit+r.cd,0,name+' needs 50 energy');
   if(older){
    const prev=await simulate(older.page,c,v,level,false,false);
-   for(const k of ['hit','movement','passive','debit','cd','trigger','met'])assert.deepEqual(r[k],prev[k],name+' changed '+k);
+   const intendedControl=['r-substitution','r-opposite','f-wind'].includes(c.id);
+   if(intendedControl){
+    assert.deepEqual(r.hit.map(h=>h.slice(0,4)),prev.hit.map(h=>h.slice(0,4)),name+' changed the base damage/frame/impact');
+    assert.deepEqual(r.hit.map(h=>h[4]),[90],name+' verified root floor');
+    assert.deepEqual(prev.hit.map(h=>h[4]),[v?(c.id==='f-wind'?0:20):36],name+' exact base root');
+   }else assert.deepEqual(r.hit,prev.hit,name+' changed an unrelated hit');
+   for(const k of ['movement','passive','debit','cd','trigger','met'])assert.deepEqual(r[k],prev[k],name+' changed '+k);
   }
   if(shot)for(const [at,img] of Object.entries(r.imgs))fs.writeFileSync(path.join(proof,c.id+'-'+at+'.png'),Buffer.from(img.split(',')[1],'base64'));
   out.push([name,r.hit,r.trigger]);
