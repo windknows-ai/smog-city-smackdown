@@ -25,6 +25,8 @@ const plan={
 };
 const roster=Object.entries(plan).map(([id,c])=>({id,name:c.name,zh:c.zh,title:c.title,col:c.col,hp:c.hp,style:'fist',el:c.el,roleIndex:c.roleIndex,arch:c.arch,dmg:1,armor:1,field:'Smog City Arena',bio:c.title}));
 function install(){
+ HERO_SFX['lh-hit']=()=>{noise(.057,.17,2150,1.6,'bandpass');tone('triangle',323,188,.069,.15);};
+ HERO_SFX['lh-finish']=()=>arp([392,494,658],.030,.076,.13,'triangle');
  const start=()=>G.frame, legal=()=>!G.pvp||G.pvp.st==='fight';
  const bound=(x,y)=>({x:clamp(x,31,W-31),y:clamp(y,GT+10,GB)});
  const qpos=p=>[p.x,p.y];
@@ -63,12 +65,14 @@ function install(){
    for(const q of list(p,proof,stage)){
       if(seen?.has(q)||!contains(q))continue;
       seen?.add(q);
-      const hp=q.hp,shield=q.barrier||0;
-      hkHit(p,q,{dmg:value/(G.pvp?.6*a:1),kb,stun:ult?15:10,el:elOf(p),authoredContact:proof,ult,noMeter:ult},Math.sign(q.x-p.x)||p.face);
+      const hp=q.hp,shield=q.barrier||0,dir=Math.sign(q.x-p.x)||p.face;
+      const blocked=G.pvp&&q.guard>0&&dir===-q.face&&!ult;
+      hkHit(p,q,{dmg:value/(G.pvp?.6*a:1),kb,stun:ult?15:10,el:elOf(p),authoredContact:proof,ult,noMeter:ult},dir);
       if(stage)AUTHORS_COMBAT.remember(p,q,proof);
       if(q.hp>=hp&&(q.barrier||0)>=shield)continue;
       noteApex(p,q,slot,side||Math.sign(q.y-p.y));
       effect(p,3,q.x,q.y,18);
+      if(p.cls==='hamilton'&&!blocked&&q.hp<hp)sfx('lh-hit');
    }
  }
  function refund(p,q){
@@ -259,7 +263,13 @@ function install(){
    p.rcRelay?.clean();
    p.rcRelay={path:s.path,prefix,length:len,at:start(),end:start()+390,origin:s.origin,takers:new Map(),clean:optRoad(p,s.path,390)};
    effect(p,8,x,y,388);
-   if(G.pvp)effect(p,4,p.x,p.y,27);
+   // A successfully committed team route pauses only its presenter. It cannot
+   // claim a target, modify the road, grant immunity, or stop the match clock.
+   if(G.pvp){
+    if(AUTHORS_COMBAT.capture(p,p.ultTok,()=>false,11))pose(p,'i',12);
+    else effect(p,4,p.x,p.y,27);
+   }
+   sfx('lh-finish');
  }
  function relayTick(p,r){
    if(!stay(p,r)||!sameround(p,r.origin)){r.clean();p.rcRelay=null;return;}
@@ -396,7 +406,7 @@ function install(){
    p.rcDraw=p.rcRecord=p.rcReplay=p.rcRelay=p.rcPit=p.rcSafety=p.rcMotion=p.rcCorner=null;
    p.rcRepaired=new Set();p.rcTrail=[];p.rcSides=new Map();p.rcPassive=-9999;p.rcRadioTo=0;
  }
- AUTHORS_COMBAT.register('hamilton',{beam:'rcRain',fixedUlt:true,canIntro:()=>false});
+ AUTHORS_COMBAT.register('hamilton',{beam:'rcRain',ult:'relay-close',fixedUlt:true,canIntro:()=>false});
  AUTHORS_COMBAT.register('verstappen',{beam:'rcLock',ult:'shadow-replay',actorFree:true,fixedUlt:true,canIntro:()=>false});
  for(const [id,c] of Object.entries(plan)){
    hkHero(id,{ult:c.ult[0],ud:c.ult[2],sig:{
