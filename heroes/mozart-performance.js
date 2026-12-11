@@ -70,12 +70,12 @@ const MOZART_ART=(()=>{
     if(m<8)for(let i=0;i<2;i++)graphic(g,'note',p.x+p.face*(18+i*13),p.y-p.z-29-i*16-(8-m)*3,29,16,a*(m/8),p.face,-.32);
   }
   function requiem(g,o,top){
-    if(!top)return;
+    if(!top){if(G.pvp&&o.t>=o.life-25)vfxRangeOval(o.x,o.y,AUTO_TARGET_RANGE,AUTO_TARGET_RANGE/1.6,LT,artFade(o,4,1)*.59);return;}
     const p=o.by;if(!p)return;
     const a=artFade(o,4,3),remaining=clamp01((o.life-o.t)/o.life);
     if(o.t<35)graphic(g,'folio',p.x+p.face*30,p.y-p.z-45,106,61,a*.8,p.face,Math.sin(o.t*.08)*.09);
     for(const e of o.tgs||[]){
-      if(!live(e))continue;
+      if(!live(e)||(G.pvp&&!inAutoRange(e,o.x,o.y)))continue;
       const x=e.x+(p.face||1)*27,y=e.y-e.z-fh(e)*.66;
       graphic(g,'folio',x,y,47,29,a*.79,p.face,.12*(1-remaining));
       if(remaining<.26)graphic(g,'note',x+9,y-8,30,14,a*.96,p.face,.13);
@@ -158,6 +158,16 @@ const MOZART_ART=(()=>{
       graphic(g,'note',xx,y-18-k*(34-i*5),32,21,alpha*k*.8,d,-.23);
     }
   }
+  const heavyBasic=a=>['H','HC','AS'].includes(a?.id);
+  function basicTrail(g,p){
+    const atk=p.atk, f=p.t-(atk?.a0||0);
+    if(p.state!=='atk'||!atk||f<0||p.t>atk.a1+3)return;
+    const heavy=heavyBasic(atk),d=p.face||1,alpha=p.t<=atk.a1?.85:.42;
+    const x=p.x+d*(heavy?48:34),y=p.y-p.z-(heavy?50:69);
+    if(heavy)graphic(g,'keys',x,y,108,43,alpha,d,-.19);
+    else graphic(g,'note',x,y,59,32,alpha,d,-.45+.18*f);
+  }
+  const ownsBody=(p,c)=>c?.slot==='ult'&&c.uid===p.uid&&c.progress>=.14&&c.progress<=.82;
   function cinema(p,cue,g=ctx){
     if(cue.slot==='beam'){fLocal(p,cue,g);return;}
     const t=cue.progress,a=Math.min(ease(t/.14),ease((1-t)/.18)),rh=cue.reducedMotion?0:Math.sin(t*11)*.014;
@@ -178,6 +188,8 @@ const MOZART_ART=(()=>{
     else{arp([261,330,392,494],.095,.21,.14,'triangle',.09,.37);tone('sine',196,261,.51,.19,.36,.47);}
   };
   const sounds={
+    'mz-basic-up':()=>tone('triangle',394,508,.09,.12,.02,.11),
+    'mz-basic-down':()=>{arp([165,196,248],.028,.17,.14,'triangle');tone('sine',130,90,.095,.1,.005,.12);},
     'mz-foot':()=>{tone('triangle',330,270,.14,.18);tone('sine',165,92,.08,.17);},
     'mz-flute':()=>{arp([392,494,587],.081,.19,.17,'sine',.04,.22);noise(.10,.09,3100,1.3,'bandpass',0,.08,2400);},
     'mz-comet':()=>{tone('triangle',587,717,.08,.10);},
@@ -188,5 +200,5 @@ const MOZART_ART=(()=>{
     'mz-downbeat':()=>{tone('triangle',440,393,.12,.16);tone('sine',174,125,.16,.17,0,.12);},
     'mz-accent':()=>{arp([392,523,659,784],.030,.16,.18,'triangle');tone('sine',145,108,.17,.19,0,.13);}
   };
-  return {images,profile,pose,poseKey,passive,scoreInput,scoreNote,projectile,serenade,requiem,jupiter,strike,cinema,fLocal,vitality,gesture,sounds,COUNT};
+  return {images,profile,basicTrail,heavyBasic,ownsBody,pose,poseKey,passive,scoreInput,scoreNote,projectile,serenade,requiem,jupiter,strike,cinema,fLocal,vitality,gesture,sounds,COUNT};
 })();

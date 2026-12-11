@@ -702,6 +702,7 @@ function lightShotOf(p){
   return FIN[p.cls] || (st === 'kick' ? 'ball' : isShooter(p) ? st : null) || (p.odT > 0 ? 'wave' : null);
 }
 function fireBasic(p, a){
+  if(p.cls==='mozart')sfx(MOZART_ART.heavyBasic(a)?'mz-basic-down':'mz-basic-up');
   if(a.id === 'L4'){
     const shot = lightShotOf(p);
     if(shot) fireShot(p, shot, ATK.L3, shot === 'wave' || isShooter(p));
@@ -6855,8 +6856,14 @@ hkKind('apple',nwDrawFruit,true);
 /* ===================== MOZART · rhythm: everything is better on the beat ===================== */
 const mzK = p => p.castBeat ? 1.4 : 1;
 const MZ_ULT_TEXT='Eight bars strike nearby foes. The first Light or Heavy press in each bar commits it: wait for HIT NOW to double the pulse before caps.';
+const MZ_FLUTE_III='The melody charms ordinary enemies for 1.5 s on the first clean hit.';
+const MZ_SERENADE_III='Also heals allies and roots each ordinary nearby foe once for 1.5 s.';
+const MZ_REQUIEM_TEXT='Music builds to a burst. Marked PvP opponents can leave its original area; a clean hit roots for 1.5 s. PvE monsters are bound during buildup.';
 const MZ_TIPS=['Watch the painted metronome: skills resolve on the beat for a bonus.','Light or Heavy once in HIT NOW to accent an ultimate bar. Tapping too early leaves it normal.','Your last note does not retune another note already in flight.'];
 for(const [en,zh] of [
+ [MZ_FLUTE_III,'旋律首次有效命中时会魅惑普通敌人 1.5 秒。'],
+ [MZ_SERENADE_III,'同时治疗队友，并使每个附近普通敌人定身一次，持续 1.5 秒。'],
+ [MZ_REQUIEM_TEXT,'音乐蓄势后爆发。PvP 中被标记的敌人可以离开原区域；有效命中会定身 1.5 秒。PvE 中怪物在蓄势期间被束缚。'],
  [MZ_ULT_TEXT,'八小节攻击附近敌人。每小节第一次轻击或重击就定拍：等到「现在按」再按，本小节的脉冲基础伤害翻倍，仍受伤害上限限制。'],
  [MZ_TIPS[0],'看节拍器：技能在正确节拍触发时会加强。'],
  [MZ_TIPS[1],'出现「现在按」时按一次轻击或重击。按早了，本小节就是普通拍。'],
@@ -6869,16 +6876,16 @@ hkHero('mozart', {heal:true, ult:'JUPITER SYMPHONY', ud:MZ_ULT_TEXT,
     beat:true, dmg:(p, e, a) => (!a.ult && onBeat() ? 1.35 : 1)*(p.cadT > 0 ? 1.2 : 1),
     hit:(p, e, a) => { if(a.ult || a.sig) return; if(onBeat()){ gainMeter(p, 3, true); if(G.frame - (p.beatF||0) > 10){ p.beatF = G.frame; p.beatN = (p.beatN||0) + 1; p.sigS = Math.min(8, p.beatN);
         if(p.beatN >= 8){ p.beatN = 0; p.sigS = 0; p.cadT = 300; popText(p.x, p.y-p.z-130, 'CADENZA!', '#ff9de0', 24, 50); sfx('combo'); } } } else if(ATK[a.id]){ p.beatN = 0; p.sigS = 0; } },
-    tick:p => { if(p.cadT > 0) p.cadT--; if(p.serT > 0){ p.serT--; if(p.serT % 20 === 0){ healP(p, 3); if(p.serLv >= 3){ for(const q of allies(p)) if(q !== p && q.hp > 0 && Math.abs(q.x - p.x) < 200) healP(q, 2); for(const e of foes(p)) if(live(e) && Math.abs(e.x - p.x) < 180 && Math.abs(e.y - p.y) < 70) pinE(e, p.serField); } } } },
+    tick:p => { if(p.cadT > 0) p.cadT--; if(p.serT > 0){ p.serT--; if(p.serT % 20 === 0){ healP(p, 3); if(p.serLv >= 3){ for(const q of allies(p)) if(q !== p && q.hp > 0 && Math.abs(q.x - p.x) < 200) healP(q, 2); for(const e of foes(p)) if(live(e) && Math.abs(e.x - p.x) < 180 && Math.abs(e.y - p.y) < 70) pinE(e, p.serField, 90, 90); } } } },
     pips:8},
   sk:[
     ['mzrondo','Rondo',300,0,'Three hops forward in rhythm, each landing with a chord','MOVE',
       ['3 hops, 5 damage on each landing','7 damage','4 hops']],
     ['mzflute','The Magic Flute',330,0,'Notes ride a melody wave forward through foes','DAMAGE',
-      ['5 notes, 6 damage each, through foes','7 notes','the melody charms: foes hit are stunned']],
+      ['5 notes, 6 damage each, through foes','7 notes',MZ_FLUTE_III]],
     ['mzserenade','Serenade',540,0,'Play as you walk: heal over time','HEAL',
-      ['heal 1.95 HP every 1/3 s for 3 s','lasts 4 s','also heals allies and briefly roots nearby foes once']],
-    ['mzrequiem','Requiem',480,50,'Music builds to a burst. The notes bind monsters in PvE','CONTROL',
+      ['heal 1.95 HP every 1/3 s for 3 s','lasts 4 s',MZ_SERENADE_III]],
+    ['mzrequiem','Requiem',480,50,MZ_REQUIEM_TEXT,'CONTROL',
       ['22 damage after 1.5 s; PvE monsters are bound while it builds','28 damage','a longer buildup, 32 damage']]],
   tips:MZ_TIPS});
 
@@ -6887,26 +6894,28 @@ HK.mzrondo = {at:1, dur:62, move:true, fn:p => { p.castBeat = onBeat(); }, tick:
   const f = ((t - 1) % 15)/15; p.z = Math.sin(Math.PI*f)*40; p.vx = p.face*6;
   if((t - 1) % 15 === 14){ p.z = 0; hkArea(p, p.x, p.y, 90, {dmg:(lv >= 2 ? 7 : 5)*mzK(p), kb:5, stun:20, el:'flow'}); MOZART_ART.gesture(p,1,p.x,p.y,19,{b:+p.castBeat}); sfx('mz-foot'); }
 }};
-HK.mzflute = {at:6, dur:22, fn:(p, lv) => { p.castBeat = onBeat(); const n = lv >= 2 ? 7 : 5, phrase=mzK(p);
+HK.mzflute = {at:6, dur:22, fn:(p, lv) => { p.castBeat = onBeat(); const n = lv >= 2 ? 7 : 5, phrase=mzK(p), charmed=new WeakMap();
   for(let i = 0; i < n; i++) hkFx({kind:'note', by:p, x:p.x + p.face*20, y:p.y, z:60, a:p.face, b:i*0.7, life:80 + i*3, tick:o => { if(o.t < o.b*6){ o.x = o.by.x + o.a*20; return; } o.x += o.a*9; o.z = 60 + Math.sin(o.t*0.25 + o.b)*30; o.hit = o.hit || new Set();
-    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 10 && Math.abs(e.y - o.y) < 36){ o.hit.add(e); const v=MOZART_ART.vitality(e); hkHit(o.by, e, {dmg:6*phrase, kb:2, stun:lv >= 3 ? 50 : 14, el:'flow', hs:1, shake:1}, o.a); if(MOZART_ART.vitality(e)<v){MOZART_ART.gesture(o.by,2,e.x,e.y,17,{a:o.a,z:e.z});sfx('mz-comet');} } }});
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 10 && Math.abs(e.y - o.y) < 36){ o.hit.add(e); const v=MOZART_ART.vitality(e),hp=e.hp; hkHit(o.by, e, {dmg:6*phrase, kb:2, stun:lv >= 3 ? Math.max(50,(charmed.get(e)||0)-G.frame) : 14, el:'flow', hs:1, shake:1}, o.a); if(MOZART_ART.vitality(e)<v){if(lv>=3&&!e.isP&&!bossy(e)&&!e.ko&&e.state==='hurt'&&e.hp<hp&&!charmed.has(e)){charmed.set(e,G.frame+90);e.stun=Math.max(e.stun||0,90);} MOZART_ART.gesture(o.by,2,e.x,e.y,17,{a:o.a,z:e.z});sfx('mz-comet');} } }});
   sfx('mz-flute'); hkPop(p, p.castBeat ? 'THE MAGIC FLUTE · ON BEAT!' : 'THE MAGIC FLUTE!', '#ff9de0'); }};
 hkKind('note',o=>o.by?.cls==='mozart'?MOZART_ART.projectile(ctx,o):drawIco('note',o.x,o.y-(o.z||0),34,0,1,artFade(o,2,5)),true);
 HK.mzserenade = {at:4, dur:12, fn:(p, lv) => { p.castBeat = onBeat(); p.serT = (lv >= 2 ? 240 : 180)*(p.castBeat ? 1.3 : 1) | 0; p.serLv = lv; p.serField = {}; sfx('mz-violin'); hkPop(p, 'SERENADE', '#ff9de0');
   hkFx({kind:'seren', by:p, x:p.x, y:p.y, life:p.serT, tick:o => { o.x = o.by.x; o.y = o.by.y; if(!(o.by.serT > 0)) o.dead = true; }}); }};
 hkKind('seren',o=>MOZART_ART.serenade(ctx,o),true);
 HK.mzrequiem = {at:10, dur:26, fn:(p, lv) => { p.castBeat = onBeat(); const T = lv >= 3 ? 150 : 90, L = autoFoes(p), phrase=mzK(p);
-  if(!G.pvp) for(const e of L){ e.rooted = Math.max(e.rooted|0, T); e.stun = Math.max(e.stun|0, T); e.state = 'hurt'; e.t = 0; releaseToken(e); }
+  if(!G.pvp) for(const e of L){ if(bossy(e)){pinE(e,null,18,18);continue;} e.rooted = Math.max(e.rooted|0, T); e.stun = Math.max(e.stun|0, T); e.state = 'hurt'; e.t = 0; releaseToken(e); }
   hkFx({kind:'chains', by:p, x:p.x, y:p.y, a:lv, life:T, tgs:L, end:o => {
-    for(const e of o.tgs) if(live(e)){
-      const v=MOZART_ART.vitality(e);
+    for(const e of o.tgs) if(live(e)&&(!G.pvp||inAutoRange(e,o.x,o.y))){
+      const v=MOZART_ART.vitality(e), hp=e.hp, defended=!!(e.guard||e.barrier>0||e.tileHp>0);
       hkHit(o.by,e,{dmg:(o.a>=3?32:o.a>=2?28:22)*phrase,kb:8,launch:G.pvp?0:6,el:'flow',hs:3,shake:4});
+      if(G.pvp&&e.hp<hp&&!defended)pinE(e,null,90,90,true);
       if(MOZART_ART.vitality(e)<v)MOZART_ART.gesture(o.by,3,e.x,e.y,28,{z:e.z});
     }
     G.flash = 0.13; sfx('mz-final');
   }});
   sfx('mz-folio'); hkPop(p, 'REQUIEM', '#ff9de0'); }};
-hkKind('chains',o=>MOZART_ART.requiem(ctx,o,true),true);
+hkKind('chains',o=>MOZART_ART.requiem(ctx,o,false));
+HKD.chains.foreground=o=>MOZART_ART.requiem(ctx,o,true);
 HULT.mozart = {pvpStage:{fireAt:42,recoveryAt:42,lockFrames:83,firstAttackTail:true,contains:(o,q)=>inAutoRange(q,o.x,o.y)},tick:(p,T,fire)=>{
   if(!fire)return;
   const stage=G.pvp?p.ultTok?.stage:null;
@@ -11513,6 +11522,7 @@ function drawPlayer(p, ghost, locked=false){
     const pre=pvpCinematicView();if(pre?.slot==='beam'&&pre.uid===p.uid&&pre.progress>.08&&pre.progress<.92)return;
   }
   if(!ghost&&p.cls==='newton'&&globalThis.NEWTON_CINEMA?.ownsBody(p,pvpCinematicView()))return;
+  if(!ghost&&p.cls==='mozart'&&MOZART_ART.ownsBody(p,pvpCinematicView()))return;
   if(!ghost&&p.cls==='leijun'&&typeof LEI_ART!=='undefined'&&(LEI_ART.mount(p)||LEI_ART.keynoteOwnsBody(p,pvpCinematicView())))return;
   if(!ghost) drawAura(p);
   const SPI = sprOf(p);
@@ -11864,15 +11874,16 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   };
   if(!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!leiAttack&&!bidenBasic&&xf&&!(p.cls==='newton'&&nwLightPose(p))&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
-  if(!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!leiAttack&&!bidenBasic&&!(p.cls==='newton'&&nwLightPose(p))&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
+  if(!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!leiAttack&&!bidenBasic&&!(p.cls==='newton'&&nwLightPose(p))&&p.cls!=='mozart'&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
     ctx.save(); ctx.shadowColor='#ff515e'; ctx.shadowBlur=7*RS; body(); ctx.restore();
   } else body();
   if(!ghost && G.frame - (p.hurtF || -99) < 5){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55; body(); }
   else if(!ghost && (p.awT > 0 || p.state === 'ult')){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.12 + 0.08*Math.sin(G.frame*0.3); body(); }
   ctx.restore();
+  if(!ghost&&p.cls==='mozart')MOZART_ART.basicTrail(ctx,p);
   // attack trails: textured slash for weapons, impact bursts for fists and kicks
-  if(!gretaBasic && !trumpBasic && !bidenBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
+  if(p.cls!=='mozart' && !gretaBasic && !trumpBasic && !bidenBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
     const a = p.atk, sty = styleOf(p), big = a.id==='HC' ? 1.35 : 1, al = p.t <= a.a1 ? 0.95 : 0.4;
     ctx.save(); ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
     if(!sty){
