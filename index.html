@@ -6390,12 +6390,13 @@ for(const [en,zh] of [
   ['Six homing free kicks at tier I. Higher tiers add a seventh, an explosive golden ball.','I 阶踢出六个追踪任意球；更高阶追加一记爆炸金球。'],
   ['one sidestep; grants brief invulnerability only in PvE','侧切一次；只在 PvE 短暂无敌'],
   ['same sidestep with a shorter upgrade cooldown','侧切不变，升级后冷却缩短'],
+  ['Inspired by the CR7 celebration. Dash 30% farther and take off at 25% higher vertical speed. Every seventh hit doubles damage before protections and caps.','灵感来自 CR7 的庆祝动作。冲刺距离增加 30%，起跳时的垂直速度提高 25%。每第七次命中的伤害翻倍，之后再计算防护和伤害上限。'],
   ['skipping past a foe leaves it dazed for 1.5 s','从敌人身旁穿过时使其眩晕 1.5 秒'],
   ['Step-Over alternates sides: use the lane change to line up your shot.','踩单车交替左右变道，可用于调整出球角度。'],
   ['18 damage; first contact with an opponent or screen edge can send it back','18 伤害；首次撞到对手或屏幕边缘可回弹']
 ]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
 hkHero('ronaldo', {ult:'BALLON D\'OR', ud:'Six homing free kicks at tier I. Higher tiers add a seventh, an explosive golden ball.',
-  sig:{name:'CR7', desc:'Inspired by the CR7 celebration. Dash 30% farther and jump 25% higher. Every seventh hit deals double damage.', every:7, jump:1.25, dashK:1.3,
+  sig:{name:'CR7', desc:'Inspired by the CR7 celebration. Dash 30% farther and take off at 25% higher vertical speed. Every seventh hit doubles damage before protections and caps.', every:7, jump:1.25, dashK:1.3,
     dmgEvery:2, proc:(p, e) => { popText(e.x, e.y-e.z-120, 'SIUUU!', '#ff5a5a', 26, 50); sfx('combo'); }},
   sk:[
     ['crstep','Step-Over',240,0,'A blink-fast sidestep past defenders','MOVE',
