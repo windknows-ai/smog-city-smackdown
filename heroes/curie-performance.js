@@ -57,7 +57,14 @@
     prop(3,p.x-d*34,p.y-(p.z||0)-39+4*Math.sin(t*6.28),26,26,.74,.26*d,d);
     return true;
   }
-  globalThis.CURIE_ART={ready,paint,ease,unit,wear,mode,record,rendered,nativeUlt,immune};
+  const basics={}, basicNames=['jab','sweep','heavy'];
+  const contact={L1:['jab',.36,121],L2:['sweep',.41,126],H:['heavy',.40,96],HC:['heavy',.40,96]};
+  function warmBasics(){return basicNames.map(k=>basics[k]||=sharedArt('spr/curie-'+k+'.webp')).every(im=>im.naturalWidth);}
+  function basicFrame(p){
+    const a=p.atk,b=contact[a?.id],im=b&&basics[b[0]];
+    return p.state==='atk'&&im?.naturalWidth&&p.t>=a.a0&&p.t<=a.a1+3?[im,b[1],b[2]]:null;
+  }
+  globalThis.CURIE_ART={basicFrame,warmBasics,ready,paint,ease,unit,wear,mode,record,rendered,nativeUlt,immune};
   const f=(str,zh)=>{I18N.s[str]=zh;I18N_LC.set(str.toLowerCase(),zh);return str;};
   (globalThis.SMOG_DEBUT||=[]).push({roster:[],install(){
     const cast={crhop:[0,1,3,16,114,116],crflask:[2,3,8,18,119,116],crapron:[4,5,4,16,117,116],

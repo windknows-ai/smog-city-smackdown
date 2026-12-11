@@ -40,7 +40,7 @@ const names=process.argv.find(arg=>arg.startsWith('--heroes='))?.slice(9).split(
   console.log(JSON.stringify([n,m,o,i,pve,edge,out,late,phase]));
   assert.equal(pve.hits,2);assert.equal(pve.loss,49);assert.equal(pve.last-pve.castFrame,62);
   if(baseline){assert.ok(Math.abs(o.loss-3.696)<.001);assert.equal(n.held,0);assert.ok(late.loss>0);console.log('ORIGINAL delayed landing recaptured first outsider');continue;}
-  assert.equal(phase.hits,2);assert.ok(Math.abs(phase.loss-21.48)<.001);assert.equal(phase.maxRad,5);
+  assert.equal(phase.hits,2);assert.ok(Math.abs(phase.loss-29.4)<.001); // pre-Wave-4 daf8c47 exact trace, including the phase-aligned radiation tick.assert.equal(phase.maxRad,5);
   for(const r of [n,m,edge]){assert.ok(r.cue&&r.held>0,id+' target not pinned');assert.equal(r.maxRad,5);assert.equal(r.hits,1,id+' pulse must hit exactly once');
    assert.ok(r.loss>0&&r.loss<=r.stageCap+.02);assert.ok(r.first-r.castFrame===29&&r.recovery-r.first<=18,id+' duplicated startup/recovery');
    assert.equal(r.lastHeld+1,r.first,id+' lock must end on impact');}
