@@ -1578,7 +1578,7 @@ function hitPvP(q, a, dir){
   gainMeter(q, dmg*0.45, true, true);                              // getting hit charges your ultimate too
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
   const big = a.dmg >= 10;
-  sfx(by?.cls==='gates'&&ATK[a.id] ? (blocked||dmg<=.001?'gt-frame-guard':gretaHeavyBasic(a)?'gt-frame-heavy':'gt-frame-tap') : by?.cls==='jobs'&&ATK[a.id] ? (blocked||dmg<=.001?'jb-basic-brace':gretaHeavyBasic(a)?'jb-basic-press':'jb-basic-tap') : by?.cls==='yuan'&&ATK[a.id] ? (blocked?'yl-basic-guard':dmg<=.001?'yl-basic-shield':gretaHeavyBasic(a)?'yl-basic-heavy':'yl-basic-hit') : by?.cls==='earhart'&&ATK[a.id] ? (blocked?'ear-prop-guard':dmg<=.001?'ear-prop-shield':gretaHeavyBasic(a)?'ear-prop-heavy':'ear-prop-hit') : by?.cls==='brucelee'&&ATK[a.id] ? (blocked||dmg<=.001?'bl-body-guard':gretaHeavyBasic(a)?'bl-body-heel':'bl-body-hit') : by?.cls==='mendeleev'&&ATK[a.id] ? (blocked?'md-staff-guard':dmg<=.001?'md-staff-shield':gretaHeavyBasic(a)?'md-staff-heavy':'md-staff-hit') : by?.cls==='picasso'&&ATK[a.id] ? (blocked?'pc-brush-guard':dmg<=.001?'pc-brush-shield':gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (blocked?'dw-staff-guard':dmg<=.001?'dw-staff-shell':gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (blocked?'jackma-bead-guard':dmg<=.001?'jackma-bead-shield':gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (blocked?'greta-sign-guard':gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : blocked ? 'clang' : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big ? 'heavy' : 'hit');
+  sfx(by?.cls==='naiwa'&&ATK[a.id] ? (blocked||dmg<=.001?'fg-basic-guard':gretaHeavyBasic(a)?'fg-basic-thump':'fg-basic-slap') : by?.cls==='gates'&&ATK[a.id] ? (blocked||dmg<=.001?'gt-frame-guard':gretaHeavyBasic(a)?'gt-frame-heavy':'gt-frame-tap') : by?.cls==='jobs'&&ATK[a.id] ? (blocked||dmg<=.001?'jb-basic-brace':gretaHeavyBasic(a)?'jb-basic-press':'jb-basic-tap') : by?.cls==='yuan'&&ATK[a.id] ? (blocked?'yl-basic-guard':dmg<=.001?'yl-basic-shield':gretaHeavyBasic(a)?'yl-basic-heavy':'yl-basic-hit') : by?.cls==='earhart'&&ATK[a.id] ? (blocked?'ear-prop-guard':dmg<=.001?'ear-prop-shield':gretaHeavyBasic(a)?'ear-prop-heavy':'ear-prop-hit') : by?.cls==='brucelee'&&ATK[a.id] ? (blocked||dmg<=.001?'bl-body-guard':gretaHeavyBasic(a)?'bl-body-heel':'bl-body-hit') : by?.cls==='mendeleev'&&ATK[a.id] ? (blocked?'md-staff-guard':dmg<=.001?'md-staff-shield':gretaHeavyBasic(a)?'md-staff-heavy':'md-staff-hit') : by?.cls==='picasso'&&ATK[a.id] ? (blocked?'pc-brush-guard':dmg<=.001?'pc-brush-shield':gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (blocked?'dw-staff-guard':dmg<=.001?'dw-staff-shell':gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (blocked?'jackma-bead-guard':dmg<=.001?'jackma-bead-shield':gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (blocked?'greta-sign-guard':gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : blocked ? 'clang' : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big ? 'heavy' : 'hit');
   sparks(q.x, q.y-q.z-44, dir, big ? 14 : 7, big);
   if(blocked){ popText(q.x, q.y-q.z-104, 'BLOCK', '#ffb36b', 15, 24); q.vx = dir*2; if(q.hp<=0) pvpKO(q, by, dir); return; }
   if(q.held && q.held.isP){ const h = q.held; h.state='hurt'; h.t=0; h.stun=24; }
@@ -2369,7 +2369,7 @@ function hitEnemy(e, a, dir){
       G.combo++; G.comboT = 120; G.comboPop = 8;
       return;
     }
-    popText(e.x+e.face*20, e.y-e.z-T.h-10, 'BLOCKED', '#d0d0d0', 16, 24); sfx(by?.cls==='gates'&&ATK[a.id]?'gt-frame-guard':by?.cls==='jobs'&&ATK[a.id]?'jb-basic-brace':by?.cls==='yuan'&&ATK[a.id]?'yl-basic-guard':by?.cls==='earhart'&&ATK[a.id]?'ear-prop-guard':by?.cls==='brucelee'&&ATK[a.id]?'bl-body-guard':by?.cls==='mendeleev'&&ATK[a.id]?'md-staff-guard':by?.cls==='picasso'&&ATK[a.id]?'pc-brush-guard':by?.cls==='darwin'&&ATK[a.id]?'dw-staff-guard':'clang');
+    popText(e.x+e.face*20, e.y-e.z-T.h-10, 'BLOCKED', '#d0d0d0', 16, 24); sfx(by?.cls==='naiwa'&&ATK[a.id]?'fg-basic-guard':by?.cls==='gates'&&ATK[a.id]?'gt-frame-guard':by?.cls==='jobs'&&ATK[a.id]?'jb-basic-brace':by?.cls==='yuan'&&ATK[a.id]?'yl-basic-guard':by?.cls==='earhart'&&ATK[a.id]?'ear-prop-guard':by?.cls==='brucelee'&&ATK[a.id]?'bl-body-guard':by?.cls==='mendeleev'&&ATK[a.id]?'md-staff-guard':by?.cls==='picasso'&&ATK[a.id]?'pc-brush-guard':by?.cls==='darwin'&&ATK[a.id]?'dw-staff-guard':'clang');
     G.hitstop = Math.max(G.hitstop,3); sparks(e.x+e.face*26, e.y-e.z-T.h*0.5, -dir, 5, false);
     if(by && Math.abs(by.x-e.x)<140) by.vx = -dir*4;
     return;
@@ -2412,7 +2412,7 @@ function hitEnemy(e, a, dir){
   G.score += Math.round(dmg*10*(1+G.combo*0.1));
   const big = a.dmg >= 10;
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
-  sfx(by?.cls==='gates'&&ATK[a.id] ? (gretaHeavyBasic(a)?'gt-frame-heavy':'gt-frame-tap') : by?.cls==='jobs'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jb-basic-press':'jb-basic-tap') : by?.cls==='yuan'&&ATK[a.id] ? (gretaHeavyBasic(a)?'yl-basic-heavy':'yl-basic-hit') : by?.cls==='earhart'&&ATK[a.id] ? (gretaHeavyBasic(a)?'ear-prop-heavy':'ear-prop-hit') : by?.cls==='brucelee'&&ATK[a.id] ? (gretaHeavyBasic(a)?'bl-body-heel':'bl-body-hit') : by?.cls==='mendeleev'&&ATK[a.id] ? (gretaHeavyBasic(a)?'md-staff-heavy':'md-staff-hit') : by?.cls==='picasso'&&ATK[a.id] ? (gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big?'heavy':'hit');
+  sfx(by?.cls==='naiwa'&&ATK[a.id] ? (gretaHeavyBasic(a)?'fg-basic-thump':'fg-basic-slap') : by?.cls==='gates'&&ATK[a.id] ? (gretaHeavyBasic(a)?'gt-frame-heavy':'gt-frame-tap') : by?.cls==='jobs'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jb-basic-press':'jb-basic-tap') : by?.cls==='yuan'&&ATK[a.id] ? (gretaHeavyBasic(a)?'yl-basic-heavy':'yl-basic-hit') : by?.cls==='earhart'&&ATK[a.id] ? (gretaHeavyBasic(a)?'ear-prop-heavy':'ear-prop-hit') : by?.cls==='brucelee'&&ATK[a.id] ? (gretaHeavyBasic(a)?'bl-body-heel':'bl-body-hit') : by?.cls==='mendeleev'&&ATK[a.id] ? (gretaHeavyBasic(a)?'md-staff-heavy':'md-staff-hit') : by?.cls==='picasso'&&ATK[a.id] ? (gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big?'heavy':'hit');
   sparks(e.x, e.y-e.z-T.h*0.5, dir, big?16:8, big);
   if(by && by.cls && THEME[by.cls] && !a.ult && !a.toss && G.frame - (by.mpopT||-99) > 5){ by.mpopT = G.frame; motifBurst(e.x, e.y-e.z-T.h*0.55, big ? 3 : 1, THEME[by.cls]); }
   popText(e.x+rand(-10,10), e.y-e.z-T.h-6, Math.round(dmg)+'', big?'#ffd84a':(by && nP()>1 ? by.col.tag : '#ffffff'), big?24:17, 35, -1.6);
@@ -4171,7 +4171,7 @@ const PVP_SKILL_COPY = {
   ylhybrid:YUAN_DATA.rPvp,
   ylharvest:YUAN_DATA.fPvp,
   gwforge:'Take 50% less damage for 5 s, then recover 7.8% of the damage you took.',
-  fgspill:'A 5 s puddle briefly roots each foe once and restores 0.52 HP per second to allies inside.',
+  fgspill:'A 5 s puddle roots each grounded fighter for 1.5 s once and restores 0.52 HP per second to allies inside.',
   jbfield:'For 4 s, reduce the next unguarded basic or Q/E/R hit you take by 30%. F, ultimates and throws bypass it.',
   gtbsod:'Crash a fighter for 1.5 s. Hold Up near a window to choose a target from the opposite exit.',
   gtvax:'Restore 3.9 HP. Prevent one knockdown for a nearby teammate, or yourself when alone, for up to 5 s.',
@@ -4199,6 +4199,8 @@ I18N.s[PVP_SKILL_COPY.gtbsod]='使一名斗士蓝屏眩晕 1.5 秒。靠近窗�
 I18N_LC.set(PVP_SKILL_COPY.gtbsod.toLowerCase(),I18N.s[PVP_SKILL_COPY.gtbsod]);
 I18N.s[PVP_SKILL_COPY.gtvax]='回复 3.9 生命。附近队友获得一次击倒保护；独自作战时保护自己。最长持续 5 秒。';
 I18N_LC.set(PVP_SKILL_COPY.gtvax.toLowerCase(),I18N.s[PVP_SKILL_COPY.gtvax]);
+I18N.s[PVP_SKILL_COPY.fgspill]='牛奶池持续 5 秒，每名落地斗士最多禁锢一次，持续 1.5 秒；池内友方每秒回复 0.52 生命。';
+I18N_LC.set(PVP_SKILL_COPY.fgspill.toLowerCase(),I18N.s[PVP_SKILL_COPY.fgspill]);
 I18N.s[PVP_SKILL_COPY.mzrequiem]='前摇期间离开预警范围即可躲避。首次有效命中造成伤害并禁锢 1.5 秒。';
 I18N_LC.set(PVP_SKILL_COPY.mzrequiem.toLowerCase(),I18N.s[PVP_SKILL_COPY.mzrequiem]);
 const PVP_ULT_COPY = {
@@ -10056,6 +10058,10 @@ HULT.buffett = {pvpStage:{fireAt:42,recoveryAt:78,lockFrames:72,contains:(o,q)=>
 hkKind('cash',o=>BF_ART.market(o));
 
 /* ===================== MILK FROG · leaps, tongue, milk ===================== */
+for(const [en,zh] of [
+  ['a 5 s puddle: roots each eligible grounded foe once and heals allies 1.3 HP a second','牛奶池持续 5 秒，每个符合条件的落地敌人只禁锢一次；池内友方每秒回复 1.3 生命。'],
+  ['regular foes hit are stunned for 1.5 s','有效命中后，普通敌人眩晕 1.5 秒。']
+]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
 hkHero('naiwa', {ult:'MILK FLOOD', ud:'He uncorks the bottle of his life: a wave of milk floods the street, slamming every foe and healing allies',
   jumps:3,
   sig:{name:'Milk Break', authoredCast:(p,ult)=>ult||['fgleap','fgtongue','fgspill','fgcroak'].includes(p.cast),
@@ -10073,9 +10079,9 @@ hkHero('naiwa', {ult:'MILK FLOOD', ud:'He uncorks the bottle of his life: a wave
     ['fgtongue','Tongue Lash',360,0,'Lash out his tongue, grab the first foe in front and reel it in','CONTROL',
       ['reach 280: 8 damage and pulls the foe to him','reach 340','grabs two foes']],
     ['fgspill','Spilled Milk',480,0,'Make a milk puddle that heals allies and briefly roots foes on entry','ZONE',
-      ['a 5 s puddle: briefly roots each foe once and heals allies 1.3 HP a second','lasts 7 s','a bigger puddle']],
+      ['a 5 s puddle: roots each eligible grounded foe once and heals allies 1.3 HP a second','lasts 7 s','a bigger puddle']],
     ['fgcroak','Mega Croak',420,50,'Puff up and croak a shockwave in front of him','DAMAGE',
-      ['a cone shockwave: 24 damage and a big push','30 damage','foes hit are stunned for 1 s']]],
+      ['a cone shockwave: 24 damage and a big push','30 damage','regular foes hit are stunned for 1.5 s']]],
   tips:['Leap in, slam, then Tongue Lash the one who ran.','Fight inside your own milk puddle.','Low on health? Hold on: the milk break comes by itself.']});
 const FG_M=NAIWA_ART.M;
 HK.fgleap = {at:4, dur:34, move:true, fn:(p, lv) => { p.fgl = {n:lv >= 3 ? 2 : 1, from:p.x, to:p.x, protected:new WeakSet()}; },
@@ -10094,7 +10100,7 @@ HK.fgleap = {at:4, dur:34, move:true, fn:(p, lv) => { p.fgl = {n:lv >= 3 ? 2 : 1
           if(q.hp<=0||q.barrier<=0||q.barrier>8||q.barrierT>timer)o.dead=true;else timer=q.barrierT;
         }});}
       }
-      hkArea(p, p.x, p.y, r, {dmg:lv >= 2 ? 12 : 10, kb:6, stun:22, el:'flow', hs:3, shake:4}); } }};
+      hkArea(p, p.x, p.y, r, {dmg:lv >= 2 ? 12 : 10, kb:6, stun:22, el:'flow', hs:3, shake:4},e=>e.z<=48); } }};
 HK.fgtongue = {at:6, dur:22, fn:(p, lv) => { const reach = lv >= 2 ? 340 : 280, n = lv >= 3 ? 2 : 1;
   const L = foes(p).filter(e => live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < reach + fw(e)*0.5 && Math.abs(e.y - p.y) < 50).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x)).slice(0, n);
   const pts=[];let far = reach;
@@ -10117,7 +10123,7 @@ HK.fgspill = {at:8, dur:18, fn:(p, lv) => { const T = lv >= 2 ? 420 : 300, r = l
   NAIWA_ART.wet(p,FG_M.spill,x,p.y,{px:p.x,py:p.y,life:19});
   NAIWA_ART.wet(p,FG_M.pool,x,p.y,{r,life:T,tick:o => {
     const inM=q=>Math.hypot(q.x-o.x,(q.y-o.y)*2.2)<o.r;
-    if(o.t % 10 === 0) for(const e of foes(o.by)) if(live(e) && inM(e) && pinE(e,o,18,32)){
+    for(const e of foes(o.by)) if(live(e) && e.z<20 && inM(e) && pinE(e,o,90,hugeE(e)||e.mini||e.elite?32:90)){
       NAIWA_ART.actual(o.by,e,FG_M.pin,{life:Math.max(1,e.pinUntil-G.frame)});sfx('fg-pin');
     }
     if(o.t % 60 === 30) for(const q of allies(o.by)) if(q.hp > 0 && inM(q) && healP(q,2)>0)
@@ -10130,8 +10136,13 @@ hkKind('milk', o => {
 });
 HKD.milk.foreground=o=>{if(NAIWA_ART.ready())NAIWA_ART.milkFront(ctx,o);};
 HK.fgcroak = {at:14, dur:30, fn:(p, lv) => {
-  for(const e of foes(p)) if(live(e)){ const dx = (e.x - p.x)*p.face; if(dx > 0 && dx < 300 + fw(e)*0.5 && Math.abs(e.y - p.y) < 40 + dx*0.25)
-    hkHit(p, e, {dmg:lv >= 2 ? 30 : 24, kb:14, stun:lv >= 3 ? 60 : 24, el:'flow', hs:5, shake:6}, p.face); }
+  for(const e of foes(p)) if(live(e)){
+    const dx=(e.x-p.x)*p.face;if(dx<=0||dx>=300+fw(e)*.5||Math.abs(e.y-p.y)>=40+dx*.25||Math.abs(e.z-p.z)>90)continue;
+    const hold=lv>=3&&!e.isP&&!hugeE(e)&&!e.mini&&!e.elite&&!e.T.armor;
+    const hp=e.hp;
+    hkHit(p,e,{dmg:lv>=2?30:24,kb:14,stun:hold?90:lv>=3?60:24,el:'flow',hs:5,shake:6},p.face);
+    if(hold&&e.hp>0&&e.hp<hp&&e.state==='hurt')e.skStunUntil=Math.max(e.skStunUntil||0,G.frame+90);
+  }
   hkFx({kind:'croak', by:p, x:p.x, y:p.y, z:p.z, a:p.face, b:1,r:300,life:24}); G.shake = Math.max(G.shake, 8); sfx('fg-croak'); },
   tick:(p, t) => { if(t < 14) p.sy = 1 + t*0.02; }};
 hkKind('croak', o => {
@@ -11899,12 +11910,13 @@ function warmCombatFighter(id){
   void SPR[id]; void SPRK[id][1]; void SPRK[id][2];
   if(id==='jobs')JOBS_ART.warmBasics();
   if(id==='gates')GATES_ART.warmBasics();
+  if(id==='naiwa')NAIWA_ART.warmBasics();
   if(SPRW[id]) for(let j=0;j<4;j++) void SPRW[id][j];
 }
 const warmedCombatFighters = new Set();
 loadWalk();
 const SPR_H = 122, HIP = 0.54;
-const sprOf = p => { if(p?.cls==='gates')GATES_ART.warmBasics();if(p?.cls==='jobs')JOBS_ART.warmBasics();if(p?.cls==='trump')TRUMP_VIS.warmBasics();if(p?.cls==='biden')BIDEN_ART.warmBasics();if(p?.cls==='shakespeare')SHAKESPEARE_STAGE.warmBasics(); return (p && SPR[p.cls]) || null; };
+const sprOf = p => { if(p?.cls==='naiwa')NAIWA_ART.warmBasics();if(p?.cls==='gates')GATES_ART.warmBasics();if(p?.cls==='jobs')JOBS_ART.warmBasics();if(p?.cls==='trump')TRUMP_VIS.warmBasics();if(p?.cls==='biden')BIDEN_ART.warmBasics();if(p?.cls==='shakespeare')SHAKESPEARE_STAGE.warmBasics(); return (p && SPR[p.cls]) || null; };
 function wuAuthoredWardPaint(p){
   if(wuStoneState(p))return true;
   // Fracture starts two ticks before the original stone ward clears. Do not
@@ -12023,7 +12035,8 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const blBasic=!ghost&&p.cls==='brucelee'&&BRUCE_ART.ready()&&BRUCE_ART.basicKey(p);
   const jbBasic=!ghost&&p.cls==='jobs'?JOBS_ART.basicKey(p):null;
   const gtBasic=!ghost&&p.cls==='gates'?GATES_ART.basicKey(p):null;
-  if(gretaBasic||trumpBasic||ponyBasic||bidenBasic||dvBasic||skBasic||crBasic||btBasic||vgBasic||gwBasic||zyBasic||blBasic||jbBasic||gtBasic){rot=0;dx=0;sk=0;bob=0;br=1;}
+  const fgBasic=!ghost&&p.cls==='naiwa'?NAIWA_ART.basicKey(p):null;
+  if(gretaBasic||trumpBasic||ponyBasic||bidenBasic||dvBasic||skBasic||crBasic||btBasic||vgBasic||gwBasic||zyBasic||blBasic||jbBasic||gtBasic||fgBasic){rot=0;dx=0;sk=0;bob=0;br=1;}
   const cfPose=!ghost&&p.cls==='confucius'?confBodyCue(p):null;
   if(cfPose&&cfPose[1]>0)rot=0;
   // walk frame (fractional: blends into the next frame)
@@ -12040,7 +12053,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     const age = G.frame - (p.kfAt || -99);
     if(age < 3 && p.kfFrom !== undefined && p.kfFrom !== 'w' && key !== 'w' && (p.kfFrom === 0 || (KF && KF[p.kfFrom]))) xf = {f:p.kfFrom, a:1 - (age + 1)/4};
   }
-  ctx.translate(dx, 0); ctx.rotate(rot); ctx.scale(sx, sy);
+  ctx.translate(dx, 0); ctx.rotate(rot); ctx.scale(fgBasic?1:sx, fgBasic?1:sy);
   const materialPaint = !ghost && p.cls==='qin' ? SIG.qin?.paintArmour : null;
   const sprite = (im2,x,y,w2,h2) => {
     drawWuPose(wuWard,im2,x,y,w2,h2);
@@ -12060,6 +12073,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(blBasic&&BRUCE_ART.basicPose(ctx,p))return;
     if(jbBasic&&JOBS_ART.basicPose(ctx,p,jbBasic))return;
     if(gtBasic&&GATES_ART.basicPose(ctx,p,gtBasic))return;
+    if(fgBasic&&NAIWA_ART.basicPose(ctx,p,fgBasic))return;
     if(bidenBasic&&BIDEN_ART.basicPose(ctx,p))return;
     if(!ghost&&p.cls==='musk'&&MUSK_ART.pose(ctx,p,bob))return;
     if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
@@ -12074,9 +12088,9 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(cfPose[1]<1){ctx.save();ctx.globalAlpha*=1-cfPose[1];bodyBase();ctx.restore();}
     drawConfBody(cfPose);
   };
-  if(!gtBasic&&!jbBasic&&!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!gwBasic&&!zyBasic&&!leiAttack&&!bidenBasic&&!skBasic&&xf&&!(p.cls==='newton'&&nwLightPose(p))&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
+  if(!fgBasic&&!gtBasic&&!jbBasic&&!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!gwBasic&&!zyBasic&&!leiAttack&&!bidenBasic&&!skBasic&&xf&&!(p.cls==='newton'&&nwLightPose(p))&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
-  if(!gtBasic&&!jbBasic&&!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!gwBasic&&!zyBasic&&!leiAttack&&!bidenBasic&&!skBasic&&!(p.cls==='newton'&&nwLightPose(p))&&p.cls!=='mozart'&&p.cls!=='lincoln'&&p.cls!=='churchill'&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
+  if(!fgBasic&&!gtBasic&&!jbBasic&&!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!gwBasic&&!zyBasic&&!leiAttack&&!bidenBasic&&!skBasic&&!(p.cls==='newton'&&nwLightPose(p))&&p.cls!=='mozart'&&p.cls!=='lincoln'&&p.cls!=='churchill'&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
     ctx.save(); ctx.shadowColor='#ff515e'; ctx.shadowBlur=7*RS; body(); ctx.restore();
   } else body();
@@ -12087,6 +12101,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   if(blBasic)BRUCE_ART.basicTrail(ctx,p);
   if(jbBasic)JOBS_ART.basicTrail(ctx,p,jbBasic);
   if(gtBasic)GATES_ART.basicTrail(ctx,p,gtBasic);
+  if(fgBasic)NAIWA_ART.basicTrail(ctx,p,fgBasic);
   if(!ghost&&p.cls==='confucius'&&p.state==='atk'&&p.atk&&p.t>=p.atk.a0&&p.t<=p.atk.a1+3){
     const h=['H','HC','AS'].includes(p.atk.id), k=p.t-p.atk.a0;
     drawWidePaint(h?'confucius-slip':'confucius-tablet',p.x+p.face*(h?41:29),p.y-p.z-(h?54:70),h?90:49,h?48:39,p.t<=p.atk.a1?.91:.44,(h?.38:-.50+k*.12)*p.face,p.face);
@@ -12094,7 +12109,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   if(!ghost&&p.cls==='lincoln')LINCOLN_BATTLE.basic(p);
   if(!ghost&&p.cls==='churchill')CC_CIVIC.basic(p);
   // attack trails: textured slash for weapons, impact bursts for fists and kicks
-  if(p.cls!=='churchill' && p.cls!=='lincoln' && p.cls!=='mozart' && p.cls!=='confucius' && !blBasic && !jbBasic && !gtBasic && !gretaBasic && !trumpBasic && !bidenBasic && !skBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
+  if(p.cls!=='churchill' && p.cls!=='lincoln' && p.cls!=='mozart' && p.cls!=='confucius' && !blBasic && !jbBasic && !gtBasic && !fgBasic && !gretaBasic && !trumpBasic && !bidenBasic && !skBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
     const a = p.atk, sty = styleOf(p), big = a.id==='HC' ? 1.35 : 1, al = p.t <= a.a1 ? 0.95 : 0.4;
     ctx.save(); ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
     if(!sty){

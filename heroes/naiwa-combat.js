@@ -26,6 +26,33 @@ const NAIWA_ART=(()=>{
   function frog(g,k,x=0,y=0,rot=0){
     const [ax,h]=bodyMap[k];return fit(g,k,x,y,172,h,1,1,rot,ax,.992);
   }
+  const basicKeys={L1:'tap',L2:'cross',L3:'sweep',H:'heavy',HC:'heavy'};
+  const basicMeta={tap:[.43,114],cross:[.47,112],sweep:[.48,114],heavy:[.47,104]};
+  const basicImages={};let basicWarm;
+  function warmBasics(){
+    if(!basicWarm){
+      for(const k of Object.keys(basicMeta)){
+        const im=new Image();im.decoding='async';im.src='spr/naiwa-basic-'+k+'.webp';basicImages[k]=im;
+      }
+      basicWarm=Promise.allSettled(Object.values(basicImages).map(im=>im.decode()));
+    }
+    return basicWarm;
+  }
+  function basicKey(p){
+    const k=p.state==='atk'&&!p.atk?.air?basicKeys[p.atk?.id]:null;
+    return k&&basicImages[k]?.naturalWidth?k:null;
+  }
+  function basicPose(g,p,k){
+    if(p.t<p.atk.a0&&frog(g,'pose-inhale'))return true;
+    if(p.t>p.atk.a1+5&&frog(g,'pose-land'))return true;
+    const im=basicImages[k],[anchor,h]=basicMeta[k],w=h*im.naturalWidth/im.naturalHeight;
+    g.drawImage(im,-w*anchor,-h,w,h);return true;
+  }
+  function basicTrail(g,p,k){
+    const {a0,a1}=p.atk,t=p.t;if(t<a0||t>a1+2)return;
+    const hi=k==='heavy',x=p.x+p.face*(hi?59:47),y=p.y-p.z-(hi?52:69);
+    fit(g,'milk-drop',x,y,hi?53:34,hi?37:29,.39*(1-u(t,a0,a1+3)),p.face,k==='sweep' ? .29 : 0);
+  }
   function own(o,p){return o.by===p||o.by?.uid===p.uid&&o.by.idx===p.idx;}
   const has=(p,n)=>G.hk?.some(o=>o.kind==='milk'&&o.a===n&&!o.dead&&own(o,p));
   function ownsShell(target){
@@ -277,6 +304,9 @@ const NAIWA_ART=(()=>{
     CINE_PROFILE.naiwa={beam:1.04,ult:1.97};CINE_ART.naiwa=cine;CINE_F_LOCAL.naiwa=local;
     HERO_ACT_POSE.naiwa=p=>pose(ctx,p);
     Object.assign(HERO_SFX,{
+      'fg-basic-slap':()=>{noise(.073,.24,1310,1.48,'bandpass',0,.17,590);tone('triangle',183,93,.103,.15,.012,.085);},
+      'fg-basic-thump':()=>{noise(.149,.34,705,.94,'bandpass',0,.22,270);tone('sine',121,41,.168,.22,.017,.16);},
+      'fg-basic-guard':()=>{noise(.069,.27,2020,1.33,'bandpass',0,.12,850);tone('triangle',299,140,.12,.14,.01,.073);},
       sk_fgleap:()=>tone('sine',92,181,.12,.09,0,.14),
       'fg-hop':()=>{tone('sine',100,241,.18,.14,0,.13);noise(.09,.085,830,1,'bandpass',.04,.13,462);},
       'fg-land':()=>{tone('triangle',124,51,.22,.185,0,.18);noise(.19,.128,729,1.05,'bandpass',0,.19,313);},
@@ -292,5 +322,5 @@ const NAIWA_ART=(()=>{
       'fg-flood':()=>floodSFX(false)
     });
   }
-  return {ready,M,wet,actual,health,pose,cueActor,milkBack,milkFront,ownsShell,tongue,croakGround,croak,waterBack,waterFront,liveUlt,cineFront,install};
+  return {ready,M,wet,actual,health,pose,cueActor,milkBack,milkFront,ownsShell,tongue,croakGround,croak,waterBack,waterFront,liveUlt,cineFront,install,warmBasics,basicKey,basicPose,basicTrail};
 })();
