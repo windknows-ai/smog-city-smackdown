@@ -9239,8 +9239,8 @@ HK.tuhalt={at:10,dur:20,fn:(p,lv)=>{
     if(!live(t)){o.dead=true;return;}
     o.x=t.x;o.y=t.y;o.r=Math.max(0,o.h0-t.hp);
     if(t.isP){if(o.t<90)stunP(t,2);o.b=o.t<90&&t.state==='hurt'?1:0;}
-    // The last ordinary-monster tick must not restart the expired native hurt timer.
-    else if(o.t<o.life||hugeE(t)||t.mini||t.elite){t.stun=Math.max(t.stun|0,2);t.state='hurt';}
+    // The last monster tick must not restart the expired native hurt timer.
+    else if(o.t<o.life){t.stun=Math.max(t.stun|0,2);t.state='hurt';}
   },end:o=>{
     const t=o.tg;if(!live(t))return;
     let d=Math.max(0,o.h0-t.hp)*(o.a>=3?1.5:1);
