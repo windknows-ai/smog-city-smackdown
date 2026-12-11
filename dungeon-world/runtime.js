@@ -478,6 +478,7 @@ function onDeath(e){
  if(S.puri&&['left','right'].includes(e._puriPart)){
   const {body,cycle}=S.puri;
   const n=cycle.breakValve(e._puriPart,S.clock);e.remove=true;
+  if(SOLO_DUNGEON_CAMPAIGN){const c=S.puri.camp||(S.puri.camp={});(c.repair||(c.repair={}))[e._puriPart]=S.clock+(c.p2?540:720);}
   sparks(e.x,e.y-40,1,14,false);sfx('clang');say('阀门破裂 · 机体过热');
   if(n&&!body.dead){body.hp=Math.max(0,body.hp-n);body.flash=14;if(body.hp<=0)kill(body,1,{kb:8,by:G.players[0]});}
   return;
@@ -541,12 +542,57 @@ function spawnPressureBoss(r){
  const body=make('body',x,y+38,502,86,150);
  body._puriName='虹吸总站 · 双铜阀';G.boss=body;
  const left=make('left',x-73,y+49,28,40,38),right=make('right',x+86,y+49,28,40,38);
- S.puri={body,left,right,cycle:window.DungeonPurificationB01.create(r,body,S.clock),phase:null};
+ S.puri={body,left,right,cycle:window.DungeonPurificationB01.create(r,body,S.clock),phase:null,
+  makeValve:side=>make(side,body.x+VALVE_OFF[side][0],body.y+VALVE_OFF[side][1],28,40,38)};
  emit('boss',body.x,body.y,{boss:true});sfx('roar');
+}
+// ---- Campaign 1-5 rework (2026-12-10): the siphon station can no longer be beaten from one safe spot.
+// 1) it relocates every attack and charges at the player; 2) while a copper valve stands the body takes 20% damage,
+// broken valves are re-sealed after 12 s (9 s in phase 2); 3) below 50% HP: faster charges plus toxic pools under the
+// player; 4) only the vent window takes full (+25%) damage, otherwise 60% once both valves are down.
+const VALVE_OFF={left:[-73,11],right:[86,11]},BOSS_SPOTS=[[0,38],[-120,-10],[120,-10],[-120,80],[120,80],[0,-60]];
+function campaignBossTick(p){
+ const b=S.puri,body=b.body,r=room(body._dungeonRoom),ph=b.phase,[cx,cy]=center(r);
+ const c=b.camp||(b.camp={});c.repair??={};c.pools??=[];c.nextCharge??=S.clock+200;c.nextPool??=0;
+ if(!c.p2&&body.hp<=body.maxHp*.5){c.p2=true;say('二阶段 · 机体失控');sfx('roar');G.shake=Math.max(G.shake,14);popText(body.x,body.y-190,'PHASE 2','#ff8a5c',26,80);}
+ const valves=[b.left,b.right].filter(v=>v&&!v.dead&&!v.remove).length;
+ body.dmgTakenK=ph?.kind==='vent'?1.25:valves?.2:.6;
+ // re-seal broken valves
+ for(const side of ['left','right'])if(c.repair[side]&&S.clock>=c.repair[side]){c.repair[side]=0;b.cycle.repairValve(side);b[side]=b.makeValve(side);say('阀门修复 · 本体重新减伤');sfx('clang');popText(body.x,body.y-170,'VALVE SEALED','#9fe0ff',20,60);}
+ // pick a new spot whenever the attack cycle changes
+ if(ph&&ph.kind!==c.kind){c.kind=ph.kind;if(ph.kind!=='vent'&&!c.charge){const opts=BOSS_SPOTS.map(([dx,dy])=>[cx+dx,cy+dy]).filter(q=>Math.hypot(q[0]-body.x,q[1]-body.y)>60);c.spot=opts[Math.floor(Math.random()*opts.length)];}}
+ const place=(x,y)=>{x=clamp(x,r.x+110,r.x+r.w-110);y=clamp(y,r.y+150,r.y+r.h-70);body.x=x;body.y=y;body._puriAnchor=[x,y];
+  for(const side of ['left','right']){const v=b[side];if(v&&!v.dead){v.x=x+VALVE_OFF[side][0];v.y=y+VALVE_OFF[side][1];v._puriAnchor=[v.x,v.y];}}};
+ if(c.charge){const ch=c.charge;
+  if(S.clock>=ch.fire){const dx=ch.to[0]-body.x,dy=ch.to[1]-body.y,d=Math.hypot(dx,dy),sp=c.p2?13:11;
+   if(d<=sp||S.clock>ch.fire+50){place(ch.to[0],ch.to[1]);c.charge=null;c.nextCharge=S.clock+(c.p2?140:230);G.shake=Math.max(G.shake,9);sfx('boom');dust(body.x,body.y,14);}
+   else{place(body.x+dx/d*sp,body.y+dy/d*sp);
+    if(!ch.hit&&p.hp>0&&p.z<30&&Math.hypot(p.x-body.x,(p.y-body.y)*1.4)<78&&at(p)?.id===body._dungeonRoom){ch.hit=true;const dir=Math.sign(dx)||1;if(hurtPlayer(p,16,dir,false,'smog',body)==='hit')move(p,p.x+dir*80,p.y);}}}
+ } else if(ph?.kind!=='vent'&&S.clock>=c.nextCharge&&at(p)?.id===body._dungeonRoom){
+  const to=[clamp(p.x,r.x+110,r.x+r.w-110),clamp(p.y,r.y+150,r.y+r.h-70)];
+  c.charge={from:[body.x,body.y],to,fire:S.clock+(c.p2?40:55)};c.spot=null;say('机体冲撞 · 离开冲撞线');sfx('warn');
+ } else if(c.spot&&ph?.kind!=='vent'){const dx=c.spot[0]-body.x,dy=c.spot[1]-body.y,d=Math.hypot(dx,dy),sp=c.p2?2.8:2;if(d<=sp){place(...c.spot);c.spot=null;}else place(body.x+dx/d*sp,body.y+dy/d*sp);}
+ // phase 2: toxic pools dropped under the player
+ if(c.p2&&S.clock>=c.nextPool&&at(p)?.id===body._dungeonRoom){c.nextPool=S.clock+150;c.pools.push({x:p.x,y:p.y,r:68,arm:S.clock+60,end:S.clock+240,tick:0});sfx('warn');}
+ for(const o of c.pools)if(S.clock>=o.arm&&S.clock<o.end&&S.clock>=o.tick&&p.hp>0&&p.z<10&&Math.hypot(p.x-o.x,(p.y-o.y)*1.5)<o.r){o.tick=S.clock+30;hurtPlayer(p,6,Math.sign(p.x-o.x)||1,false,'smog',body);}
+ c.pools=c.pools.filter(o=>S.clock<o.end);
+}
+function drawCampaignBossFx(){
+ const c=S.puri?.camp;if(!c||S.puri.body.dead)return;
+ ctx.save();
+ for(const o of c.pools){const on=S.clock>=o.arm,a=on?Math.min(1,(o.end-S.clock)/40):.5+.3*Math.sin(S.clock*.3);
+  ctx.globalAlpha=a;ctx.fillStyle=on?'rgba(120,230,90,.32)':'rgba(170,240,120,.12)';ctx.strokeStyle=on?'#8dff6a':'#d8ff9a';ctx.lineWidth=on?3:2;ctx.setLineDash(on?[]:[8,6]);
+  ctx.beginPath();ctx.ellipse(o.x,o.y,o.r,o.r/1.5,0,0,Math.PI*2);ctx.fill();ctx.stroke();}
+ if(c.charge&&S.clock<c.charge.fire){const {from,to}=c.charge,k=1-(c.charge.fire-S.clock)/55;
+  ctx.globalAlpha=.35+.4*k;ctx.setLineDash([12,8]);ctx.strokeStyle='#ff7a4a';ctx.lineWidth=104;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(from[0],from[1]);ctx.lineTo(to[0],to[1]);ctx.globalAlpha=.16+.2*k;ctx.stroke();
+  ctx.globalAlpha=.9;ctx.lineWidth=3;ctx.setLineDash([]);ctx.strokeStyle='#ffb07a';ctx.stroke();}
+ ctx.restore();
 }
 function stepPressureBoss(p){
  const b=S.puri;if(!b||b.body.dead)return;
  const {body,cycle}=b;const phase=b.phase=cycle.tick(S.clock,body.hp/body.maxHp);
+ if(SOLO_DUNGEON_CAMPAIGN)campaignBossTick(p);
  if(phase.start===S.clock){
   const messages={intro:'左阀排压 · 右阀虹吸',push:'左侧排压 · 离开浅水区',pull:'右侧虹吸 · 离开浅水区',sweep:'机颈横扫 · 离开警示带',vent:'排汽泄压 · 输出窗口'};
   say(messages[phase.kind]);if(phase.area)sfx('warn');
@@ -662,7 +708,7 @@ function takeShop(i,p){
 const SHOP_GAP=96,shopDX=(i,n)=>(i-(n-1)/2)*SHOP_GAP;
 const SHOP_ORDER=['heal','energy','maxhp','revive','gear','scroll'];
 function rollShop(p){
- const ch=1+Math.floor((S.floor-1)/5),off=p.cls==='jackma'?.9:1,price=b=>Math.round(b*off),rnd=mulberry((RUN.seed|0)+S.floor*7919+31);
+ const ch=1+Math.floor((S.floor-1)/5),off=p.cls==='jackma'?.9:1,price=b=>Math.round(b*off),rnd=Math.random;
  const sk=runSk(p),pool=[{k:'maxhp',v:10,price:price(80),w:1.4}];
  for(const slot of SLOTS){const lv=sk[slot]|0;if(lv>0&&lv<3)pool.push({k:'scroll',slot,lv,price:price(RPRICE[lv]),w:1.6});}
  const own=gearOf(p),t=Math.min(3,ch);for(const g of ['vest','mask','battery'])if((own[g]|0)<t)pool.push({k:'gear',g,t,price:price(GPRICE[t]),w:1.1});
@@ -817,7 +863,7 @@ function paint(){
  scope();const p=G.players[0],now=performance.now(),dt=Math.min(.05,(now-S.cam.at)/1000),alpha=1-Math.exp(-dt*10);S.cam.at=now;
  S.cam.x+=(clamp(p.x-480,0,S.map.w-960)-S.cam.x)*alpha;S.cam.y+=(clamp(p.y-280,0,S.map.h-540)-S.cam.y)*alpha;
  ctx.fillStyle='#0a1116';ctx.fillRect(-26,-26,1012,592);ctx.translate(-S.cam.x,-S.cam.y);
- V.paint(ctx,S,S.labels);drawPressureWarning();
+ V.paint(ctx,S,S.labels);drawPressureWarning();if(SOLO_DUNGEON_CAMPAIGN)drawCampaignBossFx();
 }
 function unpaint(){unscope();}
 function depth(ents){V.depth(ctx,S,ents);}

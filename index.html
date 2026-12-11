@@ -2410,6 +2410,7 @@ function hitEnemy(e, a, dir){
   if(!a.reflected && e.state==='windup' && !T.boss){ mult *= 1.5; G.counters++; popText(e.x, e.y-e.z-T.h-20, 'COUNTER!', '#ffd84a', 20); sfx('counter'); G.hitstop += 3; }
   if(e.rooted>0) mult *= 1.3;
   if(e.ward>0) mult *= 0.6;   // a Sludge Shaman's ward
+  if(e.dmgTakenK != null) mult *= e.dmgTakenK;   // scripted bosses: armour while shielded, bonus in their open window
   if(by && hasPerk('momentum', by) && (a.id==='SL' || a.id==='DA' || a.toss)) mult *= 1.6;
   if(!a.reflected && by && by.dmgK) mult *= by.dmgK;
   if(!a.reflected && G.run && by && by.isP){ mult *= runEquipmentDamage(by); if(by.cls==='jackma') mult *= 0.9; if(!ATK[a.id] && !a.toss && !a.noMeter && !a.ult && G.frame - (by.lastSkT||-999) < 360) mult *= 1 + 0.3*((by.lastSkLv||1) - 1); }

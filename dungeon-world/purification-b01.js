@@ -42,7 +42,9 @@
    if(!open[side])return 0;
    open[side]=false;enter('vent',f);return 35;
   }
-  return Object.freeze({tick,breakValve});
+  // Campaign 1-5 only: the crew re-seals a broken valve (the original sample never calls this).
+  function repairValve(side){open[side]=true;}
+  return Object.freeze({tick,breakValve,repairValve});
  }
  return Object.freeze({inside,create});
 });

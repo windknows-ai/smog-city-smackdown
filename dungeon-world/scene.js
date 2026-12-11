@@ -348,6 +348,7 @@ function bossHud(ctx){
  const broke=b.stagger>0,k=broke?0:Math.max(0,Math.min(1,b.poise/pm));
  rect(ctx,360,63,240,7,'#0b1318d8');rect(ctx,361,64,238*k,5,broke?'#ff8a3d':'#d9dee2');
  textAt(ctx,broke?'破甲！':'护甲',356,70,broke?'#ff9d5c':'#c9d3d8',10,'right');
+ if(b.dmgTakenK!=null&&b.dmgTakenK!==1)textAt(ctx,b.dmgTakenK<1?'受到伤害 '+Math.round(b.dmgTakenK*100)+'%'+(b.dmgTakenK<=.2?' · 先打铜阀':''):'泄压窗口 · 伤害 '+Math.round(b.dmgTakenK*100)+'%',480,84,b.dmgTakenK<1?'#9fb6c4':'#ffd84a',11);
 }
 function pickupFeed(ctx,S){
  const list=(S.pickups??[]).slice(0,4),now=S.clock;

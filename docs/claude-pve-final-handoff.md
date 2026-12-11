@@ -114,3 +114,4 @@
 - **组合大招**：index.html `QTE_LETTERS` / `qteReach` / `startQte` / `qteTick` / `drawQte(p, off)`。地牢里 `drawQte` 收到相机偏移换算成屏幕坐标。测试 `node tools/dungeon-ult-combo.cjs`（需 8775 端口，内部写死网址，换端口改脚本）。
 - **商店第二版**：`rollShop` 3–6 件、`shopDX(i,n)` 居中一行、卷轴带 `lv`（第二张同技能卷轴需当前等级等于 `lv` 才能买，`takeShop` 里检查）；急救包补货逻辑已删；biome-floor.js 商店房只保留柜台。`solo-campaign-room-contract.cjs` 的商店断言改成"只能买一次"。
 - **战役怪物成长**：runtime.js `resetFloor` 设置 `window.CAMPAIGN_TIER`，index.html `runHpK/runDmgK` 在地牢战役里改用它。检查 `node tools/dungeon-mob-scaling.cjs`（端口写死 8775）。
+- **1-5 Boss 重做**：runtime.js `campaignBossTick` / `drawCampaignBossFx`（只在 `SOLO_DUNGEON_CAMPAIGN`），`purification-b01.js` 加了 `repairValve`（老样例不调用），index.html `hitEnemy` 认 `e.dmgTakenK`。测试 `node tools/campaign-boss-1-5.cjs http://127.0.0.1:<端口>/`。以后的 Boss 也要按这个思路：不能站桩打完。
