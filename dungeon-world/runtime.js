@@ -490,6 +490,8 @@ function onDeath(e){
 function ultEarned(){return !SOLO_DUNGEON_CAMPAIGN||S.map.chapter>1||S.map.stage===5;}
 function seedSelected(){const q=new URLSearchParams(location.search).get('seed');return q&&/^\d+$/.test(q)?Number(q):q||Math.floor(Math.random()*4294967295);}
 function resetFloor(seed,carry){
+ // Campaign monster scaling (2026-12-10): floor 1 = 1-1 ... 15 = 3-5; read by runHpK/runDmgK in index.html.
+ window.CAMPAIGN_TIER=SOLO_DUNGEON_CAMPAIGN?S.floor-1:null;
  const p=G.players[0];S.map=SOLO_DUNGEON_CAMPAIGN?campaignFloor(seed,S.floor):SOLO_PURIFICATION?makePreview(seed):A.make(seed);
  const byRoom=r=>SOLO_DUNGEON_CAMPAIGN?campaignEncounter(r):puriTypes[r.type];
  S.encounters=SOLO_PURIFICATION?Object.fromEntries(S.map.rooms.map(r=>[r.id,byRoom(r)]).filter(([,wave])=>wave)):encounters;

@@ -4501,8 +4501,10 @@ function rollAffixes(e){
   if(hasAf(e, 'armor') && e.shield) e.shield = Math.round(e.shield*1.3);
 }
 const runN = () => RUN.world*5 + RUN.stage;
-const runHpK = () => Math.pow(1.188, runN()) * Math.pow(3, RUN.loop);
-const runDmgK = () => Math.pow(1.0635, runN()) * Math.pow(1.6, RUN.loop);
+// Dungeon campaign never advances RUN.world/stage, so it scales by floor instead (2-1: HP x1.76, dmg x1.28; 3-5: HP x4.9, dmg x1.98).
+const campTier = () => window.CAMPAIGN_TIER!=null && window.DungeonWorld?.active() ? window.CAMPAIGN_TIER : null;
+const runHpK = () => { const c = campTier(); return c!=null ? Math.pow(1.12, c) : Math.pow(1.188, runN()) * Math.pow(3, RUN.loop); };
+const runDmgK = () => { const c = campTier(); return c!=null ? Math.pow(1.05, c) : Math.pow(1.0635, runN()) * Math.pow(1.6, RUN.loop); };
 const runTagOf = r => (r.loop ? `L${r.loop+1} ` : '') + `${r.world+1}-${r.stage+1}`;
 const runTag = () => runTagOf(RUN);
 function runSave(){ if(RUN && RUN.co) return; try { localStorage.setItem(soloRouteKey('ssm_run'), JSON.stringify(RUN)); } catch(err){} runMenu(); }
