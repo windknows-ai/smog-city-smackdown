@@ -151,7 +151,7 @@ async function clock(b){
    else{
     assert.equal(result.reduced,reduced);assert.equal(result.frames,type==='ult'?102:63);assert.equal(result.duration,result.frames);
     assert.equal(result.cost,type==='ult'?120:50);
-    for(const a of type==='ult'?['pose-cloak','fox']:['pose-run','pose-wind','pose-seal','disc'])assert.ok(result.images.includes(a),type+' missing '+a);
+    for(const a of type==='ult'?['pose-cloak','fox']:['disc'])assert.ok(result.images.includes(a),type+' missing '+a); // shipped local F cue, not the superseded full-screen clone cut-in
     if(!reduced&&process.env.NARUTO_SHOTS&&result.shown){
      fs.mkdirSync(process.env.NARUTO_SHOTS,{recursive:true});
      fs.writeFileSync(path.join(process.env.NARUTO_SHOTS,'cine-'+type+'.png'),Buffer.from(result.shown.split(',')[1],'base64'));

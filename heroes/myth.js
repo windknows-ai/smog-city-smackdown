@@ -45,8 +45,8 @@
     naruto:[
       ['Clone rushes forward; your next basic hit calls its follow-up.','分身向前突击，下一次普攻命中后会触发分身追击。','SUMMON',340,0],
       ['Carry a chakra sphere forward and burst at the endpoint.','携带查克拉球向前推进，在终点爆开。','MOVE',430,0],
-      ['Hop back behind a decoy that strikes after a short delay.','后撤留下替身，替身短暂延迟后出击。','CONTROL',490,0],
-      ['Send a cutting wind disc that erupts and briefly holds targets.','放出风刃，爆开时短暂定住敌人。','DAMAGE',510,50],
+      ['Hop back behind a decoy that strikes after a delay and roots grounded targets for 1.5 s on a clean hit.','后撤留下替身；延迟命中地面目标且未被格挡时，禁锢 1.5 秒。','CONTROL',490,0],
+      ['Send a cutting wind disc that erupts and roots grounded targets for 1.5 s on a clean hit.','放出风刃；爆发命中地面目标且未被格挡时，禁锢 1.5 秒。','DAMAGE',510,50],
     ],
     gojo:[
       ['Blue draws nearby opponents toward its center before it snaps.','「苍」将附近敌人吸向中心，随后收束。','CONTROL',400,0],
@@ -349,6 +349,21 @@
       narPaint('disc',o.x,y,63,63,f,-o.t*.39*d);
       if(o.t>4)narPaint('disc',o.x-18*d,y,55,55,f*.24,(-o.t*.39+1.1)*d);
     };
+    const narBasics=Object.create(null);
+    const narWarm=()=>{
+      for(const k of ['jab','sweep','heavy','knee'])if(!narBasics[k]){
+        const img=new Image();img.src=k==='knee'?'spr/naruto_w.webp':'spr/naruto-'+k+'.webp';narBasics[k]=img;
+      }
+      return Object.values(narBasics).every(img=>img.complete&&img.naturalWidth>0);
+    };
+    const narBasicFrame=p=>{
+      const a=p.atk;if(p.state!=='atk'||!a||a.air||p.t<a.a0||p.t>a.a1+5)return null;
+      const pose={L1:['jab',.45],L2:['sweep',.45],L3:['knee',.48],H:['heavy',.44],HC:['heavy',.44]}[a.id];
+      if(!pose)return null;
+      const [key,pivot]=pose,im=narBasics[key];
+      return im?.complete&&im.naturalWidth?[im,pivot,SPR_H]:null;
+    };
+    window.NAR_ART={warmBasics:narWarm,basicFrame:narBasicFrame};
     const narCasts={debutNarClone:'seal',debutNarBall:'lunge',debutNarSwap:'feint',debutNarWind:'wind'};
     HERO_ACT_POSE.naruto=p=>{
       const k=p.state==='ult'?'cloak':narCasts[p.cast];
@@ -462,11 +477,11 @@
     }};
     HK.debutNarSwap={at:4,dur:19,move:true,fn:(p,l)=>{
       const x=p.x,y=p.y,d=p.face;hkDash(p,at(p,-107),y);
-      narField(NAR.log,p,x,y,75,47,26,tier(l,12,2),{myth:true,pin:{}},'nar-log-spring',{px:d,py:y});
+      narField(NAR.log,p,x,y,75,47,26,tier(l,12,2),{myth:true,pin:{},pinFighterFrames:90,pinEnemyFrames:90},'nar-log-spring',{px:d,py:y});
     }};
     HK.debutNarWind={at:12,dur:30,fn:(p,l)=>{
       hkShot(p,'narutoDisc',{x:at(p,28),y:p.y,z:20,vx:p.face*11,a:p.face,life:40,rad:23,onHit:o=>{
-        narField(NAR.wind,p,o.x,o.y,116,65,10,tier(l,36,7),{myth:true,pin:{},kb:3},'nar-wind-tear',{px:o.a,py:o.y});
+        narField(NAR.wind,p,o.x,o.y,116,65,10,tier(l,36,7),{myth:true,pin:{},pinFighterFrames:90,pinEnemyFrames:90,kb:3},'nar-wind-tear',{px:o.a,py:o.y});
         sfx('nar-wind-catch');
       }});
       sfx('nar-wind-throw');

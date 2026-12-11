@@ -1588,7 +1588,7 @@ function hitPvP(q, a, dir){
   dropCarry(q);
   if(q.hp<=0){ pvpKO(q, by, dir); return; }
   if(by) q.lastHitBy = by;
-  if(!damageOnly && a.pin && dmg > 0) pinE(q, a.pin, a.pinFighterFrames);
+  if((!damageOnly || (by?.cls==='naruto' && src?.slot==='beam' && a.myth && a.pinFighterFrames===90)) && a.pin && dmg > 0) pinE(q, a.pin, a.pinFighterFrames);
   if(G.frame - (q.cbT||-999) > 55) q.cbD = 0;
   q.cbD = (q.cbD||0) + dmg; q.cbT = G.frame;
   if(a.keepHeld || a.chip) return;
@@ -1736,7 +1736,7 @@ function mkPlayer(idx, devs, keys, peer, cls){
   return p;
 }
 function classOf(p){ return CLASSES[p.cls] || CLASSES.ranger; }
-function applyClass(p){ const C = classOf(p); if(p.cls==='ponyma')PONY_NET.warmBasics(); if(p.cls==='davinci')DV_BATTLE.warmBasics(); if(p.cls==='curie')CURIE_ART.warmBasics(); if(p.cls==='bolt')USAIN_VIS.warmBasics(); if(p.cls==='vangogh')VG_ART.warmBasics(); if(p.cls==='washington')gwWarmBasics(); if(p.cls==='yuanzhang')ZHU_ART.warmBasics(); if(p.cls==='oppenheimer')OP_ART.warmBasics(); sigReset(p); SIG[p.cls]?.reset?.(p); p.counterSrc = null; p.maxHp = C.hp + (C.perks.includes('hedge') ? 25 : 0); p.hp = p.maxHp; p.dmgK = C.dmg; p.armorK = C.armor; }
+function applyClass(p){ const C = classOf(p); if(p.cls==='ponyma')PONY_NET.warmBasics(); if(p.cls==='davinci')DV_BATTLE.warmBasics(); if(p.cls==='curie')CURIE_ART.warmBasics(); if(p.cls==='bolt')USAIN_VIS.warmBasics(); if(p.cls==='vangogh')VG_ART.warmBasics(); if(p.cls==='washington')gwWarmBasics(); if(p.cls==='yuanzhang')ZHU_ART.warmBasics(); if(p.cls==='oppenheimer')OP_ART.warmBasics(); if(p.cls==='naruto')NAR_ART.warmBasics(); sigReset(p); SIG[p.cls]?.reset?.(p); p.counterSrc = null; p.maxHp = C.hp + (C.perks.includes('hedge') ? 25 : 0); p.hp = p.maxHp; p.dmgK = C.dmg; p.armorK = C.armor; }
 function nextFreeClass(p, dir){
   const order=(typeof ROSTER_PICKER!=='undefined'&&ROSTER_PICKER.activeOrder())?.map(i=>CLASS_ORDER[i])||CLASS_ORDER;
   const n=order.length;if(!n)return p.cls;
@@ -4253,7 +4253,7 @@ function matchSkillText(cls, i, versus, scale=1){
   } else if(knownDamage && !['mdcat','tuenigma','cfteach','bdcone'].includes(id)){
     details.push(limit);
   }
-  if(PVP_DPS_UTILITY[cls] && SLOTS[i]!==PVP_DPS_UTILITY[cls] && knownDamage){
+  if(PVP_DPS_UTILITY[cls] && SLOTS[i]!==PVP_DPS_UTILITY[cls] && knownDamage && id!=='debutNarWind'){
     details.push(L('Ordinary damage hits in this slot do not launch, knock down or root fighters.'));
   }
   const separator = LANG==='zh' ? '：' : ': ';
@@ -12040,6 +12040,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const gwBasic=!ghost&&p.cls==='washington'?gwBasicFrame(p):null;
   const zyBasic=!ghost&&p.cls==='yuanzhang'?ZHU_ART.basicFrame(p):null;
   const opBasic=!ghost&&p.cls==='oppenheimer'?OP_ART.basicFrame(p):null;
+  const narBasic=!ghost&&p.cls==='naruto'?NAR_ART.basicFrame(p):null;
   const leiAttack=!ghost&&p.cls==='leijun'&&st==='atk'&&['L1','L2','L3','H','HC'].includes(p.atk?.id);
   const bidenBasic=!ghost&&p.cls==='biden'&&st==='atk'&&!p.atk?.air;
   const skBasic=!ghost&&p.cls==='shakespeare'&&st==='atk'&&!p.atk?.air;
@@ -12048,7 +12049,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const gtBasic=!ghost&&p.cls==='gates'?GATES_ART.basicKey(p):null;
   const fgBasic=!ghost&&p.cls==='naiwa'?NAIWA_ART.basicKey(p):null;
   const hawBasic=!ghost&&p.cls==='hawking'?HAW_ART.basicKey(p):null;
-  if(gretaBasic||trumpBasic||ponyBasic||bidenBasic||dvBasic||skBasic||crBasic||btBasic||vgBasic||gwBasic||zyBasic||opBasic||blBasic||jbBasic||gtBasic||fgBasic||hawBasic){rot=0;dx=0;sk=0;bob=0;br=1;}
+  if(gretaBasic||trumpBasic||ponyBasic||bidenBasic||dvBasic||skBasic||crBasic||btBasic||vgBasic||gwBasic||zyBasic||opBasic||narBasic||blBasic||jbBasic||gtBasic||fgBasic||hawBasic){rot=0;dx=0;sk=0;bob=0;br=1;}
   const cfPose=!ghost&&p.cls==='confucius'?confBodyCue(p):null;
   if(cfPose&&cfPose[1]>0)rot=0;
   // walk frame (fractional: blends into the next frame)
@@ -12075,7 +12076,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const bodyS = () => { ctx.save(); ctx.scale(fl, 1); ctx.translate(0, bob); ctx.scale(1, br); sprite(im, -ax, -h, w, h); ctx.restore(); };
   const bodyK = f => { const M = KM[f], im2 = KF[f], h2 = SPR_H*M[1], w2 = im2.width*h2/im2.height; sprite(im2, -M[0]*w2, -h2 + M[2]*SPR_H, w2, h2); };
   const bodyBase = () => {
-    if(ponyBasic||dvBasic||crBasic||btBasic||vgBasic||gwBasic||zyBasic||opBasic){const [im,pivot,h2]=ponyBasic||dvBasic||crBasic||btBasic||vgBasic||gwBasic||zyBasic||opBasic,w2=im.naturalWidth*h2/im.naturalHeight;sprite(im,-pivot*w2,-h2+1,w2,h2);return;}
+    if(ponyBasic||dvBasic||crBasic||btBasic||vgBasic||gwBasic||zyBasic||opBasic||narBasic){const [im,pivot,h2]=ponyBasic||dvBasic||crBasic||btBasic||vgBasic||gwBasic||zyBasic||opBasic||narBasic,w2=im.naturalWidth*h2/im.naturalHeight;sprite(im,-pivot*w2,-h2+1,w2,h2);return;}
     if(gretaBasic){
       const q=gretaBasic, h2=SPR_H*q.height, w2=h2*q.im.naturalWidth/q.im.naturalHeight;
       sprite(q.im,-w2*q.pivot,-h2,w2,h2);return;
@@ -12102,9 +12103,9 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     drawConfBody(cfPose);
   };
   const authoredSingleContact=!ghost&&(p.cls==='qin'||p.cls==='guanyu'||p.cls==='wukong'||p.cls==='zeus')&&st==='atk'&&p.atk&&p.t>=p.atk.a0&&p.t<=p.atk.a1+3;
-  if(!hawBasic&&!authoredSingleContact&&!fgBasic&&!gtBasic&&!jbBasic&&!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!gwBasic&&!zyBasic&&!opBasic&&!leiAttack&&!bidenBasic&&!skBasic&&xf&&!(p.cls==='newton'&&nwLightPose(p))&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
+  if(!hawBasic&&!authoredSingleContact&&!fgBasic&&!gtBasic&&!jbBasic&&!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!gwBasic&&!zyBasic&&!opBasic&&!narBasic&&!leiAttack&&!bidenBasic&&!skBasic&&xf&&!(p.cls==='newton'&&nwLightPose(p))&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
-  if(!hawBasic&&!authoredSingleContact&&!fgBasic&&!gtBasic&&!jbBasic&&!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!gwBasic&&!zyBasic&&!opBasic&&!leiAttack&&!bidenBasic&&!skBasic&&!(p.cls==='newton'&&nwLightPose(p))&&p.cls!=='mozart'&&p.cls!=='lincoln'&&p.cls!=='churchill'&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
+  if(!hawBasic&&!authoredSingleContact&&!fgBasic&&!gtBasic&&!jbBasic&&!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!gwBasic&&!zyBasic&&!opBasic&&!narBasic&&!leiAttack&&!bidenBasic&&!skBasic&&!(p.cls==='newton'&&nwLightPose(p))&&p.cls!=='mozart'&&p.cls!=='lincoln'&&p.cls!=='churchill'&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
     ctx.save(); ctx.shadowColor='#ff515e'; ctx.shadowBlur=7*RS; body(); ctx.restore();
   } else body();
