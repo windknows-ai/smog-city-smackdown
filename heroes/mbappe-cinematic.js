@@ -5,6 +5,9 @@ const MB_CINE=(()=>{
   for(const key of ['cut','turf','strike','ball','mesh','bounce','pose-cut','pose-load','pose-pass','pose-shot','pose-stop','stadium']){
     const im=assets[key]=new Image();im.decoding='async';im.src='fx/mbappe-'+key+'.webp';
   }
+  function prewarm(){
+    for(const k of ['painted-goal','painted-pitch'])if(!assets[k])assets[k]=sharedArt('fx/mbappe-'+k+'.webp');
+  }
   const sat=n=>Math.min(1,Math.max(0,n)), lerp=(a,b,k)=>a+(b-a)*k;
   const ease=n=>{const t=sat(n);return t*t*(3-2*t);};
   const windowAt=(t,a,b)=>ease((t-a)/(b-a));
@@ -92,11 +95,10 @@ const MB_CINE=(()=>{
   }
   function whiteGoal(x,y,grow,alpha){
     if(alpha<=0||grow<=0)return;
-    ctx.save();ctx.globalAlpha*=alpha;ctx.translate(x,y);ctx.scale(grow,grow);
-    const net=[[0,0],[-10,-86],[105,-113],[124,-18]], side=[[105,-113],[144,-132],[162,-24],[124,-18]];
-    path(net,'rgba(216,235,255,.08)','#dceaff',3);path(side,'rgba(216,235,255,.11)','#809abf',1.5);
-    for(let i=1;i<8;i++){const q=i/8;path([[-10+q*115,-86-q*27],[q*124,-18*q]],null,'#9ab5d4',.8,false);}
-    for(let i=1;i<6;i++){const q=i/6;path([[-10*q,-86*q],[124-q*19,-18-95*q],[162-q*18,-24-108*q]],null,'#809abf',.8,false);}
+    prewarm();
+    // Painted white net and posts, composed in the same floodlight as the stadium.
+    ctx.save();ctx.globalCompositeOperation='screen';
+    image('painted-goal',x-4*grow,y,100*grow,alpha,1,0,.05);
     ctx.restore();
   }
   function pitch(p,k,still){
@@ -114,13 +116,8 @@ const MB_CINE=(()=>{
     ctx.translate(602*(1-zoom),350*(1-zoom));ctx.scale(zoom,zoom);
     path([[164,171],[817,171],[971,518],[-12,518]],g,'#a4cbc6',2);
     ctx.save();ctx.clip();
-    for(let i=0;i<10;i++){
-      const y0=175+i*36, y1=y0+36;
-      ctx.fillStyle=i%2?'rgba(129,198,169,.12)':'rgba(10,40,49,.29)';ctx.fillRect(0,y0,W,y1-y0);
-      for(let j=0;j<30;j++){
-        ctx.fillStyle=j%5?'rgba(213,236,221,.063)':'rgba(24,70,80,.20)';ctx.fillRect((i*121+j*181)%962,y0+j%35,4+(j%13),1);
-      }
-    }
+    prewarm();
+    if(assets['painted-pitch']?.naturalWidth)ctx.drawImage(assets['painted-pitch'],-14,171,W+28,349);
     path([[491,171],[500,520]],null,'#86b9af',1.85,false);
     ellipse(495,351,76,39,null,'#88b4af');
     path([[721,197],[665,377],[890,382]],null,'#82a5a2',1.3,false);
@@ -137,8 +134,7 @@ const MB_CINE=(()=>{
     const px=lerp(A[0]-24,C[0]-50,still?1:move), py=lerp(A[1],C[1]+20,move)-Math.sin(move*Math.PI)*96;
     // The receiver is the same number 10 on the next run; no clone or mechanical helper is added.
     image(move<.07?'pose-pass':move<.91?'pose-cut':shot>.40?'pose-shot':'pose-load',px,py,106+52*move,.97);
-    ellipse(B[0],B[1]+5,18+9*chip,7,'rgba(196,232,249,.18)','#7cbae0');
-    path([[B[0]-19,B[1]+2],[B[0]-16,B[1]-18],[B[0]+18,B[1]-21],[B[0]+16,B[1]-1]],'#173b54','#bbe0ee',1.75);
+    if(back<.45)ellipse(B[0],B[1]+5,18+9*chip,7,'rgba(196,232,249,.18)','#7cbae0');
     if(pass>.86&&back<.38)image('bounce',B[0],B[1]+11,54,.83*(1-back/.4));
     let ballX,ballY;
     if(shot>0){
@@ -176,6 +172,10 @@ const MB_CINE=(()=>{
   }
   function body(p){
     if(p.cls!=='mbappe')return false;
+    if(p.state==='atk'&&!p.atk?.air&&['H','HC'].includes(p.atk?.id)&&p.t<=p.atk.a1+3){
+      const shot=p.t>=p.atk.a0;
+      return image(shot?'pose-shot':'pose-load',0,0,SPR_H*.99,1,1,0,shot?.50:.85);
+    }
     if(p.state==='cast'&&p.cast==='mbappFinish'){
       const cue=typeof pvpCinematicView==='function'?pvpCinematicView():null;
       if(cue?.slot==='beam'&&cue.player===p.idx&&cue.uid===p.uid){
@@ -220,7 +220,7 @@ const MB_CINE=(()=>{
   }
   const draw=(p,cue)=>{if(cue.slot==='beam')closeShot(p,sat(cue.progress),cue.reducedMotion);else if(cue.slot==='ult')pitch(p,sat(cue.progress),cue.reducedMotion);};
   draw.sound=sound;
-  return {draw,localF,body,world,loaded:()=>Object.values(assets).every(i=>i.naturalWidth>0)};
+  return {draw,localF,body,world,prewarm,loaded:()=>Object.values(assets).every(i=>i.naturalWidth>0)&&!!assets['painted-goal']?.naturalWidth&&!!assets['painted-pitch']?.naturalWidth};
 })();
 if(typeof CINE_PROFILE!=='undefined'&&typeof CINE_ART!=='undefined'){
   CINE_PROFILE.mbappe={beam:.82,ult:1.62};

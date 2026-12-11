@@ -8,7 +8,7 @@ const url=process.argv[2]||'http://127.0.0.1:51961/',base=process.argv.find(s=>s
   const open=async u=>{
     const p=await browser.newPage();p.on('pageerror',e=>errors.push(e.message));
     await p.setViewport({width:1280,height:720});await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>0;Math.random=()=>.617;});
-    await p.goto(u,{waitUntil:'load'});await p.waitForFunction(()=>CLASSES.mbappe&&SPR.mbappe);
+    await p.goto(u,{waitUntil:'load'});await p.evaluate(()=>warmCombatFighter('mbappe'));await p.waitForFunction(()=>CLASSES.mbappe&&SPR.mbappe?.naturalWidth&&MB_CINE.loaded(),{polling:60,timeout:15000});
     await p.evaluate(()=>{
       window.mbArena=({slot,versus=true,level=1,target=440,boost=false}={})=>{
         toTitle();startTraining('mbappe',versus);
@@ -87,6 +87,7 @@ const url=process.argv[2]||'http://127.0.0.1:51961/',base=process.argv.find(s=>s
   assert.deepEqual(films.F[1][1],films.F[0][1]);assert.notDeepEqual(films.F[1][2],films.F[0][2]);assert.notDeepEqual(films.U[1][1],films.F[1][1]);
   assert.ok(films.F[1][0].includes('pose-cut')&&films.F[2][0].includes('pose-load')&&films.F[3][0].includes('pose-shot'));
   assert.ok(films.U[0][0].includes('pose-pass')&&films.U[1][0].includes('pose-cut')&&films.U[3][0].includes('mesh'));
+  assert.ok(films.U.every(([draws])=>draws.includes('painted-goal')&&draws.includes('painted-pitch')),'I did not paint the approved stadium-matched surfaces');
   assert.ok(films.sound.beam.every(x=>x[1]<.60)&&films.sound.ult.some(x=>x[1]>1.25)&&films.safemotion[0].includes('ball'));
   const save=async name=>fs.writeFileSync(path.join(shots,name),Buffer.from(await page.evaluate(()=>cv.toDataURL().split(',')[1]),'base64'));
   if(shots){
@@ -153,18 +154,29 @@ async function online(browser){
      Object.assign(e,{x,y:y+dy,z:0,vx:0,vy:0,vz:0,face:-1,inv:0,state:'idle',hp:650,maxHp:650,stun:0,hardStun:0,ncombo:0});
      Object.assign(a,{x:345,y,z:0,vx:0,vy:0,vz:0,face:1,inv:0,meter:150,state:'idle'});
    },x,dy);
-   await guest.evaluate(slot=>{
-     for(const k of ['gale','root','vac','up','down'])devRelease(DEV.solo,k);
-     if(slot==='gale')devPress(DEV.solo,'up');
-     devPress(DEV.solo,slot);
-   },slot);
+   await guest.bringToFront();
+   if(slot==='gale')await guest.keyboard.down('ArrowUp');
+   await guest.keyboard.press({gale:'KeyQ',root:'KeyE',vac:'KeyR'}[slot],{delay:85});
    await Promise.all([host,guest].map(p=>p.waitForFunction(kind=>!pvpCinematicView()&&G.hk.some(o=>o.kind===kind&&o.by?.cls==='mbappe'),{timeout:8000},kind)));
-   if(slot==='gale')await guest.evaluate(()=>devRelease(DEV.solo,'up'));
+   if(slot==='gale')await guest.keyboard.up('ArrowUp');
    if(slot==='vac'){
      await host.evaluate(()=>{const e=G.players[0];e.x=390;e.y=(GT+GB)/2;});
      await Promise.all([host,guest].map(p=>p.waitForFunction(()=>G.hk.some(o=>o.kind==='mbapp-trap-snap'&&o.by?.cls==='mbappe'&&o.b===1),{timeout:8000})));
    }
    await Promise.all([host,guest].map(p=>p.waitForFunction(()=>G.players[0].hp<650,{timeout:8000})));
+   const health=await Promise.all([host,guest].map(p=>p.evaluate(()=>Math.round(G.players[0].hp*10)/10)));
+   assert.equal(health[0],health[1]);
+   if(slot==='vac'){
+     await host.bringToFront();await host.keyboard.down('ArrowRight');
+     const evidence=await host.evaluate(()=>new Promise(resolve=>{
+       const e=G.players[0],until=e.pinUntil,x=e.x,start=G.frame,frames=new Map();
+       const run=()=>{const f=G.frame;frames.set(f,[e.x,e.pinUntil>f,!!e.inp?.held?.right]);if(f>=until+7||f-start>130)resolve({x,until,start,rows:[...frames]});else requestAnimationFrame(run);};
+       run();
+     })).finally(()=>host.keyboard.up('ArrowRight'));
+     const before=evidence.rows.filter(([f])=>f>=evidence.until-20&&f<evidence.until),after=evidence.rows.filter(([f])=>f>evidence.until);
+     assert.ok(before.length>8&&before.every(([,p])=>p[1]&&Math.abs(p[0]-evidence.x)<.2)&&after.some(([,p])=>p[0]>evidence.x+2),JSON.stringify(evidence));
+     console.log('PASS R real opponent movement held until its authority deadline; movement resumed on release.');
+   }
    console.log('PASS actual Mbappe guest '+slot+' event and synchronized HP change without a hold');
    await new Promise(r=>setTimeout(r,550));
  }
@@ -175,7 +187,7 @@ async function online(browser){
      Object.assign(e,{x:414,y,z:0,vx:0,vy:0,vz:0,face:1,inv:0,state:'idle',hp:650,maxHp:650,stun:0,hardStun:0});
      Object.assign(a,{x:580,y,z:0,vx:0,vy:0,vz:0,face:-1,inv:0,meter:slot==='beam'?150:ultCost(1,a),state:'idle'});
    },slot);
-   await guest.evaluate(slot=>{devRelease(DEV.solo,slot);devPress(DEV.solo,slot);},slot);
+   await guest.bringToFront();await guest.keyboard.press(slot==='beam'?'KeyF':'KeyI',{delay:85});
    for(const p of [host,guest])await p.waitForFunction(s=>pvpCinematicView()?.slot===s&&pvpCinematicView()?.player===1,{timeout:7500},slot);
    const nowH=()=>host.evaluate(()=>[pvpCinematicView().id,G.frame,G.pvp.time,G.players[0].hp,G.players[1].meter]);
    const nowG=()=>guest.evaluate(()=>[pvpCinematicView().id,G.frame,G.players[0].hp]);

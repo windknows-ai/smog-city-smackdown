@@ -14,7 +14,7 @@ const fs=require('fs'),assert=require('node:assert/strict'),puppeteer=require('p
     ME=a;return {a,d,y};
   };
   const stepn=n=>{for(let i=0;i<n;i++)step();};
-  const hit=(a,slot,frames)=>{a.buf[slot]=5;stepn(frames);};
+  const hit=(a,slot,frames)=>{a.buf[slot]=5;step();while(pvpCinematicView())step();a.buf[slot]=0;stepn(frames-1);};
   const q=ready(true),hpQ=q.d.hp;hit(q.a,'gale',15);
   const qResult={dmg:hpQ-q.d.hp,x:q.a.x,charge:q.a.mbFinish>G.frame};
   const e=ready(true,112),hpE=e.d.hp;hit(e.a,'root',14);
@@ -29,7 +29,7 @@ const fs=require('fs'),assert=require('node:assert/strict'),puppeteer=require('p
     return {damage:hp-d.hp,windup,cost:150-a.meter,used:!(a.mbFinish>G.frame),cap:mkSrc(a,'beam').cap};
   };
   const ult=ready(true,150),hpU=ult.d.hp;
-  ult.a.buf.ult=5; const circles=[]; for(let i=0;i<155;i++){step(); for(const fx of G.hk.filter(o=>o.kind==='mbapp-ultimate')) if(!circles.includes(fx.x))circles.push(fx.x);}
+  ult.a.buf.ult=5; const circles=[]; for(let i=0;i<240;i++){step(); for(const fx of G.hk.filter(o=>o.kind==='mbapp-ultimate')) if(!circles.includes(fx.x))circles.push(fx.x);}
   const ultDamage=hpU-ult.d.hp;
   const pve=ready(false,100),hpPvE=pve.d.hp;hit(pve.a,'gale',18);
   return {qResult,eResult,tResult,normal:fire(false),boost:fire(true),ult:{circles,dmg:ultDamage},

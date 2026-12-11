@@ -25,7 +25,8 @@ const load=async (b,base,verify)=>{
  await page.setViewport({width:1120,height:630});
  await page.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>1});
  await page.goto(base,{waitUntil:'load'});
- await page.waitForFunction(()=>CLASSES.mbappe&&ART.mbappe&&SPR.mbappe&&SPRK.mbappe?.[2],{timeout:15000});
+ await page.evaluate(()=>warmCombatFighter('mbappe'));
+ await page.waitForFunction(()=>CLASSES.mbappe&&ART.mbappe&&SPR.mbappe?.naturalWidth&&SPRK.mbappe?.[2]?.naturalWidth,{timeout:15000,polling:60});
  if(verify){
   const images=await page.evaluate(async keys=>{
     const c=document.createElement('canvas');c.width=c.height=1;const ctx=c.getContext('2d');

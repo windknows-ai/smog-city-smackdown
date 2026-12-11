@@ -14,7 +14,7 @@
     ['Hit the lane once.','跑道内每个目标只受一次伤害。'],['Damage rises.','伤害提高。'],['Longer cut and more damage.','变向距离更长、伤害更高。'],
     ['Wall Pass','撞墙回传'],['Sidestep back and leave a delayed return pass in the lane you started in.','侧撤到后方，并在原起跑道前方留下延时回传。'],
     ['A marked circle hits after 0.4 seconds.','标记的圆形区域在 0.4 秒后命中。'],['The return pass hits harder.','回传伤害提升。'],['The circle widens.','回传范围扩大。'],
-    ['Press Trap','逼抢断球'],['Stop the ball at your feet. The first grounded opponent who enters gets hit and briefly rooted.','停球设伏。首个踏入区域的地面目标受到伤害和短暂定身。'],
+    ['Press Trap','逼抢断球'],['Stop the ball at your feet. The first grounded opponent who enters is hit and rooted for 1.5 s.','停球设伏。首个踏入区域的地面目标受到伤害并定身 1.5 秒。'],
     ['Trap lasts 2 seconds.','陷阱持续 2 秒。'],['Trap lasts 2.5 seconds.','陷阱持续 2.5 秒。'],['Trap lasts 3 seconds and hits harder.','陷阱持续 3 秒且伤害更高。'],
     ['Top Corner','死角抽射'],['Telegraph a straight lane before a hard finish. Q or E hits can empower it.','短暂预警后向直线抽射。Q 或 E 命中可以强化本次射门。'],
     ['Wind-up of roughly a third of a second.','前摇约三分之一秒。'],['More shot damage.','射门伤害提高。'],['Longer, wider shot.','射程更远、跑道更宽。'],
@@ -82,6 +82,9 @@
 
     // Use the existing audio bus (host relays these names; no audio inside draw callbacks).
     const sounds={
+      'basic-touch':()=>{noise(.060,.15,1590,1.4,'bandpass',0,.05,1080);tone('triangle',290,142,.08,.20);},
+      'basic-drive':()=>{tone('sine',167,62,.16,.31);noise(.105,.27,1180,1.12,'bandpass',0,.07,2390);},
+      'basic-guard':()=>{noise(.075,.20,2150,1.3,'bandpass',0,.08,3130);tone('triangle',337,245,.11,.16);},
       ready:()=>arp([784,1174],.055,.13,.11,'triangle',0,.35),
       cut:()=>{noise(.12,.29,2800,1.3,'bandpass',0,.02,440);tone('triangle',194,83,.085,.15);},
       pass:()=>{tone('triangle',580,200,.09,.18);noise(.11,.19,1700,1.1,'bandpass',0,.015,850);},
@@ -125,7 +128,7 @@
       sk:[
         ['mbappCut','Pace Cut',270,0,'Cut forward and hit in a short lane. Hold up or down to angle the run.','MOVE',['Hit the lane once.','Damage rises.','Longer cut and more damage.']],
         ['mbappPass','Wall Pass',390,0,'Sidestep back and leave a delayed return pass in the lane you started in.','ZONE',['A marked circle hits after 0.4 seconds.','The return pass hits harder.','The circle widens.']],
-        ['mbappTrap','Press Trap',480,0,'Stop the ball at your feet. The first grounded opponent who enters gets hit and briefly rooted.','CONTROL',['Trap lasts 2 seconds.','Trap lasts 2.5 seconds.','Trap lasts 3 seconds and hits harder.']],
+        ['mbappTrap','Press Trap',480,0,'Stop the ball at your feet. The first grounded opponent who enters is hit and rooted for 1.5 s.','CONTROL',['Trap lasts 2 seconds.','Trap lasts 2.5 seconds.','Trap lasts 3 seconds and hits harder.']],
         ['mbappFinish','Top Corner',470,50,'Telegraph a straight lane before a hard finish. Q or E hits can empower it.','DAMAGE',['Wind-up of roughly a third of a second.','More shot damage.','Longer, wider shot.']],
       ],
       tips:['Use the cut to find a firing lane.','A wall pass retreats while leaving pressure behind.','Aim the one-two so the circles overlap under the target.'],
@@ -154,10 +157,10 @@
         if(!usable(o)){o.dead=true;return;}
         const e=foes(o.by).find(e=>live(e)&&e.z<20&&Math.hypot((e.x-o.x)/(o.r+fw(e)*.4),(e.y-o.y)/37)<1);
         if(!e)return;
-        const held=pinE(e,o,40,75);
+        const held=pinE(e,o,90,90);
         hkHit(o.by,e,attack(o.by,'mbappTrap',lv>=3?13:8,{kb:0,stun:15}));
         o.dead=true;
-        hkFx({kind:'mbapp-trap-snap',by:o.by,x:o.x,y:o.y,px:e.x,py:e.y,a:o.a,b:held?1:0,tg:e,life:15,pvpRound:round()});
+        hkFx({kind:'mbapp-trap-snap',by:o.by,x:o.x,y:o.y,px:e.x,py:e.y,a:o.a,b:held?1:0,tg:e,life:held?Math.max(15,e.pinUntil-G.frame):15,pvpRound:round(),tick:q=>{if(q.t>=15&&(!live(q.tg)||!pinned(q.tg)))q.dead=true;}});
         cue('trip');
       }});
       cue('stop');
@@ -298,12 +301,15 @@
       }
     },true);
     hkKindLate('mbapp-trap-snap',o=>{
-      const u=o.t/o.life,a=1-u,x=o.px??o.x,y=o.py??o.y;
-      paint('turf',o.x,o.y-5,113+u*15,47,a*.92,0,o.a);
-      ball(lerp(o.x,x,Math.min(1,u*1.5)),lerp(o.y,y,u)-10-Math.sin(Math.PI*u)*26,22,o.t*.41,o.a,a);
+      const x=o.px??o.x,y=o.py??o.y,u=clamp(o.t/15,0,1),a=1-u;
+      if(o.t<15){
+        paint('turf',o.x,o.y-5,113+u*15,47,a*.92,0,o.a);
+        ball(lerp(o.x,x,Math.min(1,u*1.5)),lerp(o.y,y,u)-10-Math.sin(Math.PI*u)*26,22,o.t*.41,o.a,a);
+      }
       if(o.b===1&&(o.tg?.pinUntil>G.frame||(NET.role==='guest'&&(o.tg?.netStatus&STATUS_FX.root)))){
-        // Decorative cleat marks only during an authority-confirmed, still-active root.
-        clipGround(()=>paint('turf',x,y-4,59,26,a*.63,0,-o.a));
+        // Hold the painted cleat marks on the rooted target, not the expired ball.
+        const alpha=.60*clamp((o.life-o.t)/8,0,1);
+        clipGround(()=>paint('turf',o.tg?.x??x,(o.tg?.y??y)-4,59,26,alpha,0,-o.a));
       }
     },true);
     hkKindLate('mbapp-contact',o=>{
