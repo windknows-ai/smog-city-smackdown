@@ -407,6 +407,8 @@ function sfx(n,pow=1){
     case 'leaf':   tone('triangle',700,1300,0.14,0.12); tone('triangle',1050,1600,0.12,0.08,0.07); break;
     case 'ult':    break;   // each class has its own charge-up (sfxX)
     case 'boom':   noise(0.5,0.9,220,0.5,'lowpass',0,0.35); tone('sine',90,25,0.6,0.9,0,0.25); break;
+    case 'cf_basic_light': tone('triangle',482,315,.085,.12*pow); noise(.045,.07*pow,1550,1.5,'bandpass'); break;
+    case 'cf_basic_heavy': tone('triangle',190,104,.16,.18*pow); tone('sine',356,267,.20,.09*pow,.04); break;
     case 'cf_roll': noise(.14,.12*pow,700,.6,'lowpass'); tone('triangle',185,99,.13,.14*pow); break;
     case 'cf_axle': tone('triangle',125,56,.17,.24*pow); noise(.10,.17*pow,590,.8); break;
     case 'cf_bamboo': tone('triangle',423,230,.09,.22*pow); noise(.05,.15*pow,1450,1.4); break;
@@ -702,6 +704,7 @@ function lightShotOf(p){
   return FIN[p.cls] || (st === 'kick' ? 'ball' : isShooter(p) ? st : null) || (p.odT > 0 ? 'wave' : null);
 }
 function fireBasic(p, a){
+  if(p.cls==='confucius')sfx(['H','HC','AS'].includes(a.id)?'cf_basic_heavy':'cf_basic_light');
   if(p.cls==='mozart')sfx(MOZART_ART.heavyBasic(a)?'mz-basic-down':'mz-basic-up');
   if(a.id === 'L4'){
     const shot = lightShotOf(p);
@@ -1954,7 +1957,7 @@ const WIDE_PAINT = ['periodic-table-wide','market-chart-wide','economic-moat-wid
   'reagent-energy','reagent-flow','reagent-nature','reagent-steel','reagent-smog','mystery-blast','mystery-freeze','mystery-health',
   'greta-barricade','lincoln-counter','newton-prism','picasso-masterpiece',
   'mozart-note-field','turing-code-column','mendeleev-reaction','churchill-rampart','wu-nimbus','wu-staff','wu-basalt','wu-hair-cast','wu-double-rush','wu-heaven-raise','wu-heaven-slam',...DEBUT_ROSTER.map(({id})=>'debut-'+id)];
-WIDE_PAINT.push(...['cart','slip','sash','seat','tablet','gate','bell','poses'].map(k=>'confucius-'+k));
+WIDE_PAINT.push(...['cart','slip','sash','seat','tablet','gate','bell','poses','harmony-court'].map(k=>'confucius-'+k));
 for(const key of WIDE_PAINT){ const im = new Image(); im.src='fx/'+key+'.webp'; FXI[key]=im; }
 function drawWidePaint(key, x, y, maxW, maxH, opacity=1, angle=0, facing=1){
   if(!fxOk(key) || opacity<=0) return;
@@ -7372,7 +7375,7 @@ HK.mbbox = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40,
             e.frostT=e.mbFreezeUntil=Math.max(e.mbFreezeUntil||0,G.frame+90);
           }else{
             e.stun=Math.max(e.stun|0,120);e.rooted=Math.max(e.rooted|0,120);
-            if(e.isP)stunP(e,e.stun|0);else{e.state='hurt';e.t=0;}e.frostT=G.frame+(e.isP?60:120);
+            if(e.isP)stunP(e,e.stun|0,true);else{e.state='hurt';e.t=0;}e.frostT=G.frame+(e.isP?60:120);
           }
           pts.push([e.x,e.y]);
         }
@@ -8171,17 +8174,25 @@ hkKind('canvas',o=>{
   else for(const e of o.tgs||[])if(live(e))drawWidePaint('picasso-masterpiece',e.x,e.y-e.z-fh(e)*.46,122,142,artFade(o)*.85,Math.sin(o.t*.08)*.11);
 },true);
 
+const CF_TEXT={
+  cart:'A clean cart bump dazes ordinary monsters for 1.5 s.',
+  slips:'Longer reach and ordinary foes hit cannot move for 1.5 s.',
+  teach:'Within 220: +30% damage taken for 4 s in PvP or 3 s in PvE; stops fighters for 1.5 s and ordinary monsters for 3 s.'
+};
+for(const [en,zh] of [[CF_TEXT.cart,'牛车有效撞击会使普通怪物眩晕 1.5 秒。'],[CF_TEXT.slips,'增加攻击距离，有效命中的普通敌人无法移动 1.5 秒。'],[CF_TEXT.teach,'范围 220：受到的伤害增加 30%，PvP 持续 4 秒，PvE 持续 3 秒；战士停手 1.5 秒，普通怪物停手 3 秒。']]){
+  I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);
+}
 /* ===================== CONFUCIUS · teaching, ritual, growth ===================== */
 hkHero('confucius', {heal:true, ult:'GREAT HARMONY', ud:'Silence nearby foes with a lesson and restore your own health.',
   sk:[
     ['cfcart','Travels in an Ox Cart',360,0,'Roll forward on his ox cart, unstoppable, bumping foes aside','MOVE',
-      ['ride 260 forward, nothing stops you, 8 damage to foes bumped','10 damage','foes bumped are dazed 1 s']],
+      ['ride 260 forward, nothing stops you, 8 damage to foes bumped','10 damage',CF_TEXT.cart]],
     ['cfslips','Bamboo Slips',330,0,'Unroll bamboo slips along the ground, tossing up every foe on the line','DAMAGE',
-      ['launches foes along the lane for 10 damage. Reach 360 in PvE or 410 in PvP','13 damage','longer, and they stay dazed']],
+      ['launches foes along the lane for 10 damage. Reach 360 in PvE or 410 in PvP','13 damage',CF_TEXT.slips]],
     ['cfren','Benevolence',540,0,'Heal and take less damage for 3 s','HEAL',
       ['heal 9.75 HP and take 40% less for 3 s','heal 13 HP','heals allies near you too']],
     ['cfteach','Teaching for All',480,50,'Foes in reach become students: they stop attacking and take more damage','CONTROL',
-      ['within 220: +30% damage taken for 3 s; stun monsters for 3 s or fighters for 1 s','reach 300','4 s']]],
+      [CF_TEXT.teach,'reach 300','4 s']]],
   tips:['Every 8 K.O.s he learns: he gets stronger all run.','Turn a crowd into students, then hit them hard.','The ox cart can\'t be stopped: use it to escape too.']});
 SIG.confucius.hurt = (p, d) => p.renT > G.frame ? d*0.6 : d;
 const CONF_ACT={ren:1,mend:2,lesson:3,gate:4,wheel:5,slip:6,deflect:7,guide:8};
@@ -8314,7 +8325,7 @@ function drawConfuciusAct(o){
     }
     case CONF_ACT.mend: {
       const t=clamp(k,0,1), x=lerp(o.px??cx,cx,t),y=lerp(o.py??(cy-42),cy-67,t)-16*Math.sin(Math.PI*t);
-      for(let i=0;i<3;i++)drawIco('leaf',x+Math.sin(o.t*.43+i)*6+i*(1-t)*9,y+i*5,12-i*2,i,1,f*.86);
+      for(let i=0;i<2;i++)drawWidePaint('confucius-sash',x+Math.sin(o.t*.43+i)*6+i*(1-t)*7,y+i*8,11-i*2,20-i*3,f*.73*k,(i-1)*.24+t*.5);
       break;
     }
     case CONF_ACT.lesson:
@@ -8338,7 +8349,7 @@ function drawConfuciusAct(o){
       for(let i=0;i<3;i++)drawWidePaint('confucius-tablet',o.x+o.b*i*13*k,o.y-o.z-12-28*Math.sin(Math.PI*k)+i*6,14,29,f*.80,(Math.PI*.8*k+i*.3)*o.b,o.b);
       break;
     case CONF_ACT.deflect:
-      for(let i=0;i<4;i++)drawIco('leaf',o.x+o.b*(i+2)*k*12,o.y-o.z-55+(i-1)*7-7*Math.sin(Math.PI*k),13-i*2,(k+i)*o.b,o.b,f*.92);
+      for(let i=0;i<3;i++)drawWidePaint('confucius-sash',o.x+o.b*(i+2)*k*12,o.y-o.z-55+(i-1)*7-7*Math.sin(Math.PI*k),13-i*2,22-i*3,f*.68,(k+i)*o.b,o.b);
       break;
   }
 }
@@ -8355,10 +8366,16 @@ HK.cfcart = {at:1, dur:54, move:true, fn:p=>{
   if(t<=40){
     p.vx=p.face*6.5; p.inv=Math.max(p.inv,2);
     if(t>1&&t%13===0)sfx('cf_roll',.67);
-    for(const e of foes(p)) if(live(e)&&!p.cfHit.has(e)&&Math.abs(e.x-p.x)<fw(e)*.5+40&&Math.abs(e.y-p.y)<40){
-      p.cfHit.add(e);const side=e.y,hp=e.hp,barrier=e.barrier||0;
-      if(!bossy(e))e.y=clamp(e.y+(e.y>=p.y?50:-50),GT,GB);
-      hkHit(p,e,{dmg:lv>=2?10:8,kb:3,stun:lv>=3?60:20,el:'nature'});
+    for(const e of foes(p)) if(live(e)&&!p.cfHit.has(e)&&Math.abs(e.x-p.x)<fw(e)*.5+40&&Math.abs(e.y-p.y)<40&&Math.abs(e.z-p.z)<=70){
+      p.cfHit.add(e);
+      const side=e.y,hp=e.hp,barrier=e.barrier||0,dir=e.x>=p.x?1:-1;
+      const guarded=e.isP&&e.guard>0&&dir===-e.face;
+      hkHit(p,e,{dmg:lv>=2?10:8,kb:3,stun:lv>=3?60:20,el:'nature'},dir);
+      // Lane displacement is damage-triggered; an actual defence must stop it.
+      if(e.hp<hp&&!guarded&&!bossy(e)){
+        e.y=clamp(e.y+(e.y>=p.y?50:-50),GT,GB);
+        if(lv>=3&&!e.isP&&e.state==='hurt')e.stun=Math.max(e.stun||0,90);
+      }
       if(e.y!==side||e.hp<hp||(e.barrier||0)<barrier){
         confAct(CONF_ACT.wheel,p,17,e.x,side,e.z,{b:p.face});sfx('cf_axle');
       }
@@ -8374,9 +8391,9 @@ HK.cfslips = {at:8, dur:24, fn:(p, lv) => {
   const L=lv>=3?460:G.pvp?410:360;
   hkFx({kind:'slips',by:p,x:p.x+p.face*30,y:p.y,a:p.face,r:L,b:lv,life:40,tick:o=>{
     o.hit=o.hit||new Set(); const reach=o.r*Math.min(1,o.t/24);
-    for(const e of foes(o.by)) if(live(e)&&!o.hit.has(e)&&(e.x-o.x)*o.a>0&&Math.abs(e.x-o.x)<reach&&Math.abs(e.y-o.y)<(G.pvp?44:34)){
+    for(const e of foes(o.by)) if(live(e)&&!o.hit.has(e)&&(e.x-o.x)*o.a>0&&Math.abs(e.x-o.x)<reach&&Math.abs(e.y-o.y)<(G.pvp?44:34)&&e.z<=44){
       o.hit.add(e);const hp=e.hp, barrier=e.barrier||0, state=e.state;
-      hkHit(o.by,e,{dmg:o.b>=2?13:10,launch:9,kb:2,stun:o.b>=3?70:20,el:'nature'},o.a);
+      hkHit(o.by,e,{dmg:o.b>=2?13:10,launch:9,kb:2,stun:o.b>=3?70:20,el:'nature',pin:o.b>=3&&!e.isP&&!bossy(e)?o:null,pinEnemyFrames:90},o.a);
       if(e.hp<hp||(e.barrier||0)<barrier||state!==e.state){
         confAct(CONF_ACT.slip,o.by,16,e.x,e.y,e.z,{b:o.a});sfx('cf_bamboo',.88);
       }
@@ -8414,7 +8431,7 @@ HK.cfteach = {at:10, dur:22, fn:(p, lv) => {
   confAct(CONF_ACT.lesson,p,22,p.x,p.y,p.z,{b:p.face});
   for(const e of foes(p)) if(live(e)&&Math.hypot(e.x-p.x,(e.y-p.y)*1.6)<R){
     n++; mark(e,'stuT',T);
-    if(e.isP)stunP(e,180);
+    if(e.isP)stunP(e,180,true);
     else if(!e.T.boss){e.stun=Math.max(e.stun|0,T);e.state='hurt';e.t=0;releaseToken(e);}
     else e.stun=Math.max(e.stun|0,40);
     confStudent(p,e,T,1);
@@ -8425,7 +8442,7 @@ hkKind('student',o=>{
   if(!o.a)return skillProp(o,'bamboo-scroll',43,35,104);
   const e=o.tg;if(!live(e))return;
   const alpha=artFade(o,5,12);
-  const stunned=NET.role==='guest'?!!(e.netStatus&STATUS_FX.stun):e.isP?e.hardStun>G.frame:e.state==='hurt'&&e.stun>20;
+  const stunned=NET.role==='guest'?!!(e.netStatus&STATUS_FX.stun):e.isP?e.hardStun>G.frame:e.state==='hurt'&&e.t<e.stun;
   const bodyHeight=e.isP&&sprOf(e)?122:fh(e),d=e.face||1;
   if(stunned)drawWidePaint('confucius-seat',e.x,e.y-3,o.a===2?83:66,o.a===2?41:32,alpha*.93,(o.a===2?-.10:.09)*d,d);
   if(o.a===2 && o.t<24)drawWidePaint('confucius-bell',e.x,e.y-e.z-20-o.t*.40,33+o.t*.8,51,alpha*(1-o.t/24),Math.sin(o.t*.47)*.18);
@@ -11579,6 +11596,7 @@ function drawPlayer(p, ghost, locked=false){
   }
   if(!ghost&&p.cls==='newton'&&globalThis.NEWTON_CINEMA?.ownsBody(p,pvpCinematicView()))return;
   if(!ghost&&p.cls==='mozart'&&MOZART_ART.ownsBody(p,pvpCinematicView()))return;
+  if(!ghost&&p.cls==='confucius'&&typeof CONF_CINE!=='undefined'&&CONF_CINE.ownsBody(p,pvpCinematicView()))return;
   if(!ghost&&p.cls==='leijun'&&typeof LEI_ART!=='undefined'&&(LEI_ART.mount(p)||LEI_ART.keynoteOwnsBody(p,pvpCinematicView())))return;
   if(!ghost) drawAura(p);
   const SPI = sprOf(p);
@@ -11943,8 +11961,12 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   else if(!ghost && (p.awT > 0 || p.state === 'ult')){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.12 + 0.08*Math.sin(G.frame*0.3); body(); }
   ctx.restore();
   if(!ghost&&p.cls==='mozart')MOZART_ART.basicTrail(ctx,p);
+  if(!ghost&&p.cls==='confucius'&&p.state==='atk'&&p.atk&&p.t>=p.atk.a0&&p.t<=p.atk.a1+3){
+    const h=['H','HC','AS'].includes(p.atk.id), k=p.t-p.atk.a0;
+    drawWidePaint(h?'confucius-slip':'confucius-tablet',p.x+p.face*(h?41:29),p.y-p.z-(h?54:70),h?90:49,h?48:39,p.t<=p.atk.a1?.91:.44,(h?.38:-.50+k*.12)*p.face,p.face);
+  }
   // attack trails: textured slash for weapons, impact bursts for fists and kicks
-  if(p.cls!=='mozart' && !gretaBasic && !trumpBasic && !bidenBasic && !skBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
+  if(p.cls!=='mozart' && p.cls!=='confucius' && !gretaBasic && !trumpBasic && !bidenBasic && !skBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
     const a = p.atk, sty = styleOf(p), big = a.id==='HC' ? 1.35 : 1, al = p.t <= a.a1 ? 0.95 : 0.4;
     ctx.save(); ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
     if(!sty){
