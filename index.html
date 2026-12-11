@@ -9593,7 +9593,7 @@ HK.jhray={at:8,dur:22,fn:(p,lv)=>{
  for(let i=0;i<n;i++){
   const e=autoFoes(p,x,y).filter(o=>inAutoRange(o,p.x,p.y)&&!used.has(o)&&Math.sign(o.x-x)===dir).sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];
   if(e){
-   used.add(e);if(used.size>=3){used.clear();used.add(e);}
+   used.add(e);if(!G.pvp&&used.size>=3){used.clear();used.add(e);}
    x=e.x;y=e.y;pts.push([x,y]);const before=jhHealth(e);hkHit(p,e,{dmg:d,kb:3,stun:16,el:'energy',hs:1,shake:2},dir);
    bits|=1<<i;
    if(jhHealth(e)<before){targets.push(e);jhImpact(p,e,3,i);}
