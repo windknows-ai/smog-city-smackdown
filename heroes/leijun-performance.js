@@ -4,6 +4,13 @@ const LEI_ART=(()=>{
   const atlas=new Image();atlas.src='fx/leijun-poses.webp';
   const devices=new Image();devices.src='fx/lei-device-materials.webp';
   const keynotePhone=new Image();keynotePhone.src='fx/lei-keynote-phone.png';
+  const focal=Object.fromEntries(['chip','dock','light','vacuum'].map(k=>{const im=new Image();im.src='fx/lei-focal-'+k+'.webp';return [k,im]}));
+  function painted(im,x,y,w,a=1,angle=0,ax=.5,ay=.5,d=1){
+    if(!im.naturalWidth||a<=0||w<=0)return false;
+    const h=w*im.naturalHeight/im.naturalWidth;
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(d,1);ctx.globalAlpha*=a;
+    ctx.drawImage(im,-w*ax,-h*ay,w,h);ctx.restore();return true;
+  }
   const DEVICE=[[144,17,384,648],[754,125,334,461],[13,681,582,555],[574,758,687,392]];
   function device(g,i,x,y,w,a=1,face=1,angle=0,base=.5,syk=1){
     if(!devices.naturalWidth||a<=0||w<=0)return;
@@ -56,24 +63,13 @@ const LEI_ART=(()=>{
     ctx.drawImage(atlas,sx,sy,sw,sh,-mid*w,-hh,w,hh);ctx.restore();return true;
   }
   function phone(x,y,w,h,pct,angle=0){
-    ctx.save();ctx.translate(x,y);if(angle)ctx.rotate(angle);
-    round(-w/2,-h/2,w,h,w*.12,'#cadfee','#050b15');round(-w/2+2,-h/2+2,w-4,h-4,w*.10,'#122a3c','#6c99a7');
-    oval(0,-h*.35,Math.max(1,w*.033),Math.max(1,w*.033),'#030a14');
-    const c='#aafdc1';round(-w*.33,-h*.06,w*.66,h*.19,w*.055,'#152d3b','#9cbaba');
-    if(pct>0)round(-w*.29,-h*.02,w*.58*sat(pct),h*.11,1.2,c);
-    polygon([[-w*.28,h*.29],[w*.28,h*.29]],null,'#76bdaf',1,false);
-    ctx.restore();
+    painted(keynotePhone,x,y,w*.90,1,angle);
+    // A tiny functional charge meter, never a substitute for the phone.
+    if(pct>0){ctx.save();ctx.translate(x,y);ctx.rotate(angle);round(-w*.28,h*.19,w*.56*sat(pct),Math.max(1,h*.06),1,'#aafdc1');ctx.restore();}
   }
   function silicon(x,y,w,f,n,angle=0,alpha=1){
-    ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha*=alpha;
-    round(-w/2,-w/2,w,w,w*.11,'#12253c','#e1a661');
-    for(let i=0;i<4;i++){
-      const u=(i-1.5)*w*.195;polygon([[u,-w*.60],[u,-w*.46]],null,'#efbc7a',1.4,false);
-      polygon([[u,w*.60],[u,w*.46]],null,'#efbc7a',1.4,false);
-    }
-    round(-w*.31,-w*.29,w*.62,w*.58,w*.075,'#3d4555','#ffd19c');
-    if(n)label(n,0,0,w*.32,'#fce6c4');
-    ctx.fillStyle='#f9d38c';ctx.fillRect(-w*.32,w*.35,w*.64*sat(f),Math.max(1,w*.065));ctx.restore();
+    painted(focal.chip,x,y,w,alpha,angle);
+    if(n){ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha*=alpha;label(n,0,0,w*.27,'#27221a');ctx.restore();}
   }
   function spokes(x,y,r,angle){
     ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha*=.69;
@@ -108,12 +104,7 @@ const LEI_ART=(()=>{
     ctx.save();ctx.fillStyle=v>.72?'#fff0d2':'#f28d54';ctx.fillRect(o.x+d*13-2,y-34,4,3);ctx.restore();
   }
   function vacuum(x,y,s,w){
-    ctx.save();ctx.translate(x,y);ctx.scale(s,s);
-    oval(0,-2,27,10,'rgba(0,12,14,.48)');
-    round(-25,-16,50,14,7,'#202d3c','#668288');oval(0,-14,24,9,'#d4dfda','#293e47');
-    oval(5,-20,9,3.7,'#98b7ad','#53676d');oval(5,-21,7,2.3,'#f4eee0');
-    ctx.save();ctx.translate(w*17,-2);ctx.rotate(w*Math.PI*6);
-    for(let i=0;i<3;i++){ctx.rotate(Math.PI*2/3);polygon([[0,0],[4,3],[13,0]],'#50a99d');}ctx.restore();ctx.restore();
+    painted(focal.vacuum,x,y+4,52*s,1,.045*Math.sin(w*Math.PI*2),.5,1,w<0?-1:1);
   }
   function fan(x,y,s,d,spin){
     device(ctx,0,x,y,39*s,1,d,.012*Math.sin(spin*.42),1);
@@ -164,7 +155,7 @@ const LEI_ART=(()=>{
     const d=p.face||1,x=p.x,y=p.y-p.z,t=p.t,f=sat(t/120);
     const srcX=x-d*32,srcY=y-4, plugX=x+d*19,plugY=y-42;
     ctx.save();
-    round(srcX-17,srcY-12,34,13,4,'#172d37','#a2d5ba');ctx.fillStyle='#a1ffc3';ctx.fillRect(srcX-12,srcY-9,24*f,2.6);
+    painted(focal.dock,srcX,srcY+2,44,1,0,.45,1,d);ctx.fillStyle='#a1ffc3';ctx.fillRect(srcX-12,srcY-11,24*f,2.6);
     ctx.beginPath();ctx.moveTo(srcX+12*d,srcY-7);ctx.bezierCurveTo(x-d*20,y+7,x+d*42,y+8,plugX,plugY+12);
     ctx.lineWidth=3.5;ctx.strokeStyle='#0f2630';ctx.stroke();ctx.lineWidth=1.4;ctx.strokeStyle='#a5eee5';ctx.stroke();
     if(t%10>=3&&t%10<=8){const z=(t%10-3)/5;oval(lerp(srcX+9*d,plugX,z),lerp(srcY,plugY+12,z)+10*Math.sin(z*Math.PI),2.4,2.4,'#c4ffd0');}
@@ -204,7 +195,9 @@ const LEI_ART=(()=>{
   function emit(a,p,life,opt={}){
     return hkFx({kind:'lj-scene',a,by:p,x:p.x,y:p.y,z:p.z,life,pvpRound:G.pvp?.round,...opt});
   }
+  function lightPose(p){const a=p?.atk;return p?.state==='atk'&&a&&['L1','L2'].includes(a.id)&&p.t>=a.a0-1&&p.t<=a.a1+2;}
   function body(p){
+    if(lightPose(p))return painted(focal.light,0,1,112,1,0,.46,1);
     if(p.state==='ult')return drawCel(p.t<42?4:5,0,0,0,1);
     if(p.state!=='cast')return false;
     if(p.cast==='ljsu7')return drawCel(0,0,0,0,1);
@@ -297,7 +290,7 @@ const LEI_ART=(()=>{
   }
   const draw=(p,cue)=>{if(cue.slot==='beam')filmF(p,sat(cue.progress),cue.reducedMotion);else if(cue.slot==='ult')filmU(p,sat(cue.progress),cue.reducedMotion);};
   draw.sound=sound;
-  return {ACT,emit,scene,car,mount,liveChip,gadget,world,body,draw,localPair,loaded:()=>atlas.naturalWidth>0&&devices.naturalWidth>0&&keynotePhone.naturalWidth>0};
+  return {focal,lightPose,ACT,emit,scene,car,mount,liveChip,gadget,world,body,draw,localPair,loaded:()=>atlas.naturalWidth>0&&devices.naturalWidth>0&&keynotePhone.naturalWidth>0};
 })();
 hkKind('lj-scene',LEI_ART.scene,true); // Append only: no legacy HKK position changes.
 HERO_ACT_POSE.leijun=LEI_ART.body;

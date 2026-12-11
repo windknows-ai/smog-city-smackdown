@@ -4104,7 +4104,7 @@ const PVP_SKILL_COPY = {
   tpcage:'Stand inside a cage that shocks fighters and briefly roots on the first clean hit.',
   ljsu7:'Drive through fighters in your lane, knocking them back without launching them.',
   ljeco:'A robot vacuum, a fan and a smart speaker fight for 2 s. The fan damages fighters without pulling them.',
-  ljcharge:'Restore 5.2 HP over 2 s, then reset the other skill with the longest remaining cooldown.',
+  ljcharge:'Restore 5.2 HP over 2 s, then reset whichever of Q or E has the longer remaining cooldown.',
   blstep:'Flash behind the nearest fighter and strike without knocking them down.',
   blinch:'Punch through fighters in a line. A clean hit can stagger them, without the monster knockdown.',
   blfury:'Fly into a series of kicks against nearby fighters. The final kick does not launch fighters.',
@@ -4156,6 +4156,8 @@ const PVP_SKILL_COPY = {
   lnhonest:"Block hits for 2 s and return damage to their source. Returns against the same fighter share the R damage cap.",
   nwthird:'For 6 s, cancel up to 3 hits and return twice their damage before defenses. All returns against the same fighter share the normal R damage cap.',
 };
+I18N.s[PVP_SKILL_COPY.ljcharge]='在 2 秒内回复 5.2 生命值，随后重置 Q 和 E 中剩余冷却较长的一招。';
+I18N_LC.set(PVP_SKILL_COPY.ljcharge.toLowerCase(),I18N.s[PVP_SKILL_COPY.ljcharge]);
 const CN_PVP_CYCLE_DESC = 'Recession roots eligible opening targets for 1.5 s and makes them take more damage. Delayed Boom resets cooldowns and can only damage opening foes still in the warned area around Carney.';
 for (const [en, zh] of [[PVP_SKILL_COPY.cnreserve,'消耗 30 点能量，获得 20 点护盾。护盾尚存时会逐步增长。'],[PVP_SKILL_COPY.cntax,'标记区域。预警结束后，对每个敌人的首次有效命中可禁锢 1.5 秒。离开标记范围即可躲避。'],[CN_PVP_CYCLE_DESC,'衰退阶段禁锢符合条件的开招目标 1.5 秒，并使其受到更多伤害。延迟的复苏阶段重置冷却，只能伤害仍留在卡尼身边预警范围内的开招目标。']]) { I18N.s[en] = zh; I18N_LC.set(en.toLowerCase(), zh); }
 const PVP_ULT_COPY = {
@@ -5262,8 +5264,8 @@ function mkSrc(p, slot){
 function srcPush(arr, ...xs){ if(SRC) for(const x of xs) if(x && typeof x === 'object' && !x._src) x._src = SRC; return arr.push(...xs); }
 function srcRun(src, fn){ const keep = SRC; SRC = src || null; try { return fn(); } finally { SRC = keep; } }
 const pinned = e => e.pinUntil > G.frame;
-function pinE(e, field, fighterFrames=20, enemyFrames=36){
-  if(!live(e) || e.hp<=0 || (e.isP && (!pvpHittable(e) || e.z >= 20 || e.state==='down')) ||
+function pinE(e, field, fighterFrames=20, enemyFrames=36, skipDash=false){
+  if(!live(e) || e.hp<=0 || (e.isP && (!pvpHittable(e,skipDash) || e.z >= 20 || e.state==='down')) ||
     (!e.isP && ['air','down','getup'].includes(e.state))) return false;
   if(field){
     field.pinTargets ||= new WeakSet();
@@ -5861,8 +5863,8 @@ hkHero('leijun', {heal:true, ult:'LAUNCH EVENT', ud:'"Are you OK?": every foe fr
       ['drive the lane for 14 damage; launches monsters','18 damage, wider lane','drive back the other way too']],
     ['ljchip','Chip Storm',360,0,'Stick chips on foes, then set them off one after another','DAMAGE',
       ['4 chips, 10 damage blasts in a chain','5 chips','6 chips, bigger blasts that stun']],
-    ['ljcharge','Fast Charge',600,0,'Stand still to charge: heal a lot and reset a skill','HEAL',
-      ['heal 13 HP over 2 s, then the other skill with the longest remaining cooldown is ready','heal 18.2 HP','+25 energy, and you take half damage while charging']],
+    ['ljcharge','Fast Charge',600,0,'Stand still to heal and reset whichever of Q or E has the longer remaining cooldown.','HEAL',
+      ['heal 13 HP over 2 s, then Q or E (whichever has the longer remaining cooldown) is ready','heal 18.2 HP','+25 energy, and you take half damage while charging']],
     ['ljeco','Mi Ecosystem',600,50,'A robot vacuum, a fan and a smart speaker fight for 2 s','SUMMON',
       ['three gadgets fight for 2 s','duration stays at 2 s','they hit 50% harder']]],
   sig:{name:'Value for Money', desc:'Inspired by Xiaomi’s value-for-money approach. Each ultimate bar costs 80 energy and all skill cooldowns are 20% shorter.', unit:80, cdK:0.8,
@@ -5896,7 +5898,7 @@ HK.ljcharge = {at:1, dur:120, tick:(p, t, lv) => {
   if(t === 1){ p.chLv = lv; hkPop(p, 'FAST CHARGE…', '#7dff9b'); }
   p.vx = 0; p.vy = 0;
   if(t % 10 === 5&&healP(p, (lv >= 2 ? 28 : 20)/12)>0){ LEI_ART.emit(LEI_ART.ACT.heal,p,12,{tg:p});sfx('lj-charge',.48); }
-  if(t === 119){ let k = null; for(const s of SLOTS) if(s !== 'beam' && p.cds[s] > (k ? p.cds[k] : 0)) k = s;
+  if(t === 119){ let k = null; for(const s of ['gale','root']) if(p.cds[s] > (k ? p.cds[k] : 0)) k = s;
     if(k){ p.cds[k] = 0; if(p.chg) delete p.chg[k]; }
     if(lv >= 3) gainMeter(p, 25, true);
     LEI_ART.emit(LEI_ART.ACT.ready,p,21,{tg:p}); sfx('lj-ready'); hkPop(p, k ? 'FULLY CHARGED · ' + KEYLAB.solo[SLOTS.indexOf(k)] + ' READY' : 'FULLY CHARGED', '#7dff9b'); }
@@ -5925,6 +5927,7 @@ HK.ljeco = {at:10, dur:22, fn:(p, lv) => {
 hkKind('robovac', o => LEI_ART.gadget(o));
 hkKind('mifan', o => LEI_ART.gadget(o));
 hkKind('speaker', o => LEI_ART.gadget(o));
+const LEI_KEYNOTE_ROOT_MIN = 90;
 HULT.leijun = {
   pvpStage:{fireAt:9, finaleAt:27, recoveryAt:43, lockFrames:29,
     contains:(origin,q)=>inAutoRange(q,origin.x,origin.y)},
@@ -5934,6 +5937,8 @@ HULT.leijun = {
     for(const e of autoFoes(p)){
       e.stun = Math.max(e.stun|0, 150 + 30*T); e.state = e.isP ? e.state : 'hurt'; e.t = 0;
       e.rooted = Math.max(e.rooted|0, 150 + 30*T); releaseToken(e);
+      // The native launch still clears legacy rooted; the eligible opening target retains independent move lock.
+      if(!bossy(e)) pinE(e,null,LEI_KEYNOTE_ROOT_MIN,LEI_KEYNOTE_ROOT_MIN,!!stage);
       LEI_ART.emit(LEI_ART.ACT.spot,p,stage ? stage.finaleAt-p.t+2 : Math.min(69,ultDur(p)-38),{tg:e,x:e.x,y:e.y,z:e.z});
     }
     G.flash=.23; sfx('lj-presentation');
@@ -11770,7 +11775,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(!ghost&&p.cls==='musk'&&MUSK_ART.pose(ctx,p,bob))return;
     if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
     if(!ghost&&p.cls==='darwin'&&DARWIN_ART.pose(ctx,p,bob))return;
-    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||((p.cls==='ranger'||p.cls==='carney')&&st==='atk')||p.cls==='lincoln'||p.cls==='davinci'||p.cls==='bolt'||p.cls==='brucelee'||p.cls==='naiwa')&&HERO_ACT_POSE[p.cls]?.(p))return;
+    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||((p.cls==='ranger'||p.cls==='carney'||p.cls==='leijun')&&st==='atk')||p.cls==='lincoln'||p.cls==='davinci'||p.cls==='bolt'||p.cls==='brucelee'||p.cls==='naiwa')&&HERO_ACT_POSE[p.cls]?.(p))return;
     if(fr){ bodyK(fr); return; }
     if(wf >= 0){ const j = wf|0, t = wf - j; bodyW(j, 1); if(t > 0.55) bodyW((j + 1) % 4, (t - 0.55)/0.45); return; }
     bodyS();
@@ -11780,7 +11785,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(cfPose[1]<1){ctx.save();ctx.globalAlpha*=1-cfPose[1];bodyBase();ctx.restore();}
     drawConfBody(cfPose);
   };
-  if(!gretaBasic&&!trumpBasic&&!ponyBasic&&xf&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
+  if(!gretaBasic&&!trumpBasic&&!ponyBasic&&xf&&!(p.cls==='leijun'&&LEI_ART.lightPose(p))&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
   if(!gretaBasic&&!trumpBasic&&!ponyBasic&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
