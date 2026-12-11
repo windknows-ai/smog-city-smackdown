@@ -248,5 +248,11 @@ const USAIN_VIS=(()=>{
   };
   if(typeof CINE_PROFILE!=='undefined'&&typeof CINE_ART!=='undefined'){CINE_PROFILE.bolt=profile;CINE_ART.bolt=draw;}
   if(typeof CINE_F_LOCAL!=='undefined')CINE_F_LOCAL.bolt=local;
-  return {images,props,body,poseKey,track,baton,supportPose,raceWorld};
+  const basics={},specs={L1:['jab',.47,121],L2:['sweep',.45,123],H:['heavy',.39,99],HC:['heavy',.39,99]};
+  function warmBasics(){return ['jab','sweep','heavy'].map(k=>basics[k]||=sharedArt('spr/bolt-'+k+'.webp')).every(im=>im.naturalWidth);}
+  function basicFrame(p){
+    const a=p.atk,b=specs[a?.id],im=b&&basics[b[0]];
+    return p.state==='atk'&&im?.naturalWidth&&p.t>=a.a0&&p.t<=a.a1+3?[im,b[1],b[2]]:null;
+  }
+  return {warmBasics,basicFrame,images,props,body,poseKey,track,baton,supportPose,raceWorld};
 })();
