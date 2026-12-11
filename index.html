@@ -6385,6 +6385,7 @@ for(const [en,zh] of [
   ['Six homing free kicks at tier I. Higher tiers add a seventh, an explosive golden ball.','I 阶踢出六个追踪任意球；更高阶追加一记爆炸金球。'],
   ['one sidestep; grants brief invulnerability only in PvE','侧切一次；只在 PvE 短暂无敌'],
   ['same sidestep with a shorter upgrade cooldown','侧切不变，升级后冷却缩短'],
+  ['skipping past a foe leaves it dazed for 1.5 s','从敌人身旁穿过时使其眩晕 1.5 秒'],
   ['Step-Over alternates sides: use the lane change to line up your shot.','踩单车交替左右变道，可用于调整出球角度。'],
   ['18 damage; first contact with an opponent or screen edge can send it back','18 伤害；首次撞到对手或屏幕边缘可回弹']
 ]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
@@ -6393,7 +6394,7 @@ hkHero('ronaldo', {ult:'BALLON D\'OR', ud:'Six homing free kicks at tier I. High
     dmgEvery:2, proc:(p, e) => { popText(e.x, e.y-e.z-120, 'SIUUU!', '#ff5a5a', 26, 50); sfx('combo'); }},
   sk:[
     ['crstep','Step-Over',240,0,'A blink-fast sidestep past defenders','MOVE',
-      ['one sidestep; grants brief invulnerability only in PvE','same sidestep with a shorter upgrade cooldown','skipping past a foe leaves it dazed for 0.7 s']],
+      ['one sidestep; grants brief invulnerability only in PvE','same sidestep with a shorter upgrade cooldown','skipping past a foe leaves it dazed for 1.5 s']],
     ['crknuckle','Knuckleball',360,0,'A wobbling power shot that bounces back off the wall','DAMAGE',
       ['18 damage; first contact with an opponent or screen edge can send it back','22 damage','bigger wobble and it goes through foes']],
     ['crsiu','SIUUU!',600,0,'Leap, spin and land with a shockwave; 2 s invulnerable','SHIELD',
@@ -6405,7 +6406,8 @@ HK.crstep = {at:1, dur:12, move:true, fn:(p, lv) => {
   p.stepDir = -(p.stepDir || 1); const ox = p.x, oy = p.y;
   hkDash(p, p.x + p.face*90, clamp(p.y + p.stepDir*60, GT+10, GB)); if(!G.pvp) p.inv = Math.max(p.inv, 16);
   if(p.x!==ox||p.y!==oy)crEmit(p,CR_VIS.step,p.x,p.y,0,p.face,16,{px:ox,py:oy});
-  if(lv >= 3) for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - (oy + p.y)/2) < 60){ e.stun = Math.max(e.stun|0, 42); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } popText(e.x, e.y-e.z-fh(e)-20, 'NUTMEGGED', '#ff5a5a', 14, 26); crEmit(p,CR_VIS.nutmeg,e.x,e.y,e.z,p.face,14); }
+  // Monster updates spend one stun tick on the cast tick; retain 90 complete denied-action ticks.
+  if(lv >= 3) for(const e of foes(p)) if(live(e) && (e.x - ox)*(e.x - p.x) <= 0 && Math.abs(e.y - (oy + p.y)/2) < 60){ if(e.isP) stunP(e, 90, true); else { e.stun = Math.max(e.stun|0, 91); e.state = 'hurt'; e.t = 0; } popText(e.x, e.y-e.z-fh(e)-20, 'NUTMEGGED', '#ff5a5a', 14, 26); crEmit(p,CR_VIS.nutmeg,e.x,e.y,e.z,p.face,14); }
   dust(ox, oy, 4); sfx('cr-step');
 }};
 HK.crknuckle = {at:6, dur:18, fn:(p, lv) => {
