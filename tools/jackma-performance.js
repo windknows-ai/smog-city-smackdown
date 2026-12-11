@@ -205,7 +205,14 @@ async function save(p,n){if(shots){fs.mkdirSync(shots,{recursive:true});fs.write
 async function online(b){
  const a=await b.createBrowserContext(),d=await b.createBrowserContext(),host=await a.newPage(),guest=await d.newPage(),errors=[];
  for(const p of [host,guest]){
-  watch(p,errors);await p.setViewport({width:1200,height:675});await p.goto(url,{waitUntil:'domcontentloaded'});
+  watch(p,errors);await p.setViewport({width:1200,height:675});
+  if(process.env.JM_RELAY)await p.evaluateOnNewDocument(local=>{
+   const WS=WebSocket,F=fetch,RTC=RTCPeerConnection;
+   window.WebSocket=class extends WS{constructor(input,...a){const u=new URL(input);if(u.hostname==='smog-city-relay.smogcity.workers.dev')input=local.replace(/^http/,'ws')+u.pathname.slice(1)+u.search;else if(u.hostname!=='127.0.0.1')throw Error('non-local socket blocked');super(input,...a);}};
+   window.fetch=(input,...a)=>{const u=new URL(typeof input==='string'?input:input.url,location.href);if(u.hostname==='smog-city-relay.smogcity.workers.dev'&&u.pathname==='/turn')return F(local+'turn',...a);if(u.hostname!=='127.0.0.1')return Promise.reject(Error('non-local fetch blocked'));return F(input,...a);};
+   window.RTCPeerConnection=class extends RTC{constructor(q){super({...q,iceServers:[]});}};
+  },process.env.JM_RELAY);
+  await p.goto(url,{waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>JM_ART.loaded(),{polling:55});
   await p.evaluate(()=>{
    window.jmMovies={};
@@ -262,7 +269,7 @@ async function online(b){
     if(k==='vac')return p.hp>=650&&L.some(o=>o.kind==='jm-exchange'&&o.a===A.refund&&o.by===p&&o.r>0);
     if(k==='beam')return e.hp<810&&L.some(o=>o.kind==='jm-exchange'&&o.a===A.dispatch&&o.by===p&&o.r===1);
     return e.hp<810&&L.some(o=>o.kind==='jm-exchange'&&o.a===A.reward&&o.by===p&&o.x===438)
-      &&L.some(o=>o.kind==='jm-exchange'&&o.a===A.delivered&&o.by===p&&o.x===491);
+      &&L.some(o=>o.kind==='jm-exchange'&&o.a===A.delivered&&o.by===p&&Math.abs(o.x-438)<1);
    },{timeout:11000},slot).catch(async e=>{throw Error(e.message+' '+JSON.stringify(await debug(slot)));});
    if(slot==='vac')assert.ok(await host.evaluate(()=>G.players[1].hp>650),'real sub-HP refund must not be lost behind display rounding');
    if(cinema)for(const p of [host,guest]){
@@ -271,7 +278,7 @@ async function online(b){
    }
    await save(guest,'online-'+slot);
    assert.equal(await host.evaluate(k=>pst(G.players[1]).casts[['gale','root','vac','beam','ult'].indexOf(k)],slot),1);
-   console.log('PASS true online guest '+slot+(slot==='root'?': actual loaded checkout':slot==='ult'?': moved impact and original paypoint':slot==='vac'?': real host basic held and later actual refund':''));
+   console.log('PASS true online guest '+slot+(slot==='root'?': actual loaded checkout':slot==='ult'?': opening-locked impact and original paypoint':slot==='vac'?': real host basic held and later actual refund':''));
   }
   for(const atk of [1,0]){
    const df=1-atk;await host.evaluate(atk=>{

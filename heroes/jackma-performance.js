@@ -390,3 +390,6 @@ for(const [en,zh] of [
  I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);
 }
 PVP_SKILL_COPY.jmcart=JM_CART_PVP;
+PVP_SKILL_COPY.jmsesame='The wide freight intake pulls for 1 s. A fighter caught by the intake is held for at least 1.5 s. Only the narrow dispatch area deals damage and launches.';
+I18N.s[PVP_SKILL_COPY.jmsesame]='货运闸门的宽进货区牵引 1 秒。被卷入的对手至少受到 1.5 秒移动限制。只有窄出货区命中时伤害并击飞。';
+I18N_LC.set(PVP_SKILL_COPY.jmsesame.toLowerCase(),I18N.s[PVP_SKILL_COPY.jmsesame]);

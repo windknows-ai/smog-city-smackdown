@@ -386,6 +386,12 @@ function sfx(n,pow=1){
   PV = VARY.has(n) ? 1 + (Math.random()-0.5)*0.12 : 1;
   sfxX(n, pow);
   switch(n){
+    case 'jackma-bead-flick': noise(.045,.12,3150,1.4,'bandpass'); tone('triangle',310,310,.045,.11); break;
+    case 'jackma-bead-sweep': noise(.14,.19,1030,.9,'bandpass'); tone('triangle',240,130,.11,.15); tone('sine',78,58,.12,.14); break;
+    case 'jackma-bead-hit': tone('triangle',405,230,.065,.28); noise(.05,.27,2100,1.3,'bandpass'); break;
+    case 'jackma-bead-heavy': tone('triangle',175,79,.11,.33); noise(.10,.41,1160,1.1,'bandpass'); break;
+    case 'jackma-bead-guard': tone('triangle',490,360,.075,.21); noise(.05,.21,3650,1.1,'highpass'); break;
+    case 'jackma-bead-shield': tone('sine',620,370,.08,.23); noise(.05,.17,3280,.8,'highpass'); break;
     case 'greta-sign-flick': noise(.06,.16,2300,1.2,'highpass'); tone('triangle',210,152,.055,.12); break;
     case 'greta-sign-swing': noise(.14,.27,930,1.2,'bandpass'); tone('triangle',140,77,.11,.16); break;
     case 'greta-sign-tap': noise(.045,.34,1530,.95); tone('triangle',233,105,.07,.26); break;
@@ -1555,7 +1561,7 @@ function hitPvP(q, a, dir){
   gainMeter(q, dmg*0.45, true, true);                              // getting hit charges your ultimate too
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
   const big = a.dmg >= 10;
-  sfx(by?.cls==='greta'&&ATK[a.id] ? (blocked?'greta-sign-guard':gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : blocked ? 'clang' : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big ? 'heavy' : 'hit');
+  sfx(by?.cls==='jackma'&&ATK[a.id] ? (blocked?'jackma-bead-guard':dmg<=.001?'jackma-bead-shield':gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (blocked?'greta-sign-guard':gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : blocked ? 'clang' : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big ? 'heavy' : 'hit');
   sparks(q.x, q.y-q.z-44, dir, big ? 14 : 7, big);
   if(blocked){ popText(q.x, q.y-q.z-104, 'BLOCK', '#ffb36b', 15, 24); q.vx = dir*2; if(q.hp<=0) pvpKO(q, by, dir); return; }
   if(q.held && q.held.isP){ const h = q.held; h.state='hurt'; h.t=0; h.stun=24; }
@@ -2389,7 +2395,7 @@ function hitEnemy(e, a, dir){
   G.score += Math.round(dmg*10*(1+G.combo*0.1));
   const big = a.dmg >= 10;
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
-  sfx(by?.cls==='greta'&&ATK[a.id] ? (gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big?'heavy':'hit');
+  sfx(by?.cls==='jackma'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big?'heavy':'hit');
   sparks(e.x, e.y-e.z-T.h*0.5, dir, big?16:8, big);
   if(by && by.cls && THEME[by.cls] && !a.ult && !a.toss && G.frame - (by.mpopT||-99) > 5){ by.mpopT = G.frame; motifBurst(e.x, e.y-e.z-T.h*0.55, big ? 3 : 1, THEME[by.cls]); }
   popText(e.x+rand(-10,10), e.y-e.z-T.h-6, Math.round(dmg)+'', big?'#ffd84a':(by && nP()>1 ? by.col.tag : '#ffffff'), big?24:17, 35, -1.6);
@@ -3886,7 +3892,7 @@ function updatePlayerBody(p){
       }
       if(p.t===a.a0){
         fireBasic(p, a);
-        p.vx += p.face*(a.lunge||0); sfx(p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
+        p.vx += p.face*(a.lunge||0); sfx(p.cls==='jackma' ? (gretaHeavyBasic(a)?'jackma-bead-sweep':'jackma-bead-flick') : p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
         if(a.slide) p.vx = p.face*10;
         if(a.id==='AS'){ p.vz = -13; p.vx = p.face*4; }
       }
@@ -7598,7 +7604,16 @@ HK.jmsesame={at:10,dur:20,fn:(p,lv)=>{
     const caught=[];
     for(const e of foes(o.by))if(live(e)&&!bossy(e)&&Math.abs(e.x-o.x)<o.r){
       e.x=lerp(e.x,o.x,.12);e.y=lerp(e.y,o.y,.1);
-      if(e.isP){if(o.t%12===0)stunP(e,24);}else e.stun=Math.max(e.stun|0,6);
+      if(e.isP){
+        o.intake ||= new WeakSet();
+        if(!o.intake.has(e)){
+          o.intake.add(e);
+          stunP(e,24,true);
+          // Keep the 90-frame movement restriction even if the final hit
+          // changes the target into the normal protected knockdown state.
+          pinE(e,o,90,6);
+        }else if(o.t%12===0)stunP(e,24);
+      }else e.stun=Math.max(e.stun|0,6);
       if(caught.length<16)caught.push(e);
     }
     o.tgs=caught.length?caught:undefined;
@@ -11381,6 +11396,15 @@ function gretaBasicFrame(p,ghost=false){
   const row=GRETA_BASIC_SPRITES[(gretaHeavyBasic(p.atk)?2:0)+(p.t>=p.atk.a0?1:0)];
   return row.im.complete&&row.im.naturalWidth?row:null;
 }
+const JACKMA_BASIC_SPRITES=[['light-wind',.49,1.05],['light-hit',.383,1.05],['heavy-wind',.53,1.12],['heavy-hit',.43,.96]].map(([key,pivot,height])=>{
+  const im=new Image();im.decoding='async';im.src='spr/jackma-'+key+'.webp';
+  return {im,pivot,height};
+});
+function jackmaBasicFrame(p,ghost=false){
+  if(ghost||p.cls!=='jackma'||p.state!=='atk'||!p.atk||p.t>p.atk.a1+5)return null;
+  const row=JACKMA_BASIC_SPRITES[(gretaHeavyBasic(p.atk)?2:0)+(p.t>=p.atk.a0?1:0)];
+  return row.im.complete&&row.im.naturalWidth?row:null;
+}
 function drawPlayer(p, ghost, locked=false){
   if(p.isP) warmCombatFighter(p.cls); // HUD/roster portrait puppets need only their idle image.
   if(!ghost&&((p.cls==='earhart'&&typeof EAR_ART!=='undefined'&&EAR_ART.loaded())||(p.cls==='wright'&&typeof WR_ART!=='undefined'&&WR_ART.loaded()))){
@@ -11680,7 +11704,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     else if(p.cast==='debutWuStaff'){rot=fr===1?-.055:.095;}
     else rot = fr===1 ? -0.03 : 0.03;
   }
-  const gretaBasic=gretaBasicFrame(p,ghost);
+  const gretaBasic=gretaBasicFrame(p,ghost)||jackmaBasicFrame(p,ghost);
   if(gretaBasic){rot=0;dx=0;sk=0;bob=0;br=1;}
   const cfPose=!ghost&&p.cls==='confucius'?confBodyCue(p):null;
   if(cfPose&&cfPose[1]>0)rot=0;
