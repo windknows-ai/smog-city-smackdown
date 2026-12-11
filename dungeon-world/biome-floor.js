@@ -92,14 +92,22 @@
   const request=options.composition;
   const match=request?tuples.find(t=>['fight','elite','shop','chest'].every(k=>request[k]===t[k])):choose(tuples,rng(hash(seed,'fixture-composition')));
   if(!match)throw new RangeError('Room tuple violates stage constraints');
-  const pick=rng(hash(seed,'geometry')), {cells,edges,boss:iBoss}=buildGraph(match.total,pick);
-  const queue=shuffle(Object.keys(fixtures).filter(t=>t!=='start'&&t!=='boss').flatMap(t=>Array(match[t]).fill(t)),pick);
+  const pick=rng(hash(seed,'geometry')), {cells,edges}=buildGraph(match.total,pick);
+  // Elite and boss rooms always sit at the far end of the route, never next to the start.
+  // Boss = a deepest room (a deepest room in a tree is always a dead end); elites take the next-deepest rooms.
+  const depth=[0],adj=cells.map(()=>[]);for(const [a,b] of edges){adj[a].push(b);adj[b].push(a);}
+  for(const q=[0];q.length;){const i=q.shift();for(const j of adj[i])if(depth[j]===undefined){depth[j]=depth[i]+1;q.push(j);}}
+  const tie=cells.map(()=>pick(1000));
+  const byDepth=cells.map((_,i)=>i).filter(i=>i>0).sort((a,b)=>depth[b]-depth[a]||tie[b]-tie[a]);
+  const iBoss=byDepth.shift(), assigned=Object.create(null);
+  byDepth.slice(0,match.elite).forEach(i=>assigned[i]='elite');
+  const queue=shuffle(Object.keys(fixtures).filter(t=>t!=='start'&&t!=='boss'&&t!=='elite').flatMap(t=>Array(match[t]).fill(t)),pick);
   const indexes=Object.create(null), variants=['maintenance','filtration','laboratory'];
   const w=4300,h=3500;
   const cols=[554,1618,2682,3746].map(x=>x+(pick(3)-1)*24);
   const rows=[454,1318,2182,3046].map(y=>y+(pick(3)-1)*24);
   const rooms=cells.map(({x,y},i)=>{
-   const type=i===0?'start':i===iBoss?'boss':queue.pop();
+   const type=i===0?'start':i===iBoss?'boss':assigned[i]??queue.pop();
    const variant=(indexes[type]??0)+1;
    indexes[type]=variant;
    const id=type==='fight'||type==='elite'?type+'-'+variant:type;

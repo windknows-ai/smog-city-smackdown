@@ -106,3 +106,4 @@
 - 复测通过：allsk（51）、coopnet、solo-campaign-room-contract、solo-dungeon-campaign（连跑 2 次，新增解锁断言；测试在秒杀后清掉能量球，避免传送时吸球导致能量检查误报）、hq-classic-solo-compat。
 - **完美闪避贴图**：冲刺不再用出手帧（index.html 搜 `keep the stance frame`）；PvE 里冲刺/完美闪避的无敌不画紫色护罩（搜 `dodgeOnly`），PvP 不变。
 - **完美闪避绿幕只盖一半**：全屏滤镜改为屏幕坐标绘制（index.html 搜 `function tintScreen`），慢动作绿幕、大招压暗、空气质量灰幕都用它。
+- **精英/Boss 房位置**：dungeon-world/biome-floor.js 的 `make()` 按离出生房的距离排房：Boss 取最远的死胡同，精英取次远，不再随机挨着出生房。复测：`node tools/dungeon-room-depth.cjs`（15000 张图，bossNotDeepest / eliteNearStart / eliteShallower 都应为 0）。
