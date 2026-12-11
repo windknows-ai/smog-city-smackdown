@@ -146,16 +146,16 @@ const NW_TYSON=(()=>{
    p.inv=Math.max(p.inv||0,9);p.face=p.txStep.dx;
  },tick:(p,t)=>{
    if(t>=2&&t<=6&&!pinned(p))p.y=clip(p.y+(p.txStep?.dy||0)*4,GT,GB);
-   if(t===12){probe(p,70,36,8);effect(p,0,p.x+p.face*38,p.y,p.face,20);sfx('hit');}
+   if(t===12){probe(p,70,36,8);effect(p,0,p.x+p.face*38,p.y,p.face,20);sfx('tyson-skill-q');}
  }};
  HK.txSwing={at:6,dur:18,fn:p=>{
    p.face=direction(p);const y=clip(p.y+side(p)*14,GT,GB);
-   probe(p,81,34,10,{y,kb:4,stun:16});effect(p,0,p.x+p.face*46,y,p.face,20);sfx('heavy');
+   probe(p,81,34,10,{y,kb:4,stun:16});effect(p,0,p.x+p.face*46,y,p.face,20);sfx('tyson-skill-e');
  }};
  HK.txBody={at:5,dur:16,fn:p=>{
    p.face=direction(p);const contacted=probe(p,64,31,6,{kb:1,stun:9});
    if(contacted.length)p.txTag={target:contacted[0],until:G.frame+150};
-   effect(p,0,p.x+p.face*35,p.y,p.face,16,63,49);sfx('hit');
+   effect(p,0,p.x+p.face*35,p.y,p.face,16,63,49);sfx('tyson-skill-r');
  }};
  HK.txShift={at:3,dur:20,fn:p=>{
    p.txAim={d:direction(p),y:clip(p.y+side(p)*26,GT,GB),proof:AUTHORS_COMBAT.issue(p,SRC,'beam','txShift')};
@@ -164,7 +164,7 @@ const NW_TYSON=(()=>{
    if(t!==8||!p.txAim)return;
    const a=p.txAim;p.txAim=null;
    const touched=probe(p,117,48,16,{d:a.d,y:a.y,kb:6,stun:22,authoredContact:a.proof});
-   effect(p,0,p.x+a.d*70,a.y,a.d,22,130,72,{b:8,pts:touched.length?touched.map(e=>[e.x,e.y]):undefined});sfx('heavy');
+   effect(p,0,p.x+a.d*70,a.y,a.d,22,130,72,{b:8,pts:touched.length?touched.map(e=>[e.x,e.y]):undefined});sfx('tyson-skill-f');
  }};
  function commit(p,stance,power){
    const d=direction(p),x=p.x,y=p.y;
@@ -184,7 +184,7 @@ const NW_TYSON=(()=>{
        if(o.t===8&&reserve)AUTHORS_COMBAT.close(p);
      }});
    });
-   p.fistStance=null;sfx('heavy');return true;
+   p.fistStance=null;sfx('tyson-skill-i');return true;
  }
    AUTHORS_COMBAT.register(id,{beam:K.f[0],ult:'fist-finish',fixedUlt:true,pveSource:true,canIntro:p=>!p.fistStance});
    HULT[id]={tick(p){

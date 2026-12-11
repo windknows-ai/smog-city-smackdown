@@ -152,7 +152,7 @@ function install(){
  }
  HK.zgOx={at:6,dur:19,fn:p=>{
    const s=aim(p),[ex,ey]=lim(p.x+s.x*152,p.y+s.y*51),x=p.x,y=p.y;
-   pose(p,'q',15);
+   pose(p,'q',15);sfx('zhugeliang-skill-q');
    fx(p,0,x,y,65,{a:s.x,px:ex,py:ey,tick:o=>{
      if(!live(p)||p.netGone||!legal()){o.dead=true;return;}
      const t=clamp(o.t/30,0,1);o.x=lerp(x,ex,t);o.y=lerp(y,ey,t);
@@ -169,9 +169,9 @@ function install(){
    p.zg.flags?.v.arts.forEach(trim);
    const a=lim(center[0]-30*d.y,center[1]-55),b=lim(center[0]+30*d.y,center[1]+55);
    p.zg.flags=flagPair(p,a,b);
-   pose(p,'e',15);
+   pose(p,'e',15);sfx('zhugeliang-skill-e');
  }};
- HK.zgWind={at:5,dur:17,fn:p=>{pose(p,'r',14);wind(p);}};
+ HK.zgWind={at:5,dur:17,fn:p=>{pose(p,'r',14);sfx('zhugeliang-skill-r');wind(p);}};
  function firePath(p){
    const s=aim(p),f=p.zg.flags;
    if(active(p,f))return [f.v.a.slice(),f.v.b.slice()];
@@ -183,7 +183,7 @@ function install(){
  }
  HK.zgFire={at:3,dur:34,fn:p=>{
    const o=p.zg.fire={path:firePath(p),source:SRC,proof:AUTHORS_COMBAT.issue(p,SRC,'beam','zgFire'),go:18,turn:false};
-   fireGuide(p,o);pose(p,'f',30);
+   fireGuide(p,o);pose(p,'f',30);sfx('zhugeliang-skill-f');
  },tick:(p,t)=>{
    const o=p.zg.fire;if(!o)return;
    if(!o.turn&&t>=5&&t<=13&&p.buf.vac>0&&(G.training?.noCooldown||!(p.cds.vac>0))){
@@ -237,7 +237,7 @@ function install(){
    v.edges=outline(v);
    for(const q of rosterTargets(p))v.prev.set(q,pos(q));
    if(p.zg.gates)signGate(p,p.zg.gates,true);
-   const g=p.zg.gates=capped(p,v,285);signGate(p,g);pose(p,'i',13);fx(p,7,x,y,21);
+   const g=p.zg.gates=capped(p,v,285);signGate(p,g);pose(p,'i',13);sfx('zhugeliang-skill-i');fx(p,7,x,y,21);
  }
  HULT[id]={draw(){},tick(p){
    if(p.t===4)formation(p);

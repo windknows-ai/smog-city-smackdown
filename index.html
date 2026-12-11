@@ -409,6 +409,20 @@ const wave13BasicSound=(()=>{
     return id+'-basic-'+(contact?(guard?'guard':heavy?'heavy':'touch'):(heavy?'sweep':'flick'));
   };
 })();
+const wave14SkillAudio={
+  laojun:['sine',630,1890],zhugeliang:['triangle',460,1520],
+  thor:['sawtooth',190,1090],tyson:['sine',112,720]
+};
+for(const [hero,[wave,pitch,air]] of Object.entries(wave14SkillAudio)){
+  for(const [i,slot] of ['q','e','r','f','i'].entries()){
+    HERO_SFX[hero+'-skill-'+slot]=()=>{
+      const ms=[.105,.14,.115,.19,.27][i],f=pitch*[1.08,1.32,.79,.56,.92][i];
+      tone(wave,f,f*[.72,.82,1.24,.48,.57][i],ms,.12);
+      if(i>=2||hero==='tyson')noise(ms*.72,.08,air*(1+i*.16),1.32);
+      if(i>=3)tone('sine',f*1.49,f*.9,ms*.72,.09,.056);
+    };
+  }
+};
 const wuStaffContact=(a,blocked)=>blocked?'wu-staff-hit-guard':gretaHeavyBasic(a)?'wu-staff-hit-heavy':'wu-staff-hit-light';
 function sfx(n,pow=1){
   if(NET.role==='host' && G && G.state!=='title') fxRec(['s',n,pow]);
@@ -15237,7 +15251,7 @@ function replayFx(q){
     case 'd': dust(n(2), n(3), clamp(n(4),0,24)|0); break;
     case 'm': smogPuff(n(2), n(3), clamp(n(4),0,30)|0); break;
     case 'l': { const k = num(q[5], -1)|0, keep = THEME_P; THEME_P = k >= 0 && CLS_K[k] ? {cls:CLS_K[k]} : null; leaves(n(2), n(3), clamp(n(4),0,60)|0); THEME_P = keep; break; }
-    case 's': sfx(str(q[2], 12), clamp(num(q[3],1),0,1.5)); break;
+    case 's': { const name=str(q[2],48); sfx(Object.hasOwn(HERO_SFX,name)?name:str(q[2],12),clamp(num(q[3],1),0,1.5)); break; }
     case 'g': { const x = n(2), y = n(3), f = n(4)<0?-1:1;
       for(let i=0;i<28;i++) G.parts.push({type:'wind',x:x+f*rand(10,60),y:y-rand(5,90),vx:f*rand(10,17),vy:rand(-0.4,0.4),life:rand(18,30),max:30,len:rand(20,50)}); break; }
     case 'p': pillar(n(2), str(q[3], 24) || '#fffbe0'); break;

@@ -189,6 +189,8 @@ const NW_THOR=(()=>{
    ctx.drawImage(im,-w/2,-height/2,w,height);ctx.restore();return true;
  }
  function fx(p,mode,life,o,q,opts={}){
+   const cue=mode==='return'&&opts.py===18?'f':{throw:'q',hop:'e',guard:'r',slam:'f',release:'i'}[mode];
+   if(cue)sfx('thor-skill-'+cue);
    return hkFx({kind:'nw-thor-hammer',by:p,r:flags[mode],x:o.x,y:o.y,z:o.z||0,a:q?.x||0,b:q?.y||0,life,pvpRound:round(),...opts});
  }
  function line(q,a,b){

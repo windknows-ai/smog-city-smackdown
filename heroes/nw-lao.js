@@ -23,6 +23,8 @@ const NW_LAO=(()=>{
  const flags={solar:1,lunar:2,shift:3,beam:4,solarKiln:5,lunarKiln:6,mixedKiln:7,contact:8,recipe:9,bonus:10};
  const FX={},poses={};
  function fx(p,k,o,q,life,aux={}){
+   const cue={solar:'q',lunar:'e',shift:'r',beam:'f',solarKiln:'i',lunarKiln:'i',mixedKiln:'i'}[k];
+   if(cue)sfx('laojun-skill-'+cue);
    return hkFx({kind:['contact','recipe','bonus'].includes(k)?'nw-lao-front':'nw-lao-furnace',by:p,r:flags[k],x:o.x,y:o.y,z:o.z||0,a:q?.x||0,b:q?.y||0,life,pvpRound:round(),...aux});
  }
  const hit=(p,e,power,aux={})=>{
