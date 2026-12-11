@@ -25,6 +25,7 @@ const plan={
 };
 const roster=Object.entries(plan).map(([id,c])=>({id,name:c.name,zh:c.zh,title:c.title,col:c.col,hp:id==='neymar'?92:110,style:'fist',el:c.el,roleIndex:1,arch:'ninja',dmg:1,armor:1,field:'Smog City Arena',bio:c.title}));
 function install(){
+ HERO_SFX['haa-boot']=()=>{noise(.054,.23,1530,1.3,'bandpass');tone('triangle',158,90,.091,.19);};
  const BASE='football-art/';
  const load=name=>{const i=new Image();i.decoding='async';i.src=BASE+name+'.webp';return i;};
  const ready=i=>i?.complete&&i.naturalWidth;
@@ -65,6 +66,16 @@ function install(){
    if(o.r===5)return;
    if(o.r===4){
      if(G.pvp)plaque(o.by,L(plan[o.by.cls].ult[0]),{slot:'ult',progress:clamp(o.t/o.life,0,1),reducedMotion:CINE_MOTION.matches});
+     return;
+   }
+   // Haaland's warning is the remaining sweep, not a bright line over the ball.
+   // Use this shot's damage capsule; the authored ball/trail is painted next.
+   if(o.r===3&&o.by?.cls==='haaland'){
+     if(!o.a||o.t>=8)return;
+     const u=clamp(o.t/8,0,1);
+     ctx.save();ctx.scale(1,1/1.55);ctx.strokeStyle='#bedcff';ctx.globalAlpha=.16*(1-.45*u);
+     ctx.lineCap='round';ctx.lineWidth=2*o.a;ctx.beginPath();
+     ctx.moveTo(lerp(o.x,o.px,u),lerp(o.y,o.py,u)*1.55);ctx.lineTo(o.px,o.py*1.55);ctx.stroke();ctx.restore();
      return;
    }
    if(o.r===3&&o.a&&o.t<8){
@@ -149,8 +160,9 @@ function install(){
    for(const e of eligible(p,proof,stage)){
       if(seen?.has(e)||!contains(e))continue;
       seen?.add(e);
-      const hp=e.hp,b=e.barrier||0;
-      hkHit(p,e,{dmg:dmg/(G.pvp?.6:1),stun:ult?21:9,kb:shot?3:1,el:'neutral',authoredContact:proof,ult,noMeter:ult},Math.sign(e.x-p.x)||p.face);
+      const hp=e.hp,b=e.barrier||0,dir=Math.sign(e.x-p.x)||p.face;
+      const blocked=G.pvp&&e.guard>0&&dir===-e.face&&!ult;
+      hkHit(p,e,{dmg:dmg/(G.pvp?.6:1),stun:ult?21:9,kb:shot?3:1,el:'neutral',authoredContact:proof,ult,noMeter:ult},dir);
       if(stage)AUTHORS_COMBAT.remember(p,e,proof);
       if(e.hp>=hp&&(e.barrier||0)>=b)continue;
       n++;
@@ -159,6 +171,7 @@ function install(){
          p.fbLastSide=tag;
       }
       fx(p,1,e.x,e.y,13,{a:0});
+      if(p.cls==='haaland'&&!blocked&&e.hp<hp)sfx('haa-boot');
    }
    return n;
  }
@@ -168,7 +181,7 @@ function install(){
    }
  }
  function shot(p,m,dmg,opts={},width=24){
-    guide(p,m,true,14,width!==24?width:undefined);const seen=new Set();
+    guide(p,m,true,14,(p.cls==='haaland'||width!==24)?width:undefined);const seen=new Set();
     ball(p,m,8,(o,old)=>contact(p,e=>tube(e,old.x,old.y,o.x,o.y,width),dmg,{...opts,seen}),9);
     sfx('swing');
  }
@@ -252,16 +265,16 @@ function install(){
    return path(p,x+d*(p.cls==='neymar'?223:184),y+(s||0)*27,8);
  };
  function offense(p,s,dmg,tag=0){
-   const m=ultShape(p,s), stage=G.pvp?AUTHORS_COMBAT.capture(p,p.ultTok,e=>tube(e,m.x,m.y,m.tx,m.ty,34),14):null;
+   const m=ultShape(p,s),radius=34,stage=G.pvp?AUTHORS_COMBAT.capture(p,p.ultTok,e=>tube(e,m.x,m.y,m.tx,m.ty,radius),14):null;
    if(G.pvp&&!stage)return false;
    p.vx=p.vy=0;p.fbPose=null;pose(p,p.cls==='neymar'?'i_strike':(dmg===35?'i_farpost':'i_header'),20);
    if(G.pvp)fx(p,4,p.x,p.y,30);
    const src=p.ultTok;
    srcRun(src,()=>{
-     guide(p,m,true,14);const seen=new Set();
+     guide(p,m,true,14,p.cls==='haaland'?radius:undefined);const seen=new Set();
      ball(p,m,8,(o,old)=>{
        if(stage&&!AUTHORS_COMBAT.active(p,stage.proof)){o.dead=true;return;}
-       contact(p,e=>tube(e,old.x,old.y,o.x,o.y,34),dmg,{proof:stage?.proof,stage,ult:true,seen,tag});
+       contact(p,e=>tube(e,old.x,old.y,o.x,o.y,radius),dmg,{proof:stage?.proof,stage,ult:true,seen,tag});
        if(o.t===8&&stage)AUTHORS_COMBAT.close(p);
      },15);
    });
