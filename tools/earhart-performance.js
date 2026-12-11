@@ -8,7 +8,7 @@ const url=process.argv[2]||'http://127.0.0.1:52135/',base=process.argv.find(s=>s
   async function open(u){
    const p=await b.newPage();await p.setViewport({width:1280,height:720});
    p.on('pageerror',e=>errors.push(e.message));await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>0;Math.random=()=>.613;});
-   await p.goto(u);await p.waitForFunction(()=>SPR.earhart);
+   await p.goto(u);await p.evaluate(()=>warmCombatFighter('earhart'));await p.waitForFunction(()=>SPR.earhart?.naturalWidth,{polling:55});
    await p.evaluate(()=>{window.flightFixture=(slot,pvp,level,extras=0,near=386)=>{
      toTitle();startTraining('earhart',pvp);Object.assign(G.training,{collapsed:true,level,noCooldown:false,invincible:false,unlimitedEnergy:false});
      const p=G.players[0],e=G.training.target,y=(GT+GB)/2;
@@ -20,7 +20,7 @@ const url=process.argv[2]||'http://127.0.0.1:52135/',base=process.argv.find(s=>s
    };});
    return p;
   }
-  const p=await open(url);await p.waitForFunction(()=>EAR_ART.loaded());
+  const p=await open(url);await p.waitForFunction(()=>EAR_ART.loaded(),{polling:55});
   async function baseline(p){return p.evaluate(()=>{
    const previous=CINE_PROFILE.earhart,round=x=>Math.round(x*1000)/1000,res=[];delete CINE_PROFILE.earhart;
    try{
@@ -65,7 +65,8 @@ const url=process.argv[2]||'http://127.0.0.1:52135/',base=process.argv.find(s=>s
   assert.ok(live.res.filter(o=>o.slot==='ult').every(o=>o.firstCds[0]===35&&o.firstCds[1]===0));
   if(base){
    const old=await open(base),src=await baseline(old);
-   assert.deepEqual(live.res,src.res,'movement, damage, E route, R protection or U CD changed');
+   const unchanged=rows=>rows.map(row=>row.slot==='gale'?{...row,hard:0}:row);
+   assert.deepEqual(unchanged(live.res),unchanged(src.res),'unintended change beyond Q control duration');
    assert.deepEqual(live.hkk.slice(0,src.hkk.length),src.hkk); assert.deepEqual(live.cst.slice(0,src.cst.length),src.cst);await old.close();
    console.log('PASS '+live.res.length+' exact native mechanics/baseline cases and prior wire prefixes');
   }
@@ -165,12 +166,13 @@ const url=process.argv[2]||'http://127.0.0.1:52135/',base=process.argv.find(s=>s
   assert.deepEqual(errors,[]);
   console.log('PASS exact real PvP F/U holds, world-only F pixel boundary, cinematic U, native wire and actor links'+(details.localRegistered?', shared local F hook engaged':' (legacy world-only fallback)'));
   if(process.argv.includes('--online'))await online(b);
+  if(process.argv.includes('--audio'))await audio(b,url);
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
 async function online(b){
  const host=await(await b.createBrowserContext()).newPage(),guest=await(await b.createBrowserContext()).newPage(),errs=[];
  for(const p of [host,guest]){
-  p.on('pageerror',e=>errs.push(e.message));await p.setViewport({width:1280,height:720});await p.goto(url);
+  p.on('pageerror',e=>errs.push(e.message));await p.setViewport({width:1280,height:720});await onlyLocal(p);await p.goto(url);
   await p.evaluate(()=>{
    window.earFilms={};const has=typeof CINE_F_LOCAL!=='undefined',base=CINE_ART.earhart;
    const mark=c=>window.earFilms[c.id]||={n:0,s:0,p:0,local:0};
@@ -193,7 +195,7 @@ async function online(b){
    G.players=G.players.filter(p=>p.idx!==2);
    const [e,p]=G.players,y=(GT+GB)/2;
    G.hk=[];G.truck=null;G.pvp.chaos=false;
-   Object.assign(e,{x:433,y:y+(slot==='beam'?41:0),z:0,vx:0,vy:0,vz:0,face:1,inv:0,state:'idle',hp:800,maxHp:800,stun:0,rooted:0,hardStun:0,pinUntil:0});
+   Object.assign(e,{x:433,y:y+(slot==='beam'?41:0),z:0,vx:0,vy:0,vz:0,face:1,inv:0,state:'idle',hp:800,maxHp:800,stun:0,rooted:0,hardStun:0,pinUntil:0,pvpSkillStunUntil:0});
    Object.assign(p,{x:573,y,z:0,vx:0,vy:0,vz:0,face:-1,inv:0,hp:55,maxHp:120,meter:slot==='ult'?ultCost(1,p):190,state:'idle',stun:0,rooted:0,hardStun:0});
    if(slot==='beam'){
      const z=mkPlayer(2,[],'solo',null,'ranger');
@@ -202,7 +204,8 @@ async function online(b){
    }
   },slot);
   if(slot==='beam')await guest.waitForFunction(()=>!!G.players.find(p=>p.idx===2),{timeout:5000});
-  await guest.evaluate(slot=>{devRelease(DEV.solo,slot);devRelease(DEV.solo,'up');devRelease(DEV.solo,'down');devPress(DEV.solo,slot);},slot);
+  await guest.evaluate(()=>{devRelease(DEV.solo,'up');devRelease(DEV.solo,'down');});
+  await guest.bringToFront();await guest.keyboard.press({gale:'KeyQ',root:'KeyE',vac:'KeyR',beam:'KeyF',ult:'KeyI'}[slot],{delay:85});
   let cue=0;
   if(cinema){
     for(const p of [host,guest])await p.waitForFunction(s=>pvpCinematicView()?.slot===s&&pvpCinematicView()?.player===1,{timeout:7500},slot);
@@ -233,4 +236,27 @@ async function online(b){
   console.log('PASS true dual-browser '+slot+' authoritatively linked'+(slot==='beam'?': post-hold up overrides frozen down, first hit is upper waypoint':''));
  }
  assert.deepEqual(errs,[]);
+}
+
+async function onlyLocal(page){
+ if(!process.env.EAR_RELAY)return;
+ await page.evaluateOnNewDocument(local=>{
+  const WS=WebSocket,F=fetch,RTC=RTCPeerConnection;
+  window.WebSocket=class extends WS{constructor(input,...args){const u=new URL(input);if(u.hostname==='smog-city-relay.smogcity.workers.dev')input=local.replace(/^http/,'ws')+u.pathname.slice(1)+u.search;else if(u.hostname!=='127.0.0.1')throw Error('non-local socket blocked');super(input,...args);}};
+  window.fetch=(input,...args)=>{const u=new URL(typeof input==='string'?input:input.url,location.href);if(u.hostname==='smog-city-relay.smogcity.workers.dev'&&u.pathname==='/turn')return F(local+'turn',...args);if(u.hostname!=='127.0.0.1')return Promise.reject(Error('non-local fetch blocked'));return F(input,...args);};
+  window.RTCPeerConnection=class extends RTC{constructor(q){super({...q,iceServers:[]});}};
+ },process.env.EAR_RELAY);
+}
+async function audio(browser,url){
+ const p=await browser.newPage();await onlyLocal(p);await p.goto(url,{waitUntil:'domcontentloaded'});
+ const out=await p.evaluate(async()=>{
+  initAudio();await AC.resume();const a=AC.createAnalyser();a.fftSize=1024;master.connect(a);const d=new Float32Array(a.fftSize);
+  const read=()=>{a.getFloatTimeDomainData(d);return Math.sqrt(d.reduce((s,v)=>s+v*v,0)/d.length);},delay=t=>new Promise(r=>setTimeout(r,t)),rows=[];
+  for(const k of ['beam','ult','ear-flare','ear-roll','ear-land','ear-prop-flick','ear-prop-sweep','ear-prop-hit','ear-prop-heavy','ear-prop-guard','ear-prop-shield']){
+   await delay(310);if(k==='beam'||k==='ult')CINE_ART.earhart.sound({slot:k});else sfx(k);
+   const xs=[];for(let i=0;i<27;i++){await delay(25);xs.push(read());}
+   rows.push([k,+Math.max(...xs).toFixed(5),+Math.max(...xs.slice(17)).toFixed(5)]);
+  }return rows;
+ });
+ await p.close();assert.ok(out.every(v=>v[1]>.002),JSON.stringify(out));console.log('PASS actual WebAudio signal '+JSON.stringify(out));
 }

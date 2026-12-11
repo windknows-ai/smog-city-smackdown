@@ -1574,7 +1574,7 @@ function hitPvP(q, a, dir){
   gainMeter(q, dmg*0.45, true, true);                              // getting hit charges your ultimate too
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
   const big = a.dmg >= 10;
-  sfx(by?.cls==='brucelee'&&ATK[a.id] ? (blocked||dmg<=.001?'bl-body-guard':gretaHeavyBasic(a)?'bl-body-heel':'bl-body-hit') : by?.cls==='mendeleev'&&ATK[a.id] ? (blocked?'md-staff-guard':dmg<=.001?'md-staff-shield':gretaHeavyBasic(a)?'md-staff-heavy':'md-staff-hit') : by?.cls==='picasso'&&ATK[a.id] ? (blocked?'pc-brush-guard':dmg<=.001?'pc-brush-shield':gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (blocked?'dw-staff-guard':dmg<=.001?'dw-staff-shell':gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (blocked?'jackma-bead-guard':dmg<=.001?'jackma-bead-shield':gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (blocked?'greta-sign-guard':gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : blocked ? 'clang' : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big ? 'heavy' : 'hit');
+  sfx(by?.cls==='earhart'&&ATK[a.id] ? (blocked?'ear-prop-guard':dmg<=.001?'ear-prop-shield':gretaHeavyBasic(a)?'ear-prop-heavy':'ear-prop-hit') : by?.cls==='brucelee'&&ATK[a.id] ? (blocked||dmg<=.001?'bl-body-guard':gretaHeavyBasic(a)?'bl-body-heel':'bl-body-hit') : by?.cls==='mendeleev'&&ATK[a.id] ? (blocked?'md-staff-guard':dmg<=.001?'md-staff-shield':gretaHeavyBasic(a)?'md-staff-heavy':'md-staff-hit') : by?.cls==='picasso'&&ATK[a.id] ? (blocked?'pc-brush-guard':dmg<=.001?'pc-brush-shield':gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (blocked?'dw-staff-guard':dmg<=.001?'dw-staff-shell':gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (blocked?'jackma-bead-guard':dmg<=.001?'jackma-bead-shield':gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (blocked?'greta-sign-guard':gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : blocked ? 'clang' : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big ? 'heavy' : 'hit');
   sparks(q.x, q.y-q.z-44, dir, big ? 14 : 7, big);
   if(blocked){ popText(q.x, q.y-q.z-104, 'BLOCK', '#ffb36b', 15, 24); q.vx = dir*2; if(q.hp<=0) pvpKO(q, by, dir); return; }
   if(q.held && q.held.isP){ const h = q.held; h.state='hurt'; h.t=0; h.stun=24; }
@@ -2365,7 +2365,7 @@ function hitEnemy(e, a, dir){
       G.combo++; G.comboT = 120; G.comboPop = 8;
       return;
     }
-    popText(e.x+e.face*20, e.y-e.z-T.h-10, 'BLOCKED', '#d0d0d0', 16, 24); sfx(by?.cls==='brucelee'&&ATK[a.id]?'bl-body-guard':by?.cls==='mendeleev'&&ATK[a.id]?'md-staff-guard':by?.cls==='picasso'&&ATK[a.id]?'pc-brush-guard':by?.cls==='darwin'&&ATK[a.id]?'dw-staff-guard':'clang');
+    popText(e.x+e.face*20, e.y-e.z-T.h-10, 'BLOCKED', '#d0d0d0', 16, 24); sfx(by?.cls==='earhart'&&ATK[a.id]?'ear-prop-guard':by?.cls==='brucelee'&&ATK[a.id]?'bl-body-guard':by?.cls==='mendeleev'&&ATK[a.id]?'md-staff-guard':by?.cls==='picasso'&&ATK[a.id]?'pc-brush-guard':by?.cls==='darwin'&&ATK[a.id]?'dw-staff-guard':'clang');
     G.hitstop = Math.max(G.hitstop,3); sparks(e.x+e.face*26, e.y-e.z-T.h*0.5, -dir, 5, false);
     if(by && Math.abs(by.x-e.x)<140) by.vx = -dir*4;
     return;
@@ -2408,7 +2408,7 @@ function hitEnemy(e, a, dir){
   G.score += Math.round(dmg*10*(1+G.combo*0.1));
   const big = a.dmg >= 10;
   G.hitstop = Math.max(G.hitstop, a.hs||4); G.shake = Math.max(G.shake, a.shake||2);
-  sfx(by?.cls==='brucelee'&&ATK[a.id] ? (gretaHeavyBasic(a)?'bl-body-heel':'bl-body-hit') : by?.cls==='mendeleev'&&ATK[a.id] ? (gretaHeavyBasic(a)?'md-staff-heavy':'md-staff-hit') : by?.cls==='picasso'&&ATK[a.id] ? (gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big?'heavy':'hit');
+  sfx(by?.cls==='earhart'&&ATK[a.id] ? (gretaHeavyBasic(a)?'ear-prop-heavy':'ear-prop-hit') : by?.cls==='brucelee'&&ATK[a.id] ? (gretaHeavyBasic(a)?'bl-body-heel':'bl-body-hit') : by?.cls==='mendeleev'&&ATK[a.id] ? (gretaHeavyBasic(a)?'md-staff-heavy':'md-staff-hit') : by?.cls==='picasso'&&ATK[a.id] ? (gretaHeavyBasic(a)?'pc-brush-heavy':'pc-brush-hit') : by?.cls==='darwin'&&ATK[a.id] ? (gretaHeavyBasic(a)?'dw-staff-heavy':'dw-staff-hit') : by?.cls==='jackma'&&ATK[a.id] ? (gretaHeavyBasic(a)?'jackma-bead-heavy':'jackma-bead-hit') : by?.cls==='greta'&&ATK[a.id] ? (gretaHeavyBasic(a)?'greta-sign-thump':'greta-sign-tap') : a.rgStaff==='heavy'?'rg-staff-heavy-hit':a.rgStaff?'rg-staff-hit':big?'heavy':'hit');
   sparks(e.x, e.y-e.z-T.h*0.5, dir, big?16:8, big);
   if(by && by.cls && THEME[by.cls] && !a.ult && !a.toss && G.frame - (by.mpopT||-99) > 5){ by.mpopT = G.frame; motifBurst(e.x, e.y-e.z-T.h*0.55, big ? 3 : 1, THEME[by.cls]); }
   popText(e.x+rand(-10,10), e.y-e.z-T.h-6, Math.round(dmg)+'', big?'#ffd84a':(by && nP()>1 ? by.col.tag : '#ffffff'), big?24:17, 35, -1.6);
@@ -3912,7 +3912,7 @@ function updatePlayerBody(p){
       }
       if(p.t===a.a0){
         fireBasic(p, a);
-        p.vx += p.face*(a.lunge||0); sfx(p.cls==='mendeleev' ? (gretaHeavyBasic(a)?'md-staff-sweep':'md-staff-flick') : p.cls==='picasso' ? (gretaHeavyBasic(a)?'pc-brush-sweep':'pc-brush-flick') : p.cls==='darwin' ? (gretaHeavyBasic(a)?'dw-staff-sweep':'dw-staff-flick') : p.cls==='jackma' ? (gretaHeavyBasic(a)?'jackma-bead-sweep':'jackma-bead-flick') : p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):p.cls==='trump'&&TRUMP_VIS.basicKey(p)?(['H','HC','SL'].includes(a.id)?'tr-gavel-heavy':'tr-gavel-light'):p.cls==='biden'&&!a.air?(['H','HC','SL'].includes(a.id)?'bd-staff-heavy':'bd-staff-light'):p.cls==='shakespeare'&&!a.air?(['H','HC','SL'].includes(a.id)?'sk-quill-heavy':'sk-quill-light'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
+        p.vx += p.face*(a.lunge||0); sfx(p.cls==='earhart' ? (gretaHeavyBasic(a)?'ear-prop-sweep':'ear-prop-flick') : p.cls==='mendeleev' ? (gretaHeavyBasic(a)?'md-staff-sweep':'md-staff-flick') : p.cls==='picasso' ? (gretaHeavyBasic(a)?'pc-brush-sweep':'pc-brush-flick') : p.cls==='darwin' ? (gretaHeavyBasic(a)?'dw-staff-sweep':'dw-staff-flick') : p.cls==='jackma' ? (gretaHeavyBasic(a)?'jackma-bead-sweep':'jackma-bead-flick') : p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):p.cls==='trump'&&TRUMP_VIS.basicKey(p)?(['H','HC','SL'].includes(a.id)?'tr-gavel-heavy':'tr-gavel-light'):p.cls==='biden'&&!a.air?(['H','HC','SL'].includes(a.id)?'bd-staff-heavy':'bd-staff-light'):p.cls==='shakespeare'&&!a.air?(['H','HC','SL'].includes(a.id)?'sk-quill-heavy':'sk-quill-light'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
         if(a.slide) p.vx = p.face*10;
         if(a.id==='AS'){ p.vz = -13; p.vx = p.face*4; }
       }
@@ -9028,7 +9028,22 @@ hkKind('union',o=>{
 },true);
 
 /* ===================== EARHART · stunt pilot ===================== */
-hkHero('earhart', {ult:'AROUND THE WORLD', ud:'She circles the globe: a sweep of propeller wind hits every foe, and for 8 s every K.O. takes 1 s off all her cooldowns',
+const EAR_ULT_DESC='Her propeller sweep hits foes in reach. For 8 s, every K.O. takes 1 s off the remaining Q/E/R/F cooldowns.';
+const EAR_GHOST_CRIT='The next basic hit after casting crits for 2x, even if the cloud has ended.';
+for(const [en,zh] of [
+ [EAR_ULT_DESC,'\u87ba\u65cb\u6868\u6a2a\u626b\u547d\u4e2d\u8303\u56f4\u5185\u654c\u4eba\u3002\u63a5\u4e0b\u6765 8 \u79d2\uff0c\u6bcf\u6b21\u51fb\u5012\u654c\u4eba\u4f7f Q/E/R/F \u7684\u5269\u4f59\u51b7\u5374\u51cf\u5c11 1 \u79d2\u3002'],
+ [EAR_GHOST_CRIT,'\u65bd\u653e\u540e\u7684\u4e0b\u4e00\u6b21\u666e\u653b\u547d\u4e2d\u9020\u6210 2 \u500d\u66b4\u51fb\uff0c\u5373\u4f7f\u4e91\u96fe\u5df2\u7ecf\u6d88\u6563\u3002'],
+]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
+PVP_SKILL_COPY.msghost='Gain 40% basic-attack damage for 3 s; the cloud does not prevent players from targeting you.';
+I18N.s[PVP_SKILL_COPY.msghost]='3 \u79d2\u5185\u666e\u653b\u4f24\u5bb3 +40%\uff1b\u4e91\u96fe\u4e0d\u4f1a\u963b\u6b62\u73a9\u5bb6\u653b\u51fb\u4f60\u3002';
+I18N_LC.set(PVP_SKILL_COPY.msghost.toLowerCase(),I18N.s[PVP_SKILL_COPY.msghost]);
+const EAR_Q_DESC='Loop behind a nearby foe and dizzy ordinary targets for 1.5 s.';
+I18N.s[EAR_Q_DESC]='\u7ffb\u8f6c\u8d8a\u8fc7\u9644\u8fd1\u7684\u654c\u4eba\u5e76\u843d\u5230\u5176\u8eab\u540e\uff1b\u666e\u901a\u76ee\u6807\u7729\u6655 1.5 \u79d2\u3002';
+I18N_LC.set(EAR_Q_DESC.toLowerCase(),I18N.s[EAR_Q_DESC]);
+const EAR_Q_DETAIL='reach a foe within 220, come out behind it; ordinary targets are dizzy for 1.5 s';
+I18N.s[EAR_Q_DETAIL]='\u8d8a\u8fc7 220 \u8303\u56f4\u5185\u7684\u654c\u4eba\u5e76\u843d\u5230\u5176\u8eab\u540e\uff1b\u666e\u901a\u76ee\u6807\u7729\u6655 1.5 \u79d2\u3002';
+I18N_LC.set(EAR_Q_DETAIL.toLowerCase(),I18N.s[EAR_Q_DETAIL]);
+hkHero('earhart', {ult:'AROUND THE WORLD', ud:EAR_ULT_DESC,
   sig:{name:'Lady Lindy', desc:'Inspired by her aviation career. Her dash is 15% faster. With at least three foes nearby, she has a 25% chance to roll past an attack.', dashK:1.15,
     descPvp:'Inspired by her aerobatics. Her dash is 15% faster. With an opponent nearby while running, or with three opponents nearby at any time, she has a 25% chance to roll past an attack, once every 6 s.',
     authoredCastPulse:()=>true,
@@ -9047,12 +9062,12 @@ hkHero('earhart', {ult:'AROUND THE WORLD', ud:'She circles the globe: a sweep of
     hit:(p, e, a) => { if(p.ghostCrit && ATK[a.id]){ p.ghostCrit = false; EAR_ART.emit(EAR_ART.ACT.crit,p,16,{x:e.x,y:e.y,z:e.z,tg:e});sfx('ear-stamp');popText(e.x, e.y-e.z-fh(e)-30, 'OUT OF NOWHERE!', '#ff9a4a', 16, 30); } },
     kill:p => { if(p.cupT > G.frame){ let spent=false;for(const k in p.cds) if(p.cds[k] > 0){p.cds[k] = Math.max(0, p.cds[k] - 60);spent=true;} if(spent){EAR_ART.emit(EAR_ART.ACT.clear,p,20);sfx('ear-stamp');} } }},
   sk:[
-    ['msnut','Loop the Loop',300,0,'Loop over a foe and come down behind it; it spins round dizzy','MOVE',
-      ['reach a foe within 220, come out behind it; it is dizzy for 1 s','reach 300, 6 damage','the dizzy foe takes +25% damage for 3 s']],
+    ['msnut','Loop the Loop',300,0,EAR_Q_DESC,'MOVE',
+      [EAR_Q_DETAIL,'reach 300, 6 damage','the dizzy foe takes +25% damage for 3 s']],
     ['msthru','Signal Flare',330,0,'A flare that curls round the first foe and hits the one behind','DAMAGE',
       ['16 damage to the second foe in line (the first if alone)','20 damage','it carries on to a third foe']],
     ['msghost','Into the Clouds',540,0,'Climb into the clouds: foes lose track of you and your hits get sharper','SHIELD',
-      ['3 s unseen by foes, basic attacks +40%','4 s','the first basic attack after it is a ×2 crit']],
+      ['3 s unseen by foes, basic attacks +40%','4 s',EAR_GHOST_CRIT]],
     ['msdribble','Solo Atlantic',420,50,'Hold up or down to favor that lane at each pass. Without a match, fly to the nearest unvisited foe. The final pass sends a landing marker.','DAMAGE',
       ['flies through 5 foes (8 each), then a 20-damage dive','10 each and a 26 dive','7 foes']]],
   tips:['Loop the Loop behind a shielded foe and hit it from the back.','Signal Flare reaches the shooter hiding behind a brute.','Into the Clouds when surrounded: they lose you, you hit harder.']});
@@ -9061,7 +9076,9 @@ HK.msnut = {at:4, dur:16, move:true, fn:(p, lv) => {
   if(!e){ EAR_ART.dash(p,p.x+p.face*120,p.y); EAR_ART.emit(EAR_ART.ACT.loop,p,17,{px,py});sfx('ear-loop');return; }
   const d = Math.sign(e.x - p.x) || p.face; EAR_ART.dash(p,e.x+d*(fw(e)*0.5+30),e.y); p.face = -d; p.inv = Math.max(p.inv, 14);
   EAR_ART.emit(EAR_ART.ACT.loop,p,17,{px,py,tg:e});
-  if(e.isP) stunP(e, 42); else { e.stun = Math.max(e.stun|0, 60); e.state = 'hurt'; e.t = 0; e.spin = 1; } if(lv >= 2) hkHit(p, e, {dmg:6, kb:0, stun:60, el:'flow'}); if(lv >= 3){ e.vulnK = 1.25; mark(e, 'vulnT', 180); }
+  const dizzy=hugeE(e)||e.mini?60:90;
+  if(e.isP) stunP(e,42,true); else { e.stun = Math.max(e.stun|0, dizzy); e.state = 'hurt'; e.t = 0; e.spin = 1; }
+  if(lv >= 2) hkHit(p, e, {dmg:6, kb:0, stun:dizzy, el:'flow'}); if(lv >= 3){ e.vulnK = 1.25; mark(e, 'vulnT', 180); }
   popText(e.x, e.y-e.z-fh(e)-20, 'LOOP!', '#ff9a4a', 16, 30); sfx('ear-loop'); }};
 HK.msthru = {at:8, dur:18, fn:(p, lv) => {
   const L = foes(p).filter(e => live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < 520).sort((a, b) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) - Math.abs(b.x - p.x) - Math.abs(b.y - p.y));
@@ -11797,6 +11814,7 @@ for(const {id} of ROSTER){
   for(const [frame,suffix] of [[1,"_w"],[2,"_h"]]) lazyArt(SPRK[id],frame,"spr/"+id+suffix+".webp");
 }
 function warmCombatFighter(id){
+  if(id==='earhart'&&typeof EAR_ART!=='undefined')EAR_ART.prewarmBasic();
   if(id==='mendeleev'&&typeof MEND_ART!=='undefined')MEND_ART.prewarmBasic();
   if(id==='picasso'&&typeof PICASSO_BATTLE!=='undefined')PICASSO_BATTLE.prewarmBasic();
   if(id==='darwin')DARWIN_ART.prewarm();
@@ -11913,7 +11931,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     else if(p.cast==='debutWuStaff'){rot=fr===1?-.055:.095;}
     else rot = fr===1 ? -0.03 : 0.03;
   }
-  const gretaBasic=gretaBasicFrame(p,ghost)||jackmaBasicFrame(p,ghost)||DARWIN_ART.basicFrame(p,ghost)||(p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined'&&PICASSO_BATTLE.basicFrame(p,ghost))||(p.cls==='mendeleev'&&typeof MEND_ART!=='undefined'&&MEND_ART.basicFrame(p,ghost));
+  const gretaBasic=gretaBasicFrame(p,ghost)||jackmaBasicFrame(p,ghost)||DARWIN_ART.basicFrame(p,ghost)||(p.cls==='picasso'&&typeof PICASSO_BATTLE!=='undefined'&&PICASSO_BATTLE.basicFrame(p,ghost))||(p.cls==='mendeleev'&&typeof MEND_ART!=='undefined'&&MEND_ART.basicFrame(p,ghost))||(p.cls==='earhart'&&typeof EAR_ART!=='undefined'&&EAR_ART.basicFrame(p,ghost));
   const trumpBasic=!ghost&&p.cls==='trump'&&TRUMP_VIS.basicFrame(p);
   const ponyBasic=!ghost&&p.cls==='ponyma'?PONY_NET.basicFrame(p):null;
   const dvBasic=!ghost&&p.cls==='davinci'?DV_BATTLE.basicFrame(p):null;

@@ -1,5 +1,19 @@
 'use strict';
 const EAR_ART=(()=>{
+  const basics=[];
+  const basicRows=[['light-wind',.65,1],['light-hit',.37,1],['heavy-wind',.50,1.12],['heavy-hit',.38,1.01]];
+  function prewarmBasic(){
+    if(basics.length)return;
+    for(const [key,pivot,height] of basicRows){
+      const im=new Image();im.decoding='async';im.src='spr/earhart-'+key+'.webp';basics.push({im,pivot,height});
+    }
+  }
+  function basicFrame(p,ghost){
+    if(ghost||p.cls!=='earhart'||p.state!=='atk'||!['L1','L2','L3','H','HC'].includes(p.atk?.id)||p.t>p.atk.a1+4)return null;
+    prewarmBasic();
+    const row=basics[(['H','HC'].includes(p.atk.id)?2:0)+(p.t>=p.atk.a0?1:0)];
+    return row.im.naturalWidth?row:null;
+  }
   const atlas=new Image();atlas.src='fx/earhart-poses.webp';
   const chart=new Image();chart.decoding='async';chart.src='fx/earhart-globe-atlas.webp';
   const CELLS=[[4,9,248,253,.50,112],[264,5,239,262,.47,119],[533,5,213,262,.50,100],
@@ -259,7 +273,7 @@ const EAR_ART=(()=>{
     else if(c.slot==='ult')worldMap(p,sat(c.progress),c.reducedMotion);};
   draw.sound=audio;
   const immune=(p,pulse)=>{compass(p.x+p.face*19,p.y-p.z-26,7,.52+.24*pulse);};
-  return {ACT,emit,dash,laneIntent,waypoint,groundRange,fPrelude,immune,castPose,flare,scene,badge,draw,loaded:()=>atlas.naturalWidth>0};
+  return {ACT,basicFrame,prewarmBasic,emit,dash,laneIntent,waypoint,groundRange,fPrelude,immune,castPose,flare,scene,badge,draw,loaded:()=>atlas.naturalWidth>0};
 })();
 document.addEventListener('DOMContentLoaded',()=>{
   // Append after earlier published modules that register their kinds on DOM ready.
@@ -283,3 +297,9 @@ if(typeof CINE_PROFILE!=='undefined'&&typeof CINE_ART!=='undefined'){
   CINE_PROFILE.earhart={beam:.82,ult:1.68};CINE_ART.earhart=EAR_ART.draw;
   if(typeof CINE_F_LOCAL!=='undefined')CINE_F_LOCAL.earhart=EAR_ART.fPrelude;
 }
+HERO_SFX['ear-prop-flick']=()=>{noise(.052,.12,2120,1.33,'bandpass');tone('triangle',376,237,.050,.10);};
+HERO_SFX['ear-prop-sweep']=()=>{noise(.129,.20,1030,1.31,'bandpass');tone('triangle',328,106,.10,.14);};
+HERO_SFX['ear-prop-hit']=()=>{tone('triangle',485,181,.075,.20);noise(.045,.19,1750,1.43,'bandpass');};
+HERO_SFX['ear-prop-heavy']=()=>{tone('sine',154,61,.130,.25);noise(.092,.33,965,1.29,'bandpass');};
+HERO_SFX['ear-prop-guard']=()=>{tone('triangle',797,486,.062,.18);noise(.049,.22,3380,1.17,'highpass');};
+HERO_SFX['ear-prop-shield']=()=>{tone('sine',835,478,.087,.18);tone('triangle',665,326,.090,.08,.018);};
