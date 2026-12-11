@@ -37,7 +37,7 @@ const expose='window.CampaignAudit=()=>({S,resetFloor,shopStand,takeShop,shopPop
    S.floor=8;A.resetFloor(S.seed,false);const r=S.map.rooms.find(r=>r.type==='shop');p.hp=p.maxHp;RUN.cr=900;for(const k of SLOTS)runSk(p)[k]=1;S.shopItems=null;
    const st=A.shopStand(r,p),sc=st.filter(o=>o.it.k==='scroll');let chain=null;if(sc.length===2&&sc[0].it.slot===sc[1].it.slot){const sl=sc[0].it.slot;A.takeShop(sc[1].i,p);const a=runSk(p)[sl];A.takeShop(sc[0].i,p);const b=runSk(p)[sl];A.takeShop(sc[1].i,p);chain={afterSecondFirst:a,afterFirst:b,afterSecond:runSk(p)[sl]};sc.forEach(o=>o.it.sold=false);runSk(p)[sl]=1;RUN.cr=900;}window.__chain=chain;
    const c=S.props.find(o=>o.room===r.id&&o.kind==='counter');p.x=c.x;p.y=c.y+120;p.vx=p.vy=0;S.legal=new WeakMap();S.current=r.id;window.__dbg=[r.x,r.y,r.w,r.h,c.x,c.y];
-   return {chain:window.__chain,kinds,revived};
+   return {chain:window.__chain,buys,kinds,revived};
   });
   await new Promise(r=>setTimeout(r,1200));
   await page.screenshot({path:'D:/Documents/smog-claude-tools/shots/shop.png'});

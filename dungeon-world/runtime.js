@@ -706,10 +706,10 @@ function takeShop(i,p){
 // item's own value (scroll by the level it buys, gear by tier). A skill can show up twice: the second scroll is the
 // next level (II -> III) at that level's price and unlocks once the first one is bought.
 const SHOP_GAP=96,shopDX=(i,n)=>(i-(n-1)/2)*SHOP_GAP;
-const SHOP_ORDER=['heal','energy','maxhp','revive','gear','scroll'];
+const SHOP_ORDER=['heal','energy','maxhp','revive','gear','scroll'],MAXHP_PCT=.08;   // life boost: +8% max HP (2026-12-10)
 function rollShop(p){
  const ch=1+Math.floor((S.floor-1)/5),off=p.cls==='jackma'?.9:1,price=b=>Math.round(b*off),rnd=Math.random;
- const sk=runSk(p),pool=[{k:'maxhp',v:10,price:price(80),w:1.4}];
+ const sk=runSk(p),pool=[{k:'maxhp',pct:MAXHP_PCT,price:price(80),w:1.4}];
  for(const slot of SLOTS){const lv=sk[slot]|0;if(lv>0&&lv<3)pool.push({k:'scroll',slot,lv,price:price(RPRICE[lv]),w:1.6});}
  const own=gearOf(p),t=Math.min(3,ch);for(const g of ['vest','mask','battery'])if((own[g]|0)<t)pool.push({k:'gear',g,t,price:price(GPRICE[t]),w:1.1});
  if(!(RUN.revive>0))pool.push({k:'revive',price:price(120),w:.8});
@@ -723,7 +723,7 @@ function rollShop(p){
 function chestLoot(o){
  const p=G.players[0],ch=1+Math.floor((S.floor-1)/5),good=S.map.rooms.some(x=>x.type==='elite'&&S.rooms[x.id]?.clear);
  const coins=15+Math.floor(Math.random()*21),piles=3+Math.floor(Math.random()*3);scatter(o.x,o.y+23,Math.max(1,Math.round(coins/piles)),piles);
- const table=good?[['scroll',3],['gear',3],['heal',1],['energy',1]]:[['scroll',1.5],['gear',1.5],['heal',2.5],['energy',2.5]];
+ const table=good?[['scroll',3],['gear',3],['maxhp',1.5],['heal',1],['energy',1]]:[['scroll',1.5],['gear',1.5],['maxhp',1.2],['heal',2.5],['energy',2.5]];
  let x=Math.random()*table.reduce((a,b)=>a+b[1],0),kind=table.find(t=>(x-=t[1])<=0)?.[0]||'energy';
  const sk=runSk(p),open=SLOTS.filter(k=>(sk[k]|0)>0&&(sk[k]|0)<3),t=Math.min(5,Math.min(3,ch)+(good&&Math.random()<.35?1:0));
  if(kind==='gear'&&(gearOf(p).vest|0)>=t)kind=open.length?'scroll':'energy';
@@ -732,6 +732,7 @@ function chestLoot(o){
   if(growthActive())S.progression.syncSkillLevel(growthOwner,growthSlots[j],sk[k]);
   receive('scroll',KEYLAB.solo[j]+' · '+L(classOf(p).sk[j][1])+' '+ROMAN[sk[k]],1,sk[k],null,'chest');emit('upgrade',o.x,o.y,{toX:p.x,toY:p.y,good:'scroll'});say('宝箱 · 技能强化 '+KEYLAB.solo[j]+' → '+ROMAN[sk[k]]);}
  else if(kind==='gear'){scatter(o.x+16,o.y+17,t,1,'gear');say('宝箱 · 掉出装备');}
+ else if(kind==='maxhp'){const v=Math.max(1,Math.round(p.maxHp*MAXHP_PCT));p.maxHp+=v;p.hp+=v;receive('gear','生命强化',v,0,'hp','chest');emit('upgrade',o.x,o.y,{toX:p.x,toY:p.y,good:'gear'});say('宝箱 · 生命强化 +'+v);sfx('perk');}
  else if(kind==='heal'){const before=p.hp;restoreHp(p,p.maxHp*.3,p.maxHp,'shop-kit');receive('heal','急救包',p.hp-before,0,null,'chest');say('宝箱 · 急救包');}
  else {scatter(o.x+16,o.y+17,45,1,'energy');say('宝箱 · 大能量芯');}
 }
@@ -763,7 +764,7 @@ function shopPopup(it,p){
   return {...base,name:gear.n+' '+GR[it.t],category:'装备 · '+GR[it.t]+' 阶',icon:'gear',
    effect:gear.d(gear.v*GTM[it.t]),duration:'本局有效 · 覆盖低阶同款，不叠加',blocked:lv>=it.t?'已拥有同阶或更高装备':null};
  }
- if(it.k==='maxhp')return {...base,name:'生命强化',category:'强化 · 永久',icon:'apple',effect:'最大生命 +'+it.v+'，并立即回复 '+it.v+' HP',duration:'本局有效 · 限购 1 次'};
+ if(it.k==='maxhp'){const v=it.pct?Math.max(1,Math.round(p.maxHp*it.pct)):it.v;return {...base,name:'生命强化',category:'强化 · 永久',icon:'apple',effect:'最大生命 +'+Math.round((it.pct||0)*100)+'%（本次 +'+v+'），并立即回复 '+v+' HP',duration:'本局有效 · 限购 1 次'};}
  if(it.k==='revive')return {...base,name:'复活币',category:'道具 · 一次性',icon:'sun',effect:'倒下时自动以 50% 生命复活一次',duration:'本局有效 · 同时只能持有 1 枚',blocked:RUN.revive>0?'已持有复活币':null};
  return {...base,name:'补给',category:'商店',icon:'cell',effect:'',duration:'每件限购 1 次'};
 }
