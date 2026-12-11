@@ -170,6 +170,21 @@ const url=process.argv[2]||'http://127.0.0.1:51942/';
     }
     console.log('Actual host/guest: '+slot);
    }
+   if(process.argv.includes('--expect-contact')){
+    await host.evaluate(()=>{
+     const [e,p]=G.players,y=(GT+GB)/2;G.hk=[];G.hitstop=0;
+     Object.assign(e,{x:398,y,z:0,inv:0,guard:0,barrier:500,barrierT:G.frame+240,state:'idle',hp:650,maxHp:650,face:1,vx:0,vy:0});
+     Object.assign(p,{x:542,y,z:0,inv:0,state:'idle',face:-1,vx:0,vy:0});p.cds.root=0;
+    });
+    await guest.waitForFunction(()=>G.players[0]?.barrier>=499.9,{timeout:4000});
+    await Promise.all(both.map(p=>p.evaluate(()=>{jhProof.contacts=0;})));
+    await guest.evaluate(()=>{devRelease(DEV.solo,'root');devRelease(DEV.solo,'down');devPress(DEV.solo,'root');});
+    for(const p of both)await p.waitForFunction(()=>G.players[0].barrier<499&&G.players[0].hp===650,{timeout:4500});
+    const initial=await host.evaluate(()=>G.frame);
+    await host.waitForFunction(f=>G.frame>=f+22,{timeout:4500},initial);
+    for(const p of both)assert.equal(await p.evaluate(()=>jhProof.contacts),0,'absorption must not play clean contact');
+    console.log('Absorbed GPU impact stays quiet on both clients');
+   }
   }
   assert.deepEqual(errors,[]);
  }finally{await b.close();}
