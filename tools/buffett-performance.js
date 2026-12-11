@@ -8,7 +8,7 @@ const url=process.argv[2]||'http://127.0.0.1:52133/',base=process.argv.find(s=>s
   async function open(u){
    const pg=await browser.newPage();await pg.setViewport({width:1280,height:720});pg.on('pageerror',e=>errors.push(e.message));
    await pg.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>0;Math.random=()=>.613;});await pg.goto(u);
-   await pg.waitForFunction(()=>SPR.buffett);
+   await pg.evaluate(()=>warmCombatFighter('buffett'));await pg.waitForFunction(()=>SPR.buffett,{polling:50});
    await pg.evaluate(()=>{window.bfFixture=(slot,versus,lv,x=232,targ=358,delta=0)=>{
     toTitle();startTraining('buffett',versus);Object.assign(G.training,{collapsed:true,level:lv,noCooldown:false,invincible:false,freeEnergy:false,unlimitedEnergy:false});
     const p=G.players[0],e=G.training.target,y=(GT+GB)/2;
@@ -18,7 +18,7 @@ const url=process.argv[2]||'http://127.0.0.1:52133/',base=process.argv.find(s=>s
    };});
    return pg;
   }
-  const p=await open(url);await p.waitForFunction(()=>BF_ART.loaded());
+  const p=await open(url);await p.waitForFunction(()=>BF_ART.loaded(),{polling:50});
   async function compare(pg){return pg.evaluate(()=>{
    const old=CINE_PROFILE.buffett,out=[],round=x=>Math.round(x*10000)/10000;delete CINE_PROFILE.buffett;
    try{
@@ -45,7 +45,10 @@ const url=process.argv[2]||'http://127.0.0.1:52133/',base=process.argv.find(s=>s
   assert.ok(n.out.filter(a=>a.slot==='ult').every(a=>a.stamps.join(',')==='30,90,150,210,270'&&a.hit.length===5));
   assert.deepEqual(n.out.at(-1),{slot:'mitigation',mitigation:60,after:2,normal:100,barrier:0});
   if(base){
-   const was=await open(base),o=await compare(was);assert.deepEqual(n.out,o.out,'combat or native tick changed');
+   const was=await open(base),o=await compare(was);if(process.argv.includes('--root90-proof')){
+    assert.deepEqual(n.out.map(({root,...r})=>r),o.out.map(({root,...r})=>r),'non-control combat or native tick changed');
+   n.out.forEach((r,i)=>assert.deepEqual(r.root,o.out[i].root?.map(([frame,old])=>[frame,old===18?18:90])));
+   } else assert.deepEqual(n.out,o.out,'combat or native tick changed');
    assert.deepEqual(n.k.slice(0,o.k.length),o.k);assert.deepEqual(n.c.slice(0,o.c.length),o.c);await was.close();
    console.log('PASS '+n.out.length+' exact gameplay/cast/pin/damage/heal/timing baselines and full published network prefixes');
   }
@@ -167,6 +170,25 @@ async function online(b){
     if(slot==='beam')return L.some(o=>o.kind==='chart'&&o.a===-1)&&e.hp<800;
     return e.hp<800&&L.some(o=>o.kind==='cash')&&L.some(o=>o.kind==='bf-scene'&&o.a===4&&o.tg===e);
   },{timeout:8500},slot);
+  if(process.argv.includes('--root90-proof')&&['root','vac'].includes(slot)){
+   await host.waitForFunction(()=>G.players[0]?.state==='idle'&&G.players[0].pinUntil-G.frame>=45,{timeout:4000});
+   await guest.waitForFunction(()=>!!(G.players[0]?.netStatus&STATUS_FX.root),{timeout:3000});
+   const end=await host.evaluate(()=>{
+    const e=G.players[0],end=e.pinUntil,previous=step;window.buffettRootMotion={start:e.x,end,pinned:null,released:null};
+    step=function(...args){const r=previous.apply(this,args),w=window.buffettRootMotion;
+      if(G.frame===end-1)w.pinned=[e.x,pinned(e),!!e.inp?.held?.left];
+      if(G.frame===end+6){w.released=[e.x,pinned(e),!!e.inp?.held?.left];step=previous;}
+      return r;};return end;
+   });
+   await host.bringToFront();await host.keyboard.down('ArrowLeft');
+   await host.waitForFunction(()=>!!window.buffettRootMotion?.released,{timeout:4000});
+   await host.keyboard.up('ArrowLeft');
+   const w=await host.evaluate(()=>window.buffettRootMotion);
+   assert.deepEqual(w.pinned,[w.start,true,true]);assert.equal(w.released[1],false);assert.equal(w.released[2],true);
+   assert.ok(w.released[0]<w.start-5,JSON.stringify(w));
+   await guest.waitForFunction(x=>!(G.players[0]?.netStatus&STATUS_FX.root)&&G.players[0].x<x-5,{timeout:3500},w.start);
+   console.log('PASS linked actual held movement '+slot+' '+JSON.stringify(w));
+  }
   if(slot==='ult'){
    await host.waitForFunction(()=>window.buffettDividends?.length===5,{timeout:10000});
    const {pulses,hp}=await host.evaluate(()=>({pulses:window.buffettDividends,hp:G.players[0].hp}));
