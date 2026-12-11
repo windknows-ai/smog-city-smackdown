@@ -117,3 +117,4 @@
 - **1-5 Boss 重做**：runtime.js `campaignBossTick` / `drawCampaignBossFx`（只在 `SOLO_DUNGEON_CAMPAIGN`），`purification-b01.js` 加了 `repairValve`（老样例不调用），index.html `hitEnemy` 认 `e.dmgTakenK`。测试 `node tools/campaign-boss-1-5.cjs http://127.0.0.1:<端口>/`。以后的 Boss 也要按这个思路：不能站桩打完。
 - **地牢闪避限制**：index.html `startDash` 里 `PVE_DASH_MAX=2` / `PVE_DASH_CD=105`（只在 DungeonWorld 激活时）。测试 `node tools/dungeon-dash-limit.cjs`（端口写死 8775）。
 - **最大生命上限**：runtime.js `MAXHP_CAP_K=2.2` / `maxHpCap` / `capMaxHp`（每帧在地牢 tick 里夹住）；`solo-dungeon-campaign.cjs` 里最终层保底的期望值改成 275/150。
+- **房间怪物数 / 精英**：runtime.js `ROOM_SIZE`、`ELITE_HP_K=2`（`spawnWave` 里标精英后加血）、`trigger` 里精英数 = min(4, ceil(总数/2))，`roomLootK` 跟着用同一个精英数；`solo-campaign-room-contract.cjs` 断言改成按章节的数量范围。

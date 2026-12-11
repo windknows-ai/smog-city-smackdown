@@ -71,7 +71,8 @@ const expose='window.CampaignAudit=()=>({S,begin,resetFloor,trigger,spawnWave,fl
           if(children.length!==2*seen.filter(e=>e.type==='blob').length)throw Error('native split lost one of its children');
           result.children+=children.length;
           DungeonWorld.unscope();
-          if(seen.length<7||seen.length>14||seen.filter(e=>e.elite).length!==(r.type==='elite'?4:0))throw Error('room count '+seed+'/'+floor+'/'+r.id+'/'+seen.length+'/'+seen.filter(e=>e.elite).length);
+          const [szLo,szHi]=[[4,7],[5,9],[7,11]][Math.min(2,Math.floor((floor-1)/5))];   // 2026-12-10 per-chapter room sizes
+          if(seen.length<szLo||seen.length>szHi||seen.filter(e=>e.elite).length!==(r.type==='elite'?Math.min(4,Math.ceil(S.encounters[r.id].flat().length/2)):0))throw Error('room count '+seed+'/'+floor+'/'+r.id+'/'+seen.length+'/'+seen.filter(e=>e.elite).length);
           if(seen.some(e=>e.dmgK===1.3))throw Error('Unplanned native elite scaling in authored campaign pack');
           result.rooms++;result.mobs+=seen.length;result.elites+=seen.filter(e=>e.elite).length;result.maxRoom=Math.max(result.maxRoom,seen.length);result.minRoom=Math.min(result.minRoom,seen.length);result.roomTypes[r.type]=(result.roomTypes[r.type]||0)+1;
           for(const [world,magnet] of [[0,0],[1,1],[2,3]]){

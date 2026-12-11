@@ -52,7 +52,10 @@ function campaignFloor(seed,floor){
 // the room's credit budget is fixed (see lootScale) so more bodies != more gold.
 const ROOM_CR_K=1.6;    // each room pays 60% more than the old 4-monster room did (funds the extra med kits)
 function roomRoll(r){let h=2166136261>>>0;for(const ch of S.seed+'|'+S.floor+'|'+r.id)h=Math.imul(h^ch.charCodeAt(0),16777619)>>>0;return h/4294967296;}
-function roomSize(r){const lo=7+Math.round((S.floor-1)*5/14);return Math.min(14,lo+Math.floor(roomRoll(r)*3)+(r.type==='elite'?1:0));}
+// Monsters per room by chapter (2026-12-10): ch1 4-7, ch2 5-9, ch3 7-11, random per room (a blob counts as 3: it splits in two).
+const ROOM_SIZE=[[4,7],[5,9],[7,11]];
+function roomSize(r){const [lo,hi]=ROOM_SIZE[Math.min(2,S.map.chapter-1)];return lo+Math.floor(roomRoll(r)*(hi-lo+1));}
+const ELITE_HP_K=2;
 const ELITES_PER_ROOM=4;   // elite rooms keep the old 4 glowing elites; the rest are ordinary escorts
 const CAMPAIGN_ALIVE_LIMIT=3;
 const campaignBodyCost=type=>type==='blob'?3:1; // parent and its two native split children
@@ -75,7 +78,7 @@ function roomLootK(r){
  const pack=campaignRooms[S.map.chapter-1],old=(pack[r.type]||[]).flat(),now=(S.encounters[r.id]||[]).flat(),el=r.type==='elite';
  const sum=(a,cap)=>a.reduce((t,x,i)=>t+dropOf(x,el&&i<cap),0);
  const splitCredits=now.filter(t=>t==='blob').length*2*dropOf('blobling',false);
- return now.length?ROOM_CR_K*sum(old,old.length)/(sum(now,ELITES_PER_ROOM)+splitCredits):1;
+ return now.length?ROOM_CR_K*sum(old,old.length)/(sum(now,Math.min(ELITES_PER_ROOM,Math.ceil(now.length/2)))+splitCredits):1;
 }
 // Called by runLoot before the "+N CR" text so the number shown is the number paid.
 // Campaign economy (2026-12-10): credits dropped grow 5% per floor, shop prices 6.5% per floor (compounding from 1-1).
@@ -642,6 +645,7 @@ function spawnWave(){
  wave.forEach((type,j)=>{const e=spawn(type,false,!managed);let q={x:cx+(j%2?-1:1)*(105+j*42),y:cy+(j%3-1)*95};
   if(distance(G.players[0],q)<128||!bodyOK(q.x,q.y,17))q={x:cx-95+j*95,y:cy+110};
   Object.assign(e,{x:clamp(q.x,r.x+34,r.x+r.w-34),y:clamp(q.y,r.y+32,r.y+r.h-32),_dungeonRoom:r.id,_worldSpawnF:S.clock,cd:Math.max(e.cd,35),elite:managed ? eliteNow-->0&&S.eliteBudget-->0 : r.type==='elite'||e.elite});
+  if(e.elite&&SOLO_DUNGEON_CAMPAIGN){e.maxHp=Math.round(e.maxHp*ELITE_HP_K);e.hp=e.maxHp;}   // real elites: 2x HP (damage unchanged)
   enemyBound(e,[e.x,e.y]);records?.enemy(e.type,'seen');emit('spawn',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss)emit('boss',e.x,e.y,{boss:true});
  });
  S.spawnAt=0;
@@ -662,7 +666,7 @@ function flushCampaignBloblings(){
   enemyBound(b,[b.x,b.y]);records?.enemy(b.type,'seen');emit('spawn',b.x,b.y,{boss:false,enemy:b.type});
  }
 }
-function trigger(r){S.fighting=r.id;S.eliteBudget=ELITES_PER_ROOM;S.waves=S.encounters[r.id].map(a=>a.slice());const ultNow=!RUN.ult&&r.type==='boss'&&!SOLO_DUNGEON_CAMPAIGN;RUN.ult=RUN.ult||ultNow;refreshDoors();say(r.type==='boss'?(ultNow?'污染核心启动 · I 已解锁':'污染核心启动'):'入口封闭 · 清理房内敌人');sfx('warn');S.spawnAt=G.frame+22;}
+function trigger(r){S.fighting=r.id;S.waves=S.encounters[r.id].map(a=>a.slice());S.eliteBudget=SOLO_DUNGEON_CAMPAIGN?Math.min(ELITES_PER_ROOM,Math.ceil(S.waves.flat().length/2)):ELITES_PER_ROOM;/* smaller rooms: about half are elites, max 4 */const ultNow=!RUN.ult&&r.type==='boss'&&!SOLO_DUNGEON_CAMPAIGN;RUN.ult=RUN.ult||ultNow;refreshDoors();say(r.type==='boss'?(ultNow?'污染核心启动 · I 已解锁':'污染核心启动'):'入口封闭 · 清理房内敌人');sfx('warn');S.spawnAt=G.frame+22;}
 function enterAt(x,y){
  const r=A.roomAt(S.map,x,y);
  if(!r)return false;
