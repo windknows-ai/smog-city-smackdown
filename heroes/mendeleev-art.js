@@ -6,6 +6,7 @@ const MEND_ART=(()=>{
   const basicRows=[['light-wind',.35,1],['light-hit',.32,1.01],['heavy-wind',.50,1.13],['heavy-hit',.35,1.02]];
   function prewarmBasic(){
     if(basics.length)return;
+    for(const key of fieldKeys)fieldTexture(key);
     for(const [key,pivot,height] of basicRows){
       const im=new Image();im.decoding='async';im.src='spr/mendeleev-'+key+'.webp';basics.push({im,pivot,height});
     }
@@ -15,6 +16,20 @@ const MEND_ART=(()=>{
     prewarmBasic();
     const row=basics[(['H','HC'].includes(p.atk.id)?2:0)+(p.t>=p.atk.a0?1:0)];
     return row.im.naturalWidth?row:null;
+  }
+  const fieldKeys=['energy','flow','nature','steel','smog','gas'];
+  const paintedFields=new Map();
+  function fieldTexture(key){
+    const old=paintedFields.get(key);if(old)return old;
+    const im=new Image();im.decoding='async';im.src='fx/mendeleev-field-'+key+'.webp';
+    paintedFields.set(key,im);return im;
+  }
+  function paintField(g,key,x,y,w,h,alpha=1,angle=0,face=1,sole=.5){
+    const im=fieldTexture(key),src=im.naturalWidth?im:spark;
+    if(!src.naturalWidth||alpha<=0||w<=0||h<=0)return;
+    const k=Math.min(w/src.naturalWidth,h/src.naturalHeight),tw=src.naturalWidth*k,th=src.naturalHeight*k;
+    g.save();g.translate(x,y);g.scale(face,1);if(angle)g.rotate(angle);
+    g.globalAlpha*=alpha;g.drawImage(src,-tw*.5,-th*sole,tw,th);g.restore();
   }
   const materials=new Image();materials.decoding='async';materials.src='fx/mendeleev-lab-materials.webp';
   const spark=new Image();spark.decoding='async';spark.src='fx/mendeleev-reaction.webp';
@@ -145,13 +160,14 @@ const MEND_ART=(()=>{
       rectangle(g,o.x-span,y0,span*2,y1-y0,gg);
     }
     if(Math.abs(o.b-o.a)>.25){
-      for(let j=0;j<14;j++){
-        const p=rand(j,7),x=mix(o.a,o.b,p)+(dx>0?1:-1)*19*u,y=o.y-6-(rand(j,9)*24)*(1-u);
-        ellipse(g,x,y,12+21*rand(j,3)+u*13,5+7*rand(j,4),glow(g,x,y,43,[[0,'#dcbdf1'+(j%2?'93':'68')],[1,'#a688c300']]));
+      for(let j=0;j<7;j++){
+        const p=(j+.3+rand(j,7)*.37)/7,x=mix(o.a,o.b,p)+(dx>0?1:-1)*14*u;
+        const y=o.y-5-rand(j,9)*19*(1-u),w=35+38*rand(j,3)+u*21;
+        paintField(g,'gas',x,y,w,31,.42+rand(j,4)*.24,(rand(j,6)-.5)*.20,Math.sign(dx),.69);
       }
-      if(hasRoots)for(let j=0;j<7;j++){
-        const x=mix(o.a,o.b,(j+.5)/7),y=o.y+14,wave=Math.sin((o.t+j*3)*.30);
-        line(g,'#a1cf8b98',1.4,x-4,y,x,y-9-Math.max(0,wave)*4,x+4,y-4);
+      if(hasRoots)for(let j=0;j<6;j++){
+        const x=mix(o.a,o.b,(j+.5)/6),y=o.y+14;
+        paintField(g,'nature',x,y,22,15,.40+.20*Math.sin((o.t+j*3)*.30),0,1,.91);
       }
     }
     if(o.t<12){
@@ -178,56 +194,25 @@ const MEND_ART=(()=>{
     vial(g,i,o.x,y,1.12,a,(.6+q*6.3)*d,q);
   }
   function energy(g,x,y,u,sz,tail){
-    const r=sz*(.18+.81*show(u,.03,.67));
-    rectangle(g,x-r,y-r,r*2,r*2,glow(g,x,y,r,[[0,'#fff0afdb'],[.3,'#ffb93077'],[1,'#f0951600']]));
-    for(let j=0;j<8;j++){
-      const a=j*TAU/8+rand(j,3)*.22,dx=Math.cos(a),dy=Math.sin(a),ex=x+dx*r,ey=y+dy*r;
-      line(g,j%2?hot[0]:C[0],(1+3*(1-u))*tail,x+dx*r*.22,y+dy*r*.22,x+dx*r*.46+dy*6,y+dy*r*.46-dx*6,x+dx*r*.59-dy*8,y+dy*r*.59+dx*8,ex,ey);
-    }
-    for(let j=0;j<5;j++){const a=j*TAU/5,s=r*(.4+.6*rand(j,4)),x1=x+Math.cos(a)*s,y1=y+Math.sin(a)*s;poly(g,[x1-2,y1+4,x1+4,y1-2,x1+1,y1-5],hot[0]);}
+    const a=show(u,0,.16)*(1-show(u,.64,1)),span=sz*(.42+.72*show(u,0,.53));
+    paintField(g,'energy',x,y,span*2,span*1.74,a,0,1,.58);
   }
   function water(g,x,y,u,rx,ry){
-    const k=show(u,.02,.66),height=ry*(.46+.54*show(u,.03,.25))*(1-u*.62);
-    for(const d of [-1,1]){
-      const w=rx*k*d,foam=grad(g,x,y-height,x,y+9,[[0,'#d1fbfcb0'],[.24,'#84eaf1ad'],[1,'#255c8f12']]);
-      path(g,c=>{c.moveTo(x,y+8);c.bezierCurveTo(x+w*.37,y-3,x+w*.67,y-height*.85,x+w,y-height);c.bezierCurveTo(x+w*.86,y-height*.62,x+w*.74,y+8,x+w*.42,y+10);c.closePath();},foam);
-      path(g,c=>{c.moveTo(x+w*.31,y);c.bezierCurveTo(x+w*.62,y-height*.24,x+w*.76,y-height*.96,x+w,y-height);},null,'#d1faffa4',2);
-      for(let i=0;i<6;i++){
-        const xx=x+w*(.45+rand(i,9)*.51),yy=y-height*(.12+.9*rand(i,5))-u*16;ellipse(g,xx,yy,1.7+u,2.7,'#d2fcfbc7');
-      }
-    }
+    const a=show(u,0,.16)*(1-show(u,.62,1)),span=rx*(.26+.74*show(u,0,.72));
+    paintField(g,'flow',x,y+5,span*2,Math.max(24,ry*1.37),a,0,1,.91);
   }
   function roots(g,x,y,u,rx,ry,live){
-    const k=show(u,0,.36);
-    for(let j=0;j<9;j++){
-      const d=(j-4)/4,xx=x+rx*d*k,yy=y+ry*((rand(j,6)-.3)*1.15)*k,h=10+rand(j,5)*28;
-      const branch=grad(g,xx,yy-h,xx,yy,[[0,'#d0ffa9'],[.37,'#85b966'],[1,'#41662e80']]);
-      line(g,'#94c9797e',1.7,x,y+2,x+(xx-x)*.42,yy-2,xx,yy);
-      path(g,c=>{c.moveTo(xx-4,yy+4);c.quadraticCurveTo(xx+1,yy-h*.68,xx+7,yy-h);c.lineTo(xx+2,yy-2);c.lineTo(xx-4,yy+4);},branch);
-      if(live&&u>.11)leaf(g,xx+3,yy-h*.58,h*.43,h*.22,-d-.5,'#a6df76');
-    }
+    const k=show(u,0,.38),fade=live?1-show(u,.85,1)*.40:1-show(u,.58,1);
+    paintField(g,'nature',x,y+ry*.21,rx*(.56+1.44*k),Math.max(24,ry*1.40),fade*show(u,0,.14),0,1,.84);
   }
   function steel(g,x,y,u,s,depth){
-    const close=show(u,.03,.26),open=show(u,.36,.85),between=s*(.7-close*.52+open*.24),h=s*(.78+close*.13);
-    const fill=grad(g,x-s,y,x+s,y,[[0,'#293747'],[.35,'#9dbece'],[.48,'#e0f1f5'],[.58,'#7991ac'],[1,'#384d66']]);
-    for(const d of [-1,1]){
-      const x1=x+d*between,x2=x1+d*s*.33;
-      poly(g,[x2,y-h,x1,y-h*.67,x1,y-8,x-d*-between*.5,y+6,x1,y+15,x2,y+4],fill,'#e7f4f7a5',1.2);
-      line(g,'#30475c',2,x2-d*4,y-h+7,x1+d*5,y-10,x1,y+9);
-    }
-    if(depth&&u<.53)for(let i=0;i<7;i++){
-      const d=i%2===0?1:-1;
-      line(g,'#f6eacebe',1.3,x+d*4,y,x+d*(.14+i*.10)*s,y+u*(9-i*3));
-    }
+    const close=show(u,.03,.26),open=show(u,.36,.85),between=s*(.70-close*.52+open*.24);
+    const a=show(u,0,.12)*(1-show(u,.67,1));
+    for(const d of [-1,1])paintField(g,'steel',x+d*between,y,s*.92,s*1.25,a,d*(.12-.17*close+.07*open),d,.77);
   }
   function fumes(g,x,y,u,rx,ry,deep){
-    const k=show(u,.01,.47),r=rx*(.18+.82*k);
-    for(let i=0;i<12;i++){
-      const t=rand(i,5),xx=x+(t-.5)*r*1.6,yy=y-(ry*(.05+.76*rand(i,2)))*k-u*12;
-      const rr=(10+23*rand(i,6))*Math.min(1,r/60)*(1+u*.28);
-      disc(g,xx,yy,rr,glow(g,xx,yy,rr,[[0,deep?'#261a33d4':'#4b365ab0'],[.53,'#6a4d7cb0'],[1,'#a988b800']]));
-      if(i%4===0)arc(g,xx,yy,rr*.42,rr*.23,u+1.6,'#e0b4f065');
-    }
+    const span=rx*(.43+.57*show(u,.01,.53)),a=show(u,0,.15)*(1-show(u,.65,1));
+    paintField(g,'smog',x,y+ry*.13-u*9,span*2,Math.max(28,ry*1.27),a*(deep?1:.78),0,1,.80);
   }
   function arc(g,x,y,rx,ry,start,color){
     g.beginPath();g.ellipse(x,y,rx,ry,0,start,start+1.32);g.strokeStyle=color;g.lineWidth=1.1;g.stroke();
