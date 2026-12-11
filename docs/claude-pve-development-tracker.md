@@ -123,3 +123,6 @@
 | 精英房 4 只精英按波次平摊（同屏 ≤2） | dungeon-world/runtime.js spawnWave | ✅ 本地，房间合同测试通过；**1-1 精英房仍偏难**（特斯拉满血阵亡），待用户定方案 |
 | PvE 判定放大（重叠打不到） | index.html doHitbox / shotStep / hkArea（PVE_HIT） | ✅ 本地，reach.cjs 网格实测 |
 | 地牢地面分块缓存（帧率） | dungeon-world/scene.js floorChunks | ✅ 本地，fps2.cjs 2560×1440 平均 370+ 帧 |
+| 怪物掉落改为地上能量球（替代 CO₂ 等气体分子） | index.html pushMol / updateMols / drawMol | ✅ 本地，allsk / coopnet / 经典单人 / 15 关转场通过 |
+| 大招只在击败 1-5 大 Boss 后解锁 | dungeon-world/runtime.js ultEarned | ✅ 本地，15 关转场测试加断言 |
+| 精英/Boss 房门口警示牌 | dungeon-world/scene.js warnSigns | ✅ 本地，截图确认 |

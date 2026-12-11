@@ -97,3 +97,10 @@
 - 测试：allsk / pvpsk / cap87 / coopnet / 房间合同 / 15 关转场 / 经典单人兼容 / 主题素材 全部通过。15 关转场测试原本有按 G 与秒杀同帧的竞争，已改测试。
 - 工具：tools/reach.cjs（判定网格），tools/fps2.cjs（帧率，参数 分辨率）。
 - **难度复测**：特斯拉 seed 51 用新判定重打两关全过（之前满血也死在 1-1 精英房）。1-1 精英房 80.6 进 80.6 出，1-1 结束 49 血，1-2 结束 85 血，无报错。之前打不过主要是贴身普攻打不中，不是精英房数值；精英房先不改，等用户自己玩完再定。
+
+## 追加（用户试玩反馈第二轮）
+
+- **能量球**：怪物被打/击倒不再冒 CO₂/CH₄/NO₂ 分子，改为弹落在地上的能量球（index.html 搜 `ENERGY ORBS`）。走近自动吸入，10 秒未捡消失，不再有"逃逸"惩罚；每颗固定 1.5 能量。仍存在 `G.mols` 里，联机快照多发一个地面坐标。经典模式同样生效；结算页 "Gas captured / Gas escaped" 改为 "能量球 / 击败敌人"。
+- **大招解锁**：战役里只有击败 1-5 大 Boss 才解锁 I（dungeon-world/runtime.js 搜 `ultEarned`）。之前进任何 Boss 房就解锁。
+- **警示牌**：精英房、Boss 房门口外侧立牌（dungeon-world/scene.js 搜 `warnSigns`），房间清完消失。
+- 复测通过：allsk（51）、coopnet、solo-campaign-room-contract、solo-dungeon-campaign（连跑 2 次，新增解锁断言；测试在秒杀后清掉能量球，避免传送时吸球导致能量检查误报）、hq-classic-solo-compat。

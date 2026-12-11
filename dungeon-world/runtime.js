@@ -478,7 +478,10 @@ function onDeath(e){
  }
  if(e._puriPart==='body'&&S.puri)for(const valve of [S.puri.left,S.puri.right]){valve.dead=true;valve.remove=true;}
  if(e._dungeonRoom)records?.enemy(e.type,'kills');
- e._worldDeathF=S.clock;emit('death',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss){S.bossEndF=S.clock;sfx('boom',.8);}}
+ e._worldDeathF=S.clock;emit('death',e.x,e.y,{boss:!!e.T.boss,enemy:e.type});if(e.T.boss){S.bossEndF=S.clock;sfx('boom',.8);}
+ if((e.T.boss||e._puriPart==='body')&&!RUN.ult&&ultEarned()){RUN.ult=true;say('1-5 大 Boss 击败 · 大招 I 已解锁');popText(e.x,e.y-e.T.h-40,'ULT UNLOCKED','#ffd84a',24,90);}}
+// Campaign: the ultimate (I) unlocks only after the chapter-1 final boss (1-5). Other dungeon samples keep the old rule.
+function ultEarned(){return !SOLO_DUNGEON_CAMPAIGN||S.map.chapter>1||S.map.stage===5;}
 function seedSelected(){const q=new URLSearchParams(location.search).get('seed');return q&&/^\d+$/.test(q)?Number(q):q||Math.floor(Math.random()*4294967295);}
 function resetFloor(seed,carry){
  const p=G.players[0];S.map=SOLO_DUNGEON_CAMPAIGN?campaignFloor(seed,S.floor):SOLO_PURIFICATION?makePreview(seed):A.make(seed);
@@ -489,7 +492,7 @@ function resetFloor(seed,carry){
  S.props=S.map.rooms.flatMap(r=>r.props.map(o=>({...o,id:r.id+':'+o.kind+':'+o.x,room:r.id,hp:o.kind==='crate'?2:Infinity})));
  S.legal=new WeakMap();S.projectiles=new WeakSet();S.drops=[];S.pickups=[];S.events=[];S.gates=null;S.puri=null;S.waves=[];S.spawnAt=0;S.clearAt=0;S.fighting=null;S.done=false;S.interact=false;S.shopItems=null;S.lootCarry=null;S.splitQueue=[];S.bossEndF=null;S.portalReadyF=null;S.transition=carry?{start:S.clock,kind:'enter'}:null;
  G.enemies=[];G.boss=null;G.queue=[];G.proj=[];G.roots=[];G.hk=[];G.zones=[];G.bhz=[];G.parts=[];G.texts=[];G.props=[];G.mols=[];G.pickups=[];G.winT=0;G.between=0;G.tstop=0;G.banner=0;G.aq=G.aqFloor=100;G.truckT=9999999;
- const [x,y]=center(room('start'));Object.assign(p,{x,y,z:0,vx:0,vy:0,vz:0,state:'idle',t:0,face:1});if(carry){RUN.ult=true;G.state='play';}
+ const [x,y]=center(room('start'));Object.assign(p,{x,y,z:0,vx:0,vy:0,vz:0,state:'idle',t:0,face:1});if(carry){RUN.ult=RUN.ult||!SOLO_DUNGEON_CAMPAIGN||S.floor>5;G.state='play';}
  S.legal.set(p,[x,y]);S.cam={x:x-480,y:y-270,at:performance.now()};refreshDoors();say(carry?'进入下一层试跑':'沿走廊探索；小地图只记走过的房间');
  if(carry)grantCampaignEquipment(p);
 }
@@ -597,7 +600,7 @@ function flushCampaignBloblings(){
   enemyBound(b,[b.x,b.y]);records?.enemy(b.type,'seen');emit('spawn',b.x,b.y,{boss:false,enemy:b.type});
  }
 }
-function trigger(r){S.fighting=r.id;S.eliteBudget=ELITES_PER_ROOM;S.waves=S.encounters[r.id].map(a=>a.slice());RUN.ult=RUN.ult||r.type==='boss';refreshDoors();say(r.type==='boss'?'污染核心启动 · I 已解锁':'入口封闭 · 清理房内敌人');sfx('warn');S.spawnAt=G.frame+22;}
+function trigger(r){S.fighting=r.id;S.eliteBudget=ELITES_PER_ROOM;S.waves=S.encounters[r.id].map(a=>a.slice());const ultNow=!RUN.ult&&r.type==='boss'&&!SOLO_DUNGEON_CAMPAIGN;RUN.ult=RUN.ult||ultNow;refreshDoors();say(r.type==='boss'?(ultNow?'污染核心启动 · I 已解锁':'污染核心启动'):'入口封闭 · 清理房内敌人');sfx('warn');S.spawnAt=G.frame+22;}
 function enterAt(x,y){
  const r=A.roomAt(S.map,x,y);
  if(!r)return false;

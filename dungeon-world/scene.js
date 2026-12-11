@@ -234,6 +234,32 @@ function paint(ctx,S,labels){
   if(S.rooms[r.id].clear&&r.id!=='chest'&&r.id!=='boss')textAt(ctx,'已净化',x,r.y+50,'#90bd97',10);
  }
 }
+// Warning signs on the corridor side of every elite / boss room door, until that room is cleared.
+function warnSigns(ctx,S,ents,visible,tick){
+ for(const c of S.map.corridors)for(const d of c.doors){
+  const r=S.map.rooms.find(q=>q.id===d.room);if(!r||(r.type!=='elite'&&r.type!=='boss')||S.rooms[r.id]?.clear)continue;
+  const [rx,ry]=center(r),dx=d.x+d.w/2,dy=d.y+d.h/2,across=d.axis==='x';
+  const out=across?Math.sign(dx-rx)||1:Math.sign(dy-ry)||1;
+  const x=across?dx+out*78:d.x-26,y=across?d.y+4:dy+out*78;
+  if(!visible(x,y))continue;
+  const boss=r.type==='boss';
+  ents.push({y,d:()=>{
+   const pulse=.5+.5*Math.sin(tick*.12),col=boss?'#ff5a3c':'#ffb02e';
+   shadow(ctx,x,y+2,16,4);
+   ctx.save();ctx.fillStyle='#3a3530';ctx.fillRect(x-2.5,y-46,5,46);
+   ctx.translate(x,y-62);
+   haze(ctx,0,0,40,col,.35+.35*pulse);
+   ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(24,20);ctx.lineTo(-24,20);ctx.closePath();
+   ctx.fillStyle='#1d1b19';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=col;ctx.stroke();
+   ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(17,15);ctx.lineTo(-17,15);ctx.closePath();ctx.fillStyle=col;ctx.fill();
+   ctx.fillStyle='#1d1b19';ctx.fillRect(-2,-5,4,11);ctx.fillRect(-2,9,4,4);
+   ctx.restore();
+   const tag=boss?'BOSS':'精英';ctx.save();ctx.font='900 13px system-ui,"Microsoft YaHei",sans-serif';ctx.textAlign='center';
+   const w=ctx.measureText(tag).width+14;ctx.fillStyle='rgba(20,18,16,.88)';ctx.fillRect(x-w/2,y-34,w,18);ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.strokeRect(x-w/2,y-34,w,18);
+   ctx.fillStyle=col;ctx.fillText(tag,x,y-20);ctx.restore();
+  }});
+ }
+}
 function depth(ctx,S,ents){
  const v=view(S),visible=(x,y)=>x>=v.x&&x<=v.r&&y>=v.y&&y<=v.b,tick=S.clock??G.frame;
  for(const d of S.drops){
@@ -287,6 +313,7 @@ function depth(ctx,S,ents){
   }});
  }
  for(const e of S.events??[])if(visible(e.x,e.y))ents.push({y:e.y+5,d:()=>eventFx(ctx,S,e)});
+ warnSigns(ctx,S,ents,visible,tick);
  for(const wall of worldCache(S.map))if(wall.side==='south'&&wall.x>=v.x&&wall.x<=v.r&&wall.y>=v.y&&wall.y<=v.b)ents.push({y:wall.y+9,d:()=>{ctx.save();ctx.globalAlpha=.92;wallFace(ctx,wall);ctx.restore();}});
 }
 function mini(ctx,S){

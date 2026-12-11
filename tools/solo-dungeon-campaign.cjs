@@ -62,10 +62,11 @@ const mapAt=(c,s)=>floor.make(run,c,s,{composition});
    assert.notEqual((await read()).transition?.kind,'exit',id+' portal must not fire during locked fight');
    // let the game consume that G press before the scripted kill, or it can fire the portal the instant the room clears
    await p.evaluate(()=>new Promise(r=>{const f0=G.frame;const w=()=>G.frame-f0>=4?r():requestAnimationFrame(w);w();}));
-   await p.evaluate(()=>{for(const e of G.enemies.slice())if(!e.dead){kill(e,1,{kb:8,by:G.players[0]});poof(e);}});
+   await p.evaluate(()=>{for(const e of G.enemies.slice())if(!e.dead){kill(e,1,{kb:8,by:G.players[0]});poof(e);}G.mols.length=0;});
    await wait(()=>DungeonWorld.snapshot().cleared.includes('boss'));
    await wait(()=>DungeonWorld.snapshot().popup?.icon==='portal');
    const before=await carry();
+   assert.equal(before[5],chapter>1||stage===5,id+' ult must unlock only after the 1-5 boss');
    if(n<14)assert.equal((await equipment()).kit,null,'final-floor kit cannot land early');
    await p.keyboard.press('g');
    await wait(next=>DungeonWorld.snapshot().campaignStage===next,next);
