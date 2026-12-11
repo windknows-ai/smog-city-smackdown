@@ -235,7 +235,15 @@ function Lx(s, d){
 { const P = CanvasRenderingContext2D.prototype, fT = P.fillText, sT = P.strokeText, mT = P.measureText;
   P.fillText = function(s, ...a){ return fT.call(this, L(s), ...a); };
   P.strokeText = function(s, ...a){ return sT.call(this, L(s), ...a); };
-  P.measureText = function(s){ return mT.call(this, L(s)); }; }
+  let metricsByContext = new WeakMap();
+  document.fonts?.addEventListener('loadingdone',()=>{metricsByContext=new WeakMap();});
+  P.measureText = function(s){
+    const text=String(L(s));if(text.length>512)return mT.call(this,text);
+    let cache=metricsByContext.get(this);if(!cache){cache=new Map();metricsByContext.set(this,cache);}
+    const key=[this.font,this.textAlign,this.textBaseline,this.direction,this.canvas?.dir,this.lang,this.fontKerning,this.fontStretch,this.fontVariantCaps,this.letterSpacing,this.wordSpacing,this.textRendering,text].join('\0');
+    let measured=cache.get(key);if(measured)return measured;
+    measured=mT.call(this,text);if(cache.size>=768)cache.clear();cache.set(key,measured);return measured;
+  }; }
 try { Object.assign(SET, JSON.parse(localStorage.getItem('ssm_set') || '{}')); } catch(err){}
 function saveSet(){ try { localStorage.setItem('ssm_set', JSON.stringify(SET)); } catch(err){} if(master) master.gain.value = 0.36*SET.vol/7; }
 // Standard gamepad mapping
@@ -15795,7 +15803,7 @@ function loop(now){
    Draw every ult tier of every class, every zone, hazard and projectile once while the title screen shows;
    the normal frame then paints over it, and the match itself never pays that cost. */
 function warmGpu(){
-  if(window.InteractiveHeroLobby)return;
+  if(window.InteractiveHeroLobby||SOLO_DUNGEON)return;
   if((G.state !== 'title' && G.state !== 'splash') || NET.role) return;
   const keepG = G, keepMode = MODE;
   try {
