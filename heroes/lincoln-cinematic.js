@@ -148,8 +148,8 @@
     g.restore();
     const dx=1-2*(p.face<0?1:0), x=cx-dx*lerp(116,134,rise);
     g.save();g.translate(x,444);g.scale(dx,1);
-    const h=lerp(188,231,rise);
-    if(!fit(g,t>.54?'land':'brace',0,0,1.2*h,h,1,0,1,true))oldPose(g,p,t>.54?1:0,0,0,h);
+    const poseH=lerp(188,231,rise);
+    if(!fit(g,t>.54?'land':'brace',0,0,1.2*poseH,poseH,1,0,1,true))oldPose(g,p,t>.54?1:0,0,0,poseH);
     if(t<.5)fit(g,'scroll',54,-127,78,42,.55*at(t,.13,.3),.15);
     g.restore();
   }
