@@ -20,9 +20,10 @@ const puppeteer = require('puppeteer-core'), fs = require('fs');
         const t = (typeof L === 'function') ? L(String(s)) : String(s);
         if(t.trim() && this.globalAlpha > 0.2){
           const m = this.measureText(s), T = this.getTransform();
-          const x0 = x - m.actualBoundingBoxLeft, x1 = x + m.actualBoundingBoxRight, y0 = y - m.actualBoundingBoxAscent, y1 = y + m.actualBoundingBoxDescent;
-          const mw = a[0]; const sx = (mw && m.width > mw) ? mw/m.width : 1;
-          __rec.push({fr: __fr, t, a: this.globalAlpha, b: [T.a*x0*1 + T.e, T.d*y0 + T.f, T.a*(x0 + (x1-x0)*sx) + T.e, T.d*y1 + T.f], st: G.state, ov: __ov, rot: Math.abs(T.b) > 0.01 || Math.abs(T.c) > 0.01});
+          const mw = a[0], sx = (mw && m.width > mw) ? mw/m.width : 1;
+          // Canvas fits maxWidth around the text alignment anchor, not the old left edge.
+          const x0 = x - m.actualBoundingBoxLeft*sx, x1 = x + m.actualBoundingBoxRight*sx, y0 = y - m.actualBoundingBoxAscent, y1 = y + m.actualBoundingBoxDescent;
+          __rec.push({fr: __fr, t, a: this.globalAlpha, b: [T.a*x0 + T.e, T.d*y0 + T.f, T.a*x1 + T.e, T.d*y1 + T.f], st: G.state, ov: __ov, rot: Math.abs(T.b) > 0.01 || Math.abs(T.c) > 0.01});
           if(__rec.length > 20000) __rec.splice(0, 10000);
         } } }catch(e){}
       return f.call(this, s, x, y, ...a);

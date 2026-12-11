@@ -10,9 +10,10 @@ const fs = require('fs'), path = require('path'), esprima = require('esprima');
 const ROOT = path.join(__dirname, '..'), HTML = path.join(ROOT, 'index.html'), MAP = path.join(ROOT, 'i18n', 'zhmap.json');
 
 const zh = new Map(JSON.parse(fs.readFileSync(MAP, 'utf8')));
-if(process.argv[2]){
+const input=process.argv.slice(2).find(arg=>arg!=='--bake-only');
+if(input){
   let n = 0;
-  for(const line of fs.readFileSync(process.argv[2], 'utf8').split(/\r?\n/)){
+  for(const line of fs.readFileSync(input, 'utf8').split(/\r?\n/)){
     const t = line.indexOf('\t'); if(t <= 0) continue;
     zh.set(line.slice(0, t), line.slice(t + 1)); n++;
   }
@@ -35,6 +36,8 @@ if(i < 0) throw new Error('no `const I18N = {` line in index.html');
 lines[i] = 'const I18N = ' + JSON.stringify({s:exact, t:tpl}).replace(/<\/script/gi, '<\\/script') + ';';
 s = lines.join('\n'); fs.writeFileSync(HTML, s);
 console.log('I18N rebuilt: exact', Object.keys(exact).length, 'templates', tpl.length);
+
+if(process.argv.includes('--bake-only'))process.exit(0);
 
 // 2. list user-facing English strings that have no translation
 const js = s.match(/<script>([\s\S]*)<\/script>/)[1];

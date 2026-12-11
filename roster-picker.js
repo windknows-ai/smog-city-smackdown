@@ -364,14 +364,16 @@ const ROSTER_PICKER=(()=>{
   idmark.textContent=String(CLASS_ORDER.indexOf(id)+1).padStart(2,'0');
   type.textContent=roles[idx]+'  '+L(role.label);heroName.textContent=L(c.name);subtitle.textContent=L(c.title);bio.textContent=L(c.bio);
   const hp=versus?Math.round(PVP_HP[id]*(mode==='lobby'?RULES.hp/100:1)):c.hp;
-  stats.textContent=mode==='dungeon'?'HP '+hp+'  ·  '+tr('Element','属性')+' '+L(ELN[pveElement(id)]||''):(versus?'PvP ':'')+'HP '+hp+'  ·  '+tr('PvP element','PvP 属性')+' '+L(ELN[heroMatchElement(id)]||'');
+  stats.textContent=mode==='dungeon'?tr('HP','生命')+' '+hp+'  ·  '+tr('Element','属性')+' '+L(ELN[pveElement(id)]||''):(versus?'PvP ':'')+'HP '+hp+'  ·  '+tr('PvP element','PvP 属性')+' '+L(ELN[heroMatchElement(id)]||'');
   railHead.setAttribute('role','group');railHead.setAttribute('aria-label',tr('Filter by role','按定位筛选'));groups.forEach((el,i)=>{const label=i?L(PICK_ROLES[i-1].label):tr('All','全部');el.textContent=label;el.title=label;el.setAttribute('aria-pressed',String(i-1===current.filter));});
   const keys=KEYLAB.solo;
   for(let i=0;i<5;i++){
    const name=L(i===4?c.ult:c.sk[i][1]), k=i===4?keys[6]:keys[i];
-   skills[i].textContent=i===4?'ULT':k;skills[i].title=name;skills[i].setAttribute('aria-label',k+' '+name);skills[i].setAttribute('aria-pressed',String(skill===i));
+   skills[i].textContent=k;skills[i].title=name;skills[i].setAttribute('aria-label',k+' '+name);skills[i].setAttribute('aria-pressed',String(skill===i));
   }
-  skills[4].setAttribute('aria-label',keys[6]+' '+L(c.ult));skills[4].textContent=keys[6]+' · ULT';
+  skills[4].setAttribute('aria-label',keys[6]+' '+L(c.ult));
+  const ultNote=document.createElement('span');ultNote.className='roster-ult-note';ultNote.setAttribute('aria-hidden','true');ultNote.textContent=' · '+tr('ULT','大招');
+  skills[4].replaceChildren(document.createTextNode(keys[6]),ultNote);
   const passiveName=L(SIG[id]?.name||c.passive?.[0]||'');
   skills[5].classList.add('roster-passive');
   skills[5].textContent=tr('Passive','被动');
