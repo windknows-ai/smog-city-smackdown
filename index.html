@@ -3892,7 +3892,7 @@ function updatePlayerBody(p){
       }
       if(p.t===a.a0){
         fireBasic(p, a);
-        p.vx += p.face*(a.lunge||0); sfx(p.cls==='jackma' ? (gretaHeavyBasic(a)?'jackma-bead-sweep':'jackma-bead-flick') : p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
+        p.vx += p.face*(a.lunge||0); sfx(p.cls==='jackma' ? (gretaHeavyBasic(a)?'jackma-bead-sweep':'jackma-bead-flick') : p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):p.cls==='trump'&&TRUMP_VIS.basicKey(p)?(['H','HC','SL'].includes(a.id)?'tr-gavel-heavy':'tr-gavel-light'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
         if(a.slide) p.vx = p.face*10;
         if(a.id==='AS'){ p.vz = -13; p.vx = p.face*4; }
       }
@@ -7003,10 +7003,12 @@ hkKind('spot', o => {
 SHAKESPEARE_STAGE.install();
 
 /* ===================== TRUMP · walls, tariffs, firing ===================== */
+const TR_Q_COPY='A shoulder charge that shoves grounded foes along. On a clean catch, their movement is stopped for 1.5 s; evade, guard or use a barrier to avoid the catch.';
 const TR_ULT_COPY='Place a tower at the densest column of nearby enemies. Hit hard near its landing, lighter farther away, and leave fixed cover for 8 s.';
 const TR_F_COPY='Marks the healthiest eligible foe by maximum HP. The stamp resolves after one second; it cannot execute a fighter.';
 const TR_R_COPY='Draw nearby foes toward the barrier and push them off its center. Only monster-owned projectiles can be stopped.';
 for(const [en,zh] of [
+ [TR_Q_COPY,'压低肩膀突进，推走前方地面敌人。干净抓到后限制移动 1.5 秒；闪避、格挡或护盾可挡住拖拽。'],
  [TR_ULT_COPY,'在附近敌人最密集的一列落下金塔。落点附近重击，外圈较轻，之后留下 8 秒固定掩体。'],
  [TR_F_COPY,'标记范围内最大生命值最高的敌人，1 秒后盖章结算；不会秒杀玩家角色。'],
  [TR_R_COPY,'把附近敌人拉向路障，并从路障中心推开。只拦截怪物投射物。']
@@ -7016,7 +7018,7 @@ hkHero('trump',{ult:'THE TOWER',ud:TR_ULT_COPY,
     descPvp:'Inspired by his tariff policies. Opponents he hits deal 15% less damage for 3 s.',
     hit:(p, e) => { if(live(e)){ if(!(e.tariffT > G.frame)) popText(e.x, e.y-e.z-fh(e)-20, 'TARIFFED', '#ffcf3a', 12, 24); e.tariffT = G.frame + 180; } }},
   sk:[
-    ['trbull','Bulldozer',300,0,'A shoulder charge that shoves a whole row of foes along','MOVE',
+    ['trbull','Bulldozer',300,0,TR_Q_COPY,'MOVE',
       ['charge and push foes, 8 damage when you stop','10 damage','a longer charge that knocks them down']],
     ['trgavel','Gavel Boomerang',300,0,'Throw the gavel out and catch it on the way back','DAMAGE',
       ['hits going out and coming back, 9 damage each','12 damage','throws two gavels at once']],
@@ -7027,14 +7029,32 @@ hkHero('trump',{ult:'THE TOWER',ud:TR_ULT_COPY,
   tips:['Tariffs: hit a foe once and it hits you softer.','Build the Wall in front of the shooters.','Save You\'re Fired! for elites and bosses near the end.']});
 HK.trbull = {at:1, dur:40, move:true, fn:() => {}, tick:(p, t, lv) => {
   const L = lv >= 3 ? 30 : 20; if(t === 1 || !p.bull){ p.bull = new Set(); hkPop(p, 'BULLDOZER!', '#ffcf3a'); }
-  if(t <= L){ p.vx = p.face*10; for(const e of foes(p)) if(live(e) && Math.sign(e.x - p.x) === p.face && Math.abs(e.x - p.x) < fw(e)*0.5 + TRUMP_VIS.Q_X && Math.abs(e.y - p.y) < TRUMP_VIS.Q_Y){ p.bull.add(e); e.x = p.x + p.face*(fw(e)*0.5 + 34); if(e.isP) stunP(e, 10); else { e.state = 'hurt'; e.t = 0; e.stun = Math.max(e.stun|0, 10); } } if(t % 3 === 0) dust(p.x, p.y, 1); if(t === 1 || t % 7 === 0)sfx('tr-step'); }
+  if(t <= L){
+    p.vx = p.face*10;
+    for(const e of foes(p)){
+      if(!live(e) || (e.z||0)>=20 || Math.sign(e.x-p.x)!==p.face ||
+        Math.abs(e.x-p.x)>=fw(e)*.5+TRUMP_VIS.Q_X || Math.abs(e.y-p.y)>=TRUMP_VIS.Q_Y ||
+        ['air','down','getup','qte','held','ult','land'].includes(e.state) || e.brk)continue;
+      if((e.isP && (!pvpHittable(e) || (e.guard>0&&e.face===-p.face) || e.state==='guard')) ||
+        e.inv>0 || e.barrier>0 || e.tileHp>0 || e.shield>0 || e.ward>0)continue;
+      if(!p.bull.has(e)){
+        p.bull.add(e);
+        if(e.isP) stunP(e,10,true);
+        else if(!hugeE(e)) pinE(e,null,90,90);
+      }
+      e.x=p.x+p.face*(fw(e)*.5+34);
+      if(!e.isP){e.state='hurt';e.t=0;e.stun=Math.max(e.stun|0,10);}
+    }
+    if(t%3===0) dust(p.x,p.y,1);
+    if(t===1 || t%7===0)sfx('tr-step');
+  }
   if(t === L + 1){ for(const e of p.bull) if(live(e)) hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:12, knockdown:lv >= 3, stun:30, el:'steel', hs:4, shake:5}, p.face); p.vx = 0; TRUMP_VIS.fx(p,1,p.x,p.y,24); sfx('tr-brake'); }
   if(t > L + 8){ p.state = 'idle'; p.t = 0; p.bull = null; }
 }};
 HK.trgavel = {at:6, dur:18, fn:(p, lv) => { for(const dy of lv >= 3 ? [-30, 30] : [0]) hkFx({kind:'gavel', by:p, x:p.x + p.face*20, y:clamp(p.y + dy, GT+10, GB), z:56, a:p.face*13, b:lv, life:70, tick:o => {
     if(o.t === 24){ o.a = -o.a; o.hit = new Set(); sfx('tr-return'); } if(o.t > 24){ const q = o.by; const dx = q.x - o.x; o.a = Math.sign(dx)*13; o.y = lerp(o.y, q.y, 0.1); if(Math.abs(dx) < 20) o.dead = true; }
     o.x += o.a; o.hit = o.hit || new Set();
-    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < fw(e)*0.5 + 14 && Math.abs(e.y - o.y) < TRUMP_VIS.E_Y){ o.hit.add(e); const v=TRUMP_VIS.vital(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 12 : 9, kb:5, stun:24, el:'steel'}, Math.sign(o.a)); if(TRUMP_VIS.vital(e)<v)TRUMP_VIS.fx(o.by,2,e.x,e.y,15,{z:e.z,a:Math.sign(o.a),b:+(o.t>=24)}); } }});
+    for(const e of foes(o.by)) if(live(e) && !o.hit.has(e) && TRUMP_VIS.gavelContact(o,e)){ o.hit.add(e); const v=TRUMP_VIS.vital(e); hkHit(o.by, e, {dmg:o.b >= 2 ? 12 : 9, kb:5, stun:24, el:'steel'}, Math.sign(o.a)); if(TRUMP_VIS.vital(e)<v){TRUMP_VIS.fx(o.by,2,e.x,e.y,15,{z:e.z,a:Math.sign(o.a),b:+(o.t>=24)});sfx('tr-gavel-contact');} } }});
   sfx('tr-gavel'); hkPop(p, 'ORDER!', '#ffcf3a'); }};
 hkKind('gavel',o=>TRUMP_VIS.gavel(ctx,o),true);
 HK.trwall = {at:8, dur:20, fn:(p, lv) => { const x = clamp(p.x + p.face*80, 40, W-40);
@@ -11600,7 +11620,7 @@ function warmCombatFighter(id){
 const warmedCombatFighters = new Set();
 loadWalk();
 const SPR_H = 122, HIP = 0.54;
-const sprOf = p => (p && SPR[p.cls]) || null;
+const sprOf = p => { if(p?.cls==='trump')TRUMP_VIS.warmBasics(); return (p && SPR[p.cls]) || null; };
 function wuAuthoredWardPaint(p){
   if(wuStoneState(p))return true;
   // Fracture starts two ticks before the original stone ward clears. Do not
@@ -11705,7 +11725,8 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     else rot = fr===1 ? -0.03 : 0.03;
   }
   const gretaBasic=gretaBasicFrame(p,ghost)||jackmaBasicFrame(p,ghost);
-  if(gretaBasic){rot=0;dx=0;sk=0;bob=0;br=1;}
+  const trumpBasic=!ghost&&p.cls==='trump'&&TRUMP_VIS.basicFrame(p);
+  if(gretaBasic||trumpBasic){rot=0;dx=0;sk=0;bob=0;br=1;}
   const cfPose=!ghost&&p.cls==='confucius'?confBodyCue(p):null;
   if(cfPose&&cfPose[1]>0)rot=0;
   // walk frame (fractional: blends into the next frame)
@@ -11736,6 +11757,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
       const q=gretaBasic, h2=SPR_H*q.height, w2=h2*q.im.naturalWidth/q.im.naturalHeight;
       sprite(q.im,-w2*q.pivot,-h2,w2,h2);return;
     }
+    if(trumpBasic&&TRUMP_VIS.pose(ctx,p))return;
     if(!ghost&&p.cls==='musk'&&MUSK_ART.pose(ctx,p,bob))return;
     if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
     if(!ghost&&p.cls==='darwin'&&DARWIN_ART.pose(ctx,p,bob))return;
@@ -11749,9 +11771,9 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(cfPose[1]<1){ctx.save();ctx.globalAlpha*=1-cfPose[1];bodyBase();ctx.restore();}
     drawConfBody(cfPose);
   };
-  if(!gretaBasic&&xf&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
+  if(!gretaBasic&&!trumpBasic&&xf&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
-  if(!gretaBasic&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
+  if(!gretaBasic&&!trumpBasic&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
     ctx.save(); ctx.shadowColor='#ff515e'; ctx.shadowBlur=7*RS; body(); ctx.restore();
   } else body();
@@ -11759,7 +11781,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   else if(!ghost && (p.awT > 0 || p.state === 'ult')){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.12 + 0.08*Math.sin(G.frame*0.3); body(); }
   ctx.restore();
   // attack trails: textured slash for weapons, impact bursts for fists and kicks
-  if(!gretaBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
+  if(!gretaBasic && !trumpBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
     const a = p.atk, sty = styleOf(p), big = a.id==='HC' ? 1.35 : 1, al = p.t <= a.a1 ? 0.95 : 0.4;
     ctx.save(); ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
     if(!sty){

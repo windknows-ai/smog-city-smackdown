@@ -3,9 +3,32 @@ const TRUMP_VIS=(()=>{
  const images=Object.fromEntries(['ready','push','throw','brace','stamp-pose','foreman','wall','tower','debris','gavel','stamp','contract','control'].map(k=>{
    const i=new Image();i.decoding='async';i.src='fx/trump-'+k+'.webp';return [k,i];
  }));
+ // Dedicated body silhouettes. Gameplay reach and animation event frames stay original.
+ const basics={
+   'gavel-ready':[.52,1.02],'gavel-jab':[.39,1.00],'gavel-backhand':[.55,.93],
+   'gavel-charge':[.54,1.27],'gavel-slam':[.40,.92],'gavel-recover':[.51,1.01]
+ };
+ function basicKey(p){
+   if(p.state==='charge')return 'gavel-charge';
+   const a=p.atk;
+   if(p.state!=='atk'||!a||!['L1','L2','L3','L4','H','HC','SL'].includes(a.id))return null;
+   const heavy=['H','HC','SL'].includes(a.id);
+   return p.t<a.a0?(heavy?'gavel-charge':a.id==='L2'?'gavel-backhand':'gavel-ready'):
+     p.t<=a.a1+2?(heavy?'gavel-slam':'gavel-jab'):'gavel-recover';
+ }
+ let basicImages;
+ function warmBasics(){ return basicImages ||= Object.fromEntries(Object.keys(basics).map(k=>[k,sharedArt('fx/trump-'+k+'.webp')])); }
+ function basicFrame(p){
+   const key=basicKey(p);if(!key)return null;
+   const im=warmBasics()[key];
+   if(!im.naturalWidth)return null;
+   const [pivot,scale]=basics[key];
+   return {key,im,pivot,scale};
+ }
  const profile={beam:.72,ult:1.66},Q_X=40,Q_Y=40,E_Y=40,PULL_X=260,PULL_Y=90,WALL_EDGE=46,U_NEAR=220,U_WALL_X=70,U_WALL_Y=110;
  const sat=v=>Math.max(0,Math.min(1,v));
  const ease=v=>{const t=sat(v);return t*t*(3-2*t);};
+ const gavelContact=(o,e)=>Math.abs(e.x-o.x)<fw(e)*.5+14&&Math.abs(e.y-o.y)<E_Y&&Math.abs((e.z||0)+fh(e)*.5-o.z)<fh(e)*.5+14;
  const vital=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0)+(e.ward||0);
  const fx=(p,r,x,y,life,data={})=>hkFx({kind:'tr-gesture',by:p,x,y,z:p.z,a:p.face,r,life,pvpRound:G.pvp?.round,...data});
  function paint(g,k,x,y,w,h,a=1,d=1,rot=0,crop=false){
@@ -32,6 +55,11 @@ const TRUMP_VIS=(()=>{
    return null;
  }
  function pose(g,p){
+   const basic=basicFrame(p);
+   if(basic){
+     const h=SPR_H*basic.scale,w=basic.im.naturalWidth*h/basic.im.naturalHeight;
+     g.drawImage(basic.im,-w*basic.pivot,-h,w,h);return true;
+   }
    const k=poseKey(p);if(!k)return false;
    const n=p.t||0;
    return figure(g,k,0,1+Math.sin(n*.33)*(k==='push'?2:.7),SPR_H*(k==='push'?.91:k==='brace'?.94:1),1,k==='push'?.08+Math.sin(n*.36)*.025:0);
@@ -153,14 +181,17 @@ const TRUMP_VIS=(()=>{
    else{tone('sine',96,144,.55,.23,.09,.2);noise(.34,.19,728,.88,'bandpass',.29,.22,1950);arp([174,261,349],.09,.24,.15,'triangle',.49,.34);}
  };
  const sounds={
+  'tr-gavel-light':()=>{noise(.057,.16,1840,1.24,'bandpass',0,.045,820);tone('triangle',372,155,.071,.15);},
+  'tr-gavel-heavy':()=>{noise(.123,.19,1490,1.15,'bandpass',0,.1,620);tone('triangle',210,73,.143,.24);},
   'tr-step':()=>{tone('triangle',191,84,.09,.17);noise(.078,.21,737,1.3,'bandpass',0,.11,460);},
   'tr-brake':()=>{noise(.19,.31,982,.89,'bandpass',0,.19,316);tone('sine',116,66,.14,.26);},
   'tr-gavel':()=>{tone('triangle',313,552,.18,.17);noise(.12,.14,1220,1.3,'bandpass',0,.1,2420);},
+  'tr-gavel-contact':()=>{tone('triangle',480,212,.09,.19);noise(.08,.17,1550,1.3,'bandpass',0,.075,640);},
   'tr-return':()=>{tone('triangle',647,282,.13,.17);noise(.095,.14,1650,1.5,'bandpass',.01,.12,820);},
   'tr-wall':()=>{noise(.17,.22,1190,1.5,'bandpass',0,.11,510);tone('triangle',224,145,.18,.19,.045,.12);},
   'tr-book':()=>{noise(.16,.12,2555,1.7,'bandpass',0,.09,4010);tone('triangle',474,323,.10,.15,.04,.22);},
   'tr-stamp':()=>{tone('triangle',214,109,.14,.26);noise(.075,.21,1110,1.8,'bandpass',0,.12,392);},
   'tr-tower':()=>{tone('sine',116,45,.31,.36);noise(.25,.26,568,.85,'bandpass',.02,.16,261);}
  };
- return {images,profile,Q_X,Q_Y,E_Y,PULL_X,PULL_Y,WALL_EDGE,U_NEAR,U_WALL_X,U_WALL_Y,vital,fx,poseKey,pose,pre,gavel,wall,mark,tower,towerGround,event,localF,cinema,sounds};
+ return {images,profile,Q_X,Q_Y,E_Y,PULL_X,PULL_Y,WALL_EDGE,U_NEAR,U_WALL_X,U_WALL_Y,vital,fx,gavelContact,basicFrame,basicKey,warmBasics,poseKey,pose,pre,gavel,wall,mark,tower,towerGround,event,localF,cinema,sounds};
 })();

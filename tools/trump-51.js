@@ -1,12 +1,14 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),pw=require('puppeteer-core');
-const url=process.argv.find(a=>/^https?:/.test(a))||'http://127.0.0.1:52596/index.html',base=process.argv.includes('--baseline');
+const url=process.argv.find(a=>/^https?:/.test(a))||'http://127.0.0.1:52596/index.html',base=process.argv.includes('--baseline'),relay=process.env.TRUMP_RELAY||'http://127.0.0.1:53767';
+for(const u of [url,relay])assert.equal(new URL(u).hostname,'127.0.0.1','Trump QA only uses loopback');
 function watch(p,a){p.on('pageerror',e=>a.push(e.message));p.on('console',m=>{if(m.text().includes('Cinematic artwork skipped'))a.push(m.text());});}
 (async()=>{
  const b=await pw.launch({executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
  try{
   const p=await b.newPage(),errors=[];watch(p,errors);
+  await p.setRequestInterception(true);p.on('request',r=>r.url().startsWith('http://127.0.0.1:')||r.url().startsWith('data:')?r.continue():r.abort());
   await p.setViewport({width:1280,height:720});await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>0;});
-  await p.goto(url);await p.waitForFunction(()=>SPR.trump?.naturalWidth);
+  await p.goto(url);await p.waitForFunction(()=>SPR.trump?.naturalWidth&&Object.values(TRUMP_VIS.images).every(i=>i.naturalWidth),{polling:40});
   const res=await p.evaluate(base=>{
    const running=typeof TRUMP_VIS!=='undefined',rows=[],bad=[],ok=(c,s)=>{if(!c)bad.push(s);};
    if(!base&&!running)return{rows,bad:['Trump authored construction actions/physical bounds not installed']};
@@ -178,7 +180,7 @@ async function audio(p){
    quiet.gain.value=0;master.connect(a);a.connect(quiet).connect(AC.destination);
    await new Promise(r=>setTimeout(r,174));resetSfx();
    const peak=[];
-   for(const n of ['tr-step','tr-brake','tr-gavel','tr-return','tr-wall','tr-book','tr-stamp','tr-tower','localF','ultimate']){
+   for(const n of ['tr-step','tr-brake','tr-gavel','tr-return','tr-wall','tr-book','tr-stamp','tr-tower','tr-gavel-light','tr-gavel-heavy','tr-gavel-contact','localF','ultimate']){
      if(n==='localF'||n==='ultimate')TRUMP_VIS.cinema.sound({slot:n==='localF'?'beam':'ult'});else sfx(n);
      let sig=0;for(let i=0;i<6;i++){await new Promise(r=>setTimeout(r,28));a.getFloatTimeDomainData(q);sig=Math.max(sig,...q.map(Math.abs));}
      peak.push([n,sig]);await new Promise(r=>setTimeout(r,380));
@@ -189,7 +191,18 @@ async function audio(p){
 }
 async function network(b){
  const h=await(await b.createBrowserContext()).newPage(),g=await(await b.createBrowserContext()).newPage(),errors=[];
- for(const p of [h,g]){watch(p,errors);await p.goto(url);await p.keyboard.press('Enter');}
+ for(const p of [h,g]){
+   watch(p,errors);
+   await p.setRequestInterception(true);
+   p.on('request',r=>(r.url().startsWith('http://127.0.0.1:')||r.url().startsWith('data:'))?r.continue():r.abort());
+   await p.evaluateOnNewDocument(local=>{
+     const WS=WebSocket, f=fetch, PC=RTCPeerConnection;
+     window.WebSocket=class extends WS{constructor(a,...z){let u=new URL(a);if(u.hostname==='smog-city-relay.smogcity.workers.dev')a=local.replace('http','ws')+u.pathname+u.search;else if(u.hostname!=='127.0.0.1')throw Error('Unexpected WebSocket host');super(a,...z);}};
+     window.fetch=(x,...a)=>{const u=new URL(typeof x==='string'?x:x.url,location.href);if(u.hostname==='smog-city-relay.smogcity.workers.dev'&&u.pathname==='/turn')return f(local+'/turn',...a);if(u.hostname!=='127.0.0.1')return Promise.reject(Error('Unexpected fetch host'));return f(x,...a);};
+     window.RTCPeerConnection=class extends PC{constructor(o){super({...o,iceServers:[]});}};
+   },relay);
+   await p.goto(url);await p.keyboard.press('Enter');
+ }
  await h.evaluate(()=>netHost());await h.waitForFunction(()=>NET.room&&NET.code,{timeout:15000});
  await g.evaluate(code=>netJoin(code),await h.evaluate(()=>NET.code));await g.waitForFunction(()=>NET.hostPeer,{timeout:15000});
  await g.evaluate(()=>{MYLINE=['trump'];sendLine();});
@@ -206,7 +219,8 @@ async function network(b){
      Object.assign(e,{x,y,z:0,face:-1,inv:0,state:'idle',hp:666,maxHp:666,vx:0,vy:0,hardStun:0,stun:0,ncombo:0});
      Object.assign(p,{x:331,y,z:0,face:1,inv:0,state:'idle',hp:93,maxHp:150,meter:slot==='ult'?ultCost(1,p):178,vx:0,vy:0});
    },slot,x);
-   await g.evaluate(slot=>{for(const k of ['gale','root','vac','beam','ult','light'])devRelease(DEV.solo,k);devPress(DEV.solo,slot);},slot);
+   await g.waitForFunction(()=>G.players[0].hp===666);
+   await g.keyboard.press({gale:'q',root:'e',vac:'r',beam:'f',ult:'i'}[slot]);
    if(slot==='beam'||slot==='ult'){
      for(const p of [h,g])await p.waitForFunction(s=>pvpCinematicView()?.slot===s&&pvpCinematicView()?.player===1,{timeout:8000},slot);
      const stamp=await h.evaluate(()=>[G.frame,G.pvp.time,G.players[0].hp,G.players[1].meter,pvpCinematicView().id]);
@@ -225,6 +239,7 @@ async function network(b){
      await g.waitForFunction(()=>G.proj.some(pr=>pr.kind==='shot'&&pr.x<G.players[1].x+72&&pr.x>G.players[1].x+18),{timeout:4500});
    }
    if(slot==='beam')assert.ok(await g.evaluate(()=>G.players[0].hp>0),'F incorrectly executed a fighter');
+   if(slot!=='vac'){const hp=await h.evaluate(()=>+G.players[0].hp.toFixed(1));await g.waitForFunction(hp=>+G.players[0].hp.toFixed(1)===hp,{timeout:3500},hp);}
    await new Promise(r=>setTimeout(r,440));
  }
  assert.deepEqual(errors,[]);
