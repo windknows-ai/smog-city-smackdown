@@ -5,6 +5,16 @@ const BIDEN_ART=(()=>{
   const images=Object.fromEntries(names.map(name=>{
     const im=new Image();im.decoding='async';im.src='fx/biden-'+name+'.webp';return[name,im];
   }));
+  const basics={'local-jab':[.33,.97],'local-reset':[.52,1.044],'local-backhand':[.42,1.03]};
+  let basicImages;
+  function warmBasics(){return basicImages ||= Object.fromEntries(Object.keys(basics).map(k=>[k,sharedArt('fx/biden-'+k+'.webp')]));}
+  function basicPose(g,p){
+    const a=p.atk;if(p.state!=='atk'||!['L1','L2','L3','L4'].includes(a?.id))return false;
+    const key=p.t<a.a0||p.t>a.a1+2?'local-reset':a.id==='L2'?'local-backhand':'local-jab';
+    const im=warmBasics()[key];if(!im.naturalWidth)return false;
+    const [pivot,scale]=basics[key],h=SPR_H*scale,w=im.naturalWidth*h/im.naturalHeight;
+    g.drawImage(im,-w*pivot,-h,w,h);return true;
+  }
   const F_R=60,F_Y=27,Q_X=70,Q_Y=46,U_X=120;
   const profile={beam:.70,ult:1.68};
   const sat=v=>Math.max(0,Math.min(1,v));
@@ -176,6 +186,8 @@ const BIDEN_ART=(()=>{
     }
   };
   const fxSounds={
+    'bd-staff-light':()=>{tone('triangle',520,220,.11,.135);noise(.059,.15,2180,1,'bandpass',0,.06,990);},
+    'bd-staff-heavy':()=>{tone('triangle',277,89,.14,.235);noise(.13,.22,1730,1.4,'bandpass',0,.11,630);},
     'bd-doors':()=>{tone('triangle',390,297,.16,.19);noise(.19,.18,880,1.3,'bandpass',.035,.15,510);},
     'bd-clack':()=>{tone('triangle',198,79,.105,.21);noise(.085,.20,1230,1.4,'bandpass',0,.1,660);},
     'bd-toss':()=>{tone('sine',655,944,.13,.13);noise(.078,.12,4900,1.2,'bandpass',.026,.09,2290);},
@@ -185,5 +197,5 @@ const BIDEN_ART=(()=>{
     'bd-rail0':()=>{tone('sine',113,161,.45,.23);noise(.21,.22,700,.8,'bandpass',.18,.21,1300);},
     'bd-rail1':()=>{tone('triangle',250,158,.24,.19);noise(.27,.15,1160,1.3,'bandpass',.08,.27,530);}
   };
-  return {images,pose,poseKey,Q_X,Q_Y,U_X,F_R,F_Y,bridgeArea,bridgeGround,railBounds,train,cone,ice,girder,braceActive,immune,paintEvent,profile,localF,cinema,fxSounds};
+  return {images,basicPose,warmBasics,pose,poseKey,Q_X,Q_Y,U_X,F_R,F_Y,bridgeArea,bridgeGround,railBounds,train,cone,ice,girder,braceActive,immune,paintEvent,profile,localF,cinema,fxSounds};
 })();

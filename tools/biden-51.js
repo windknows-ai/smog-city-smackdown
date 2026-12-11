@@ -1,12 +1,13 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),pw=require('puppeteer-core');
 const url=process.argv.find(a=>/^https?:/.test(a))||'http://127.0.0.1:52556/index.html',base=process.argv.includes('--baseline');
+assert.equal(new URL(url).hostname,'127.0.0.1','Biden local QA only');
 function tap(p,a){p.on('pageerror',e=>a.push(e.message));p.on('console',m=>{if(m.text().includes('Cinematic artwork skipped'))a.push(m.text());});}
 (async()=>{
  const b=await pw.launch({executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
  try {
-  const p=await b.newPage(),errors=[];tap(p,errors);
+  const p=await b.newPage(),errors=[];tap(p,errors);await localOnly(p);
   await p.setViewport({width:1280,height:720});await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>0;});
-  await p.goto(url);await p.waitForFunction(()=>SPR.biden?.naturalWidth);
+  await p.goto(url);await p.waitForFunction(()=>SPR.biden?.naturalWidth&&Object.values(BIDEN_ART.images).every(i=>i.naturalWidth),{polling:40});
   const out=await p.evaluate(base=>{
    const rows=[],bad=[],ok=(cond,label)=>{if(!cond)bad.push(label);},round=x=>Math.round(x*100)/100;
    const authored=typeof BIDEN_ART!=='undefined',profile=CINE_PROFILE.biden;
@@ -79,12 +80,12 @@ function tap(p,a){p.on('pageerror',e=>a.push(e.message));p.on('console',m=>{if(m
   assert.deepEqual(out.bad,[]);
   if(base){console.log(JSON.stringify(out.rows));return;}
   if(process.env.BIDEN_BASE)assert.deepEqual(out.rows,JSON.parse(fs.readFileSync(process.env.BIDEN_BASE,'utf8').trim().replace(/^\uFEFF/,'')),'original simulation changed');
-  await p.waitForFunction(()=>Object.values(BIDEN_ART.images).every(i=>i.complete&&i.naturalWidth));
+  await p.waitForFunction(()=>Object.values(BIDEN_ART.images).every(i=>i.complete&&i.naturalWidth),{polling:40});
   assert.deepEqual(await p.evaluate(()=>Object.entries(BIDEN_ART.images).filter(([_,im])=>im!==BIDEN_ART.images.terminal&&(()=>{
     const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d');g.drawImage(im,0,0);
     return [[0,0],[c.width-1,0],[0,c.height-1],[c.width-1,c.height-1]].some(([x,y])=>g.getImageData(x,y,1,1).data[3]>13);
   })()).map(([k])=>k)),[],'sprite asset has an opaque padding corner');
-  await visual(p);
+  await visual(p);await bidenAudio(p);
   assert.deepEqual(errors,[]);
   console.log('PASS exact five-slot baseline traces (PvP I, PvE I/III), 3 inside/outside checks, full front/back U, frozen F/U clock');
   if(process.argv.includes('--online'))await net(b);
@@ -135,9 +136,34 @@ async function visual(p){
   if(d)await p.screenshot({path:path.join(d,id+'.png')});
  }
 }
+async function bidenAudio(p){
+ await p.keyboard.press('Enter');
+ const rows=await p.evaluate(async()=>{
+  await AC.resume();const a=AC.createAnalyser(),buf=new Float32Array(a.fftSize),quiet=AC.createGain();quiet.gain.value=0;
+  master.connect(a);a.connect(quiet).connect(AC.destination);
+  const peaks=[];await new Promise(r=>setTimeout(r,160));resetSfx();
+  for(const id of ['bd-staff-light','bd-staff-heavy','bd-doors','bd-clack','bd-toss','bd-frost','bd-cover','bd-bolt','bd-rail0','bd-rail1','beam','ult']){
+   if(id==='beam'||id==='ult')BIDEN_ART.cinema.sound({slot:id});else sfx(id);
+   let max=0;for(let i=0;i<8;i++){await new Promise(r=>setTimeout(r,35));a.getFloatTimeDomainData(buf);max=Math.max(max,...buf.map(Math.abs));}peaks.push([id,max]);
+   await new Promise(r=>setTimeout(r,430));
+  }
+  master.disconnect(a);a.disconnect();quiet.disconnect();return peaks;
+ });
+ assert.ok(rows.every(([,v])=>v>.0005),JSON.stringify(rows));
+ console.log('PASS 12 authored audio signals '+JSON.stringify(rows));
+}
+async function localOnly(p){
+ await p.setRequestInterception(true);p.on('request',r=>(r.url().startsWith('http://127.0.0.1:')||r.url().startsWith('data:'))?r.continue():r.abort());
+ await p.evaluateOnNewDocument(()=>{
+   const WS=WebSocket,PC=RTCPeerConnection,F=fetch;
+   window.WebSocket=class extends WS{constructor(u,...a){if(new URL(u).hostname!=='127.0.0.1')throw Error('QA outbound WS blocked');super(u,...a);}};
+   window.RTCPeerConnection=class extends PC{constructor(c){super({...c,iceServers:[]});}};
+   window.fetch=(input,...a)=>{if(new URL(typeof input==='string'?input:input.url,location.href).hostname!=='127.0.0.1')return Promise.reject(Error('QA outbound fetch blocked'));return F(input,...a);};
+ });
+}
 async function net(b){
  const h=await(await b.createBrowserContext()).newPage(),g=await(await b.createBrowserContext()).newPage(),errors=[];
- for(const p of [h,g]){tap(p,errors);await p.goto(url);await p.keyboard.press('Enter');}
+ for(const p of [h,g]){tap(p,errors);await localOnly(p);await p.goto(url);await p.keyboard.press('Enter');}
  await h.evaluate(()=>netHost());await h.waitForFunction(()=>NET.room&&NET.code,{timeout:15000});
  await g.evaluate(code=>netJoin(code),await h.evaluate(()=>NET.code));await g.waitForFunction(()=>NET.hostPeer,{timeout:15000});
  await g.evaluate(()=>{MYLINE=['biden'];sendLine();});
@@ -156,7 +182,7 @@ async function net(b){
      Object.assign(e,{x:w,y:slot==='ult'?GB-5:y,z:0,face:-1,inv:0,state:'idle',hp:666,maxHp:666,vx:0,vy:0,hardStun:0,stun:0,ncombo:0});
      Object.assign(p,{x:320,y,z:0,face:1,inv:0,state:'idle',hp:65,maxHp:150,meter:slot==='ult'?ultCost(1,p):178,vx:0,vy:0});
    },slot,w);
-   await g.evaluate(slot=>{for(const k of ['gale','root','vac','beam','ult'])devRelease(DEV.solo,k);devPress(DEV.solo,slot);},slot);
+   await g.waitForFunction(()=>G.players[0].hp===666);await g.keyboard.press({gale:'q',root:'e',vac:'r',beam:'f',ult:'i'}[slot]);
    if(slot==='beam'||slot==='ult'){
       for(const p of [h,g])await p.waitForFunction(s=>pvpCinematicView()?.slot===s&&pvpCinematicView()?.player===1,{timeout:8000},slot);
       const state=await h.evaluate(()=>[G.frame,G.pvp.time,G.players[0].hp,G.players[1].meter,pvpCinematicView().id]);
@@ -169,7 +195,7 @@ async function net(b){
       train:HKK.indexOf('train'),effects:G.hk.filter(o=>o.by?.cls==='biden').map(o=>[o.kind,o.r,o.x,o.y,o.a])}))));
     throw Error(slot+' missing guest event '+evt+' '+JSON.stringify(status),{cause:err});
    });
-   if(hits)await g.waitForFunction(()=>G.players[0].hp<666,{timeout:10000});
+   if(hits){await g.waitForFunction(()=>G.players[0].hp<666,{timeout:10000});const v=await h.evaluate(()=>+G.players[0].hp.toFixed(1));await g.waitForFunction(v=>+G.players[0].hp.toFixed(1)===v,{timeout:4000},v);}
    if(slot==='root')await g.waitForFunction(()=>G.hk.some(o=>o.by?.cls==='biden'&&o.kind==='bd-art'&&o.r===2),{timeout:8500});
    await new Promise(r=>setTimeout(r,480));
  }

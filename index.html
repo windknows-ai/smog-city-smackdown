@@ -2980,7 +2980,7 @@ function updateEnemy(e){
       break;
     case 'hurt':
       e.vx *= 0.82;
-      if(e.t >= e.stun && e.stagger<=0){ e.state='move'; e.t=0; e.cd = Math.max(e.cd, 18); }
+      if(e.t >= e.stun && e.stagger<=0 && !(e.bdFrostUntil>G.frame)){ e.state='move'; e.t=0; e.cd = Math.max(e.cd, 18); }
       break;
     case 'down':
       e.vx *= 0.8;
@@ -3894,7 +3894,7 @@ function updatePlayerBody(p){
       }
       if(p.t===a.a0){
         fireBasic(p, a);
-        p.vx += p.face*(a.lunge||0); sfx(p.cls==='jackma' ? (gretaHeavyBasic(a)?'jackma-bead-sweep':'jackma-bead-flick') : p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):p.cls==='trump'&&TRUMP_VIS.basicKey(p)?(['H','HC','SL'].includes(a.id)?'tr-gavel-heavy':'tr-gavel-light'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
+        p.vx += p.face*(a.lunge||0); sfx(p.cls==='jackma' ? (gretaHeavyBasic(a)?'jackma-bead-sweep':'jackma-bead-flick') : p.cls==='greta'?(gretaHeavyBasic(a)?'greta-sign-swing':'greta-sign-flick'):p.cls==='trump'&&TRUMP_VIS.basicKey(p)?(['H','HC','SL'].includes(a.id)?'tr-gavel-heavy':'tr-gavel-light'):p.cls==='biden'&&!a.air?(['H','HC','SL'].includes(a.id)?'bd-staff-heavy':'bd-staff-light'):a.rgStaff==='heavy'?'rg-staff-whoosh':a.rgStaff?'rg-staff-tap':'swing'); p.sy = a.dmg>=10 ? 0.82 : 0.92;
         if(a.slide) p.vx = p.face*10;
         if(a.id==='AS'){ p.vz = -13; p.vx = p.face*4; }
       }
@@ -7739,6 +7739,10 @@ HULT.ponyma = {pvpStage:pvpAcquireOpening(42),tick:(p, T, fire) => { if(!fire) r
 hkKind('read',o=>{for(const e of o.tgs||[])queueTargetMark(e,'jade-orbs','#7cdbf0',o);},true);
 
 /* ===================== BIDEN · rail, infrastructure, comebacks ===================== */
+const BD_TRAIN_TEXT='Ride a train down the lane. Clean hits carry grounded foes and limit movement for 1.5 s.';
+const BD_ICE_TEXT='The cone leaves a patch that roots grounded foes for 1.5 s on their first unprotected contact.';
+const BD_ICE_R3='First contact also freezes ordinary PvE foes for 1.5 s. Boss resistance still applies.';
+for(const [en,zh] of [[BD_TRAIN_TEXT,'乘列车沿轨道横扫。干净命中会带走地面的敌人，并限制移动 1.5 秒。'],[BD_ICE_TEXT,'冰淇淋在地面留下冰面，首次接触时禁锢未受保护的地面目标 1.5 秒。'],[BD_ICE_R3,'首次接触时也冻结普通怪物 1.5 秒；首领保持原抗性。']]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
 const BD_ULT_TEXT='A train crosses the entire street depth and returns. Each pass can hit an opponent once.';
 I18N.s[BD_ULT_TEXT]='列车横扫街道的整个纵深后折返；每趟最多命中同一名对手一次。';
 I18N_LC.set(BD_ULT_TEXT.toLowerCase(),I18N.s[BD_ULT_TEXT]);
@@ -7749,10 +7753,10 @@ hkHero('biden', {heal:true, ult:'HIGH-SPEED RAIL', ud:BD_ULT_TEXT,
     hurt:(p, d) => p.againT > G.frame ? d*0.6 : d,
     cheat:p => { const k = G.run && RUN ? RUN.world*10 + RUN.stage : G.level*100 + G.wave; if(p.comeback === k) return false; p.comeback = k; p.hp = Math.round(p.maxHp*0.25); p.inv = 120; bdPaint(p,7,p.x,p.y,28,{z:p.z}); popText(p.x, p.y-p.z-130, 'COMEBACK!', '#ffcf3a', 26, 70); sfx('perk'); return true; }},
   sk:[
-    ['bdtrain','Amtrak',360,0,'Ride a train down the lane, carrying foes along','MOVE',
+    ['bdtrain','Amtrak',360,0,BD_TRAIN_TEXT,'MOVE',
       ['ride to the far side; foes in the lane are swept along, 8 damage','10 damage','dropped foes are knocked down']],
-    ['bdcone','Ice Cream',360,0,'Throw a cone: the ice briefly roots foes on first entry','CONTROL',
-      ['a 5 s patch: first touch roots each foe briefly','lasts 7 s, bigger','the first touch also freezes foes for 0.7 s in PvE']],
+    ['bdcone','Ice Cream',360,0,BD_ICE_TEXT,'CONTROL',
+      [BD_ICE_TEXT,'lasts 7 s, bigger',BD_ICE_R3]],
     ['bdagain','Run It Back',600,0,'Heal, brace yourself, and cover a nearby teammate','HEAL',
       ['heal 16.25% of max HP over 3 s and take 40% less damage. A nearby ally takes 35% less from their next hit in that time.','heal 19.5% of max HP over 3 s','also +20 energy']],
     ['bdbridge','Infrastructure Bill',420,50,'Bridge girders slam down in a line','DAMAGE',
@@ -7761,14 +7765,34 @@ hkHero('biden', {heal:true, ult:'HIGH-SPEED RAIL', ud:BD_ULT_TEXT,
 const bdVital=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(e.shield||0);
 const bdPaint=(p,r,x,y,life,meta={})=>hkFx({kind:'bd-art',by:p,r,x,y,life,a:p.face,pvpRound:G.pvp?.round,...meta});
 HK.bdtrain = {at:1, dur:200, move:true, fn:(p, lv) => { p.inv = Math.max(p.inv, 30);
-  hkFx({kind:'train', by:p, x:p.x, y:p.y, a:p.face, b:lv, life:400, load:new Set(), tick:o => { const q = o.by; o.x += o.a*14; q.x = clamp(o.x, 30, W-30); q.y = o.y; q.face = o.a; q.inv = Math.max(q.inv, 6); q.t = Math.min(q.t, 100);
-    for(const e of foes(q)) if(live(e) && Math.abs(e.x - o.x) < BIDEN_ART.Q_X && Math.abs(e.y - o.y) < BIDEN_ART.Q_Y){ if(!o.load.has(e)){ o.load.add(e); const v=bdVital(e); hkHit(q, e, {dmg:o.b >= 2 ? 10 : 8, kb:0, stun:30, el:'steel'}, o.a); if(bdVital(e)<v){bdPaint(q,1,e.x,e.y,18,{a:o.a,z:e.z});sfx('bd-clack');} } if(!bossy(e)){ e.x = clamp(o.x + o.a*60, 20, W-20); if(!e.isP) e.stun = Math.max(e.stun|0, 6); } }
+  hkFx({kind:'train', by:p, x:p.x, y:p.y, a:p.face, b:lv, life:400, load:new Set(), carry:new Set(), tick:o => { const q = o.by; o.x += o.a*14; q.x = clamp(o.x, 30, W-30); q.y = o.y; q.face = o.a; q.inv = Math.max(q.inv, 6); q.t = Math.min(q.t, 100);
+    for(const e of foes(q)) if(live(e) && (e.z||0)<20 && Math.abs(e.x-o.x)<BIDEN_ART.Q_X && Math.abs(e.y-o.y)<BIDEN_ART.Q_Y){
+      if(!o.load.has(e)){
+        o.load.add(e);
+        const hp=e.hp,v=bdVital(e),blocked=e.isP&&(e.guard>0||e.state==='guard')&&e.face===-o.a,
+          protectedCatch=e.brk||e.inv>0||e.barrier>0||e.tileHp>0||e.shield>0||e.ward>0||['held','down','getup','ult','qte'].includes(e.state);
+        hkHit(q,e,{dmg:o.b>=2?10:8,kb:0,stun:30,el:'steel'},o.a);
+        if(bdVital(e)<v){bdPaint(q,1,e.x,e.y,18,{a:o.a,z:e.z});sfx('bd-clack');}
+        if(live(e)&&e.hp<hp&&!blocked&&!protectedCatch&&!hugeE(e)&&!e.brk&&e.state!=='down'){
+          o.carry.add(e);
+          if(e.isP)stunP(e,30,true);else pinE(e,null,90,90);
+        }
+      }
+      if(o.carry.has(e)){e.x=clamp(o.x+o.a*60,20,W-20);if(!e.isP)e.stun=Math.max(e.stun|0,6);}
+    }
     if(o.x < 30 || o.x > W - 30){ o.dead = true; q.state = 'idle'; q.t = 0; if(o.b >= 3) for(const e of o.load) if(live(e)) hkHit(q, e, {dmg:2, kb:8, knockdown:true, el:'steel'}, o.a); } }});
   sfx('bd-doors'); hkPop(p, 'ALL ABOARD AMTRAK!', '#ffcf3a'); }};
 hkKind('train', o=>BIDEN_ART.railBounds(ctx,o,false));
 HKD.train.foreground=o=>BIDEN_ART.train(ctx,o,false);
 HK.bdcone = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40, W-40);
-  hkLob(p, 'lob', tx, p.y, 22, o => hkFx({kind:'ice', by:p, x:o.a, y:o.y, r:lv >= 2 ? 120 : 95, a:lv, life:lv >= 2 ? 420 : 300, tick:q => { for(const e of foes(q.by)) if(live(e) && e.z < 20 && Math.hypot(e.x - q.x, (e.y - q.y)*2.2) < q.r && pinE(e, q, 18, 30)){ bdPaint(q.by,2,e.x,e.y,22,{z:e.z}); sfx('bd-frost'); if(q.a >= 3){ e.stun = Math.max(e.stun|0, 42); if(e.isP) stunP(e, e.stun|0); else { e.state = 'hurt'; e.t = 0; } e.frostT = G.frame + (e.isP ? 21 : 42); } } }}), 'scoop');
+  hkLob(p,'lob',tx,p.y,22,o=>hkFx({kind:'ice',by:p,x:o.a,y:o.y,r:lv>=2?120:95,a:lv,life:lv>=2?420:300,tick:q=>{
+    for(const e of foes(q.by)) if(live(e)&&!e.inv&&e.z<20&&Math.hypot(e.x-q.x,(e.y-q.y)*2.2)<q.r&&pinE(e,q,90,90)){
+      bdPaint(q.by,2,e.x,e.y,22,{z:e.z});sfx('bd-frost');
+      if(q.a>=3){const hold=hugeE(e)?42:90;e.frostT=G.frame+hold;
+        if(e.isP)stunP(e,hold,true);else{if(!hugeE(e))e.bdFrostUntil=e.frostT;e.stun=Math.max(e.stun|0,hold);e.state='hurt';e.t=0;releaseToken(e);}
+      }
+    }
+  }}),'scoop');
   sfx('bd-toss'); hkPop(p, 'ICE CREAM!', '#ffc0e0'); }};
 hkKind('ice', o=>BIDEN_ART.ice(ctx,o));
 HK.bdagain = {at:6, dur:16, fn:(p, lv) => { const tot = p.maxHp*(lv >= 2 ? 0.3 : 0.25); p.againT = G.frame + 180; if(lv >= 3) gainMeter(p, 20, true);
@@ -11639,7 +11663,7 @@ function warmCombatFighter(id){
 const warmedCombatFighters = new Set();
 loadWalk();
 const SPR_H = 122, HIP = 0.54;
-const sprOf = p => { if(p?.cls==='trump')TRUMP_VIS.warmBasics(); return (p && SPR[p.cls]) || null; };
+const sprOf = p => { if(p?.cls==='trump')TRUMP_VIS.warmBasics();if(p?.cls==='biden')BIDEN_ART.warmBasics(); return (p && SPR[p.cls]) || null; };
 function wuAuthoredWardPaint(p){
   if(wuStoneState(p))return true;
   // Fracture starts two ticks before the original stone ward clears. Do not
@@ -11748,7 +11772,8 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   const ponyBasic=!ghost&&p.cls==='ponyma'?PONY_NET.basicFrame(p):null;
   const dvBasic=!ghost&&p.cls==='davinci'?DV_BATTLE.basicFrame(p):null;
   const leiAttack=!ghost&&p.cls==='leijun'&&st==='atk'&&['L1','L2','L3','H','HC'].includes(p.atk?.id);
-  if(gretaBasic||trumpBasic||ponyBasic||dvBasic){rot=0;dx=0;sk=0;bob=0;br=1;}
+  const bidenBasic=!ghost&&p.cls==='biden'&&st==='atk'&&!p.atk?.air;
+  if(gretaBasic||trumpBasic||ponyBasic||bidenBasic||dvBasic){rot=0;dx=0;sk=0;bob=0;br=1;}
   const cfPose=!ghost&&p.cls==='confucius'?confBodyCue(p):null;
   if(cfPose&&cfPose[1]>0)rot=0;
   // walk frame (fractional: blends into the next frame)
@@ -11781,6 +11806,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
       sprite(q.im,-w2*q.pivot,-h2,w2,h2);return;
     }
     if(trumpBasic&&TRUMP_VIS.pose(ctx,p))return;
+    if(bidenBasic&&BIDEN_ART.basicPose(ctx,p))return;
     if(!ghost&&p.cls==='musk'&&MUSK_ART.pose(ctx,p,bob))return;
     if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
     if(!ghost&&p.cls==='darwin'&&DARWIN_ART.pose(ctx,p,bob))return;
@@ -11794,9 +11820,9 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(cfPose[1]<1){ctx.save();ctx.globalAlpha*=1-cfPose[1];bodyBase();ctx.restore();}
     drawConfBody(cfPose);
   };
-  if(!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!leiAttack&&xf&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
+  if(!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!leiAttack&&!bidenBasic&&xf&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
-  if(!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!leiAttack&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
+  if(!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!leiAttack&&!bidenBasic&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
     ctx.save(); ctx.shadowColor='#ff515e'; ctx.shadowBlur=7*RS; body(); ctx.restore();
   } else body();
@@ -11804,7 +11830,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   else if(!ghost && (p.awT > 0 || p.state === 'ult')){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.12 + 0.08*Math.sin(G.frame*0.3); body(); }
   ctx.restore();
   // attack trails: textured slash for weapons, impact bursts for fists and kicks
-  if(!gretaBasic && !trumpBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
+  if(!gretaBasic && !trumpBasic && !bidenBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
     const a = p.atk, sty = styleOf(p), big = a.id==='HC' ? 1.35 : 1, al = p.t <= a.a1 ? 0.95 : 0.4;
     ctx.save(); ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
     if(!sty){
