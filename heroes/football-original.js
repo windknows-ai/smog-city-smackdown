@@ -64,6 +64,10 @@ function install(){
  const fx=(p,kind,x,y,life,more={})=>hkFx({kind:'fb-contact',by:p,x,y,life,r:kind,pvpRound:G.pvp?.round,...more});
  registerFx=()=>hkKind('fb-contact',o=>{
    if(o.r===5)return;
+   if(o.r===6&&o.by.cls==='neymar'){
+     vfxRangeOval(o.x,o.y,49,31,'#efde78',Math.min(.78,.35+o.t*.07));
+     return;
+   }
    if(o.r===4){
      if(G.pvp)plaque(o.by,L(plan[o.by.cls].ult[0]),{slot:'ult',progress:clamp(o.t/o.life,0,1),reducedMotion:CINE_MOTION.matches});
      return;
@@ -183,7 +187,7 @@ function install(){
  function shot(p,m,dmg,opts={},width=24){
     guide(p,m,true,14,(p.cls==='haaland'||width!==24)?width:undefined);const seen=new Set();
     ball(p,m,8,(o,old)=>contact(p,e=>tube(e,old.x,old.y,o.x,o.y,width),dmg,{...opts,seen}),9);
-    sfx('swing');
+    sfx(p.cls==='neymar'?'ney-finish':'swing');
  }
  function pose(p,k,t){
     for(const o of G.hk||[])if(o.by===p&&o.kind==='fb-contact'&&o.r===5)o.dead=true;
@@ -192,7 +196,7 @@ function install(){
  // Neymar: deceptive preparation switches which lane is crossed, and normal
  // shots still honor standard dodge/check eligibility.
  HK.fbStep={at:2,dur:19,move:true,fn:p=>{
-   const d=face(p),s=side(p);p.fbMotion={d,s};p.vx=p.vy=0;pose(p,'q',16);
+   const d=face(p),s=side(p);p.fbMotion={d,s};p.vx=p.vy=0;pose(p,'q',16);sfx('ney-step');
    guide(p,path(p,p.x+d*91,p.y+s*32,13),false,7);
  },tick:(p,t)=>{
    const m=p.fbMotion;if(!m)return;
@@ -207,15 +211,16 @@ function install(){
       const blocked=(G.props||[]).some(q=>!q.dead&&length(q.x,q.y,o.x,o.y)<25);
       if(blocked){o.dead=true;return;}
       contact(p,e=>tube(e,old.x,old.y,o.x,o.y,22),10,{seen});
-    });sfx('swing');
+    });sfx('ney-curve');
  }};
  HK.fbRainbow={at:4,dur:20,move:true,fn:p=>{
    const d=face(p);p.fbMotion=path(p,p.x+d*93,p.y+aim(p).s*21,11);
    p.inv=Math.max(p.inv||0,11);p.vx=p.vy=0;
-   pose(p,'r',15);ball(p,p.fbMotion,12,null,53);
+   pose(p,'r',15);ball(p,p.fbMotion,12,null,53);sfx('ney-hop');
+   fx(p,6,p.fbMotion.tx,p.fbMotion.ty,11);
  },tick:(p,t)=>{
     if(t>=5&&t<=15){travel(p,p.fbMotion,t-4);p.z=35*Math.sin(Math.PI*(t-4)/11);p.vz=0;}
-    if(t===15){p.z=0;guide(p,path(p,p.x+p.face*25,p.y,1),true,8);contact(p,e=>near(e,p.x,p.y,49,31),4);}
+    if(t===15){p.z=0;sfx('ney-land');contact(p,e=>near(e,p.x,p.y,49,31),4);}
  }};
  HK.fbFeint={at:2,dur:20,fn:p=>{
    p.fbF={src:SRC,proof:AUTHORS_COMBAT.issue(p,SRC,'beam','fbFeint')};
@@ -278,11 +283,11 @@ function install(){
        if(o.t===8&&stage)AUTHORS_COMBAT.close(p);
      },15);
    });
-   sfx('heavy');
+   sfx(p.cls==='neymar'?'ney-strike':'heavy');
    return true;
  }
  HULT.neymar={draw(){},tick(p){
-   if(p.t===2){const s=aim(p).s||0;p.fbI={s,d:face(p),m:ultShape(p,s)};p.fbI.f=guide(p,p.fbI.m,false,21);pose(p,'i_cut',16);}
+   if(p.t===2){const s=aim(p).s||0;p.fbI={s,d:face(p),m:ultShape(p,s)};p.fbI.f=guide(p,p.fbI.m,false,21);pose(p,'i_cut',16);sfx('ney-ult');}
    if(p.fbI?.cut&&p.t>=11&&p.t<=17)travel(p,p.fbI.path,p.t-10);
    if((p.t===10||p.t===19)&&p.fbI){
       const o=p.fbI,s=aim(p).s;
@@ -322,14 +327,34 @@ function install(){
  }
  for(const [id,c] of Object.entries(plan)){
    const isN=id==='neymar';
+   if(isN)Object.assign(HERO_SFX,{
+     'ney-step':()=>{noise(.08,.14,2160,1.2,'bandpass');tone('triangle',593,327,.085,.13);},
+     'ney-curve':()=>{tone('sine',140,54,.12,.22);noise(.15,.19,1490,1.2,'bandpass',.025);},
+     'ney-hop':()=>tone('triangle',241,544,.11,.155),
+     'ney-land':()=>{tone('sine',155,57,.12,.25);noise(.10,.17,1040,1.1,'bandpass',.01);},
+     'ney-finish':()=>{tone('sine',190,51,.16,.24);noise(.16,.19,1850,1.1,'bandpass',.02);},
+     'ney-ult':()=>{tone('triangle',410,449,.13,.16);tone('triangle',616,502,.16,.16,.10);},
+     'ney-strike':()=>{tone('sine',171,56,.22,.28);noise(.17,.24,1670,1.2,'bandpass');tone('triangle',815,536,.19,.13,.14);},
+     'ney-jab':()=>noise(.09,.17,1910,1.1,'bandpass'),
+     'ney-heavy':()=>{tone('sine',133,47,.16,.28);noise(.13,.18,905,1.2,'bandpass');}
+   });
    AUTHORS_COMBAT.register(id,{beam:c.specs[3][0],ult:'football-commit',canIntro:()=>false,canSkill:(p,k)=>isN||k!=='beam'||!p.fbPass});
    hkHero(id,{ult:c.ult[0],ud:c.ult[2],sig:{unit:c.unit,name:c.passive[0],desc:c.passive[1],pips:1,fieldPose:p=>boolPose(p),
+    basicSound:isN?(a=>sfx(['H','HC','AS'].includes(a.id)?'ney-heavy':'ney-jab')):null,
+    basicPaint:isN?(p=>{
+      const a=p.atk;if(p.state!=='atk'||!a||p.t<a.a0||p.t>a.a1+3)return;
+      const heavy=['H','HC','AS'].includes(a.id);
+      image(assets.neymar.impact,p.x+p.face*(heavy?54:36),p.y-p.z-(heavy?42:63),heavy?99:64,heavy?57:39,p.t<=a.a1?.84:.3,p.face*(heavy?.12:-.32));
+    }):null,
     reset:p=>{p.fbMotion=p.fbOneT=p.fbPose=p.fbPass=p.fbF=p.fbI=null;p.fbLastSide=0;p.fbPassive=-9999;},
     tick:p=>{if(!isN)receiving(p);if(!live(p)||['hurt','held','down'].includes(p.state))p.fbPose=null;p.sigS=+(p.fbPassive+ (isN?300:420) <= G.frame);}
    },sk:c.specs.map(([key,eng,cn,cd,d,type,ds],i)=>[key,eng,cd,i===3?50:0,ds,type,[ds,ds,ds]])});
    HERO_ACT_POSE[id]=p=>{const k=boolPose(p)&&visiblePose(p),i=assets[id][k];if(!ready(i))return false;
       const [pivot,ground,bias]=poseGeometry[id][k], scale=122*bias/i.height, w=i.width*scale,h=i.height*scale;ctx.drawImage(i,-w*pivot,-h*ground,w,h);return true;};
-   CINE_PROFILE[id]={beam:.55,ult:0,paintTitle:plaque};
+   CINE_PROFILE[id]={beam:.55,ult:0,paintTitle:isN?((p,label,cue)=>{
+     if(cue.scoped&&cue.slot==='ult'&&G.hk?.some(o=>o.by===p&&o.kind==='fb-contact'&&o.r===4&&!o.dead))return true;
+     return plaque(p,label,cue);
+   }):plaque};
    const f=(p,cue)=>{
       const t=cue.progress,dir=p.face,art=assets[id];
       image(art.ball,p.x+dir*30,p.y-p.z-19,28,28,Math.sin(t*Math.PI),t*4);

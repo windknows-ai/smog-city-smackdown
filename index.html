@@ -729,6 +729,7 @@ function lightShotOf(p){
 }
 function fireBasic(p, a){
   if(NW_KOBE.own(p))NW_KOBE.basicSound(a);
+  if(p.cls==='neymar'&&NW_FOOTBALL.own(p))sigOf(p).basicSound?.(a);
   if(p.cls==='zeus'||p.cls==='qin'||p.cls==='guanyu')sfx(sigOf(p).basicSound(a));
   if(p.cls==='churchill')sfx(CC_CIVIC.heavy(a)?'cc-basic-heavy':'cc-basic-light');
   if(p.cls==='lincoln')sfx(LINCOLN_BATTLE.heavy(a)?'lincoln-basic-heavy':'lincoln-basic-light');
@@ -12298,6 +12299,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     drawConfBody(cfPose);
   };
   const kobeSkillBody=!ghost&&NW_KOBE.hasPose(p,pvpCinematicView());
+  const neymarActor=!ghost&&p.cls==='neymar'&&NW_FOOTBALL.own(p);
   const authoredSingleContact=!ghost&&(p.cls==='qin'||p.cls==='guanyu'||p.cls==='wukong'||p.cls==='zeus'||p.cls==='mbappe')&&st==='atk'&&p.atk&&p.t>=p.atk.a0&&p.t<=p.atk.a1+3;
   if(!singleBody&&!hawBasic&&!authoredSingleContact&&!fgBasic&&!gtBasic&&!jbBasic&&!blBasic&&!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!crBasic&&!btBasic&&!vgBasic&&!gwBasic&&!zyBasic&&!opBasic&&!narBasic&&!leiAttack&&!bidenBasic&&!skBasic&&xf&&!(p.cls==='newton'&&nwLightPose(p))&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
@@ -12306,7 +12308,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     ctx.save(); ctx.shadowColor='#ff515e'; ctx.shadowBlur=7*RS; body(); ctx.restore();
   } else body();
   if(!ghost && G.frame - (p.hurtF || -99) < 5){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55; body(); }
-  else if(!ghost && !kobeSkillBody && (p.awT > 0 || p.state === 'ult')){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.12 + 0.08*Math.sin(G.frame*0.3); body(); }
+  else if(!ghost && !kobeSkillBody && !(neymarActor&&st==='ult') && (p.awT > 0 || p.state === 'ult')){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.12 + 0.08*Math.sin(G.frame*0.3); body(); }
   ctx.restore();
   if(!ghost&&p.cls==='mozart')MOZART_ART.basicTrail(ctx,p);
   if(blBasic)BRUCE_ART.basicTrail(ctx,p);
@@ -12322,8 +12324,9 @@ function drawSpritePlayer(p, ghost, im, locked=false){
   if(!ghost&&p.cls==='churchill')CC_CIVIC.basic(p);
   if(!ghost&&(p.cls==='zeus'||p.cls==='qin'||p.cls==='guanyu'))sigOf(p).basicPaint?.(p);
   if(!ghost&&NW_KOBE.own(p))NW_KOBE.basicPaint(p);
+  if(neymarActor)sigOf(p).basicPaint?.(p);
   // attack trails: textured slash for weapons, impact bursts for fists and kicks
-  if(!NW_KOBE.own(p) && p.cls!=='zeus' && p.cls!=='guanyu' && p.cls!=='qin' && p.cls!=='churchill' && p.cls!=='lincoln' && p.cls!=='mozart' && p.cls!=='confucius' && !blBasic && !jbBasic && !gtBasic && !fgBasic && !hawBasic && !gretaBasic && !trumpBasic && !bidenBasic && !skBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
+  if(!neymarActor && !NW_KOBE.own(p) && p.cls!=='zeus' && p.cls!=='guanyu' && p.cls!=='qin' && p.cls!=='churchill' && p.cls!=='lincoln' && p.cls!=='mozart' && p.cls!=='confucius' && !blBasic && !jbBasic && !gtBasic && !fgBasic && !hawBasic && !gretaBasic && !trumpBasic && !bidenBasic && !skBasic && !ghost && p.state==='atk' && p.atk && p.t >= p.atk.a0 - 1 && p.t <= p.atk.a1 + 3){
     const a = p.atk, sty = styleOf(p), big = a.id==='HC' ? 1.35 : 1, al = p.t <= a.a1 ? 0.95 : 0.4;
     ctx.save(); ctx.translate(p.x, p.y - p.z); ctx.scale(p.face, 1);
     if(!sty){
