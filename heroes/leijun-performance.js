@@ -76,9 +76,21 @@ const LEI_ART=(()=>{
     for(let i=0;i<7;i++){const a=i*Math.PI*2/7;polygon([[Math.cos(a)*r*.23,Math.sin(a)*r*.23],
       [Math.cos(a+.13)*r*.84,Math.sin(a+.13)*r*.84]],null,'#c9dfe9',1.08,false);}ctx.restore();
   }
+  // The car and gadgets are XY projections: airborne fighters in the
+  // active footprint need the same warning before contact as grounded ones.
+  function airProjection(o, inside, firing=false){
+    const foes=G.pvp?G.players:G.enemies;
+    for(const e of foes){
+      if(e.z<24||!live(e)||e.netGone||e.out||e.elim||!inside(e))continue;
+      if(G.pvp&&(sameSide(o.by,e)||!pvpHittable(e,firing)))continue;
+      skillArt('reticle',e.x,e.y-e.z-fh(e)*.52,39,39,.48,0,1,'projection');
+    }
+  }
   function car(o){
     const d=o.a||1,x=o.x,y=o.y,depth=o.b>=2?55:40;
     vfxRangeRect(x-60,x+60,y-depth,y+depth,'#90d5ed',.64);
+    const next=d>0?Math.min(o.px??W-20,x+34):Math.max(o.px??20,x-34);
+    airProjection(o,e=>Math.min(Math.abs(e.x-x),Math.abs(e.x-next))<60&&Math.abs(e.y-y)<depth&&!o.hit?.has(e));
     ctx.save();ctx.translate(x,y);ctx.scale(d,1);ctx.imageSmoothingQuality='high';
     const im=HKSPR.su7,w=120,h=im?w*im.height/im.width:38, by=11;
     polygon([[-48,1],[-95,2],[-102,7],[-40,7]],'rgba(84,176,208,.22)');
@@ -119,12 +131,16 @@ const LEI_ART=(()=>{
     const a=sat((o.life-o.t)/18)*Math.max(.15,sat((o.t+1)/8)), kind=o.kind, s=o.a||1;
     if(kind==='robovac'){
       const z=o.t%20, hot=z>=15||z<=3;
-      if(hot)vfxRangeRect(o.x-LEI_ECO.vacX-pad(o,LEI_ECO.vacBody),o.x+LEI_ECO.vacX+pad(o,LEI_ECO.vacBody),o.y-LEI_ECO.vacY,o.y+LEI_ECO.vacY,'#65cdb7',.39*a);
+      if(hot){
+        vfxRangeRect(o.x-LEI_ECO.vacX-pad(o,LEI_ECO.vacBody),o.x+LEI_ECO.vacX+pad(o,LEI_ECO.vacBody),o.y-LEI_ECO.vacY,o.y+LEI_ECO.vacY,'#65cdb7',.39*a);
+        airProjection(o,e=>Math.abs(e.x-o.x)<LEI_ECO.vacX+fw(e)*LEI_ECO.vacBody&&Math.abs(e.y-o.y)<LEI_ECO.vacY,true);
+      }
       ctx.save();ctx.globalAlpha*=a;vacuum(o.x,o.y,1,(o.t%20)/20*s);ctx.restore();
     }else if(kind==='mifan'){
       const z=o.t%20,hot=z>=14||z<=4,x1=Math.min(o.x,o.x+s*LEI_ECO.fanX),x2=Math.max(o.x,o.x+s*LEI_ECO.fanX);
       if(hot){
         vfxRangeRect(x1,x2,o.y-LEI_ECO.fanY,o.y+LEI_ECO.fanY,'#a4e9f0',.35*a);
+        airProjection(o,e=>Math.sign(e.x-o.x)===s&&Math.abs(e.x-o.x)<LEI_ECO.fanX&&Math.abs(e.y-o.y)<LEI_ECO.fanY,true);
         ctx.save();ctx.beginPath();ctx.rect(x1,o.y-LEI_ECO.fanY,x2-x1,LEI_ECO.fanY*2);ctx.clip();ctx.globalAlpha*=a*(z<=4?.64:.32);
         for(let i=0;i<4;i++){
           const qz=(z*8+i*41.5)%LEI_ECO.fanX,x=o.x+s*qz,y=o.y-15.5+i*8.5;
@@ -134,7 +150,10 @@ const LEI_ART=(()=>{
       ctx.save();ctx.globalAlpha*=a;fan(o.x,o.y,1,s,o.t*.39);ctx.restore();
     }else if(kind==='speaker'){
       const z=o.t%60,hot=z>=24&&z<=39;
-      if(hot)vfxRangeOval(o.x,o.y,LEI_ECO.speakerX+pad(o,LEI_ECO.speakerBody),LEI_ECO.speakerY,'#d3abf4',.53*a);
+      if(hot){
+        vfxRangeOval(o.x,o.y,LEI_ECO.speakerX+pad(o,LEI_ECO.speakerBody),LEI_ECO.speakerY,'#d3abf4',.53*a);
+        airProjection(o,e=>((e.x-o.x)/(LEI_ECO.speakerX+fw(e)*LEI_ECO.speakerBody))**2+((e.y-o.y)/LEI_ECO.speakerY)**2<=1,true);
+      }
       ctx.save();ctx.globalAlpha*=a;speaker(o.x,o.y,1.02,hot);
       if(hot){
         const gain=phase(z,24,39),w=19+29*gain;

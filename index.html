@@ -5873,7 +5873,7 @@ hkHero('leijun', {heal:true, ult:'LAUNCH EVENT', ud:'"Are you OK?": every foe fr
 HK.ljsu7 = {at:1, dur:200, move:true, fn:(p, lv) => {
   p.inv = Math.max(p.inv, 30);
   const finish = G.pvp ? clamp(p.x+p.face*(W*2/3),30,W-30) : null;
-  hkFx({kind:'car', by:p, x:p.x, y:p.y, a:p.face, b:lv, life:400, tick:o => {
+  hkFx({kind:'car', by:p, x:p.x, y:p.y, a:p.face, b:lv, life:400, px:finish??(p.face>0?W-20:20), tick:o => {
     const q = o.by; o.x = finish===null ? o.x+o.a*17 : o.a>0 ? Math.min(finish,o.x+17) : Math.max(finish,o.x-17); o.hit = o.hit || new Set(); if(pinned(q)){ o.dead = true; q.state = 'idle'; q.t = 0; return; } q.x = clamp(o.x, 30, W-30); q.y = o.y; q.face = o.a; q.inv = Math.max(q.inv, 6); q.t = Math.min(q.t, 100);
     for(const e of foes(q)) if(live(e) && !o.hit.has(e) && Math.abs(e.x - o.x) < 60 && Math.abs(e.y - o.y) < (o.b >= 2 ? 55 : 40)){ o.hit.add(e); const hp=e.hp,barrier=e.barrier||0; hkHit(q, e, {dmg:o.b >= 2 ? 18 : 14, launch:G.pvp ? 0 : 9, kb:10, stun:30, el:'energy', hs:4, shake:5}, o.a); if(e.hp<hp||(e.barrier||0)<barrier){ LEI_ART.emit(LEI_ART.ACT.bump,q,14,{x:e.x,y:e.y,z:e.z});sfx('lj-contact'); } }
     if(finish!==null && o.x===finish){ o.dead=true; q.state='idle'; q.t=0; }
