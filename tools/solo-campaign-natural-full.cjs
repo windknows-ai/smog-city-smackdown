@@ -230,7 +230,7 @@ async function playFloor(){
 try{
  await enterFromHQ('run1');
  let s=await read();
- if(s.campaignStage!=='1-1'||s.credits!==220)throw Error('not a fresh 1-1 '+JSON.stringify(s));
+ if(s.campaignStage!=='1-1'||s.credits!==0)throw Error('not a fresh 1-1 '+JSON.stringify(s));
  await shot('run1-1-1');
  for(let f=1;f<=floorLimit;f++){
   s=await read();const rec=await playFloor();result.floors.push(rec);log('FLOOR DONE',JSON.stringify(rec));
