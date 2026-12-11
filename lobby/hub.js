@@ -9,7 +9,7 @@ const LOBBY_KEY='ssm_interactive_hero', POS_KEY=artHQ?.v4?'ssm_hq_v4_position':v
 const floor=artHQ?.floor||{w:vw,h:vh,floorRects:[{x:74,y:74,w:1332,h:704}]};
 const legacyStations=[
  {id:'heroes',x:746,y:342,r:44,w:146,a:'hero-terminal',old:'kiosk',en:'Hero archive',zh:'英雄殿堂',enSub:'Browse and select a fighter',zhSub:'查看档案并选择出战英雄'},
- {id:'solo',x:746,y:156,r:51,w:176,a:'pve-portal',old:'portal',en:'Purification portal',zh:'净化传送门',enSub:'Solo dungeon, classic co-op and settings',zhSub:'单人地下城、经典合作和设置'},
+ {id:'solo',x:746,y:156,r:51,w:176,a:'pve-portal',old:'portal',en:'Purification portal',zh:'净化传送门',enSub:'Solo dungeon and settings',zhSub:'单人地下城和设置'},
  {id:'relay',x:443,y:355,r:45,w:150,a:'relay-console',old:'kiosk',en:'Communications',zh:'联机通讯台',enSub:'Join by code or host legacy co-op',zhSub:'输入房间码或创建旧版合作房'},
  {id:'pvp',x:1058,y:217,r:55,w:184,a:'pvp-gate',old:'gate',en:'Arena access',zh:'竞技场入口',enSub:'Create or join a PvP room',zhSub:'创建或加入 PvP 房间'},
  {id:'training',x:1119,y:590,r:42,w:105,a:'training-dummy',old:'valve',en:'Training wing',zh:'训练区域',enSub:'Open the full training camp',zhSub:'进入现有完整训练营'},
@@ -25,7 +25,7 @@ const staticProps=artHQ?artHQ.research.concat(artHQ.arenaFixtures,artHQ.civicFix
 const interactiveStation=o=>!!o.id&&o.id!=='relay';
 const obstacles=artHQ?stations.concat(artHQ.command,staticProps.filter(o=>o.solid),artHQ.solids||[]):stations.concat(staticProps,furnishings,{x:801,y:648,r:21});
 const dividers=artHQ?artHQ.walls:[{x:229,y:500,w:215,h:32},{x:224,y:272,w:166,h:28},{x:1038,y:507,w:195,h:32},{x:1228,y:273,w:168,h:29}];
-const labels={menu:['Shortcuts','快捷菜单'],legacy:['Classic menu','旧版菜单'],vault:['Open Seed Vault','打开种子仓库'],return:['Back','返回'],use:['Use this fighter','使用当前英雄'],interact:['Interact','交互'],move:['Move','移动'],dash:['Dash','冲刺'],title:['Smog City · Purification HQ','雾霾城 · 净化总部'],keys:['WASD / arrows · move   L / Shift · dash   X · interact   H · guide','WASD / 方向键移动　L / Shift 冲刺　X 交互　H 教学'],host:['Host classic co-op','创建经典合作房'],pvpHost:['Host PvP · FFA','创建 PvP · 自由混战'],pvpTeam:['Host PvP · 2v2','创建 PvP · 双人组队'],join:['Join by code','输入房间码'],settings:['Settings','设置'],coopJoin:['Join classic co-op by code','用房间码加入经典合作'],pvpJoin:['Join PvP by code','用房间码加入 PvP'],quickJoin:['Quick join by code','快捷加入房间'],solo:['Classic solo (separate mode)','经典单人（独立模式）'],guide:['Guide','教学'],linked:['Play solo dungeon','开始单人地下城'],locked:['Not connected yet','尚未接入']};
+const labels={menu:['Shortcuts','快捷菜单'],legacy:['Classic menu','旧版菜单'],vault:['Open Seed Vault','打开种子仓库'],return:['Back','返回'],use:['Use this fighter','使用当前英雄'],interact:['Interact','交互'],move:['Move','移动'],dash:['Dash','冲刺'],title:['Smog City · Purification HQ','雾霾城 · 净化总部'],keys:['WASD / arrows · move   L / Shift · dash   E · interact   H · guide','WASD / 方向键移动　L / Shift 冲刺　E 交互　H 教学'],host:['Host classic co-op','创建经典合作房'],pvpHost:['Host PvP · FFA','创建 PvP · 自由混战'],pvpTeam:['Host PvP · 2v2','创建 PvP · 双人组队'],join:['Join by code','输入房间码'],settings:['Settings','设置'],coopJoin:['Join classic co-op by code','用房间码加入经典合作'],pvpJoin:['Join PvP by code','用房间码加入 PvP'],quickJoin:['Quick join by code','快捷加入房间'],solo:['Classic solo (separate mode)','经典单人（独立模式）'],guide:['Guide','教学'],linked:['Play solo dungeon','开始单人地下城'],locked:['Not connected yet','尚未接入']};
 const baseSpawn=artHQ?.spawn||{x:747,y:474}, held=new Set(), assets=new Map(), sprites=new Map();
 const pos={...baseSpawn};let stepDistance=0,stepSurface='';let approach=false,adapter,root,c,ctx,popup,notice,name,menu,head,control,toggle,apply,modal,touch,hero='',lastDir=[1,0],dash=0,dashCool=0,progress=0,vx=0,vy=0,walking=false,shown=false,nearest=null,returning=false,rosterPick=false,joystick=null,joy=null,cam=null,stepTime=0,fade=0,lang='',redirected=false;
 const tr=k=>labels[k][adapter.language()==='zh'?1:0], loc=(o,sub=false)=>adapter.language()==='zh'?(sub?o.zhSub:o.zh):(sub?o.enSub:o.en);
@@ -73,7 +73,7 @@ function showModal(which){
  const title=document.createElement('strong');title.textContent=loc(s);modal.append(title);
  const zh=adapter.language()==='zh';
  const hints={
-  solo:zh?'可进入经典单人，或创建经典合作房间、使用房间码加入。':'Play Classic Solo, or create or join a Classic Co-op room by code.',
+  solo:zh?'进入单人地下城：三章十五关。先选英雄，再穿过传送门。':'Enter the solo dungeon: 3 chapters, 15 stages. Pick a fighter, then step through the portal.',
   pvp:zh?'创建自由混战或 2v2，也可以直接输入房间码。阵容、准备及房间设置沿用原有规则。':'Create an FFA or 2v2 room, or join by code. The native room handles settings and lineups.',
  };
  if(hints[which]){const hint=document.createElement('p');hint.textContent=hints[which];modal.append(hint);}
@@ -87,8 +87,7 @@ function showModal(which){
   scope.textContent=zh?'种子仓的余额和强化适用于经典冒险。':'The Seed Vault balance and upgrades apply to classic runs.';
   modal.append(amount,scope);
  }
- const opts=which==='archive'||which==='relics'?[]:which==='solo'?[['solo','lobbySolo',()=>launch('solo')],
-  ['host','lobbyCohost',()=>launch('coHost')],['coopJoin','lobbyJoin',()=>launch('join')],['settings','lobbySettings',()=>launch('settings')]]:
+ const opts=which==='archive'||which==='relics'?[]:which==='solo'?[['linked','lobbyConnected',()=>launch('dungeon')],['settings','lobbySettings',()=>launch('settings')]]:   // 2026-12-10: classic solo / co-op host / join removed from the portal
  which==='vault'?[['vault','lobbyVault',()=>launch('vault')]]:which==='settings'?[['settings','lobbySettings',()=>launch('settings')],['guide','lobbyGuide',()=>launch('guide')]]:
  which==='pvp'?[['pvpHost','lobbyHost',()=>launch('pvpHost')],['pvpTeam','lobbyTeam',()=>launch('pvpTeamHost')],['pvpJoin','lobbyJoin',()=>launch('join')]]:[];
  for(const [label,field,action] of opts)modal.append(button(labels[label]?tr(label):loc(s),field,'true',action));
@@ -114,11 +113,20 @@ function openDungeon(){
  toneHQ('cf_bell',.20);
  save();held.clear();dash=0;modal.hidden=true;approach=Math.hypot(pos.x-portal.x,pos.y-portal.y)<190;progress=0.001;
 }
+// Called by the native roster once a fighter is picked for the dungeon: walk into the portal with that fighter.
+function enterDungeon(id){
+ if(!adapter||!adapter.validHero(id)||progress)return false;
+ if(hero!==id){hero=id;fade=1;}put(LOBBY_KEY,id);dungeonHero=id;openDungeon();return true;
+}
+let dungeonHero='';
 function donePortal(){
  const u=new URL(location.href);
+ if(dungeonHero)u.searchParams.set('dungeonHero',dungeonHero);
  u.searchParams.delete('interactiveLobby');
  u.searchParams.set('soloDungeon','1');
  u.searchParams.set('fromInteractiveLobby','1');
+ u.searchParams.set('soloDungeonPurification','1');
+ u.searchParams.set('soloDungeonCampaign','1');
  location.assign(u);
 }
 function resetInputs(){stepDistance=0;stepSurface='';held.clear();joy=null;joystick=null;dash=0;walking=false;if(control)control.firstElementChild.style.transform='';}
@@ -161,13 +169,13 @@ function syncPrompt(){
   nearest=newS;popup.dataset.lang=lang||'';popup.replaceChildren();
   if(newS){
    const stack=document.createElement('span'),strong=document.createElement('strong'),secondary=document.createElement('small'),key=document.createElement('kbd');
-   strong.textContent=loc(newS);secondary.textContent=loc(newS,true);key.textContent=newS.blocked?tr('locked'):'X';
+   strong.textContent=loc(newS);secondary.textContent=loc(newS,true);key.textContent=newS.blocked?tr('locked'):'E';
    stack.append(strong,secondary);popup.append(stack,key);popup.disabled=!!newS.blocked;
   }
  }
 }
 const dirKeys={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1]};
-const known=new Set([...Object.keys(dirKeys),'KeyL','ShiftLeft','ShiftRight','KeyX','KeyH','Escape']);
+const known=new Set([...Object.keys(dirKeys),'KeyL','ShiftLeft','ShiftRight','KeyE','KeyH','Escape']);
 function direction(){
  let x=0,y=0;if(joy)return joy;
  for(const k of held){x+=dirKeys[k]?.[0]||0;y+=dirKeys[k]?.[1]||0;}
@@ -190,7 +198,7 @@ function handle(e){
  if(e.repeat)return;
  if(e.code==='KeyL'||e.code==='ShiftLeft'||e.code==='ShiftRight')dodge();
  else if(e.code==='KeyH'&&!progress)launch('guide');
- else if(e.code==='KeyX'&&nearest&&!nearest.blocked&&modal.hidden&&menu.hidden)activate(nearest.id);
+ else if(e.code==='KeyE'&&nearest&&!nearest.blocked&&modal.hidden&&menu.hidden)activate(nearest.id);
  else if(e.code==='Escape'&&!progress){
   if(!modal.hidden)modal.hidden=true;else menu.hidden=!menu.hidden;syncPrompt();
  }
@@ -450,5 +458,5 @@ function mount(api){
  control.onpointercancel=control.onpointerup=control.onlostpointercapture=e=>{if(e.pointerId===joystick){joystick=null;joy=null;control.firstElementChild.style.transform='';}};
  addEventListener('keydown',handle,true);addEventListener('keyup',handle,true);addEventListener('blur',resetInputs);
 }
-window.InteractiveHeroLobby=Object.freeze({mount,sync,tick,paint,snapshot:()=>({visible:shown,x:pos.x,y:pos.y,hero,near:nearest?.id||null,legal:can(pos.x,pos.y),architecture:!!artHQ,v3})});
+window.InteractiveHeroLobby=Object.freeze({mount,sync,tick,paint,enterDungeon,snapshot:()=>({visible:shown,x:pos.x,y:pos.y,hero,near:nearest?.id||null,legal:can(pos.x,pos.y),architecture:!!artHQ,v3})});
 })();

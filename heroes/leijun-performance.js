@@ -135,7 +135,7 @@ const LEI_ART=(()=>{
         vfxRangeRect(o.x-LEI_ECO.vacX-pad(o,LEI_ECO.vacBody),o.x+LEI_ECO.vacX+pad(o,LEI_ECO.vacBody),o.y-LEI_ECO.vacY,o.y+LEI_ECO.vacY,'#65cdb7',.39*a);
         airProjection(o,e=>Math.abs(e.x-o.x)<LEI_ECO.vacX+fw(e)*LEI_ECO.vacBody&&Math.abs(e.y-o.y)<LEI_ECO.vacY,true);
       }
-      ctx.save();ctx.globalAlpha*=a;vacuum(o.x,o.y,1,(o.t%20)/20*s);ctx.restore();
+      ctx.save();ctx.globalAlpha*=a;dungeonSkillArt(o.by,o.x,o.y,()=>vacuum(o.x,o.y,1,(o.t%20)/20*s));ctx.restore();
     }else if(kind==='mifan'){
       const z=o.t%20,hot=z>=14||z<=4,x1=Math.min(o.x,o.x+s*LEI_ECO.fanX),x2=Math.max(o.x,o.x+s*LEI_ECO.fanX);
       if(hot){
@@ -147,14 +147,14 @@ const LEI_ART=(()=>{
           device(ctx,3,x,y,96,.49+.42*Math.sin(qz*Math.PI/LEI_ECO.fanX),s,-.075*s,.53,.78);
         }ctx.restore();
       }
-      ctx.save();ctx.globalAlpha*=a;fan(o.x,o.y,1,s,o.t*.39);ctx.restore();
+      ctx.save();ctx.globalAlpha*=a;dungeonSkillArt(o.by,o.x,o.y,()=>fan(o.x,o.y,1,s,o.t*.39));ctx.restore();
     }else if(kind==='speaker'){
       const z=o.t%60,hot=z>=24&&z<=39;
       if(hot){
         vfxRangeOval(o.x,o.y,LEI_ECO.speakerX+pad(o,LEI_ECO.speakerBody),LEI_ECO.speakerY,'#d3abf4',.53*a);
         airProjection(o,e=>((e.x-o.x)/(LEI_ECO.speakerX+fw(e)*LEI_ECO.speakerBody))**2+((e.y-o.y)/LEI_ECO.speakerY)**2<=1,true);
       }
-      ctx.save();ctx.globalAlpha*=a;speaker(o.x,o.y,1.02,hot);
+      ctx.save();ctx.globalAlpha*=a;dungeonSkillArt(o.by,o.x,o.y,()=>speaker(o.x,o.y,1.02,hot));
       if(hot){
         const gain=phase(z,24,39),w=19+29*gain;
         for(const d of [-1,1])device(ctx,2,o.x+d*(6+24.5*gain),o.y-11,w,.60*(1-.68*gain),d,.16*d,.58,.63);

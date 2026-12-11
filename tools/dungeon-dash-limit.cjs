@@ -1,0 +1,10 @@
+const pp=require('puppeteer-core');
+(async()=>{const b=await pp.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+const page=await b.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));await page.setViewport({width:1280,height:720});
+await page.goto('http://127.0.0.1:8775/?soloDungeon=1&soloDungeonPurification=1&soloDungeonCampaign=1&seed=51');
+await page.waitForSelector('[data-dungeon-hero=wukong]');await page.click('[data-dungeon-hero=wukong]');await new Promise(r=>setTimeout(r,1500));
+const r=await page.evaluate(async()=>{const p=G.players[0],out=[];const f0=G.frame;let dashes=0,prev='';
+ const tryDash=async()=>{for(let i=0;i<40&&p.state==='dash';i++)await new Promise(r=>setTimeout(r,16));const before=dashes;p.buf.dash=5;for(let i=0;i<6;i++){await new Promise(r=>setTimeout(r,16));if(p.state==='dash'){dashes++;break;}}out.push([G.frame-f0,dashes>before]);};
+ for(let k=0;k<3;k++)await tryDash();
+ await new Promise(r=>setTimeout(r,1900));await tryDash();await tryDash();await tryDash();return out;});
+console.log(JSON.stringify(r),errs);await b.close();})();

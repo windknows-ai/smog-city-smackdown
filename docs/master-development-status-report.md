@@ -541,3 +541,36 @@ $1102/102 首轮；修复已阶段上线 |
 - 追加-02 预发布进展：51 人、255 技能、1020 条训练轨迹已记录（不同模式与距离，不等同最终验收）；普通招仍受闪避无敌帧，F/U 本地公共规则分支 35 项用例通过。孙悟空大招在隔离候选以真实双端验证 360 场地单位严格边界、开招时抓取、移动/跳跃/冲刺禁用、两段真实伤害 31.2 + 3.8、末段恢复移动、PvE 不锁；仍未发布。博尔特已开始较短前摇及双程原轨迹的候选复查。
 
 - 追加-04 正式服 543d633 / dpl_Gsi2y2WbNe6uWLkXrggrKMhWxayY 已复验：全部 51 名角色，两栏严格匹配现有属性资料的完整成员名单，×1.3/×0.7，空属性可见，点头像查看详情不改变当前英雄，双语和模拟移动端无横向溢出。全套选人入口候选回归和独立 42 个战斗对照仍通过。公开文件哈希一致，私有报告 404；回退点 54d23e4。未动属性或结算规则，未发布战斗候选。
+
+### D25: PvE dungeon content expansion (21 biomes / 420 enemies)
+- New isolated work: 7 themes per chapter; each gets 8 normal, 6 elite, 4 mini-boss and 2 chapter-boss enemies. Scope and evidence gates are in `docs/dungeon-biome-and-monster-tracker.md`; each entry uses stable Chapter/Theme/Tier IDs. Design, original assets, implementation, testing, deployment, and approval are separate.
+- Preserve original combat and unchanged public/PvP entry. First playable quality gate is Underground Purification Station only; other themes stay design-only until the owner reviews its actual match recording. No final drops, prices, economy or optional room probabilities until confirmed.
+- Legacy opt-in map baseline at `6c240ef`: 256 deterministic distinct seeds and 64 physical flood/exit-gate pairs pass. Those results are not expanded-mode tests.
+
+### D26: PvE roguelike growth, loot and relics
+- Latest owner brief adds five run-only layers: automatic basic stat gains, 6 special relic slots, 3 distinct Boss relic slots, free point allocation to Q/E/R/F/I via the actual skill-level system plus hero-specific three-choice augments, and timed buffs. No persistent stat gains or PvP leakage. Replacement and pickup are explicit, idempotent transactions; no overwriting, wrong-owner claims, recursion or free resets.
+- Implementation order supersedes the previous runtime sequence: isolate the growth state, rewards, and C-panel adapters first; then contrasting existing heroes, then the complete Purification Station theme, then calibrated 15-floor budget, then broader rollout. The earlier 21 themes, 420 monster rows and 126 boss cycles are validated design drafts (`959d5f1`), not in-game content. The pilot remains isolated.
+- Specific economy values, class caps, point schedule, final drop rates, shop price/stock, salvage, guarantee schedule and personal vs shared co-op rewards remain pending by user request. No production changes. Work items are separate from existing 112 historical items.
+
+### D27: Interactive Hero HQ lobby
+- Separate opt-in candidate `prototype/interactive-hero-lobby` based on `24f0426`; retain current menu and current combat/PvP. Use proximity X and existing L dash, keep dungeon G. Reuse the existing heroes, PvE/PvP, online, training, seed vault, settings, and tutorial routes before adding scene-native operations.
+- Original modular scenery and runtime work proceed independently, with actual footage and preserved old menu as release gates. No test placeholder counts as art. Monster/relic archives must reflect real data, and full dungeon content and walkable multiplayer remain distinct integration gates. See `docs/interactive-lobby-development-tracker.md` on the lobby candidate; not deployed.
+
+### D30: Walkable Hero HQ native slice
+- Code `104e2c6`, original 18-art module `53defbf`, input/room guard `1ef0ffa`; exact clean `1ef0ffa` passed native Chromium with optional online route. Actual tested: X proximity / mouse, normalized diagonal L and wall boundaries, H, real 51-roster change and reload persistence, Settings/Vault/Training, Solo selector, real PvP host and second profile entering the room code, connected-dungeon entry and exact hub-position return, desktop and 390×844 simulated touch.
+- Evidence: `tools/interactive-lobby.cjs`, lobby desktop/touch captures, and a 25-second 1x partial recording (hero selection, dummy combat, portal chooser; not proof of every route). Archive and relic intake are not complete; actual PvP match, multiple avatars roaming in the hub, true co-op, full 15-floor integration, final animation/audio and actual phone remain open. No deployment.
+
+### D32: Real monster archive and collection receipts
+- Opt-in `3e64e3f`: the archive lists only six actual monsters from this lobby branch's current dungeon preview, unknown until native encounter. Spawn and actual defeat counted separately. Collection records committed pickup/shop receipts, not opening a chest or failed checkout; no automatic gear on a new run.
+- Real Chromium proved encounter/reveal and hit/defeat, delayed energy pickup, failed checkout exclusion, successful heal receipt, safe route back, and mobile emulation. Separate two-profile test hosted and joined the existing native room. Full match and shared lobby roaming, 420/15-stage connection, device and final acceptance remain open. No deployment.
+### D28: Solo growth native prototype verified; purification map started
+- Isolated `9bb9ff3` includes real pickup settlement, C-panel transactions, native Q rank/cooldown, shop-scroll sync, no heal on max-HP increases, timed buff pause/expiry, three-choice deferral/resume, retained run state across a native portal (fixture-assisted prior boss clear), and new-run reset. Chromium native and UI adapter suites passed; legacy map/C, pickup and healing previously regressed without new behavior. Controlled fixtures are loopback/opt-in and are not drop values or production assets.
+- No final augment combat effects, native I rank, online PvE loot rule, or release candidate. Purification independent random floor and Boss deck development now underway in its own map files; full theme encounters and complete run recording still gated by playable integration. No production change.
+
+### D29: Purification layout and chapter-deck data slice
+- Independent seeded generator validated 1,000 seeds × 15 floors, 60 hero-radius walkability and closed Boss door samples, per-door seam sampling, x-3 shop/reward constraint, no-repeat small Boss deck and two possible chapter bosses. Compared 259 legacy inputs against their previous JSON/floor rectangle outputs; old map regression also passed.
+- This is topology and selection data only. No runtime routing, rates or economy, monster implementation, playable fight or production deployment.
+
+### D31: Two-hero PvE E augmentation sample
+- One opt-in single-player E slot each, not all skills. Native Chromium covered both E baselines plus all six injected choices via actual reward UI and casts. Wukong: delayed staff echo, small shield, bounded Q refund. Tesla: one adjacent-target bridge, slow, bounded F refund. Extra damage is nonrecursive, yields no extra meter, and cannot cross closed rooms or occlusion gates. Native growth/core regressions passed.
+- Prototype-only values, no default loot, no new finished art, no PvP/online acceptance, no production deployment.

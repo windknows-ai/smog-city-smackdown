@@ -21,7 +21,7 @@
 #lobby-joystick i{position:absolute;width:27px;height:27px;inset:calc(50% - 13.5px);background:#8cc9b3;border-radius:100%;pointer-events:none}
 #lobby-touch>div{display:grid;gap:6px}
 #smog-roster #lobby-apply-hero{position:static;flex-shrink:0;white-space:nowrap;color:#081f18;background:#b8f3ca;font-size:clamp(10px,1.1cqw,16px);font-weight:700}
-#lobby-return-from-preview{position:fixed;z-index:30;left:12px;top:12px;font:700 13px Segoe UI;color:#dff6e8;background:#173139;border:1px solid #70bbad;border-radius:6px;padding:8px 12px;cursor:pointer}
+#lobby-return-from-preview{position:fixed;z-index:30;left:12px;bottom:12px;font:700 13px Segoe UI;color:#dff6e8;background:#173139;border:1px solid #70bbad;border-radius:6px;padding:8px 12px;cursor:pointer}
 @media(pointer:coarse){#lobby-touch{display:flex}#lobby-nearby{bottom:102px}}
 
 @keyframes lobby-in{from{opacity:.2;translate:0 6px}to{opacity:1;translate:0 0}}
@@ -43,6 +43,7 @@
 #lobby-return-confirm p{margin:0 0 12px;line-height:1.45}
 #lobby-return-confirm button{margin:3px 7px 0 0;padding:7px 10px;border:1px solid #62978c;border-radius:5px;background:#18383a;color:#e6f8f2;cursor:pointer}
 body:has(.dng-overlay) #lobby-return-from-preview{z-index:2147000001}
+body:has(.dng-overlay[data-campaign-settlement]) #lobby-return-from-preview{display:none}
 /* HQ v3: the prompt is a card floating beside the station it belongs to */
 #lobby-nearby.lobby-float{position:absolute;bottom:auto;transform:none;min-width:200px;max-width:min(300px,70vw);padding:12px 14px 12px 16px;gap:14px;
  background:linear-gradient(160deg,rgba(24,52,52,.96),rgba(11,26,28,.96));border:1px solid rgba(222,183,104,.9);border-radius:12px;
