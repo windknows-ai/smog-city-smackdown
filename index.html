@@ -351,6 +351,7 @@ function sfxX(n, pow){
     case 'cr-siuu': tone('sine',93,35,.24,.36); noise(.20,.34,530,1.2,'lowpass',.04,.10); pad([195,247,294],.24,.22,'sine',.06,.55); break;
     case 'cr-volley': noise(.13,.31,2450,1.3,'bandpass',0,.07,1100); tone('triangle',365,81,.12,.24,.04); break;
     case 'cr-series': tone('triangle',173+pow*40,82+pow*18,.09,.19); noise(.09,.15,1200+pow*90,1.2,'bandpass'); break;
+    case 'cr-contact': tone('sine',278+pow*19,89,.068,.22); noise(.048,.23,1780,1.55,'bandpass',.006,.02,690); tone('triangle',610+pow*40,320,.042,.064,.026); break;
     case 'wu-cloud': noise(.23,.25,865,1.1,'bandpass',0,.13,1750); tone('sine',250,610,.19,.09); break;
     case 'wu-land': tone('sine',110,37,.20,.43); noise(.16,.31,340,1,'lowpass',0,.06); break;
     case 'wu-staff-snap': noise(.10,.34,2640,1.2,'bandpass',0,.04,5280); tone('triangle',520,1430,.09,.15,0,.4); tone('sine',160,55,.09,.19,.10); break;
@@ -684,8 +685,9 @@ function fireShot(p, sub, a, heavy){
   srcPush(G.proj, {kind:'shot', sub, owner:'player', by:p, x:p.x + p.face*26, y:p.y, z:p.z + 46, vx:p.face*(heavy ? 13 : 11.5), r:heavy ? 17 : 12,
     life:heavy ? 34 : 26, pierce:!!heavy, hitE:new Map(), col, rot:0,
     atk:Object.assign({}, a, {dmg:a.dmg*(sub === 'wave' ? 0.7 : 0.88), air:false, multi:false, id:a.id + '*'}),
-    // A successful Musk rocket may confirm only the specific attack which fired it.
-    muskConfirm:p.cls==='musk'&&sub==='rocket'&&p.state==='atk'&&p.atk?{owner:p,attack:p.atk,frame:p.lastAtkF,dir:p.face}:null});
+    // Only the named native projectile branches may confirm the attack that fired them.
+    shotConfirm:p.state==='atk'&&p.atk&&((p.cls==='musk'&&sub==='rocket')||(p.cls==='ronaldo'&&sub==='ball'&&p.atk.id==='L4'))?
+      {owner:p,cls:p.cls,attack:p.atk,frame:p.lastAtkF,dir:p.face}:null});
   muzzle(p.x + p.face*30, p.y - p.z - 46, col); fxRec(['f', R1(p.x + p.face*30), R1(p.y - p.z - 46), col]);
 }
 function lightShotOf(p){
@@ -714,8 +716,8 @@ function shotStep(pr){
     if(Math.abs(pr.x-e.x) < e.T.w*0.5 + pr.r && Math.abs(pr.y-e.y) < 34 && Math.abs(e.z + e.T.h*0.5 - pr.z) < e.T.h*0.6 + 16){
       if(pr.pierce){ const l = pr.hitE.get(e); if(l !== undefined) continue; pr.hitE.set(e, G.frame); }
       const keep = ME; ME = pr.by || ME;
-      const dir = Math.sign(pr.vx) || 1, shot = pr.muskConfirm, owner = shot?.owner;
-      const confirm = owner && owner===pr.by && owner.cls==='musk' && owner.state==='atk' &&
+      const dir = Math.sign(pr.vx) || 1, shot = pr.shotConfirm, owner = shot?.owner;
+      const confirm = owner && owner===pr.by && owner.cls===shot.cls && owner.state==='atk' &&
         owner.atk===shot.attack && owner.lastAtkF===shot.frame && shot.dir===dir &&
         !pr.reflected && !pr.atk.reflected && !(e.guard>0&&dir===-e.face) &&
         !(e.barrier>0 || e.tileHp>0 || e.shield>0);
@@ -6270,6 +6272,7 @@ function crEmit(p,r,x,y,z,a,life,other={}){
 }
 function crWitnessHit(p,e,kind,d){
   crEmit(p,kind,e.x,e.y,e.z+fh(e)*.53,d,13);
+  sfx('cr-contact',kind===CR_VIS.volleyHit?1.2:kind===CR_VIS.seriesHit?1.1:1);
 }
 function crHp(e){return e.isP?pvpHealth(e):e.hp+(e.shield||0);}
 function crShotWake(x,y,dx,dy,col,opacity){
@@ -6542,7 +6545,9 @@ HULT.ronaldo = {pvpStage:{
       o.dead=true;
       if(last){
         crEmit(o.by,CR_VIS.finalHit,t.x,t.y,t.z+32,Math.sign(dx)||o.by.face,18);
+        const before=foes(o.by).map(e=>[e,crHp(e)]);
         hkBoom(o.by,t.x,t.y,160,25+10*(T-1),'#ffd84a');
+        if(before.some(([e,hp])=>crHp(e)<hp))sfx('cr-contact',1.4);
       }else{
         const hp=crHp(t);
         hkHit(o.by,t,{dmg:10+3*(T-1),kb:8,stun:30,ult:true,noMeter:true,el:'flow'});
