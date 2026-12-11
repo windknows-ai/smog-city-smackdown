@@ -17,7 +17,7 @@ for(const [slot,cast,visual] of [['gale','dvglider','wing'],['root','dvbow','bow
  if(slot==='beam'||slot==='ult'){await w(h,s=>pvpCinematicView()?.slot===s,slot);await w(g,s=>pvpCinematicView()?.slot===s,slot);const info=await h.evaluate(()=>({f:G.frame,id:pvpCinematicView()?.id}));await new Promise(r=>setTimeout(r,90));assert.equal(await h.evaluate(()=>G.frame),info.f);assert.equal(await g.evaluate(()=>pvpCinematicView()?.id),info.id);records[slot]={cue:info.id};}
  if(cast)await w(g,k=>G.players[1].cast===k,cast);
  for(const p of [h,g])await w(p,k=>painted.has('davinci-'+k+'.webp'),visual);
- 
+
  if(slot==='root') {await w(h,()=>G.players[0].pvpSkillStunUntil>G.frame);await w(g,()=>!!(G.players[0].netStatus&4));const d=await h.evaluate(()=>G.players[0].pvpSkillStunUntil-G.frame);assert.ok(d>68&&d<=90);records.stun=d;}
  await w(g,()=>G.players[0].hp<650); const hp=await h.evaluate(()=>G.players[0].hp);await w(g,k=>Math.abs(G.players[0].hp-k)<.11,hp);
  records[slot]={...records[slot],hp:await g.evaluate(()=>G.players[0].hp),art:visual};

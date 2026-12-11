@@ -12,7 +12,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
   const page=await launch(false); await page.evaluate(()=>warmCombatFighter('darwin'));
   assert.deepEqual(await page.evaluate(()=>CINE_PROFILE.darwin),{beam:.88,ult:1.82},'Darwin must opt in to both real PvP clock slots');
   const images=['lift','flock','adapt','fossil','evolve','evolved'];
-  await page.waitForFunction(keys=>!!sprOf({cls:'darwin'})&&keys.every(k=>fxOk('darwin-pose-'+k)),{timeout:10000},images);
+  await page.waitForFunction(keys=>!!sprOf({cls:'darwin'})&&keys.every(k=>fxOk('darwin-pose-'+k)),{timeout:10000,polling:50},images);
   const stats=await page.evaluate(()=>{
    function reset(mode,lv=1){
     toTitle();startTraining('darwin',mode);Object.assign(G.training,{collapsed:true,level:lv,noCooldown:false,unlimitedEnergy:false,invincible:false});
