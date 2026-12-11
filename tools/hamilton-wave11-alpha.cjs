@@ -2,7 +2,7 @@ const fs=require('fs'),pp=require('puppeteer-core'),assert=require('node:assert/
 (async()=>{const b=await pp.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});try{
  const pg=await b.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));
  await pg.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>0;});
- await pg.goto(process.argv[2]); 
+ await pg.goto(process.argv[2]);
  await pg.evaluate(()=>warmCombatFighter('hamilton')); await pg.waitForFunction(()=>SPR.hamilton?.naturalWidth,{polling:50});
  await pg.setViewport({width:1250,height:455}); const out=await pg.evaluate(async()=>{
  const id='hamilton', result={roster:CLASS_ORDER.length,active:NW_RACING.active,body:[]};
