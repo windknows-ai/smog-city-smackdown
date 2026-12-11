@@ -316,13 +316,27 @@ function depth(ctx,S,ents){
  warnSigns(ctx,S,ents,visible,tick);
  for(const wall of worldCache(S.map))if(wall.side==='south'&&wall.x>=v.x&&wall.x<=v.r&&wall.y>=v.y&&wall.y<=v.b)ents.push({y:wall.y+9,d:()=>{ctx.save();ctx.globalAlpha=.92;wallFace(ctx,wall);ctx.restore();}});
 }
+// Minimap room icons, drawn with shapes so they look the same on every machine (no emoji fonts).
+function miniIcon(ctx,type,x,y,done){
+ ctx.save();ctx.translate(Math.round(x),Math.round(y));if(done)ctx.globalAlpha=.55;
+ const disc=(fill,edge)=>{ctx.beginPath();ctx.arc(0,0,6.2,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=1.2;ctx.strokeStyle=edge;ctx.stroke();};
+ if(type==='boss'){disc('#7a1f24','#ff7a6e');ctx.fillStyle='#ffd6a0';ctx.beginPath();ctx.moveTo(-4,2.6);ctx.lineTo(-4,-1.6);ctx.lineTo(-2,.4);ctx.lineTo(0,-3.4);ctx.lineTo(2,.4);ctx.lineTo(4,-1.6);ctx.lineTo(4,2.6);ctx.closePath();ctx.fill();}
+ else if(type==='elite'){ctx.rotate(Math.PI/4);ctx.fillStyle='#8a4b12';ctx.strokeStyle='#ffb35c';ctx.lineWidth=1.2;ctx.fillRect(-4.6,-4.6,9.2,9.2);ctx.strokeRect(-4.6,-4.6,9.2,9.2);ctx.rotate(-Math.PI/4);ctx.fillStyle='#ffe2b0';ctx.fillRect(-.9,-3.3,1.8,4);ctx.fillRect(-.9,1.6,1.8,1.7);}
+ else if(type==='shop'){disc('#7a6014','#ffd85a');ctx.fillStyle='#fff2c0';ctx.font='900 8px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('$',0,.5);}
+ else if(type==='chest'){ctx.fillStyle='#6b4325';ctx.strokeStyle='#e8b26a';ctx.lineWidth=1.1;ctx.fillRect(-5,-2,10,6.5);ctx.strokeRect(-5,-2,10,6.5);ctx.beginPath();ctx.moveTo(-5,-2);ctx.quadraticCurveTo(0,-6.5,5,-2);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#ffd85a';ctx.fillRect(-1,-1,2,2.6);}
+ else {ctx.fillStyle='#bfe8d8';ctx.beginPath();ctx.moveTo(0,-5);ctx.lineTo(4.5,0);ctx.lineTo(1.6,0);ctx.lineTo(1.6,4.5);ctx.lineTo(-1.6,4.5);ctx.lineTo(-1.6,0);ctx.lineTo(-4.5,0);ctx.closePath();ctx.fill();}
+ ctx.restore();
+}
 function mini(ctx,S){
  const x=786,y=21,w=157,h=110,mx=8,my=8,k=Math.min((w-2*mx)/S.map.w,(h-2*my)/S.map.h),ox=x+mx+(w-2*mx-S.map.w*k)/2,oy=y+my;
  rect(ctx,x,y,w,h,'#101b22ec');
  ctx.strokeStyle='#688e832f';ctx.lineWidth=1;ctx.strokeRect(x,y,w,h);
  function tile(r,color){rect(ctx,ox+r.x*k,oy+r.y*k,r.w*k,r.h*k,color);}
- for(const c of S.map.corridors){const a=S.rooms[c.a].visited,b=S.rooms[c.b].visited;if(a&&b)c.rects.forEach(r=>tile(r,'#547266'));else if(a||b){const id=a?c.a:c.b;const d=c.doors.find(d=>d.room===id);if(d)tile(d,'#728876');}}
- for(const r of S.map.rooms){const status=S.rooms[r.id];if(!status.visited)continue;tile(r,status.clear?'#83a571':'#586f6b');if(['shop','chest','elite','boss','exit'].includes(r.type)){const [cx,cy]=center(r);textAt(ctx,{shop:'$',chest:'◆',elite:'!',boss:'✦',exit:'⇧'}[r.type],ox+cx*k,oy+cy*k+3,'#e4dac1',9);}}
+ // 2026-12-10: the whole floor is shown from the start; unvisited rooms are dimmer. Boss / elite / shop / chest have their own icons.
+ for(const c of S.map.corridors){const seen=S.rooms[c.a]?.visited&&S.rooms[c.b]?.visited;c.rects.forEach(r=>tile(r,seen?'#547266':'#2f4446'));}
+ for(const r of S.map.rooms){const status=S.rooms[r.id];tile(r,status.visited?(status.clear?'#83a571':'#586f6b'):'#2a3b3f');if(!status.visited){ctx.strokeStyle='#5d7c7655';ctx.lineWidth=1;ctx.strokeRect(ox+r.x*k+.5,oy+r.y*k+.5,r.w*k-1,r.h*k-1);}
+  if(S.current===r.id){ctx.strokeStyle='#f7dea0aa';ctx.lineWidth=1.2;ctx.strokeRect(ox+r.x*k+.5,oy+r.y*k+.5,r.w*k-1,r.h*k-1);}
+  if(['shop','chest','elite','boss','exit'].includes(r.type)){const [cx,cy]=center(r);miniIcon(ctx,r.type,ox+cx*k,oy+cy*k,status.visited&&status.clear&&(r.type==='elite'||r.type==='boss'));}}
  const p=G.players[0];ctx.fillStyle='#f7dea0';ctx.beginPath();ctx.arc(ox+p.x*k,oy+p.y*k,3.1,0,Math.PI*2);ctx.fill();
 }
 const interactionCards=new WeakMap(), interactKey="G", cardScale=.5;

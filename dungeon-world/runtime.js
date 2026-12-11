@@ -512,7 +512,7 @@ function resetFloor(seed,carry){
  S.legal=new WeakMap();S.projectiles=new WeakSet();S.drops=[];S.pickups=[];S.events=[];S.gates=null;S.puri=null;S.waves=[];S.spawnAt=0;S.clearAt=0;S.fighting=null;S.done=false;S.interact=false;S.shopItems=null;S.lootCarry=null;S.splitQueue=[];S.bossEndF=null;S.portalReadyF=null;S.transition=carry?{start:S.clock,kind:'enter'}:null;
  G.enemies=[];G.boss=null;G.queue=[];G.proj=[];G.roots=[];G.hk=[];G.zones=[];G.bhz=[];G.parts=[];G.texts=[];G.props=[];G.mols=[];G.pickups=[];G.winT=0;G.between=0;G.tstop=0;G.banner=0;G.aq=G.aqFloor=100;G.truckT=9999999;
  const [x,y]=center(room('start'));Object.assign(p,{x,y,z:0,vx:0,vy:0,vz:0,state:'idle',t:0,face:1});if(carry){RUN.ult=RUN.ult||!SOLO_DUNGEON_CAMPAIGN||S.floor>5;G.state='play';}
- S.legal.set(p,[x,y]);S.cam={x:x-480,y:y-270,at:performance.now()};refreshDoors();say(carry?'进入下一层试跑':'沿走廊探索；小地图只记走过的房间');
+ S.legal.set(p,[x,y]);S.cam={x:x-480,y:y-270,at:performance.now()};refreshDoors();say(carry?'进入下一层试跑':'沿走廊探索；小地图已标出首领、精英、商店和宝箱');
  if(carry)grantCampaignEquipment(p);
 }
 function begin(hero){
