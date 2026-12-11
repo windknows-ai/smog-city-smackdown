@@ -168,7 +168,7 @@
       branch(g,666,412+lift*.85,300*sprout,164+92*sprout,-1,.25+.64*scout);
       branch(g,339,450+lift*.74,290*sprout,306*sprout,1,.28+.51*scout);
     }
-    const pose=1-ramp(u,.22,.48);
+    const pose=orchardActorVisible(u)?1-ramp(u,.22,.48):0;
     art(g,'pose-plant',291,horizon-105,208,234,pose,-.018);
     const leafPan=(reduced?24:46)*scout;
     for(let i=0;i<38;i++){
@@ -213,6 +213,8 @@
     }
     g.restore();
   }
+  function orchardActorVisible(u){return u>.035&&u<.47&&sprites['pose-plant'].complete&&sprites['pose-plant'].naturalWidth>0;}
+  function ownsBody(p,cue){return cue?.slot==='ult'&&cue.uid===p.uid&&cue.player===p.idx&&orchardActorVisible(cue.progress);}
   function draw(p,cue,g){
     if(!cue||!(cue.slot==='beam'||cue.slot==='ult'))return false;
     if(!g?.getImageData&&typeof ctx!=='undefined')g=ctx;
@@ -248,7 +250,7 @@
     if(!profiles||!arts)return false;
     profiles.newton=profile;arts.newton=draw;return true;
   }
-  globalThis.NEWTON_CINEMA={profile,draw,sound,install};
+  globalThis.NEWTON_CINEMA={profile,draw,sound,install,ownsBody};
   function boot(){
     if(typeof CINE_PROFILE!=='undefined'&&typeof CINE_ART!=='undefined')install(CINE_PROFILE,CINE_ART);
   }

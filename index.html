@@ -4154,12 +4154,17 @@ const PVP_SKILL_COPY = {
   gwboat:'Row through the lane and strike fighters, without invulnerability or a knockdown.',
   tubombe:"Block the next hit within 2 s. An attacker within 200 is stunned for 0.75 s in PvP.",
   lnhonest:"Block hits for 2 s and return damage to their source. Returns against the same fighter share the R damage cap.",
-  nwthird:'For 6 s, cancel up to 3 hits and return twice their damage before defenses. All returns against the same fighter share the normal R damage cap.',
+  nwglide:'Slide forward and rebound at a wall. An eligible grounded opponent is rooted for 1.5 s once per cast.',
+  nwthird:'For 6 s, block up to 3 incoming hits. Return twice the damage that reached Third Law to the original attacker before their defenses, within R’s per-target cap. Hazards, protected attackers, and returns that cannot land only spend one charge to block.',
 };
 I18N.s[PVP_SKILL_COPY.ljcharge]='在 2 秒内回复 5.2 生命值，随后重置 Q 和 E 中剩余冷却较长的一招。';
 I18N_LC.set(PVP_SKILL_COPY.ljcharge.toLowerCase(),I18N.s[PVP_SKILL_COPY.ljcharge]);
 const CN_PVP_CYCLE_DESC = 'Recession roots eligible opening targets for 1.5 s and makes them take more damage. Delayed Boom resets cooldowns and can only damage opening foes still in the warned area around Carney.';
 for (const [en, zh] of [[PVP_SKILL_COPY.cnreserve,'消耗 30 点能量，获得 20 点护盾。护盾尚存时会逐步增长。'],[PVP_SKILL_COPY.cntax,'标记区域。预警结束后，对每个敌人的首次有效命中可禁锢 1.5 秒。离开标记范围即可躲避。'],[CN_PVP_CYCLE_DESC,'衰退阶段禁锢符合条件的开招目标 1.5 秒，并使其受到更多伤害。延迟的复苏阶段重置冷却，只能伤害仍留在卡尼身边预警范围内的开招目标。']]) { I18N.s[en] = zh; I18N_LC.set(en.toLowerCase(), zh); }
+I18N.s[PVP_SKILL_COPY.nwthird]='6 秒内可抵消最多 3 次有效来袭。将进入反射判定的伤害翻倍返给原攻击者，再应用对方防御；同一目标共用 R 的伤害上限。场景危险、不可命中的攻击者或无法结算的反击只会消耗 1 层来格挡。';
+I18N_LC.set(PVP_SKILL_COPY.nwthird.toLowerCase(),I18N.s[PVP_SKILL_COPY.nwthird]);
+I18N.s[PVP_SKILL_COPY.nwglide]='滑行并在墙边反弹，每次施放可禁锢符合条件的地面敌人 1.5 秒。';
+I18N_LC.set(PVP_SKILL_COPY.nwglide.toLowerCase(),I18N.s[PVP_SKILL_COPY.nwglide]);
 const PVP_ULT_COPY = {
   carney:CN_PVP_CYCLE_DESC,
   mrbeast:'Giant bills rain down on nearby fighters.',
@@ -6706,11 +6711,13 @@ function tstopEnd(){
 }
 
 /* ===================== NEWTON · force, gravity, inertia ===================== */
-const NW_ART=['newton-sprung-car','newton-glass-prism','newton-lever','newton-bob','newton-orchard','newton-fruit',
+const NW_ART=['newton-light-sweep','newton-optical-ray','newton-sprung-car','newton-glass-prism','newton-lever','newton-bob','newton-orchard','newton-fruit',
   'newton-pose-sled','newton-pose-optic','newton-pose-brace','newton-pose-pull','newton-pose-plant'];
 for(const key of NW_ART){const im=new Image();im.decoding='async';im.src='fx/'+key+'.webp';FXI[key]=im;}
 const NW_RAY_COLORS=['#ff6055','#ff9a4f','#ffe477','#84efa2','#64d5fa','#8094ff','#c49cff'];
-const nwDamageState=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0);
+const NW_CONTROL_FRAMES=90;
+for(const [en,zh] of [['slide 0.7 s, deal 8 damage and root eligible normal foes for 1.5 s','滑行约 0.7 秒，造成 8 点基础伤害，并禁锢符合条件的普通敌人 1.5 秒。'],['eligible ordinary enemies stay rooted for 1.5 s after the slam; bosses keep their protections','重砸后禁锢符合条件的普通敌人 1.5 秒；首领保留原保护。']]){I18N.s[en]=zh;I18N_LC.set(en.toLowerCase(),zh);}
+const nwDamageState=e=>(e.hp||0)+(e.barrier||0)+(e.tileHp||0)+(Number(e.shield)||0);
 function nwPresentImpact(p,e,mode,dir){
   hkFx({kind:'nwNewtonImpact',by:p,x:e.x,y:e.y,z:(e.z||0)+fh(e)*(mode===4?.74:.51),a:mode,b:dir||1,life:19});
 }
@@ -6733,22 +6740,25 @@ hkHero('newton', {ult:'THE APPLE TREE', ud:'A giant apple tree drops apples on e
       if(!(p.reflN>0 && p.reflT>0 && d>0))return null;
       p.reflN--;
       const e=by;
+      let returned=false;
       if(live(e) && e!==p && (!e.isP || (!sameSide(p,e)&&pvpHittable(e)))){
+        const hp=nwDamageState(e);
         hkHit(p,e,{dmg:d*(p.reflLv>=3?3:2),reflected:true,sig:true,noMeter:true,kb:6,stun:14,el:el||'none',hs:2,shake:2},Math.sign(e.x-p.x)||-dir||1);
-        hkFx({kind:'nwReaction',by:p,x:p.x,y:p.y,z:p.z,a:-dir||p.face,b:p.reflN,r:1,tg:e,life:19});
-        popText(p.x,p.y-p.z-120,'EQUAL AND OPPOSITE!','#9be564',18,36);
-      } else hkFx({kind:'nwReaction',by:p,x:p.x,y:p.y,z:p.z,a:-dir||p.face,b:p.reflN,life:17});
+        returned=nwDamageState(e)<hp;
+      }
+      hkFx({kind:'nwReaction',by:p,x:p.x,y:p.y,z:p.z,a:-dir||p.face,b:p.reflN,r:Number(returned),tg:returned?e:null,life:returned?19:17});
+      popText(p.x,p.y-p.z-120,returned?'EQUAL AND OPPOSITE!':L('BLOCK'), '#9be564',18,36);
       sfx('nw-ricochet');return 'reflected';
     }},
   sk:[
     ['nwglide','Inertia',300,0,'Slide forward and keep going, bouncing off walls and bowling foes over','MOVE',
-      ['slide 0.7 s, 8 damage to everything you hit','slides longer, 10 damage','bounces off the walls twice and knocks foes down']],
+      ['slide 0.7 s, deal 8 damage and root eligible normal foes for 1.5 s','slides longer, 10 damage','bounces off the walls twice and knocks foes down']],
     ['nwprism','Prism',330,0,'Split white light into a fan of seven coloured rays','DAMAGE',
       ['7 rays, 5 damage each','6 damage, longer rays','fires two volleys']],
     ['nwthird','Third Law',480,0,'For 6 s, cancel the next hits and send their damage back to the source. Stage hazards are blocked without a counter.','SHIELD',
       ['3 charges; return twice the incoming damage before the attacker’s defenses','4 charges','4 charges; return triple damage before the attacker’s defenses']],
     ['nwgrav','Universal Gravitation',480,50,'Pull every foe to one point, then slam them down','CONTROL',
-      ['drag all foes together, then 20 damage and a launch','26 damage','they stay stunned for 1.5 s']]],
+      ['drag all foes together, then 20 damage and a launch','26 damage','eligible ordinary enemies stay rooted for 1.5 s after the slam; bosses keep their protections']]],
   tips:['Knock foes into each other: the passive makes collisions hurt.','Third Law: pop it right before a boss swings.','Gravitation then Prism: everyone is lined up.']});
 HK.nwglide = {at:1, dur:70, move:true, fn:() => {}, tick:(p, t, lv) => {
   const L = lv >= 2 ? 52 : 40; if(t === 1 || !p.glHit){ p.glDir = p.face; p.glB = lv >= 3 ? 2 : 1; p.glHit = new Set(); p.glField = {}; hkPop(p, 'INERTIA!', '#9be564');
@@ -6759,7 +6769,7 @@ HK.nwglide = {at:1, dur:70, move:true, fn:() => {}, tick:(p, t, lv) => {
   if(t > L){ p.vx *= 0.7; if(t > L + 6){ p.state = 'idle'; p.t = 0; p.glHit = null; } return; }
   p.vx = p.glDir*13; p.inv = Math.max(p.inv, 2); if(t % 2 === 0) dust(p.x, p.y, 1);
   if((p.x <= 32 && p.glDir < 0) || (p.x >= W - 32 && p.glDir > 0)){ if(p.glB > 0){ p.glB--; p.glDir = -p.glDir; p.face = p.glDir; p.glHit.clear(); hkFx({kind:'nwNewtonImpact',by:p,x:p.x,y:p.y,z:p.z+12,a:0,b:p.glDir,life:18}); sfx('nw-spring-wall'); } }
-  for(const e of foes(p)) if(live(e) && !p.glHit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 26 && Math.abs(e.y - p.y) < 36){ p.glHit.add(e); const before=nwDamageState(e); hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:11, knockdown:lv >= 3, stun:30, pin:p.glField, el:'nature'}, p.glDir); if(nwDamageState(e)<before)nwPresentImpact(p,e,1,p.glDir); }
+  for(const e of foes(p)) if(live(e) && !p.glHit.has(e) && Math.abs(e.x - p.x) < fw(e)*0.5 + 26 && Math.abs(e.y - p.y) < 36){ p.glHit.add(e); const before=nwDamageState(e); hkHit(p, e, {dmg:lv >= 2 ? 10 : 8, kb:11, knockdown:lv >= 3, stun:30, pin:p.glField, pinFighterFrames:NW_CONTROL_FRAMES, pinEnemyFrames:NW_CONTROL_FRAMES, el:'nature'}, p.glDir); if(nwDamageState(e)<before)nwPresentImpact(p,e,1,p.glDir); }
 }};
 HK.nwprism = {at:8, dur:26,
   tick:(p,t,lv)=>{if(t===1){hkFx({kind:'nwPrismHead',by:p,x:p.x,y:p.y,z:p.z,a:p.face,b:0,r:lv>=2?520:400,life:13});sfx('nw-prism-ready');}},
@@ -6792,7 +6802,8 @@ HK.nwgrav = {at:20, dur:44, tick:(p, t) => { if(t < 20){ const cx = clamp(p.x + 
     for(const e of targets){ const k = hugeE(e) ? 0.02 : e.isP ? 0.08 : 0.12; e.x = lerp(e.x, cx, k); e.y = lerp(e.y, p.y, k); } } },
   fn:(p, lv) => { const cx = clamp(p.x + p.face*160, 60, W-60), targets=autoFoes(p);
     if(p.nwPendulum){Object.assign(p.nwPendulum,{a:1,x:cx,y:p.y,tgs:[]});p.nwPendulum=null;}
-    for(const e of targets){const before=nwDamageState(e);hkHit(p, e, {dmg:lv >= 2 ? 26 : 20, launch:8, kb:2, stun:lv >= 3 ? 90 : 30, el:'nature', hs:5, shake:8});if(nwDamageState(e)<before)nwPresentImpact(p,e,3,e.x>=cx?1:-1);}
+    const rootField={};
+    for(const e of targets){const before=nwDamageState(e);hkHit(p, e, {dmg:lv >= 2 ? 26 : 20, launch:8, kb:2, stun:lv >= 3 ? 90 : 30, ...(!G.pvp&&lv>=3&&!bossy(e)?{pin:rootField, pinEnemyFrames:NW_CONTROL_FRAMES}:{}), el:'nature', hs:5, shake:8});if(nwDamageState(e)<before)nwPresentImpact(p,e,3,e.x>=cx?1:-1);}
     G.shake = 14; sfx('nw-gravity-slam'); hkPop(p, 'UNIVERSAL GRAVITATION!', '#9be564'); }};
 const NW_FRUIT_RX=54,NW_FRUIT_RY=34;
 HULT.newton = {pvpStage:{fireAt:42,recoveryAt:78,lockFrames:97,firstAttackTail:true,contains:(o,q)=>inAutoRange(q,o.x,o.y)},tick:(p, T, fire) => {
@@ -10069,19 +10080,27 @@ HERO_SFX['wu-heaven-ready']=()=>{tone('sine',112,215,.56,.34);tone('triangle',25
 HERO_SFX['wu-heaven-sweep']=()=>{noise(.16,.44,1190,1.1,'bandpass',0,.07,2400);tone('triangle',141,71,.20,.45);};
 HERO_SFX['wu-heaven-slam']=()=>{tone('sine',99,28,.31,.64);noise(.25,.49,450,1.1,'lowpass',0,.05,880);};
 // Newton's appended presentation tracks. Every travel/target comes from the combat objects above.
+const NW_OPTICAL_TINT=new Map();
 function nwOpticalStroke(x,y,tx,ty,c,a,w){
-  if(a<=0)return;
-  ctx.save();ctx.globalAlpha*=a;ctx.lineCap='round';
-  const g=ctx.createLinearGradient(x,y,tx,ty);g.addColorStop(0,'#fff5dc');g.addColorStop(.19,c);g.addColorStop(1,c+'a0');
-  ctx.strokeStyle=g;ctx.lineWidth=w*2.45;ctx.globalAlpha*=.28;
-  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(tx,ty);ctx.stroke();
-  ctx.globalAlpha*=2.45;ctx.lineWidth=w;ctx.stroke();
-  ctx.lineWidth=1;ctx.strokeStyle='#fffbe4';ctx.globalAlpha*=.60;ctx.stroke();ctx.restore();
+  if(a<=0||!fxOk('newton-optical-ray'))return;
+  const dx=tx-x,dy=ty-y,L=Math.hypot(dx,dy);
+  if(L<=0)return;
+  let im=NW_OPTICAL_TINT.get(c);
+  if(!im){
+    const source=FXI['newton-optical-ray'];
+    im=document.createElement('canvas');im.width=source.naturalWidth;im.height=source.naturalHeight;
+    const g=im.getContext('2d');g.drawImage(source,0,0);g.globalCompositeOperation='source-atop';g.globalAlpha=.76;g.fillStyle=c;g.fillRect(0,0,im.width,im.height);
+    NW_OPTICAL_TINT.set(c,im);
+  }
+  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));ctx.globalAlpha*=a;
+  ctx.drawImage(im,0,-w*1.4,L,w*2.8);ctx.restore();
 }
 function nwDrawInertia(o){
   const p=o.by;if(!p||p.hp<=0)return;
   const d=o.a||p.face||1,x=p.x,y=p.y-p.z,t=o.t;
   const rest=clamp((t-o.b)/7,0,1);
+  // Subtle PvP ground footprint, exact for the universal fighter width.
+  if(G.pvp&&t<=o.b)vfxRangeRect(x-46,x+46,p.y-36,p.y+36,'#d8c17d',.44);
   const a=Math.min(1,t/3+.28)*(1-rest),drift=rest*15;
   ctx.save();ctx.globalAlpha*=a;
   const streaks=FXQ<.7?2:5;
@@ -10265,9 +10284,12 @@ hkKind('nwPrismHead',nwDrawPrismHead,true);
 hkKind('nwReaction',nwDrawReaction,true);
 hkKind('nwGravityPull',nwDrawGravity);
 hkKind('nwNewtonImpact',nwDrawImpact,true);
+function nwLightPose(p){return p?.state==='atk'&&['L1','L2'].includes(p.atk?.id)&&p.t>=p.atk.a0-1&&p.t<=p.atk.a1+2&&fxOk('newton-light-sweep');}
 HERO_ACT_POSE.newton=p=>{
   const t=p.t||0;let key,ax=.5,heightK=1,lift=0;
-  if(p.state==='ult'&&t<49){key='newton-pose-plant';ax=.55;}
+  if(nwLightPose(p)){key='newton-light-sweep';ax=.49;heightK=.98;}
+  else if(p.state!=='cast'&&p.state!=='ult')return false;
+  else if(p.state==='ult'&&t<49){key='newton-pose-plant';ax=.55;}
   else if(p.cast==='nwglide'){key='newton-pose-sled';ax=.46;heightK=.82;lift=9;}
   else if(p.cast==='nwprism'&&t<20){key='newton-pose-optic';ax=.53;}
   else if(p.cast==='nwthird'){key='newton-pose-brace';ax=.41;}
@@ -11473,6 +11495,7 @@ function drawPlayer(p, ghost, locked=false){
   if(!ghost&&((p.cls==='earhart'&&typeof EAR_ART!=='undefined'&&EAR_ART.loaded())||(p.cls==='wright'&&typeof WR_ART!=='undefined'&&WR_ART.loaded()))){
     const pre=pvpCinematicView();if(pre?.slot==='beam'&&pre.uid===p.uid&&pre.progress>.08&&pre.progress<.92)return;
   }
+  if(!ghost&&p.cls==='newton'&&globalThis.NEWTON_CINEMA?.ownsBody(p,pvpCinematicView()))return;
   if(!ghost&&p.cls==='leijun'&&typeof LEI_ART!=='undefined'&&(LEI_ART.mount(p)||LEI_ART.keynoteOwnsBody(p,pvpCinematicView())))return;
   if(!ghost) drawAura(p);
   const SPI = sprOf(p);
@@ -11810,7 +11833,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(!ghost&&p.cls==='musk'&&MUSK_ART.pose(ctx,p,bob))return;
     if(!ghost&&p.cls==='mbappe'&&typeof MB_CINE!=='undefined'&&MB_CINE.body(p))return;
     if(!ghost&&p.cls==='darwin'&&DARWIN_ART.pose(ctx,p,bob))return;
-    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||((p.cls==='ranger'||p.cls==='carney'||p.cls==='leijun')&&st==='atk')||p.cls==='lincoln'||p.cls==='davinci'||p.cls==='bolt'||p.cls==='brucelee'||p.cls==='naiwa')&&HERO_ACT_POSE[p.cls]?.(p))return;
+    if(!ghost&&!wuWard&&(st==='cast'||st==='ult'||((p.cls==='ranger'||p.cls==='carney'||p.cls==='leijun'||p.cls==='newton')&&st==='atk')||p.cls==='lincoln'||p.cls==='davinci'||p.cls==='bolt'||p.cls==='brucelee'||p.cls==='naiwa')&&HERO_ACT_POSE[p.cls]?.(p))return;
     if(fr){ bodyK(fr); return; }
     if(wf >= 0){ const j = wf|0, t = wf - j; bodyW(j, 1); if(t > 0.55) bodyW((j + 1) % 4, (t - 0.55)/0.45); return; }
     bodyS();
@@ -11820,7 +11843,7 @@ function drawSpritePlayer(p, ghost, im, locked=false){
     if(cfPose[1]<1){ctx.save();ctx.globalAlpha*=1-cfPose[1];bodyBase();ctx.restore();}
     drawConfBody(cfPose);
   };
-  if(!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!leiAttack&&!bidenBasic&&xf&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
+  if(!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!leiAttack&&!bidenBasic&&xf&&!(p.cls==='newton'&&nwLightPose(p))&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))&&!(p.cls==='trump'&&TRUMP_VIS.poseKey(p))&&!(p.cls==='greta'&&GRETA_VIS.poseKey(p))&&!(p.cls==='mozart'&&MOZART_ART.poseKey(p))&&!(p.cls==='bolt'&&USAIN_VIS.poseKey(p))&&!(p.cls==='biden'&&BIDEN_ART.poseKey(p))&&(!cfPose||cfPose[1]<=0)){ ctx.save(); ctx.globalAlpha *= xf.a; if(xf.f) bodyK(xf.f); else bodyS(); ctx.restore(); }
   // the swing leaves an afterimage of the wind-up for a few frames
   if(!gretaBasic&&!trumpBasic&&!ponyBasic&&!dvBasic&&!leiAttack&&!bidenBasic&&fr===2 && st==='atk' && p.t - p.atk.a0 < 4 && KF[1] && !(p.cls==='ranger'&&RG_STAFF_ATK[p.atk?.id])&&!(p.cls==='carney'&&['jab','heavy'].includes(CARNEY_VIS.poseKey(p)))){ ctx.save(); ctx.globalAlpha *= 0.32 - (p.t - p.atk.a0)*0.07; ctx.translate(-12, 0); bodyK(1); ctx.restore(); }
   if(locked){
