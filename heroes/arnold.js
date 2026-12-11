@@ -9,10 +9,10 @@ const ARNOLD = (() => {
   const ready=()=>Object.values(imgs).every(i=>i.naturalWidth>0);
   const names=['Spotter Check','Blocking Mark','Sandbag Station','Heavy Lift','FINAL TAKE','One More Take'];
   const desc=[
-    'Drive a short jab into the nearest opponent. Catch an opponent during their attack wind-up for a little more stun.',
+    'Drive a short jab into the nearest opponent. Catch an opponent during their attack wind-up to stun them for 1.5 s.',
     'Back-step and release a padded stunt dolly along your original line. Opponents can leave the line before it arrives.',
     'Put down a station of sandbags. Stay near the station to soak up to a set amount of frontal damage. It will not block grabs or ultimates.',
-    'Lift the loaded barbell, then send a low wave of grit along the ground. One More Take briefly staggers the first opponent it hits. Move out of range before impact; dash invulnerability does not block it.',
+    'Lift the loaded barbell, then send a low wave of grit along the ground. One More Take stuns the first clean hit for 1.5 s. Move out of range before impact; dash invulnerability does not block it.',
     'Raise the studio lights and drop into a tremendous stomp. PvP locks initial targets within the lit floor area. Only foes inside that area are hit.',
     'Within 5 seconds, hit an opponent with both Spotter Check and Blocking Mark to earn one Take. Heavy Lift consumes it only when it connects.'
   ];
@@ -21,7 +21,7 @@ const ARNOLD = (() => {
     '短促刺拳，击中最近的对手。抓住对手的攻击前摇可延长少许硬直。',
     '后撤并沿原跑道放出一辆带缓冲垫的道具车。道具车到来前，对手可移出跑道。',
     '在地上摆出沙袋。留在阵地附近可抵消有限的正面伤害。对抱摔及大招无效。',
-    '举起杠铃后向地面推出一阵灰砂。拥有「再来一条」时，击中的首名对手会短暂硬直。结算前可跑出范围，但闪避无敌帧不能免伤。',
+    '举起杠铃后向地面推出一阵灰砂。拥有「再来一条」时，击中的首名对手会眩晕 1.5 秒。结算前可跑出范围，但闪避无敌帧不能免伤。',
     '举起片场灯架，踏下收镜。PvP 开场锁定聚光区域中的对手；区域外的对手不会受伤。',
     '5 秒内用卡拍刺拳和退步走位先后命中同一名对手，可记下一次「再来一条」。重铁起举命中时才消耗。'
   ];
@@ -135,7 +135,11 @@ const ARNOLD = (() => {
       const t=foes(p).filter(e=>live(e)&&forward(p,e,lv===3?91:79,27)).sort((a,b)=>Math.abs(p.x-a.x)-Math.abs(p.x-b.x))[0];
       if(!t)return;
       const startup=t.isP&&t.state==='atk'&&t.t<(t.atk?.a0||0);
-      if(strike(p,t,{id:'arCheck',dmg:11+(lv-1)*2,kb:3,stun:startup?24:15}))emit(p,'ar-punch',t.x,t.y,{z:44,life:16});
+      const hp=t.hp,guard=t.isP&&t.guard>0&&p.face===-t.face;
+      if(strike(p,t,{id:'arCheck',dmg:11+(lv-1)*2,kb:3,stun:startup?24:15})){
+        if(startup&&!guard&&t.hp<hp&&t.state==='hurt'&&t.hurtF===G.frame)stunP(t,24,true);
+        emit(p,'ar-punch',t.x,t.y,{z:44,life:16});
+      }
       sfx('ar-jab');
     }};
     HK.arDolly={at:6,dur:24,move:true,ground:true,fn:(p,lv)=>{
@@ -166,7 +170,10 @@ const ARNOLD = (() => {
         for(const t of foes(p)){
           if(seen.has(t)||!live(t)||(t.x-x)*d>limit+fw(t)*.4||!forward({x:x+d*Math.max(0,last-8),y,face:d},t,24,34))continue;
           const extra=enhanced&&take(p);
-          if(strike(p,t,{id:'arLift',dmg:25+(lv-1)*4,kb:extra?3:7,stun:extra?43:22},d)){
+          const hp=t.hp,guard=t.isP&&t.guard>0&&d===-t.face;
+          const stun=extra?(t.isP||bossy(t)?43:90):22;
+          if(strike(p,t,{id:'arLift',dmg:25+(lv-1)*4,kb:extra?3:7,stun},d)){
+            if(extra&&t.isP&&!guard&&t.hp<hp&&t.state==='hurt'&&t.hurtF===G.frame)stunP(t,43,true);
             seen.add(t);emit(p,'ar-scuff',t.x,t.y,{life:15,a:d,b:extra?1:0});
             if(extra){p.arTake=0;enhanced=false;}
           }
