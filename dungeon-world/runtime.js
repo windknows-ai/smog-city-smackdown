@@ -708,7 +708,8 @@ function shopPopup(it,p){
  if(it.k==='scroll'){
   const i=SLOTS.indexOf(it.slot),cur=runSk(p)[it.slot]|0,lv=it.lv??cur,next=Math.min(3,lv+1);
   return {...base,name:L(classOf(p).sk[i][1])+' 强化卷轴',category:'技能强化 · '+KEYLAB.solo[i]+' · '+ROMAN[lv]+' → '+ROMAN[next],icon:'scroll',
-   effect:'基础伤害倍率 '+(100+30*Math.max(0,lv-1))+'% → '+(100+30*Math.max(0,next-1))+'%',duration:'技能冷却 '+fmtCd(skillCdFrames(classOf(p).sk[i],p.cls,lv,p,true))+' → '+fmtCd(skillCdFrames(classOf(p).sk[i],p.cls,next,p,true))+' · 本局有效',
+   // Only damage skills show a damage multiplier; shields / movement / control show what the next level does (2026-12-10).
+   effect:['DAMAGE','ZONE'].includes(SKTYPE[classOf(p).sk[i][0]])?'基础伤害倍率 '+(100+30*Math.max(0,lv-1))+'% → '+(100+30*Math.max(0,next-1))+'%':(L((SKLV_TXT[classOf(p).sk[i][0]]||[])[next-1]||'')||'等级提升，冷却缩短'),duration:'技能冷却 '+fmtCd(skillCdFrames(classOf(p).sk[i],p.cls,lv,p,true))+' → '+fmtCd(skillCdFrames(classOf(p).sk[i],p.cls,next,p,true))+' · 本局有效',
    blocked:lv>=3?'技能已满级':cur<lv?'先买前一张同技能卷轴':cur>lv?'该技能已升过这一级':null};
  }
  if(it.k==='gear'&&GEAR[it.g]){
