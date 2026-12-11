@@ -11901,6 +11901,7 @@ for(const {id} of ROSTER){
 }
 function warmCombatFighter(id){
   if(id==='wright')WR_ART.prewarmBasic();
+  if(id==='guanyu')globalThis.GUAN_ART?.warmBackdrop?.();
   if(id==='lubu')LUBU_ART.prewarmBasic();
   if(id==='yuan'&&typeof YUAN_DATA!=='undefined')YUAN_DATA.prewarmBasic();
   if(id==='earhart'&&typeof EAR_ART!=='undefined')EAR_ART.prewarmBasic();

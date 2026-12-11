@@ -6,10 +6,9 @@
   const W=960,H=540,sat=x=>Math.max(0,Math.min(1,x));
   const smooth=x=>{const n=sat(x);return n*n*(3-2*n);};
   const span=(t,a,b)=>smooth((t-a)/(b-a)),mix=(a,b,t)=>a+(b-a)*t;
-  function poly(g,c,coords,out='',w=1){
-    g.beginPath();g.moveTo(coords[0],coords[1]);for(let i=2;i<coords.length;i+=2)g.lineTo(coords[i],coords[i+1]);g.closePath();
-    if(c){g.fillStyle=c;g.fill();}if(out){g.strokeStyle=out;g.lineWidth=w;g.stroke();}
-  }
+  // Load only with Guan Yu, not for unrelated title and roster visits.
+  let landscape;
+  A.warmBackdrop=()=>{if(!landscape){landscape=new Image();landscape.decoding='async';landscape.src='fx/gy-river-pass.webp';}};
   function ink(g,c,w,coords){
     g.beginPath();g.moveTo(coords[0],coords[1]);for(let i=2;i<coords.length;i+=2)g.lineTo(coords[i],coords[i+1]);g.strokeStyle=c;g.lineWidth=w;g.stroke();
   }
@@ -46,25 +45,15 @@
     // strides, the rider physically rides overhead, and all three cuts move.
     const pull=span(t,.06,.74),pan=mix(-66,119,pull)*d;
     grad(g,[[0,'#152937'],[.48,'#263f4b'],[1,'#124b4b']]);
-    const mx=614-pan*.20,my=126;
-    light(g,mx,my,230,'#afd8b15f');
-    g.fillStyle='#c6dfb7';g.beginPath();g.arc(mx,my,76,0,2*Math.PI);g.fill();
-    ink(g,'#cee6c8',3,[mx-62,my+33,mx-102,my+40,mx-154,my+41]);
-    g.save();g.translate(pan*.31,0);
-    poly(g,'#294e53',[-115,353,-25,313,73,288,120,199,169,222,198,280,253,297,317,247,348,195,391,208,484,302,559,254,601,276,655,225,730,256,804,184,883,274,999,223,1050,344,1040,397,-107,397]);
-    poly(g,'#325e60',[-102,359,32,328,117,339,194,299,250,324,313,307,404,355,474,323,634,362,737,335,811,358,950,304,1050,331,1050,417,-108,417]);
-    g.restore();
-    for(let i=0;i<40;i++){
-      const x=(i*169+pan*(.45+(i%5)*.19)+960*2)%1010-40,y=322+(i*13%117);
-      const len=22+i%11*5+pull*(i%4)*9;
-      ink(g,i%4?'#54858471':'#b9d4a794',i%5===0?1.5:1,[x,y,x+len,y+(i%2)]);
+    A.warmBackdrop();
+    if(landscape.naturalWidth){
+      // Overdraw provides room for a small original tracking move, maintaining
+      // full coverage at both facings and leaving the actual rider/weapon art intact.
+      const scale=Math.max(W/landscape.naturalWidth,H/landscape.naturalHeight)*(1.06+.025*pull);
+      const w=scale*landscape.naturalWidth,h=scale*landscape.naturalHeight;
+      g.save();g.imageSmoothingQuality='high';g.drawImage(landscape,(W-w)/2+pan*.18,(H-h)/2,w,h);g.restore();
     }
-    for(let i=0;i<8;i++)mist(g,((i*171+pan*.27+960)%1120)-70,298+i%3*23,138,14,'#b9d5a71d');
-    poly(g,'#2d4748',[-72,492,187,466,439,458,632,465,1023,494,1023,605,-72,605],'#83a18b',2);
-    for(let i=0;i<15;i++){
-      const x=((i*126+pan*1.43+960*3)%1390)-123;ink(g,'#517576',2,[x,546,x+87,501,x+59,477]);
-      ink(g,'#b5d0a2',1.2,[x+3,546,x+89,502]);
-    }
+    for(let i=0;i<5;i++)mist(g,((i*221+pan*.27+960)%1120)-70,311+i%2*26,135,13,'#b9d5a718');
     const travel=span(t,.02,.88),x=480+d*mix(-318,78,travel),y=499;
     const phase=Math.round((t*.148+pull*.20)*34)%2,climb=4+Math.abs(Math.sin(t*22))*15;
     const cutFrame=t>.28&&(phase||[.29,.51,.72].some(key=>Math.abs(t-key)<.055));
