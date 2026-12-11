@@ -4115,7 +4115,7 @@ const PVP_SKILL_COPY = {
   dwselect:"Strike rivals and gain an 18 HP shield for 4 s. Executions and healing apply only to monsters.",
   crstep:'Step past defenders. In PvP, this sidestep does not grant invulnerability.',
   crbicycle:'Volley one fighter and send the ball through the lane, without launching fighters into each other.',
-  esdilate:'Root grounded fighters within 220 units for 1.7 s on a clean hit.',
+  esdilate:'Roots grounded fighters within 220 units for 1.7 s. A front guard or well-timed dodge prevents the root.',
   mzrequiem:'Play the requiem, then damage fighters caught in its notes. The wind-up does not bind fighters.',
   mzserenade:'Restore 0.78 HP every 1/3 s for 3 s.',
   sktongue:'Fire a quill that damages the first fighter it hits and can stun them for 0.75 s.',
@@ -6584,6 +6584,7 @@ function esView(kind,p,e,opt={}){
   return hkFx(Object.assign({kind,by:p,x:e.x,y:e.y,z:(e.z||0)+fh(e)*.56,tg:e,life:20},opt));
 }
 for(const [en,cn] of [
+ ['Roots grounded fighters within 220 units for 1.7 s. A front guard or well-timed dodge prevents the root.','使 220 单位内的地面敌方角色定身 1.7 秒。正面格挡或及时闪避可以防止定身。'],
  ['Record damage to monsters for 3 s, then apply 120% of it. Monsters and hostile shots keep moving.','记录 3 秒内对怪物的命中伤害，随后按 120% 结算；怪物和敌方弹幕照常行动。'],
  ['The ultimate records hits for a delayed burst without stopping enemies in PvE.','PvE 中，大招会记录命中并延迟结算，不会停住敌人。'],
  ['3 s UNTIL RELEASE','3 秒后结算'],['RECORDING HITS','记录命中'],['RECORDED DAMAGE RELEASED','记录伤害结算'],['NO RECORDED HITS','没有记录到命中']
@@ -6635,7 +6636,9 @@ HK.eslight={at:6,dur:18,fn:(p,lv)=>{
 hkKind('light',o=>EIN_ART.light(ctx,o),true);
 HK.esdilate={at:8,dur:20,fn:(p,lv)=>{
   const R=lv>=2?300:220;
-  for(const e of foes(p))if(live(e)&&Math.hypot(e.x-p.x,(e.y-p.y)*1.6)<R&&pinE(e,null,102,lv>=2?114:102)){
+  for(const e of foes(p)){
+    const frontGuard=e.isP&&e.guard>0&&(Math.sign(e.x-p.x)||p.face)===-e.face;
+    if(!live(e)||frontGuard||Math.hypot(e.x-p.x,(e.y-p.y)*1.6)>=R||!pinE(e,null,102,lv>=2?114:102))continue;
     if(lv>=3){e.dilateUntil=G.frame+240;e.dilateBy=p;}
     const n=e.pinUntil-G.frame;
     esView('es-frame',p,e,{a:0,b:lv>=3?1:0,r:n,life:lv>=3?240:n});
