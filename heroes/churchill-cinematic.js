@@ -34,7 +34,7 @@
     const boom=reply>.02;
     p(g,9,781-62*cast*m,530,335+54*cast,327,.82+.16*cast,-.02);
     p(g,10,506,540+16*(1-desk),238,124,.91*desk,.04);
-    paint(g,'actor',boom?9:8,298+17*cast*m,525,470,438,1,.01);
+    paint(g,'actor',boom?9:8,330+16*cast*m,525,407,376,1,.01);
     p(g,6,467-23*cast*m,479,140,191,.96*desk,.075);
     const bell=span(t,.32,.68);
     p(g,7,708+44*reply*m,286+56*(1-bell),193+87*reply,206+45*reply,bell,.21*Math.sin(reply*7.1)*m);
