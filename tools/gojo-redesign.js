@@ -11,7 +11,7 @@ const cases=[
  {name:'e-miss',slot:'root',dx:210,dy:65,hit:false},
  {name:'r-ward',slot:'vac',dx:90,intercept:[10,175],hit:false,fx:'gojoInfinity',draw:['pose-ward','ward'],shots:[8,14,98]},
  {name:'r-unprotected',slot:null,dx:90,intercept:[10,175],hit:false},
- {name:'f-join',slot:'beam',dx:300,hit:true,fx:'gojoPurple',draw:['pose-join','pose-release','blue','red','purple'],shots:[12,32,43]},
+ {name:'f-join',slot:'beam',dx:300,hit:true,fx:'gojoPurple',draw:['pose-join','pose-release','blue','red','purple','purple-trail'],shots:[12,32,43]},
  {name:'f-at-wall',slot:'beam',x:172,face:-1,dx:-86,hit:true},
  {name:'f-lane-miss',slot:'beam',dx:280,dy:66,hit:false},
  {name:'f-poor',slot:'beam',dx:300,energy:49,hit:false},
@@ -28,8 +28,10 @@ async function load(b,base,verify){
  await page.setViewport({width:1120,height:630});
  await page.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>1;});
  await page.goto(base,{waitUntil:'load'});
- await page.waitForFunction(()=>CLASSES.gojo&&ART.gojo&&SPR.gojo,{timeout:10000,polling:75});
+ await page.evaluate(()=>warmCombatFighter('gojo'));
+ await page.waitForFunction(()=>CLASSES.gojo&&ART.gojo&&SPR.gojo?.complete&&SPR.gojo.naturalWidth,{timeout:10000,polling:75});
  if(verify){
+  await page.waitForFunction(()=>globalThis.GOJO_ART?.trail(),{timeout:10000,polling:75});
   const seen=await page.evaluate(async keys=>{
    const c=document.createElement('canvas');c.width=c.height=1;const p=c.getContext('2d');
    return Promise.all(keys.map(async k=>{
@@ -153,7 +155,7 @@ async function cinematics(browser){
 }
 async function online(browser){
  const host=await (await browser.createBrowserContext()).newPage(),guest=await (await browser.createBrowserContext()).newPage(),errors=[];
- for(const p of [host,guest]){p.on('pageerror',e=>errors.push(e.message));await p.goto(url);}
+ for(const p of [host,guest]){p.on('pageerror',e=>errors.push(e.message));await p.evaluateOnNewDocument(local=>{const WS=WebSocket,F=fetch,RTC=RTCPeerConnection;window.WebSocket=class extends WS{constructor(input,...args){const u=new URL(input);if(u.hostname==='smog-city-relay.smogcity.workers.dev')input=local.replace(/^http/,'ws')+u.pathname.slice(1)+u.search;else if(u.hostname!=='127.0.0.1')throw Error('non-loopback socket');super(input,...args);}};window.fetch=(input,...args)=>{const u=new URL(typeof input==='string'?input:input.url,location.href);if(u.hostname==='smog-city-relay.smogcity.workers.dev'&&u.pathname==='/turn')return F(local+'turn',...args);if(u.hostname!=='127.0.0.1')return Promise.reject(Error('non-loopback fetch'));return F(input,...args);};window.RTCPeerConnection=class extends RTC{constructor(q){super({...q,iceServers:[]});}};},process.env.GOJO_RELAY||'http://127.0.0.1:53767/');await p.goto(url);}
  await host.evaluate(()=>netHost());await host.waitForFunction(()=>!!NET.room&&!!NET.code,{timeout:15000});
  await guest.evaluate(code=>netJoin(code),await host.evaluate(()=>NET.code));await guest.waitForFunction(()=>!!NET.hostPeer,{timeout:18000});
  await guest.evaluate(()=>{MYLINE=['gojo'];sendLine();});
@@ -169,22 +171,25 @@ async function online(browser){
   if(freezes)await host.waitForFunction(()=>G.frame>=(G.cineNext||0)&&!G.cine,{timeout:7000});
   await host.evaluate(({slot,dx})=>{
    const [a,p]=G.players,y=(GT+GB)/2;
-   Object.assign(a,{x:620-dx,y,z:0,inv:0,state:'idle',hp:650,maxHp:650,vx:0,vy:0,vz:0});
+   Object.assign(a,{x:620-dx,y,z:0,inv:0,state:'idle',hp:650,maxHp:650,vx:0,vy:0,vz:0,stun:0,hardStun:0,pinUntil:0,brk:false,cbD:0,juggle:0,barrier:0});
    Object.assign(p,{x:620,y,z:0,inv:0,state:'idle',cast:null,face:-1,meter:slot==='ult'?ultCost(1,p):128,hp:650,maxHp:650,vx:0,vy:0,vz:0});
   },{slot,dx});
-  await guest.evaluate(slot=>devPress(DEV.solo,slot),slot);
+  await guest.bringToFront();await guest.keyboard.press({gale:'KeyQ',root:'KeyE',vac:'KeyR',beam:'KeyF',ult:'KeyI'}[slot],{delay:85});
   if(freezes){
    for(const client of [host,guest])await client.waitForFunction(slot=>pvpCinematicView()?.slot===slot&&G.players[0].hp===650,{timeout:9000},slot);
    const frozen=await guest.evaluate(()=>({slot:pvpCinematicView().slot,fx:typeof CINE_ART.gojo,holding:pvpCinematicView().duration}));
    assert.deepEqual(frozen,{slot,fx:'function',holding:slot==='ult'?97:49});
+   const clock=p=>p.evaluate(()=>[G.frame,G.pvp.time,pvpCinematicView()?.id]);
+   const h=await clock(host),g=await clock(guest);await new Promise(r=>setTimeout(r,115));assert.deepEqual(await clock(host),h);assert.deepEqual(await clock(guest),g);assert.equal(h[2],g[2]);
   }
   await guest.waitForFunction(k=>G.hk.some(o=>o.by?.cls==='gojo'&&o.kind===k&&(k!=='gojoInfinity'||o.a===0)),{timeout:9000},k);
   if(slot==='vac'){
    await host.evaluate(()=>{const [a,p]=G.players;p.inv=0;hitPvP(p,{by:a,dmg:20,id:'H',el:'steel'},1);});
    await guest.waitForFunction(()=>G.hk.some(o=>o.kind==='gojoInfinity'&&o.a===1)&&G.players[1].hp<650,{timeout:9000});
   }else await guest.waitForFunction(()=>G.players[0].hp<650,{timeout:9000});
+  if(slot==='ult')for(const p of [host,guest])await p.waitForFunction(()=>G.hk.some(o=>o.kind==='gojoInfinity'&&o.a===3&&o.tg===G.players[0]),{timeout:8000});
   const i=slot==='vac'?1:0,hd=await host.evaluate(i=>displayHp(G.players[i].hp),i),gd=await guest.evaluate(i=>G.players[i].hp,i);
-  assert.equal(hd,gd,k+' host/guest HP drift');out.push({slot,k,hp:gd,freeze:freezes});
+  assert.equal(hd,gd,k+' host/guest HP drift');out.push({slot,k,hp:gd,freeze:freezes});console.log('PASS physical guest '+slot+' at both peers, HP '+gd+(slot==='ult'?', linked root indicator resolved to same opponent':''));
   await guest.waitForFunction(k=>!G.hk.some(o=>o.by?.cls==='gojo'&&o.kind===k),{timeout:9000},k);
  }
  assert.deepEqual(errors,[]);return out;
@@ -220,7 +225,12 @@ async function online(browser){
    if(c.name==='q-guarded'&&versus){assert.ok(r.timeline[0][1]<2,n+' real front guard');assert.ok(r.moves.some(m=>m[1]<-8),n+' existing Blue pull is independent of guard');}
    if(prev){
     const a=await run(prev.page,c,versus,level,false,false);
-    for(const k of ['timeline','moves','self','passive','wardFrames','debit','cool'])assert.deepEqual(r[k],a[k],n+' changed '+k);
+    for(const k of ['timeline','moves','self','passive','wardFrames','debit','cool']){
+     if(c.slot==='ult'&&k==='timeline'){
+      assert.deepEqual(r[k].map(h=>h.slice(0,4)),a[k].map(h=>h.slice(0,4)),n+' damage, impact tick or hit reaction changed');
+      if(c.hit)assert.ok(r[k].some(h=>h[4]===90),n+' expected dedicated 90-tick root '+JSON.stringify({candidate:r[k],base:a[k]}));
+     }else assert.deepEqual(r[k],a[k],n+' changed '+k);
+    }
    }
    if(capture)for(const [f,img] of Object.entries(r.imgs))fs.writeFileSync(path.join(shots,c.name+'-'+f+'.png'),Buffer.from(img.split(',')[1],'base64'));
    out.push([n,r.timeline,r.self]);count++;

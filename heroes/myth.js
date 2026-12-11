@@ -513,8 +513,7 @@
       }
     }};
 
-    // Only presentation is retimed: all five action, damage and control clocks are below.
-    // Reuse the original five wire kind indexes; a=1/2 on Infinity denotes a bend/Six Eyes cue.
+    // Reuse the original five wire kind indexes; Infinity modes 1/2/3 are hit bend, Six Eyes, and actual domain root.
     for(const key of ['pose-blue','pose-red','pose-ward','pose-join','pose-release','pose-seal','blue','red','ward','purple','horizon','eclipse']){
       const im=new Image();im.src='fx/gojo-'+key+'.webp';FXI['gojo-'+key]=im;
     }
@@ -557,6 +556,11 @@
       }
     }
     function infinity(o){
+      if(o.a===3){
+        const q=o.tg;if(!q||!live(q))return;
+        const a=gfade(o,13),x=q.x,y=q.y-q.z-9;
+        gio('eclipse',x,y,36,27,a*.52,o.t*.024);return;
+      }
       const p=o.by;if(!p||p.hp<=0)return;
       const x=p.x,y=p.y-p.z-45,f=gfade(o), d=o.b||p.face||1;
       if(o.a===2){
@@ -596,16 +600,13 @@
       if(phase<0){converge(x+d*14,y-55,d,clamp(o.t/o.b,0,1));return;}
       if(len<1)return;
       const f=gfade(o,17),u=clamp((phase+1)/10,0,1),yAir=y-39;
-      ctx.save();ctx.translate(x,yAir);ctx.scale(d,1);
-      // The cut opens over the complete true lane on the damage frame; a visible head follows as residue.
-      const grad=ctx.createLinearGradient(0,0,len,0);grad.addColorStop(0,'#d6b4ff');grad.addColorStop(.57,'#47215d');grad.addColorStop(1,'#f3d6ff');
-      ctx.globalAlpha=f*.82;ctx.fillStyle=grad;
-      ctx.beginPath();ctx.moveTo(0,-4);
-      for(let i=0;i<=12;i++)ctx.lineTo(len*i/12,-(10+o.z*.36*Math.sin(Math.PI*i/12)+(i%3)*2));
-      ctx.lineTo(len,0);
-      for(let i=12;i>=0;i--)ctx.lineTo(len*i/12,8+o.z*.28*Math.sin(Math.PI*i/12)+(i%4));
-      ctx.closePath();ctx.fill();ctx.restore();
-      gojoArc(x,yAir+2,tip,yAir-1,'#eedaff',f*.92,3.1,0);
+      // Keep the entire physical lane readable on contact without a procedural main cut.
+      const trail=warmGojoTrail();
+      if(trail.naturalWidth){
+        const h=len*trail.naturalHeight/trail.naturalWidth;
+        ctx.save();ctx.translate(x,yAir);ctx.scale(d,1);ctx.globalAlpha*=f*.91;
+        ctx.drawImage(trail,0,-h*.5,len,h);ctx.restore();
+      }
       const head=Math.min(len,Math.max(12,len*(.44+.56*u))),w=Math.min(166,len),cx=Math.max(w*.5,Math.min(len-w*.5,head-w*.35));
       gio('purple',x+d*cx,yAir,w,94,f,0,d);
       for(let i=1;i<13;i++){
@@ -630,6 +631,20 @@
         gleam(x,y,rays*(i%8===0?3.9:2.1),'#eee5ff',f*(.33+.33*Math.sin(i+o.t*.11)**2));
       }
     }
+    const gojoBasics={},basicWeights={'light-wind':[.46,.983],'light-hit':[.404,.972],'heavy-wind':[.493,1.004],'heavy-hit':[.427,.956]};
+    let purpleTrail;
+    const warmGojoTrail=()=>purpleTrail||((purpleTrail=new Image()).src='fx/gojo-purple-trail.webp',purpleTrail);
+    const prewarmGojo=()=>{
+      warmGojoTrail();
+      for(const k of Object.keys(basicWeights))if(!gojoBasics[k]){const im=gojoBasics[k]=new Image();im.src='spr/gojo-'+k+'.webp';}
+    };
+    function gojoBasicFrame(p,ghost=false){
+      if(ghost||p.cls!=='gojo'||p.state!=='atk'||p.atk?.air||!['L1','L2','L3','L4','H','HC'].includes(p.atk?.id)||p.t>p.atk.a1+4)return null;
+      prewarmGojo();
+      const key=(p.atk.id[0]==='H'?'heavy-':'light-')+(p.t>=p.atk.a0?'hit':'wind'),im=gojoBasics[key];
+      return im.naturalWidth?{im,pivot:basicWeights[key][0],height:basicWeights[key][1]}:null;
+    }
+    globalThis.GOJO_ART={basicFrame:gojoBasicFrame,prewarmBasic:prewarmGojo,trail:()=>warmGojoTrail().naturalWidth>0};
     const gojoFoot={blue:.52,red:.54,ward:.54,join:.51,release:.56,seal:.51};
     function gojoPose(key,alpha=1,shift=0){
       if(!fxOk('gojo-pose-'+key))return false;
@@ -677,6 +692,12 @@
       CINE_ART.gojo=cutIn;
     }
     Object.assign(HERO_SFX,{
+      'gojo-basic-flick':()=>{noise(.11,.18,2800,.83,'bandpass',0,.061,1170);tone('triangle',625,417,.09,.097,.013,.047);},
+      'gojo-basic-sweep':()=>{noise(.21,.21,1419,1.12,'bandpass',0,.09,323);tone('sine',338,146,.15,.17,.019,.06);},
+      'gojo-basic-hit':()=>{tone('triangle',594,342,.11,.154);noise(.11,.18,2350,1.18,'bandpass',.003,.055,760);},
+      'gojo-basic-heavy':()=>{tone('sine',235,66,.20,.24);noise(.17,.24,1380,1.2,'bandpass',.01,.085,429);},
+      'gojo-basic-guard':()=>{tone('triangle',894,572,.104,.11);tone('triangle',1312,887,.10,.08,.019);},
+      'gojo-basic-shield':()=>{tone('sine',543,288,.16,.12);noise(.13,.15,1800,1.1,'bandpass',.016,.04,710);},
       'gojo-cine-join':()=>{tone('sine',523,176,.53,.26,0,.25,.06);tone('triangle',176,523,.52,.18,.035,.25,.06);tone('sine',59,113,.27,.21,.41,.16);},
       'gojo-cine-void':()=>{pad([98,147,196,332],1.18,.39,'sine',0,.49);arp([1047,1397,1570],.14,.31,.12,'sine',.32,.2);},
       sk_debutGojoBlue:()=>tone('sine',452,215,.25,.26,0,.22),
@@ -694,7 +715,8 @@
       'gojo-domain-collapse':()=>{tone('triangle',394,65,.4,.35,0,.27);noise(.25,.26,1200,.7,'bandpass',.03,.2,320);},
       'gojo-six-eyes':()=>arp([780,1170,1560],.026,.145,.14,'sine',0,.2),
     });
-    const gojoUd=tr('Open a visible domain. After a warning, its burst damages and disrupts foes in the field.','展开可见领域；预警结束时，范围内敌人受到伤害和控制。');
+    const gojoUd=tr('The domain bursts after its warning and roots grounded targets for 1.5 s. Boss resistance still applies. PvP captures in-range targets at opening.','领域预警后爆发，禁锢地面目标 1.5 秒；首领仍保留抗性。PvP 仅锁定开招时在有效范围内的目标。');
+    const GOJO_ROOT=90;
     const gojoTrait=tr('Landing both Blue and Red within 4 s restores 10 energy, once per 6 s.','4 秒内「苍」「赫」均命中可回复 10 能量，6 秒最多触发一次。');
     hkHero('gojo',{ult:'Unlimited Void',ud:gojoUd,sig:{
       name:'Six Eyes',desc:gojoTrait,authoredCast:(p,ult)=>ult||!!gojoCasts[p.cast],
@@ -719,7 +741,14 @@
     },sk:sk('gojo')});
     const gojoField=(kind,p,x,y,r,ry,warm,dmg,options,release,meta={})=>fx(kind,p,x,y,r,ry,warm,meta.z||0,warm+20,{...meta,tick:o=>{
       if(o.t!==warm)return;
-      hkArea(p,x,y,r,attack(dmg,'energy',options),undefined,ry);
+      if(options.domainRoot){
+        const hp=new Map();
+        hkArea(p,x,y,r,attack(dmg,'energy',options),e=>{hp.set(e,e.hp);return true;},ry);
+        for(const [e,before] of hp){
+          if(e.hp>=before||!pinE(e,o,GOJO_ROOT,hugeE(e)||e.mini?36:GOJO_ROOT,true))continue;
+          fx('gojoInfinity',p,e.x,e.y,0,3,0,e.z,e.pinUntil-G.frame,{tg:e,tick:q=>{if(!live(e)||!pinned(e))q.dead=true;}});
+        }
+      }else hkArea(p,x,y,r,attack(dmg,'energy',options),undefined,ry);
       release(o);
     }});
     HK.debutGojoBlue={at:8,dur:25,fn:(p,l)=>{
@@ -756,7 +785,7 @@
       if(p.t===1)sfx('gojo-domain-seal');
       if(!fire)return;
       const stage=p.ultTok?.stage,origin=stage?.origin||p;
-      gojoField('gojoVoid',p,at(origin,78),origin.y,255,155,36,tier(T,63,12),{ult:true,noMeter:true,stun:45,pin:{},kb:1},()=>{
+      gojoField('gojoVoid',p,at(origin,78),origin.y,255,155,36,tier(T,63,12),{ult:true,noMeter:true,stun:45,domainRoot:true,kb:1},()=>{
         sfx('gojo-domain-collapse');if(stage&&G.ultStage===stage)closeUltStage(p);
       });
       sfx('gojo-domain-open');
