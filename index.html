@@ -15790,7 +15790,6 @@ function loop(now){
   render();
   requestAnimationFrame(loop);
 }
-requestAnimationFrame(loop);
 /* The first time the browser draws a new kind of effect (a gradient shape, a glow, a full-screen wash),
    the graphics driver compiles a shader for it and that frame stalls (~200 ms measured on the first ult).
    Draw every ult tier of every class, every zone, hazard and projectile once while the title screen shows;
@@ -15819,7 +15818,12 @@ function warmGpu(){
   G = keepG; MODE = keepMode;
   render();
 }
-setTimeout(warmGpu, 300);
+// Start after the character artwork scripts and the wire registries are installed.
+document.addEventListener('DOMContentLoaded',()=>{
+  last=lastRaf=performance.now();
+  requestAnimationFrame(loop);
+  setTimeout(warmGpu,300);
+},{once:true});
 // Online: browsers stop animation frames when the page is hidden or scrolled away.
 // Keep the room alive anyway, so the host keeps sending the game and guests keep sending input.
 function bgTick(){
