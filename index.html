@@ -6770,10 +6770,11 @@ hkHero('newton', {ult:'THE APPLE TREE', ud:'A giant apple tree drops apples on e
   tips:['Knock foes into each other: the passive makes collisions hurt.','Third Law: pop it right before a boss swings.','Gravitation then Prism: everyone is lined up.']});
 HK.nwglide = {at:1, dur:70, move:true, fn:() => {}, tick:(p, t, lv) => {
   const L = lv >= 2 ? 52 : 40; if(t === 1 || !p.glHit){ p.glDir = p.face; p.glB = lv >= 3 ? 2 : 1; p.glHit = new Set(); p.glField = {}; hkPop(p, 'INERTIA!', '#9be564');
+    if(!(G.hk||[]).some(o=>o.kind==='nwInertia'&&o.by===p&&!o.dead)){
     hkFx({kind:'nwInertia',by:p,x:p.x,y:p.y,z:p.z,a:p.glDir,b:L,life:L+8,tick:o=>{
       const q=o.by;if(q.state!=='cast'||q.cast!=='nwglide'){o.dead=true;return;}
       o.x=q.x;o.y=q.y;o.z=q.z;o.a=q.glDir;
-    }}); sfx('nw-spring-start'); }
+    }}); sfx('nw-spring-start'); }}
   if(t > L){ p.vx *= 0.7; if(t > L + 6){ p.state = 'idle'; p.t = 0; p.glHit = null; } return; }
   p.vx = p.glDir*13; p.inv = Math.max(p.inv, 2); if(t % 2 === 0) dust(p.x, p.y, 1);
   if((p.x <= 32 && p.glDir < 0) || (p.x >= W - 32 && p.glDir > 0)){ if(p.glB > 0){ p.glB--; p.glDir = -p.glDir; p.face = p.glDir; p.glHit.clear(); hkFx({kind:'nwNewtonImpact',by:p,x:p.x,y:p.y,z:p.z+12,a:0,b:p.glDir,life:18}); sfx('nw-spring-wall'); } }
@@ -6789,6 +6790,7 @@ function nwRays(p, lv){
     for(const e of foes(p)) if(live(e)){ const dx = (e.x - p.x)*p.face, dy = e.y - p.y; if(dx > 0 && dx < R && Math.abs(dy - dx*ang*1.6) < 22 && !hit.has(e)){ hit.add(e); const before=nwDamageState(e);
       hkHit(p, e, {dmg:lv >= 2 ? 6 : 5, kb:2, stun:14, el:'nature', hs:1, shake:1}); if(nwDamageState(e)<before)damaged.set(e,i); } }
     hkFx({kind:'prism', by:p, x:p.x + p.face*24, y:p.y, z:p.z, a:p.face, b:ang, r:R, life:14}); });
+  for(const o of G.hk||[])if(o.kind==='nwPrismHead'&&o.by===p)o.dead=true;
   hkFx({kind:'nwPrismHead',by:p,x:p.x,y:p.y,z:p.z,a:p.face,b:1,r:R,life:15});
   for(const [e,i] of damaged) hkFx({kind:'nwNewtonImpact',by:p,x:e.x,y:e.y,z:e.z+fh(e)*.53,a:2,b:p.face,r:i,life:18});
   sfx('nw-prism-fire');
