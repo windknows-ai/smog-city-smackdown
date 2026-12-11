@@ -6,6 +6,16 @@ const SHAKESPEARE_STAGE=(()=>{
     'quill','insult-mark','comedy','tragedy','wind-left','wind-right','footlights','curtain','windlass','spotlight','paper','coin-head','coin-tail','stage-tape','folio']){
     const im=new Image();im.decoding='async';im.src='fx/shakespeare-v2-'+key+'.webp';art[key]=im;
   }
+  const basics={'quill-ready':[.46,1.02],'quill-jab':[.39,.94],'quill-backhand':[.34,.94]};
+  let basicTex;
+  function warmBasics(){return basicTex ||= Object.fromEntries(Object.keys(basics).map(k=>[k,sharedArt('fx/shakespeare-v2-'+k+'.webp')]));}
+  function basicPose(g,p){
+    const a=p.atk;if(p.state!=='atk'||!['L1','L2','L3'].includes(a?.id))return false;
+    const key=p.t<a.a0||p.t>a.a1+2?'quill-ready':a.id==='L2'?'quill-backhand':'quill-jab';
+    const im=warmBasics()[key];if(!im.naturalWidth)return false;
+    const [pivot,scale]=basics[key],h=SPR_H*scale,w=im.naturalWidth*h/im.naturalHeight;
+    g.drawImage(im,-w*pivot,-h,w,h);return true;
+  }
   const warm='#ffe1a4',cold='#b7ddd7';
   const directive='Hold Down when casting F to set two ground marks. Front strikes, rear binds, and the small center mark still flips a coin. Step out of the marks or jump to dodge.';
   const unit=(v,a=0,b=1)=>Math.max(0,Math.min(1,(v-a)/(b-a)));
@@ -265,6 +275,8 @@ const SHAKESPEARE_STAGE=(()=>{
       'sk-bear':()=>{tone('triangle',139,52,.24,.14,0,.12);noise(.23,.095,372,1.15,'bandpass',.012,.22,207);},
       'sk-roar':()=>{noise(.37,.14,262,1.7,'bandpass',0,.33,158);tone('sawtooth',81,54,.37,.071,0,.41,.027);},
       sk_sktongue:()=>noise(.074,.084,4300,1.9,'highpass',0,.12,2400),
+      'sk-quill-light':()=>{tone('triangle',606,296,.09,.129);noise(.07,.125,2600,1.15,'bandpass',0,.10,980);},
+      'sk-quill-heavy':()=>{tone('triangle',325,106,.15,.211);noise(.105,.17,1790,1.16,'bandpass',0,.12,620);},
       'sk-quill':()=>{tone('triangle',1290,370,.17,.09,0,.34);noise(.09,.095,2230,1.5,'bandpass',0,.24,1040);},
       'sk-insult':()=>{tone('triangle',530,308,.12,.06,0,.24);tone('triangle',664,339,.12,.06,.085,.18);},
       sk_sktempest:()=>noise(.20,.13,820,1.6,'bandpass',0,.29,1600),
@@ -279,5 +291,5 @@ const SHAKESPEARE_STAGE=(()=>{
       'sk-act':()=>{tone('triangle',587,440,.13,.07,0,.36);tone('sine',698,659,.19,.069,.071,.35);}
     });
   }
-  return {ready:fxArtReady,directive,route,stance,cueActor,push,bear,quill,insult,tempest,payoff,stages,runStage,install};
+  return {ready:fxArtReady,warmBasics,basicPose,directive,route,stance,cueActor,push,bear,quill,insult,tempest,payoff,stages,runStage,install};
 })();

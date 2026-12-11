@@ -1,6 +1,17 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),pw=require('puppeteer-core');
 const url=process.argv[2]||'http://127.0.0.1:52733/',baseline=process.argv[3],shotDir=process.env.SHAKESPEARE_SHOTS;
+assert.equal(new URL(url).hostname,'127.0.0.1','Only localhost');
+async function localOnly(p){
+ await p.setRequestInterception(true);
+ p.on('request',r=>(r.url().startsWith('http://127.0.0.1:')||r.url().startsWith('data:'))?r.continue():r.abort());
+ await p.evaluateOnNewDocument(()=>{
+  const WS=WebSocket,RTC=RTCPeerConnection,F=fetch;
+  window.WebSocket=class extends WS{constructor(u,...a){if(new URL(u).hostname!=='127.0.0.1')throw Error('remote WS blocked in QA');super(u,...a);}};
+  window.fetch=(x,...a)=>new URL(typeof x==='string'?x:x.url,location.href).hostname==='127.0.0.1'?F(x,...a):Promise.reject(Error('remote fetch blocked'));
+  window.RTCPeerConnection=class extends RTC{constructor(c){super({...c,iceServers:[]});}};
+ });
+}
 const cases=[
  {name:'exit-charge',key:'gale',dx:127,hit:true,art:['pose-exit','bear-run','bear-step'],shots:[3,11,20]},
  {name:'exit-depth',key:'gale',dx:125,dy:56,hit:false},
@@ -38,7 +49,7 @@ const direction=[
 ].map(c=>({...c,key:'beam',direction:true,shots:[5,13,19]}));
 function save(k,s){if(!shotDir||!s)return;fs.mkdirSync(shotDir,{recursive:true});fs.writeFileSync(path.join(shotDir,k+'.png'),Buffer.from(s.split(',')[1],'base64'));}
 async function load(b,u,view,suspend=true){
- const p=await b.newPage(),errors=[],bad=[];
+ const p=await b.newPage(),errors=[],bad=[];await localOnly(p);
  p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400&&/\/fx\/shakespeare-v2-/.test(r.url()))bad.push(r.url());});
  await p.setViewport({width:1200,height:675});
  if(suspend)await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>1;});
@@ -241,7 +252,7 @@ async function clock(b){
 }
 async function online(b){
  const host=await(await b.createBrowserContext()).newPage(),guest=await(await b.createBrowserContext()).newPage(),errs=[];
- for(const p of [host,guest]){p.on('pageerror',e=>errs.push(e.message));await p.goto(url);}
+ for(const p of [host,guest]){p.on('pageerror',e=>errs.push(e.message));await localOnly(p);await p.goto(url);}
  await host.evaluate(()=>netHost());await host.waitForFunction(()=>!!NET.room&&!!NET.code,{timeout:15000});
  await guest.evaluate(code=>netJoin(code),await host.evaluate(()=>NET.code));await guest.waitForFunction(()=>!!NET.hostPeer,{timeout:17000});
  await guest.evaluate(()=>{MYLINE=['shakespeare'];sendLine();});
@@ -254,10 +265,12 @@ async function online(b){
   if(dur)await host.waitForFunction(()=>G.frame>=(G.cineNext||0)&&G.hitstop===0,{timeout:8000});
   await host.evaluate(({key,dx})=>{
    const [e,a]=G.players,y=(GT+GB)/2;
-   for(const p of [e,a])Object.assign(p,{x:p===e?650-dx:650,y,z:0,hp:650,maxHp:650,state:'idle',t:0,inv:0,guard:0,stun:0,rooted:0,vx:0,vy:0,vz:0,cast:null,barrier:0,pinUntil:0,knock:false,face:p===e?1:-1});
+   for(const p of [e,a])Object.assign(p,{x:p===e?650-dx:650,y,z:0,hp:650,maxHp:650,state:'idle',t:0,inv:0,guard:0,stun:0,rooted:0,hardStun:0,pvpSkillStunUntil:0,vx:0,vy:0,vz:0,cast:null,barrier:0,pinUntil:0,knock:false,face:p===e?1:-1});
    G.hk=[];a.meter=key==='ult'?ultCost(1,a):125;
   },{key,dx});
-  await guest.evaluate(key=>{if(key==='beam')devPress(DEV.solo,'down');devPress(DEV.solo,key);},key);
+  await guest.waitForFunction(()=>G.players[0].hp===650);
+  if(key==='beam')await guest.keyboard.down('s');
+  await guest.keyboard.press({gale:'q',root:'e',vac:'r',beam:'f',ult:'i'}[key]);
   if(dur){
    for(const p of [host,guest])await p.waitForFunction(key=>pvpCinematicView()?.slot===key&&G.players[0].hp===650,{timeout:9000},key);
    assert.equal(await guest.evaluate(()=>pvpCinematicView().duration),dur);
@@ -265,12 +278,13 @@ async function online(b){
   if(key==='beam'){
    const edge=()=>(G.hk||[]).some(o=>o.kind==='spot'&&o.a===2&&o.b===-1&&o.by===G.players[1]);
    for(const p of [host,guest])await p.waitForFunction(edge,{timeout:9000});
-   await guest.evaluate(()=>devRelease(DEV.solo,'down'));
+   await guest.keyboard.up('s');
   }
   await guest.waitForFunction(({fx,mode})=>G.hk.some(o=>o.kind===fx&&o.a===mode&&o.by===G.players[1]),{timeout:9000},{fx,mode});
   if(key!=='vac')await guest.waitForFunction(()=>G.players[0].hp<650,{timeout:8000});
   else await guest.waitForFunction(()=>G.players[0].x<558,{timeout:8000});
   const a=await host.evaluate(()=>[displayHp(G.players[0].hp)]);
+  await guest.waitForFunction(hp=>G.players[0].hp===hp,{timeout:3800},a[0]);
   const z=await guest.evaluate(()=>G.players[0].hp);
   assert.equal(a[0],z,key+' mismatch between authoritative host and guest');
   rows.push({key,host:a[0],guest:z,dur,fx,mode});
