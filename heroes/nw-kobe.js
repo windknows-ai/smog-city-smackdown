@@ -127,8 +127,13 @@ const NW_KOBE=(()=>{
    CINE_PROFILE[id]={beam:.62,ult:1.20};
    CINE_F_LOCAL[id]=(p,cue)=>{
      const t=cue.reducedMotion?.78:cue.progress,d=p.face===-1?-1:1;
-     // Gather poses already contain the ball. Add only the detached release.
-     if(t<.82)return;
+     // The brake pose has empty hands; paint one ball at the mirrored control hand,
+     // never a second body or a separate untimed attacking projectile.
+     if(t<.82){
+       const bend=Math.sin(Math.PI*clamp((t-.07)/.75,0,1));
+       paint('basketball',p.x+d*(32+5*bend),p.y-(p.z||0)-lerp(37,53,bend),21,21,-d*t*1.6,Math.min(1,t*5));
+       return;
+     }
      const u=clamp((t-.82)/.18,0,1);
      paint('basketball',p.x+d*lerp(24,61,u),p.y-(p.z||0)-lerp(76,104,u),22,22,u*3,Math.min(1,u*4));
    };
