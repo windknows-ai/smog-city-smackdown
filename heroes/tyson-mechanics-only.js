@@ -7,8 +7,8 @@ const NW_TYSON=(()=>{
  if(!active)return {active,own,registerFx};
  const params=new URLSearchParams(location.search);
  const review=params.get('new18ArtReview')==='1';
- const pvpDefault=params.get('new18ArtControl')!=='1';
- const artFlag=flag=>review&&params.get(flag)==='1'||pvpDefault&&!!G.pvp;
+ const authoredDefault=params.get('new18ArtControl')!=='1';
+ const artFlag=flag=>review&&params.get(flag)==='1'||authoredDefault;
  const readyDraft=()=>artFlag('tysonReadyReview'),windupDraft=()=>artFlag('tysonEReview'),bodyDraft=()=>artFlag('tysonRReview'),transferDraft=()=>artFlag('tysonFReview'),counterDraft=()=>artFlag('tysonIReview'),basicDraft=()=>artFlag('tysonBasicReview');
  let recoveryArt,slipArt,hookArt,windupArt,swingArt,retractArt,bodyProbeArt,bodyBraceArt,transferLoadArt,transferCrossArt,transferReturnArt,counterGuardArt,counterPunchArt,counterReturnArt;
  let basicArt;

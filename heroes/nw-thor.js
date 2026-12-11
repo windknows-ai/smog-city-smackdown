@@ -28,8 +28,8 @@ const NW_THOR=(()=>{
  const ready=im=>!!im?.naturalWidth;
  const reviewParams=new URLSearchParams(location.search);
  const review=active&&reviewParams.get('new18ArtReview')==='1';
- const pvpDefault=active&&reviewParams.get('new18ArtControl')!=='1';
- const artFlag=flag=>review&&reviewParams.get(flag)==='1'||pvpDefault&&!!G.pvp;
+ const authoredDefault=active&&reviewParams.get('new18ArtControl')!=='1';
+ const artFlag=flag=>review&&reviewParams.get(flag)==='1'||authoredDefault;
  const cueArt=(key,src)=>Object.defineProperty(art,key,{get:()=>sharedArt(src)});
  const hopDraft=()=>artFlag('thorHopReview');
  if(active)for(const [key,file] of [['launch','thor-e-launch-review.webp'],['hop','thor-air-hop-review.webp'],['land','thor-e-land-review.webp']]){
@@ -155,9 +155,22 @@ const NW_THOR=(()=>{
    g.restore();
    return true;
  }
+ function basicPose(p,g,h){
+   if(!stormDraft()||!ready(art.storm)||p.state!=='atk'||p.z>=1||p.atk?.air)return false;
+   const a=p.atk;
+   if(!['L1','L2','L3','H','HC','SL','DA'].includes(a?.id))return false;
+   const away=G.hk?.some(o=>airAway(o,p));
+   const striking=p.t>=a.a0&&p.t<=a.a1;
+   // Both unarmed cells come from the same cape/foot anchored sheet.
+   let pose=away?(striking?'catch':'call'):(striking?'slam':'wind');
+   if(!away&&a.id==='L2'&&!striking&&p.t>a.a1)pose='catch';
+   const [x,y,ax,foot]=stormCells[pose],s=h/596;
+   g.drawImage(art.storm,x,y,622,620,-ax*s,-foot*s,622*s,620*s);
+   return true;
+ }
  function bodyDraft(p,g,h){
    if(!own(p))return false;
-   if(supportPose(p,g,h)||throwPose(p,g,h)||stormPose(p,g,h)||lateDraft(p,g,h))return true;
+   if(basicPose(p,g,h)||supportPose(p,g,h)||throwPose(p,g,h)||stormPose(p,g,h)||lateDraft(p,g,h))return true;
    if(hopDraft()&&p.state==='cast'&&p.cast===keys[1]&&G.hk?.some(o=>airAway(o,p))){
      const landing=p.z<1&&G.hk.some(o=>o.kind==='nw-thor-hammer'&&o.r===flags.hop&&o.px===50&&o.by?.uid===p.uid&&!o.dead&&o.t>=13&&o.t<19);
      const im=landing?art.land:p.z>18?art.hop:p.z<1&&p.t<HK[keys[1]].at?art.launch:null;

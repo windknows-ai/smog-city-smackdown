@@ -7,7 +7,7 @@ const NW_LAO=(()=>{
   'Let lunar steam burst nearby, give nearby teammates seven HP shield, and record a lunar dose.',
   'Flip the latest dose. Cleanse a rooted teammate or, if no nearby teammate is rooted, shield one for five HP.',
   'Open the kiln along a lane. Solar heals teammates six HP, lunar shields six, and mixed gives three of each.',
-  'The last two doses select a live furnace: solar heals teammates over time, lunar shields and can move once, and mixed lets each friendly player deliberately enter to pick up one small damage-boosting pill and a little healing.'];
+  'The last two doses select a live furnace: solar heals allies over time, lunar shields and can move once (both work on you when alone), and mixed lets each friendly player deliberately enter to pick up one small damage-boosting pill and a little healing.'];
  const memory=new WeakMap(),buffs=new WeakMap(),round=()=>G.pvp?.round;
  const own=p=>active&&p?.cls===id;
  const fresh=r=>r?.G===G&&r.round===round();
@@ -29,8 +29,12 @@ const NW_LAO=(()=>{
    const raw=G.pvp?power/(PVP_DMG*pvpOutput(p)*(p.dmgK||1)):power;
    const before=e.hp+(e.barrier||0)+(e.shield||0)+(e.tileHp||0);
    hkHit(p,e,{id:p.cast,dmg:raw,kb:0,stun:8,hs:2,...aux});
-   if(e.hp+(e.barrier||0)+(e.shield||0)+(e.tileHp||0)<before)fx(p,'contact',pos(e),null,15);
+   const landed=e.hp+(e.barrier||0)+(e.shield||0)+(e.tileHp||0)<before;
+   if(landed)fx(p,'contact',pos(e),null,15);
+   return landed;
  };
+ const solo=p=>team(p).length===0;
+ const kilnFriends=(p,o)=>friendsIn(p,o,59,38,solo(p));
  const heal=(q,h)=>restoreHp(q,h/HEAL_BOOST);
  function shield(q,v){const before=q.barrier||0;supportBarrier(q,v);return (q.barrier||0)>before;}
  function friendsIn(p,o,rx,ry,self=false){return team(p,self).filter(q=>q.z<42&&oval(q,o,rx,ry));}
@@ -98,9 +102,9 @@ const NW_LAO=(()=>{
       if(f.t<15)return;
       const z={x:f.x,y:f.y};
       if(kind===1){
-        if([22,75,128,181].includes(f.t))for(const q of friendsIn(p,z,59,38))heal(q,2.4);
+        if([22,75,128,181].includes(f.t))for(const q of kilnFriends(p,z))heal(q,2.4);
       }else if(kind===2){
-        for(const q of friendsIn(p,z,59,38))if(!k0.shielded.has(q)&&shield(q,8))k0.shielded.add(q);
+        for(const q of kilnFriends(p,z))if(!k0.shielded.has(q)&&shield(q,8))k0.shielded.add(q);
       }else{
         for(const q of team(p,true)){
           if(!oval(q,z,59,38)||q.z>38){k0.missed.add(q);continue;}
@@ -113,7 +117,7 @@ const NW_LAO=(()=>{
         }
       }
       if(k0.bonus){
-        const q=friendsIn(p,z,59,38).filter(q=>q.hp<q.maxHp-1e-5);
+        const q=kilnFriends(p,z).filter(q=>q.hp<q.maxHp-1e-5);
         if(q.length){k0.bonus=false;for(const a of q)if(heal(a,2)>0)fx(p,'bonus',pos(a),null,17);}
       }
    }});
@@ -124,7 +128,7 @@ const NW_LAO=(()=>{
      const s=m(p),o=pos(p),q=at(o,126,axis(p)*31);add(s,1);ensureRecipe(p,s);
      fx(p,'solar',o,q,26,{px:31,py:15,tick(f){
        if(f.t!==9)return;
-       for(const e of foes(p))if(e.z<67&&line(e,o,q)<=31)hit(p,e,6.5);
+       for(const e of foes(p))if(e.z<67&&line(e,o,q)<=31&&hit(p,e,6.5)&&solo(p))s.help|=1;
        for(const a of friendsIn(p,o,138,74))if(heal(a,5)>0){s.help|=1;fx(p,'bonus',pos(a),null,15);}
      }});
    }};
@@ -132,7 +136,7 @@ const NW_LAO=(()=>{
      const s=m(p),o=pos(p),q=at(o,42,axis(p)*23);add(s,2);ensureRecipe(p,s);
      fx(p,'lunar',o,q,24,{px:62,py:38,tick(f){
        if(f.t!==7)return;
-       for(const e of foes(p))if(e.z<64&&oval(e,q,62,38))hit(p,e,5.2);
+       for(const e of foes(p))if(e.z<64&&oval(e,q,62,38)&&hit(p,e,5.2)&&solo(p))s.help|=2;
        for(const a of friendsIn(p,o,136,71))if(shield(a,7))s.help|=2;
      }});
    }};
@@ -150,7 +154,7 @@ const NW_LAO=(()=>{
      fx(p,'beam',o,q,35,{px:kind,py:32,tick(f){
        if(f.t===14)for(const e of foes(p))if(e.z<68&&line(e,o,q)<=32)hit(p,e,11.7,{stun:15,kb:6});
        if(f.t<11||f.t>28)return;
-       const friends=team(p).filter(q0=>q0.z<46&&line(q0,o,q)<=32);
+       const friends=team(p,solo(p)).filter(q0=>q0.z<46&&line(q0,o,q)<=32);
        for(const a of friends){
          if(seen.has(a))continue;
          seen.add(a);
@@ -160,7 +164,7 @@ const NW_LAO=(()=>{
        if(!bonus&&friends.some(q=>q.hp<q.maxHp)&&(s.help===3||s.gas>0)){bonus=true;fireBonus(p,s,friends);}
      }});
    }};
-   hkHero(id,{ult:names[4],ud:description[4],sig:{unit:100,name:'Refine the Smog',desc:'Successful solar healing and lunar shielding of teammates grant an extra small heal to a later furnace. Native PvE smog collection can add heat.',authoredCastPulse:()=>true},
+   hkHero(id,{ult:names[4],ud:description[4],sig:{unit:100,name:'Refine the Smog',desc:'Healing and shielding allies, or landing both dose attacks when alone, grants an extra small heal to a later furnace. Native PvE smog collection can add heat.',authoredCastPulse:()=>true},
       sk:keys.map((k,i)=>[k,names[i],[420,540,660,840][i]/CD_K,i===3?50:0,description[i],'SUPPORT',['Authored furnace ability.','Furnace ability.','Furnace ability.']])});
 
    CINE_PROFILE[id]={beam:.62};
@@ -263,8 +267,8 @@ const NW_LAO=(()=>{
  if(active){
    load();
    const zh=['阳丹','阴丹','太极换火','开炉验丹','紫金炉开'];
-   const zd=['丹气掠过敌人，为附近队友回复 5 点生命，记一份阳。','近处炉气伤害敌人，为附近队友提供 7 点护盾，记一份阴。','切换最后一份丹方；解除附近一名队友的禁锢，否则补 5 点护盾。','阳配方给路上的队友回 6，阴配方给 6 护盾，混合各给 3。','读取最近两份丹方：双阳持续治疗队友，双阴护盾炉可移位一次，混合炉每位友方主动领取一次增伤丹并回复少量生命。'];
-   (globalThis.SMOG_DEBUT||=[]).push({roster:[{id,name:'Taishang Laojun',zh:'太上老君',roleIndex:0,arch:'healer',hp:106,dmg:1,armor:1,col:'#cfaa72',title:'Keeper of the Furnace',field:'Mythic Alchemist',el:'nature',bio:'An arena alchemist who chooses one of three furnaces by brewing different doses for teammates.',look:{body:'#80746e',trim:'#d6b58a',legs:'#55475d',hair:'#ded4c8',skin:'#c69778'}}],install,zhPairs:[['Taishang Laojun','太上老君'],['NEED TWO DOSES','先配两份丹'],['Refine the Smog','烟化丹气'],['Successful solar healing and lunar shielding of teammates grant an extra small heal to a later furnace. Native PvE smog collection can add heat.','阴阳都实际帮助过队友时，下一炉多一份小治疗；PvE 实际收净烟雾也可充一份炉火。'],...names.map((n,i)=>[n,zh[i]]),...description.map((n,i)=>[n,zd[i]])]});
+   const zd=["丹气掠过敌人，为附近队友回复 5 点生命，记一份阳。","近处炉气伤害敌人，为附近队友提供 7 点护盾，记一份阴。","切换最后一份丹方；解除附近一名队友的禁锢，否则补 5 点护盾。","阳配方给路上的队友回 6，阴配方给 6 护盾，混合各给 3。","读取最近两份丹方：双阳持续治疗队友，双阴护盾炉可移位一次，混合炉每位友方主动领取一次增伤丹并回复少量生命。；没有队友时，阳炉治疗自己，阴炉也可以给自己加护盾。"];
+   (globalThis.SMOG_DEBUT||=[]).push({roster:[{id,name:'Taishang Laojun',zh:'太上老君',roleIndex:0,arch:'healer',hp:106,dmg:1,armor:1,col:'#cfaa72',title:'Keeper of the Furnace',field:'Mythic Alchemist',el:'nature',bio:'An arena alchemist who chooses one of three furnaces by brewing different doses for teammates.',look:{body:'#80746e',trim:'#d6b58a',legs:'#55475d',hair:'#ded4c8',skin:'#c69778'}}],install,zhPairs:[['Taishang Laojun','太上老君'],['NEED TWO DOSES','先配两份丹'],['Refine the Smog','烟化丹气'],["Healing and shielding allies, or landing both dose attacks when alone, grants an extra small heal to a later furnace. Native PvE smog collection can add heat.",'为队友治疗并加护盾，或独自战斗时用两种丹攻击命中，都能为下一炉增加少量治疗；PvE 收集污染也能充能。'],...names.map((n,i)=>[n,zh[i]]),...description.map((n,i)=>[n,zd[i]])]});
  }
  return {active,own,registerFx:()=>{hkKind('nw-lao-furnace',world,false);hkKind('nw-lao-front',world,true);},readyF,skip,input,purified,boost,boosted,body,title};
 })();

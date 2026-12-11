@@ -175,3 +175,7 @@
 - 孙悟空 F：手绘金色猴毛、分束和云团接到局部起手及场上分身；原碰撞、消耗和时间不变。
 
 - 2026-12-09: Solo 2-2 wave 1/3 could stop when a shaman healed: its popup referenced an undefined variable, aborting the game loop. Candidate displays the actual restored HP and keeps the ward. Live red, local green; not deployed.
+
+### Private roster, wave 14
+- Zhuge Liang's clean E and closed-gate I binds now use 90 frames instead of 39 and 36. Guard, full absorb, and Boss limits remain protected. Open gates and damage are unchanged.
+- Taishang Laojun's solar/lunar furnace and solo refinement now have an effect without teammates. Existing team effects retain their values. Thor and Tyson use their character art in both private combat modes, and the four roles have distinct basic-attack audio.

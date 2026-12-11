@@ -7,7 +7,7 @@ let registerFx=()=>{};
 if(!active)return {active,own,registerFx};
 const specs=[
  ['zgOx','Wooden Ox','木牛入阵',420,0,'CONTROL','Send the wooden ox to a directed waypoint. The arrival tugs nearby enemies toward the lure.'],
- ['zgFlags','Twin Standards','双旗',570,0,'CONTROL','Plant two banners. Each enemy’s first transverse crossing roots for 0.65 seconds.'],
+ ['zgFlags','Twin Standards','双旗',570,0,'CONTROL','Plant two banners. Each enemy’s first transverse crossing roots for 1.5 seconds.'],
  ['zgWind','Borrow the East Wind','借东风',600,0,'CONTROL','Push nearby enemies sideways, shift a banner the same way and draw in PvE smog.'],
  ['zgFire','Wind-fed Fire','顺风火计',810,50,'DAMAGE','Burn the active banner line. During warning, press a ready R once to pivot the line and restart its warning.']];
 const ult=['Eight Gates','八门开合','Outline four edges and two clearly open exits. Press I once to swap the open sides. A closed gate punishes each distinct enemy only on crossing. Open exits stay safe.'];
@@ -110,12 +110,12 @@ function install(){
  }
  function impact(p,q,amount,{slot='',kb=0,dir=1,root=0,proof,stage,noFlare=false}={}){
    if(!readyTarget(q,!!proof))return false;
-   const hp=q.hp,barrier=q.barrier||0;
+   const hp=q.hp,barrier=q.barrier||0,guarded=q.isP&&q.guard>0&&dir===-q.face;
    hkHit(p,q,{dmg:amount/(G.pvp?.48:1),stun:root?6:11,kb,el:elOf(p),hs:root?0:1,
        ult:slot==='I',authoredContact:proof,noMeter:slot==='I'},dir);
    if(stage)AUTHORS_COMBAT.remember(p,q,proof);
    if(q.hp>=hp&&(q.barrier||0)>=barrier)return false;
-   if(root){const n=bossy(q)?Math.min(root,18):root;q.rooted=Math.max(q.rooted||0,n*(G.pvp?2:1));pinE(q,null,n,n);}
+   if(root&&!guarded&&q.hp<hp){const n=bossy(q)?Math.min(root,18):root;if(pinE(q,null,n,n,!!proof))q.rooted=Math.max(q.rooted||0,n*(G.pvp?2:1));}
    const mark=p.zg.marks.get(q);
    if(slot!=='I'&&mark>=at()&&at()-p.zg.reward>=480){
       gainMeter(p,4,true);p.zg.reward=at();p.zg.marks.delete(q);
@@ -215,7 +215,7 @@ function install(){
       const prev=v.prev.get(q),now=pos(q);v.prev.set(q,now);
       if(!prev||v.seen.has(q)||!crossing(v.a,v.b,prev,now))continue;
       if(!readyTarget(q))continue;
-      v.seen.add(q);srcRun(v.src,()=>impact(p,q,8,{slot:'E',dir:p.face,kb:0,root:39,noFlare:true}));
+      v.seen.add(q);srcRun(v.src,()=>impact(p,q,8,{slot:'E',dir:p.face,kb:0,root:90,noFlare:true}));
       fx(p,7,q.x,q.y,18);
    }
  }
@@ -261,7 +261,7 @@ function install(){
            if(!low(q)||v.spent.has(q))continue;
            if(stage)AUTHORS_COMBAT.freeze(q);
            v.spent.add(q);
-           impact(p,q,25.6,{slot:'I',proof:stage?.proof,stage,root:36,dir:Math.sign(q.x-p.x)||p.face,kb:0});
+           impact(p,q,25.6,{slot:'I',proof:stage?.proof,stage,root:90,dir:Math.sign(q.x-p.x)||p.face,kb:0});
         }
         if(stage)AUTHORS_COMBAT.close(p);
         v.stage=null;

@@ -394,7 +394,7 @@ function sfxX(n, pow){
 }
 const gretaHeavyBasic=a=>!!a&&['H','HC','AS'].includes(a.id);
 const wave13BasicSound=(()=>{
-  const colors={homelander:[2750,240,88],saitama:[3530,166,64],rock:[1640,130,55],arnold:[2160,191,71],lightyagami:[4850,495,155]};
+  const colors={homelander:[2750,240,88],saitama:[3530,166,64],rock:[1640,130,55],arnold:[2160,191,71],lightyagami:[4850,495,155],laojun:[2290,343,107],zhugeliang:[4290,308,133],thor:[1850,338,51],tyson:[1050,123,78]};
   for(const [id,[air,hit,bass]] of Object.entries(colors)){
     HERO_SFX[id+'-basic-flick']=()=>noise(.052,.14,air,1.2,'highpass');
     HERO_SFX[id+'-basic-sweep']=()=>{noise(.095,.18,air*.64,.9,'bandpass');tone('triangle',hit,hit*.59,.085,.08);};
@@ -10837,9 +10837,9 @@ function authoredNew18ActionPaths(hero,versus){
   if(!(hero==='thor'&&NW_THOR.active||hero==='tyson'&&NW_TYSON.active))return [];
   const paths=new Set();
   const q=new URLSearchParams(location.search);
-  const pvpDefault=versus&&q.get('new18ArtControl')!=='1';
-  if(pvpDefault||q.get('new18ArtReview')==='1'){
-    const add=(flag,files)=>{if(pvpDefault||q.get(flag)==='1')for(const file of files)paths.add(file);};
+  const authoredDefault=q.get('new18ArtControl')!=='1';
+  if(authoredDefault||q.get('new18ArtReview')==='1'){
+    const add=(flag,files)=>{if(authoredDefault||q.get(flag)==='1')for(const file of files)paths.add(file);};
     const poses=(id,names)=>names.split(' ').map(name=>'spr/'+id+'-'+name+'-review.webp');
     if(hero==='tyson'){
       add('tysonReadyReview',poses(hero,'ready q-slip q-hook'));
