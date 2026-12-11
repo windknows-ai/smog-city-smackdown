@@ -172,14 +172,14 @@ async function useShop(r){
   const s=await read(),pop=s.popup;
   if(pop?.action==='buy'&&pop.price!=null&&s.credits>=pop.price){
    const heal=pop.icon==='aid';if(heal&&s.hp>s.maxHp*.85)continue;if(!heal&&s.hp<s.maxHp*.6&&s.credits-pop.price<30)continue;
-   await press('KeyG');await wait(400);const t=await read();log('BUY',pop.name,pop.price,'cr',s.credits,'->',t.credits,'hp',s.hp.toFixed(1),'->',t.hp.toFixed(1));
+   await press('KeyE');await wait(400);const t=await read();log('BUY',pop.name,pop.price,'cr',s.credits,'->',t.credits,'hp',s.hp.toFixed(1),'->',t.hp.toFixed(1));
   }
  }
 }
 async function openChest(r){
  const c=r.props.find(o=>o.kind==='chest');if(!c)return;
  await go(c.x,c.y+55,14);const s=await read();
- if(s.popup?.icon==='chest'){await press('KeyG');await wait(900);log('CHEST opened');await sweepDrops(r.id);}
+ if(s.popup?.icon==='chest'){await press('KeyE');await wait(900);log('CHEST opened');await sweepDrops(r.id);}
 }
 async function playFloor(){
  let s=await read();
@@ -221,7 +221,7 @@ async function playFloor(){
  const portal=br.props.find(o=>o.kind==='portal');
  for(const oy of [-45,-25,-65]){await go(portal.x,portal.y+oy,10);if((await read()).popup?.icon==='portal')break;}
  s=await read();if(s.popup?.icon!=='portal')throw Error('no portal prompt '+JSON.stringify({x:s.x,y:s.y,pop:s.popup}));
- const before=s.floor;await press('KeyG');
+ const before=s.floor;await press('KeyE');
  for(let k=0;k<80;k++){await wait(150);const t=await read().catch(()=>null);if(!t||t.floor>before||t.done)break;}
  return {...rec,end:{hp:+s.hp.toFixed(1),max:+s.maxHp.toFixed(0),cr:s.credits,cleared:s.cleared.length}};
 }

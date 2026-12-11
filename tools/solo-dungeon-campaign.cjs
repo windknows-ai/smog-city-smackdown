@@ -58,7 +58,7 @@ const mapAt=(c,s)=>floor.make(run,c,s,{composition});
    assert.ok(boss && (chapter===1&&stage===5?boss._puriPart==='body':stage===5?boss.T.boss:boss.mini),id+' wrong native encounter type');
    assert.ok((await read()).doors>0);
    await put([portal.x,portal.y+24]);
-   await p.keyboard.press('g');
+   await p.keyboard.press('e');
    assert.notEqual((await read()).transition?.kind,'exit',id+' portal must not fire during locked fight');
    // let the game consume that G press before the scripted kill, or it can fire the portal the instant the room clears
    await p.evaluate(()=>new Promise(r=>{const f0=G.frame;const w=()=>G.frame-f0>=4?r():requestAnimationFrame(w);w();}));
@@ -68,7 +68,7 @@ const mapAt=(c,s)=>floor.make(run,c,s,{composition});
    const before=await carry();
    assert.equal(before[5],chapter>1||stage===5,id+' ult must unlock only after the 1-5 boss');
    if(n<14)assert.equal((await equipment()).kit,null,'final-floor kit cannot land early');
-   await p.keyboard.press('g');
+   await p.keyboard.press('e');
    await wait(next=>DungeonWorld.snapshot().campaignStage===next,next);
    const after=await carry();
    assert.deepEqual([after[0],...after.slice(3)],[before[0],...before.slice(3)],id+' health, build and unlocked skill must carry unchanged through portal');
@@ -94,7 +94,7 @@ const mapAt=(c,s)=>floor.make(run,c,s,{composition});
   assert.equal((await equipment()).max,275,'leaving the final floor cannot compound the grant');
   assert.equal(await p.$('#dngNext'),null);
   assert.match(await p.$eval('.dng-overlay h2',el=>el.textContent),/3-6/);
-  await p.keyboard.press('g');assert.equal((await read()).campaignStage,'3-6');
+  await p.keyboard.press('e');assert.equal((await read()).campaignStage,'3-6');
   if(withHQ){
    if(process.env.CAMPAIGN_HQ_SHOT)await p.screenshot({path:process.env.CAMPAIGN_HQ_SHOT});
    await Promise.all([p.waitForNavigation({waitUntil:'domcontentloaded'}),p.click('#dngCampaignBack')]);
