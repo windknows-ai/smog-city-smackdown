@@ -574,3 +574,7 @@ $1102/102 首轮；修复已阶段上线 |
 ### D31: Two-hero PvE E augmentation sample
 - One opt-in single-player E slot each, not all skills. Native Chromium covered both E baselines plus all six injected choices via actual reward UI and casts. Wukong: delayed staff echo, small shield, bounded Q refund. Tesla: one adjacent-target bridge, slow, bounded F refund. Extra damage is nonrecursive, yields no extra meter, and cannot cross closed rooms or occlusion gates. Native growth/core regressions passed.
 - Prototype-only values, no default loot, no new finished art, no PvP/online acceptance, no production deployment.
+
+## Independent initiative: player accounts and cloud saves
+
+See [account-system-tracker.md](account-system-tracker.md) and [account-system-api.md](account-system-api.md). This does not renumber the existing PvE work. Stage-one profile/settings isolation is verified in the local SQL prototype; hosted authentication and gameplay saves are not released.
