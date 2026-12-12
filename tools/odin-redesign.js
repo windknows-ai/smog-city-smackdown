@@ -166,7 +166,7 @@ async function clock(b){
    },type);
    if(!['beam','ult'].includes(type))assert.equal(result.cue,false,'unexpected Odin freeze '+type);
    else{
-    assert.equal(result.reduced,reduced);assert.equal(result.frames,type==='ult'?110:60);assert.equal(result.duration,result.frames);
+    assert.equal(result.reduced,reduced);assert.equal(result.frames,type==='ult'?110:84);assert.equal(result.duration,result.frames);
     assert.equal(result.cost,type==='ult'?120:50);
     if(type==='beam'){assert.ok(result.rendered>=2&&result.strokes>=12,'Odin local F trace was not drawn');assert.deepEqual([result.screen,result.globalTransform],[0,0],'F may not darken the entire stage or change the camera');}
     for(const a of type==='ult'?['pose-tree','roots']:result.local?['pose-cock']:[])assert.ok(result.images.includes(a),type+' missing '+a);
@@ -202,7 +202,7 @@ async function online(b){
   if(freeze){
    for(const p of [host,guest])await p.waitForFunction(slot=>pvpCinematicView()?.slot===slot&&G.players[0].hp===650,{timeout:9000},slot);
    const c=await guest.evaluate(()=>({draw:typeof CINE_ART.odin,duration:pvpCinematicView().duration}));
-   assert.deepEqual(c,{draw:'function',duration:slot==='ult'?110:60});
+   assert.deepEqual(c,{draw:'function',duration:slot==='ult'?110:84});
   }
   await guest.waitForFunction(({slot,mode})=>G.hk.some(o=>o.by?.cls==='odin'&&o.z===mode&&o.kind===(slot==='beam'?'odinSpear':slot==='ult'?'odinGlyph':'odinBird')),{timeout:9000},{slot,mode});
   if(slot==='vac'){

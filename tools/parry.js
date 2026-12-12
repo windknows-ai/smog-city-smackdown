@@ -18,7 +18,7 @@ const puppeteer = require('puppeteer-core');
       const y = (GT + GB)/2;
       const place = (p, x, face) => Object.assign(p, {x, y, z:0, face, inv:0, state:'idle', vx:0, vy:0});
       function solo(level){
-        runNew('brucelee');
+        SOLO_CLS='brucelee';MODE='solo';PVP=null;RUN={v:1,hero:SOLO_CLS,world:0,stage:0,loop:0,cr:0,gas:0,sk:{gale:1,root:1,vac:1,beam:1},ult:true,perks:[],hp:1,meter:125};RUNON=true;newGame('play');
         G.enemies = []; G.queue = []; G.between = 999;
         const p = G.players[0];
         place(p, 400, -1);

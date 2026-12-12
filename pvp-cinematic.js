@@ -7,6 +7,8 @@ const CINE_ART = Object.create(null);
 const CINE_F_LOCAL = Object.create(null);
 const CINE_GAP = 120; // Two seconds of actual battle frames between cut-ins.
 const CINE_VERSION = 1;
+const CINE_MAX = {beam:72, ult:150};
+const CINE_F_EXTRA = 24; // 0.4 s at 60 ticks per second.
 const CINE_SOUNDED = new WeakMap();
 const CINE_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
 let CINE_SEQ = 0;
@@ -21,10 +23,11 @@ function pvpCinematicView(){
     shake:SET.shake&&!CINE_MOTION.matches};
 }
 
-function cineDuration(p, slot){
+function cineDuration(p, slot, extendF=true){
   const seconds = CINE_PROFILE[p.cls]?.[slot];
   if(!Number.isFinite(seconds)||seconds<=0) return 0;
-  return Math.min(slot==='ult'?150:72, Math.max(12, Math.round(seconds*60)));
+  const base = Math.min(CINE_MAX[slot], Math.max(12, Math.round(seconds*60)));
+  return slot==='beam'&&extendF ? base+CINE_F_EXTRA : base;
 }
 
 // Check against the input buffer, cast state, and cooldown as they will stand
@@ -57,11 +60,14 @@ function cineRecalls(p,k,h,frame){
 
 function pvpCinematicStart(){
   if(G.state!=='play'||G.pvp?.st!=='fight'||G.pvp.wait||G.ultStage||G.hitstop>0||G.frame<(G.cineNext||0)) return false;
-  if(NET.role==='host'&&G.players.some(p=>p.peer&&!p.elim&&!p.netGone&&NET.inSeq[p.peer]?.cv!==CINE_VERSION)) return false;
+  const guests = NET.role==='host' ? G.players.filter(p=>p.peer&&!p.elim&&!p.netGone) : [];
+  if(guests.some(p=>NET.inSeq[p.peer]?.cv!==CINE_VERSION)) return false;
+  // Older guests reject F cues longer than the original protocol limit.
+  const extendF = guests.every(p=>NET.inSeq[p.peer]?.longF);
   let choice=null;
   for(const p of G.players){
     const slot=cineIntent(p);
-    const duration=slot&&cineDuration(p,slot);
+    const duration=slot&&cineDuration(p,slot,extendF);
     if(!duration) continue;
     const rank=(slot==='ult'?0:MAXP)+p.idx;
     if(!choice||rank<choice.rank) choice={rank, duration, slot, player:p.idx, uid:p.uid, skill:slot==='ult'?'ult':classOf(p).sk[3][0]};
@@ -336,7 +342,7 @@ function cineReceive(cf, epoch){
     return;
   }
   const [id,player,uid,kind,t,duration,skill]=cf, prev=NET.cineView;
-  if(!Number.isInteger(duration)||duration<12||duration>(kind?150:72)||!Number.isInteger(t)||t<0||t>=duration||!G.players.some(p=>p.idx===player&&p.uid===uid)){
+  if(!Number.isInteger(duration)||duration<12||duration>(kind?CINE_MAX.ult:CINE_MAX.beam+CINE_F_EXTRA)||!Number.isInteger(t)||t<0||t>=duration||!G.players.some(p=>p.idx===player&&p.uid===uid)){
     NET.cineView=null;
     return;
   }

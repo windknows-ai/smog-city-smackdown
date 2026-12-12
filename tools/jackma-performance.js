@@ -167,7 +167,7 @@ async function save(p,n){if(shots){fs.mkdirSync(shots,{recursive:true});fs.write
    }return evidence;
   });
   for(const d of views){
-   assert.equal(d.len,d.slot==='beam'?51:106);assert.deepEqual(d.start,d.frozen);assert.equal(d.end[0],d.start[0]+1);
+   assert.equal(d.len,d.slot==='beam'?75:106);assert.deepEqual(d.start,d.frozen);assert.equal(d.end[0],d.start[0]+1);
    assert.equal(d.end[4],1);assert.ok(d.slot==='beam'? d.far===0&&d.all>43 : d.far>10000&&d.all>20000,JSON.stringify(d));
   }
   const assets=await p.evaluate(()=>{

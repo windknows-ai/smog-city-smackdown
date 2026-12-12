@@ -155,7 +155,7 @@ async function clock(b){
    },type);
    if(!['beam','ult'].includes(type))assert.equal(result.cue,false,'unexpected Naruto freeze '+type);
    else{
-    assert.equal(result.reduced,reduced);assert.equal(result.frames,type==='ult'?102:63);assert.equal(result.duration,result.frames);
+    assert.equal(result.reduced,reduced);assert.equal(result.frames,type==='ult'?102:87);assert.equal(result.duration,result.frames);
     assert.equal(result.cost,type==='ult'?120:50);
     for(const a of type==='ult'?['pose-cloak','fox']:['disc'])assert.ok(result.images.includes(a),type+' missing '+a); // shipped local F cue, not the superseded full-screen clone cut-in
     if(!reduced&&process.env.NARUTO_SHOTS&&result.shown){
@@ -190,7 +190,7 @@ async function online(b){
   if(freeze){
    for(const p of [host,guest])await p.waitForFunction(skill=>pvpCinematicView()?.slot===skill&&G.players[0].hp===650,{timeout:9000},skill);
    const cue=await guest.evaluate(()=>({profile:CINE_PROFILE.naruto,draw:typeof CINE_ART.naruto,duration:pvpCinematicView().duration}));
-   assert.deepEqual(cue,{profile:{beam:1.05,ult:1.7},draw:'function',duration:skill==='ult'?102:63});
+   assert.deepEqual(cue,{profile:{beam:1.05,ult:1.7},draw:'function',duration:skill==='ult'?102:87});
   }
   await guest.waitForFunction(({kind,mode})=>G.hk.some(o=>o.by?.cls==='naruto'&&o.kind===kind&&o.z===mode),{timeout:9000},{kind,mode});
   await guest.waitForFunction(()=>G.players[0].hp<650,{timeout:9000});

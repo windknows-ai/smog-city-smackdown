@@ -179,7 +179,7 @@ function watch(p,errors){p.on('pageerror',e=>errors.push(e.message));p.on('conso
   assert.equal(view.far,0);assert.ok(view.changed>90);
   assert.ok(view.ultChanged>25000,'ultimate workshop did not actually paint');
   for(const [k,len,pre,frozen,end] of view.reports){
-   assert.equal(len,k==='beam'?49:104);assert.deepEqual(pre,frozen);assert.equal(end[0],pre[0]+1);assert.equal(end[4],1);
+   assert.equal(len,k==='beam'?73:104);assert.deepEqual(pre,frozen);assert.equal(end[0],pre[0]+1);assert.equal(end[4],1);
   }
   const texture=await p.evaluate(()=>{
    const profile=CINE_PROFILE.turing;delete CINE_PROFILE.turing;const data=[];

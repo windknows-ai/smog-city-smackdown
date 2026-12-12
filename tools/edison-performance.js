@@ -163,7 +163,7 @@ function watch(p,errors){p.on('pageerror',e=>errors.push(e.message));p.on('conso
    return results;
   });
   for(const d of views){
-   assert.equal(d.len,d.slot==='beam'?50:103);assert.deepEqual(d.pre,d.freeze);assert.equal(d.end[0],d.pre[0]+1);
+   assert.equal(d.len,d.slot==='beam'?74:103);assert.deepEqual(d.pre,d.freeze);assert.equal(d.end[0],d.pre[0]+1);
    assert.equal(d.end[4],1);assert.ok(d.full>(d.slot==='beam'?73:30000));assert.ok(d.slot==='beam'?d.far===0:d.far>10000,JSON.stringify(d));
   }
   const texture=await p.evaluate(()=>{

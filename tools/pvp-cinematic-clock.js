@@ -81,19 +81,50 @@ const url=process.argv[2]||'http://127.0.0.1:8765/index.html';
       press('solo','beam');step();expect(!view(),'within-refractory cast started another hold');
     }
    }
-   {
-     // The host drains simultaneous intents in sorted fighter order; only the priority winner gets a hold.
-     const[a,b]=train();b.cls='wukong';applyClass(b);Object.assign(b,{meter:240,state:'idle',x:520,face:-1,cds:{gale:0,root:0,vac:0,beam:0}});
+   for(const locked of [true,false]){
+     // In-range targets of an authored Ultimate cannot release buffered F;
+     // an out-of-range fighter gets no reservation but can commit its normal F.
+     const[a,b]=train();b.cls='wukong';applyClass(b);
+     Object.assign(b,{meter:240,state:'idle',x:locked?520:W-80,face:-1,cds:{gale:0,root:0,vac:0,beam:0}});
+     if(!locked)a.x=80;
      b.buf.ult=5;press('solo','beam');step();
      const cue=view();
      expect(cue?.slot==='ult'&&cue.player===1,'simultaneous ult must beat F');
-     if(cue){heldUntil();expect(pst(a).casts[3]===1&&pst(b).casts[4]===1,'simultaneous valid skill intents were dropped or duplicated');}
+     if(cue){
+       expect(G.ultStageCue?.anchors.has(a.uid)===locked,'simultaneous test selected wrong Ultimate range');
+       heldUntil();
+       expect(pst(a).casts[3]===(locked?0:1)&&pst(b).casts[4]===1,'in-range F was not blocked or out-of-range F was lost');
+     }
+   }
+   {
+     const[a,b]=train();
+     Object.assign(b,{state:'down',t:24,z:0,inv:10,hp:110,vx:0,vy:0,stun:0,rooted:0,brk:false});
+     const hit=()=>hitPvPNow(b,{by:a,dmg:10,launch:13,kb:8,knockdown:true,stun:44},1);
+     hit();expect(b.hp<110&&b.state==='down'&&b.t===24&&b.z===0&&b.vx===0,'downed fighter must take damage without resetting fall');
+     b.inv=0;b.t=47; for(let i=0;i<30&&b.state==='down';i++)step();
+     expect(b.state==='idle'&&b.wakeArmorUntil-G.frame===45,'wake armor must start for 45 ticks');
+     const hp=b.hp;hit();stunP(b,180,true);rootE(b,180);
+     expect(b.hp<hp&&b.state==='idle'&&b.vx===0&&!b.rooted,'wake armor must allow HP loss and block control');
+     G.frame=b.wakeArmorUntil-1;expect(hasWakeArmor(b),'wake armor ended too early');
+     G.frame++;expect(!hasWakeArmor(b),'wake armor persisted beyond 45 ticks');
+     hit();expect(b.state!=='idle','normal hit reaction did not return at expiration');
+     b.hp=1;b.state='down';b.inv=0;b.brk=false;hit();expect(b.hp<=0,'wake armor must not prevent KO');
    }
    {
      const[a,b]=train();
      NET.role='host';b.peer='old-protocol-guest';NET.inSeq[b.peer]={cv:0};
      const f=G.frame;press('solo','beam');step();
      expect(!view()&&G.frame===f+1&&a.state==='cast','mixed-version guest must not freeze normal combat');
+     NET.role=null;
+   }
+   for(const longF of [false,true]){
+     const[a,b]=train();
+     NET.role='host';b.peer='protocol-v1-guest';NET.inSeq[b.peer]={cv:CINE_VERSION,longF};
+     press('solo','beam');step();
+     const cue=view(), expected=longF?44:20;
+     expect(cue?.duration===expected,'host did not honor the guest F duration capability');
+     cineReceive(cinePack(),cue?.id);
+     expect(NET.cineView?.duration===expected,'guest refused the correct cue duration');
      NET.role=null;
    }
    return fail;
@@ -130,6 +161,7 @@ async function checkOnline(browser){
    },slot);
    await guest.evaluate(slot=>{devRelease(DEV.solo,slot);devPress(DEV.solo,slot);},slot);
    for(const p of [host,guest])await p.waitForFunction(s=>pvpCinematicView()?.slot===s&&pvpCinematicView()?.player===1,{timeout:7500},slot);
+   for(const p of [host,guest])assert.equal(await p.evaluate(()=>pvpCinematicView()?.duration),slot==='beam'?73:97);
    const view1=await host.evaluate(()=>[G.frame,G.pvp.time,G.players[0].hp,G.players[1].meter,pvpCinematicView().id]);
    const gv1=await guest.evaluate(()=>[G.frame,G.players[0].hp,pvpCinematicView().id,pvpCinematicView().progress]);
    await guest.evaluate(()=>{devRelease(DEV.solo,'gale');devPress(DEV.solo,'gale');});

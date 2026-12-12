@@ -102,7 +102,7 @@ const url=process.argv[2]||'http://127.0.0.1:52139/',base=process.argv.find(a=>a
     const still=snap();let timer=0;while(G.cine&&timer++<144)step();
     return {pre,still,end:snap(),profile:[c?.slot,c?.duration],slot,renders};
   }));
-  for(const m of cinema){assert.deepEqual(m.profile,[m.slot,m.slot==='beam'?49:101]);assert.deepEqual(m.pre,m.still);assert.ok(m.renders>15&&m.end[0]===m.pre[0]+1&&m.end[5]===1);}
+  for(const m of cinema){assert.deepEqual(m.profile,[m.slot,m.slot==='beam'?73:101]);assert.deepEqual(m.pre,m.still);assert.ok(m.renders>15&&m.end[0]===m.pre[0]+1&&m.end[5]===1);}
   const report=await p.evaluate(()=>{
     const {p}=wrFixture('beam',true,1);step();for(let i=0;i<23;i++)step();
     G.shake=0;G.flash=0;G.hurtFlash=0;

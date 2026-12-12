@@ -204,7 +204,7 @@ async function clock(b){
  for(const reduced of [false,true]){
   await p.p.emulateMediaFeatures([{name:'prefers-reduced-motion',value:reduced?'reduce':'no-preference'}]);
   for(const [name,key,versus,need,dur] of [['Q','gale',true,false,0],['E','root',true,false,0],['R','vac',true,false,0],
-    ['F','beam',true,true,61],['U','ult',true,true,117],['low-F','beam',true,false,0],['PvE-F','beam',false,false,0],['PvE-U','ult',false,false,0]]){
+    ['F','beam',true,true,85],['U','ult',true,true,117],['low-F','beam',true,false,0],['PvE-F','beam',false,false,0],['PvE-U','ult',false,false,0]]){
    const row=await p.p.evaluate(({name,key,versus})=>{
     toTitle();startTraining('shakespeare',versus);G.training.collapsed=true;G.training.freeEnergy=false;G.training.unlimitedEnergy=false;
     const q=G.players[0],e=G.training.target,y=(GT+GB)/2;
@@ -261,7 +261,7 @@ async function online(b){
  for(const p of [host,guest])await p.waitForFunction(()=>G.pvp?.st==='fight'&&G.players[1]?.cls==='shakespeare',{timeout:15000});
  const rows=[];
  for(const [key,dx,fx,mode] of [['gale',119,'bear',-1],['root',141,'angry',2],['vac',89,'storm',1],['beam',116,'skmask',1],['ult',147,'spot',0]]){
-  const dur=key==='beam'?61:key==='ult'?117:0;
+  const dur=key==='beam'?85:key==='ult'?117:0;
   if(dur)await host.waitForFunction(()=>G.frame>=(G.cineNext||0)&&G.hitstop===0,{timeout:8000});
   await host.evaluate(({key,dx})=>{
    const [e,a]=G.players,y=(GT+GB)/2;

@@ -126,7 +126,7 @@ const LEI_ART=(()=>{
     device(ctx,1,x,y,30*s,1,1,0,1);
     if(beat)device(ctx,2,x,y-37*s,18*s,.36,1,-Math.PI*.5,.46,.7);
   }
-  const pad=(o,k=.4)=>{const t=G.pvp?null:hkNear(o.by,o.x,o.y,165);return (G.pvp?PT.w:t?fw(t):0)*k;};
+  const pad=(o,k)=>{const t=G.pvp?null:hkNear(o.by,o.x,o.y,165);return (G.pvp?PT.w:t?fw(t):0)*k;};
   function gadget(o){
     const a=sat((o.life-o.t)/18)*Math.max(.15,sat((o.t+1)/8)), kind=o.kind, s=o.a||1;
     if(kind==='robovac'){
@@ -144,7 +144,7 @@ const LEI_ART=(()=>{
         ctx.save();ctx.beginPath();ctx.rect(x1,o.y-LEI_ECO.fanY,x2-x1,LEI_ECO.fanY*2);ctx.clip();ctx.globalAlpha*=a*(z<=4?.64:.32);
         for(let i=0;i<4;i++){
           const qz=(z*8+i*41.5)%LEI_ECO.fanX,x=o.x+s*qz,y=o.y-15.5+i*8.5;
-          device(ctx,3,x,y,96,.49+.42*Math.sin(qz*Math.PI/LEI_ECO.fanX),s,-.075*s,.53,.78);
+          device(ctx,3,x,y,48,.49+.42*Math.sin(qz*Math.PI/LEI_ECO.fanX),s,-.075*s,.53,.78);
         }ctx.restore();
       }
       ctx.save();ctx.globalAlpha*=a;dungeonSkillArt(o.by,o.x,o.y,()=>fan(o.x,o.y,1,s,o.t*.39));ctx.restore();
@@ -157,7 +157,7 @@ const LEI_ART=(()=>{
       ctx.save();ctx.globalAlpha*=a;dungeonSkillArt(o.by,o.x,o.y,()=>speaker(o.x,o.y,1.02,hot));
       if(hot){
         const gain=phase(z,24,39),w=19+29*gain;
-        for(const d of [-1,1])device(ctx,2,o.x+d*(6+24.5*gain),o.y-11,w,.60*(1-.68*gain),d,.16*d,.58,.63);
+        for(const d of [-1,1])device(ctx,2,o.x+d*(6+24.5*gain),o.y-5.5,w,.60*(1-.68*gain),d,.16*d,.58,.63);
       }ctx.restore();
     }
   }

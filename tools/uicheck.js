@@ -102,13 +102,9 @@ const puppeteer = require('puppeteer-core'), fs = require('fs');
     G.state = 'win';
   }, 300);
   for(const id of ['ranger', 'earhart', 'jensen', 'shakespeare', 'mendeleev', 'washington', ids[ids.length-1]]){
-    await check('play_' + id, id => { G.state = 'title'; NET.role = null; openSelect('training'); SEL.i = CLASS_ORDER.indexOf(id); SOLO_CLS = CLASS_ORDER[SEL.i]; MODE = 'solo'; PVP = null; runNew(SOLO_CLS); }, 2200, id);
+    await check('play_' + id, id => { G.state = 'title'; NET.role = null; openSelect('training'); SEL.i = CLASS_ORDER.indexOf(id); SOLO_CLS = CLASS_ORDER[SEL.i]; MODE = 'solo'; PVP = null; RUNON=false; RUN=null; newGame('play'); }, 2200, id);
     await check('pause_' + id, () => { G.state = 'pause'; }, 300);
-    await check('shop_' + id, () => { G.state = 'play'; RUN.cr = 400; runOpenShop(); }, 400);
-    await check('shop2_' + id, () => { G.shop.node = true; }, 300);
-    await check('rclear_' + id, () => { runStageClear(); }, 400);
     await check('perk_' + id, () => { openPerks(); }, 400);
-    await check('rfinal_' + id, () => { G.state = 'rfinal'; }, 300);
     await check('win_' + id, () => { G.state = 'win'; }, 300);
     await check('over_' + id, () => { G.state = 'over'; }, 300);
   }
@@ -116,5 +112,5 @@ const puppeteer = require('puppeteer-core'), fs = require('fs');
   const badN = report.filter(r => r.bad || r.err);
   console.log(lang, 'screens', report.length, 'with problems', badN.length, 'errs', [...new Set(errs)].length);
   for(const r of badN) console.log(' -', r.name, r.err || r.bad.slice(0, 6).map(x => x.kind === 'overlap' ? `[${x.a}] x [${x.b}]` : x.kind === 'english' ? `EN[${x.t}]` : `OFF[${x.t}]`).join(' | '));
-  await b.close();
+  await b.close();if(errs.length||badN.length)process.exitCode=1;
 })();

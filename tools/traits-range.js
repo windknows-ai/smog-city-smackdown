@@ -65,7 +65,7 @@ const puppeteer = require('puppeteer-core');
       trait('mozart',(p,e)=>{for(let i=0;i<8;i++){G.frame=160+i*40;sigHit(p,e,basic,10);}return p.cadT===300&&close(sigDmg(p,e,basic),1.62);});
       trait('shakespeare',(p,e)=>{p.cds.root=100;p.sigK=4;sigKill(p,e);return p.cds.root===0&&p.meter===125;});
       trait('brucelee',(p,e)=>{ME=p;perfectDodge(p);const boost=sigDmg(p,e,basic); for(let i=0;i<3;i++)sigHit(p,e,basic,10);return HERO_JUMPS.brucelee===3&&boost===1.5&&p.sigBuff===0;});
-      trait('confucius',()=>{runNew('confucius');let p=G.players[0]; p.sigK=7;sigKill(p,spawn('gob'));runNext();p=G.players[0];
+      trait('confucius',()=>{SOLO_CLS='confucius';MODE='solo';PVP=null;RUN={v:1,hero:SOLO_CLS,world:0,stage:0,loop:0,cr:0,gas:0,sk:{gale:1,root:1,vac:1,beam:1},ult:true,perks:[],hp:1,meter:125};RUNON=true;newGame('play');let p=G.players[0]; p.sigK=7;sigKill(p,spawn('gob'));runCapture(p);newGame('play');p=G.players[0];
         return p.sigLv===1&&p.sigK===8&&p.maxHp>=CLASSES.confucius.hp+5&&close(sigDmg(p,spawn('gob'),basic),1.03);});
       trait('mendeleev',(p)=>{for(let i=0;i<480;i++)sigTick(p);return p.mdI===1&&p.el===MD_EL[1];});
       trait('edison',(p,e)=>{for(let i=0;i<33;i++)sigHit(p,e,basic,10);p.buf.root=5;updatePlayer(p);updatePlayer(p);

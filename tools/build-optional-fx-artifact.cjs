@@ -38,7 +38,7 @@ if(process.env.SMOG_CDN_DEFER_FX==='1'){
  hook('if(KF && KM && !ghost){', 'if(KF && KM && !ghost && !SmogFXAssets.synthetic){');
  hook('function warmCombatFighter(id){', 'function warmCombatFighter(id){ if(SmogFXAssets.synthetic)return;');
  // The actual classic wave roster is known at level entry, not when the first enemy paints.
- hook('G.waves = G.run ? runWaves() : genWaves(LEVEL); G.level = LEVEL;', "G.waves = G.run ? runWaves() : genWaves(LEVEL); G.level = LEVEL; if(state==='play'&&!SmogFXAssets.synthetic){const level=LEVELS[G.run ? RUN.world : LEVEL]; const roster=[...(level?.pool||[]),...(level?.late||[]),...G.waves.flatMap(w=>w.spawns)]; for(const t of new Set(roster)){const id=t.replace(/^mini:/,'');void MSPR[MON_SRC[id]||id];}}");
+ hook("G.waves = G.run ? [{name:'DUNGEON',spawns:[],max:1,d:0}] : genWaves(LEVEL); G.level = LEVEL;", "G.waves = G.run ? [{name:'DUNGEON',spawns:[],max:1,d:0}] : genWaves(LEVEL); G.level = LEVEL; if(state==='play'&&!SmogFXAssets.synthetic){const level=G.run?null:LEVELS[LEVEL]; const roster=[...(level?.pool||[]),...(level?.late||[]),...G.waves.flatMap(w=>w.spawns)]; for(const t of new Set(roster)){const id=t.replace(/^mini:/,'');void MSPR[MON_SRC[id]||id];}}");
  hook('ln.push(id); MYLINE = ln;', 'SmogFXAssets.warm(id); ln.push(id); MYLINE = ln;');
  hook('p.line = ln; if(ln[0]', 'p.line = ln; for(const id of ln)SmogFXAssets.warm(id); if(ln[0]');
  hook('p.li = clamp(num(a[40])|0, 0, 4); p.elim', "p.li = clamp(num(a[40])|0, 0, 4); if(G.state==='play'||G.state==='lobby')for(const id of p.line||[p.cls])SmogFXAssets.warm(id); p.elim");

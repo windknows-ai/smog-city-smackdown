@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const params=new URLSearchParams(location.search);
-if(params.get('interactiveLobby')==='0'||params.has('preview')||params.get('soloDungeon')==='1'||params.get('soloConnected')==='1'||params.get('soloRooms')==='1'||params.get('soloRoutes')==='1')return;
+if(params.get('interactiveLobby')==='0'||params.has('preview')||params.get('soloDungeon')==='1'||params.get('soloConnected')==='1')return;
 const artHQ=params.get('hqArt')!=='old'&&params.get('hqArchitecture')!=='0'&&window.HqV3?window.HqV3:params.get('hqArchitecture')==='0'?null:window.HqArchitecture;
 const v3=!!artHQ?.v3;
 const LOBBY_KEY='ssm_interactive_hero', POS_KEY=artHQ?.v4?'ssm_hq_v4_position':v3?'ssm_hq_v3_position':artHQ?'ssm_hq_architecture_position':'ssm_interactive_position', vw=v3?artHQ.floor.w:1480,vh=v3?artHQ.floor.h:860,radius=15;

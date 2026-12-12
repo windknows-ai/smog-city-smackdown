@@ -12,12 +12,7 @@ const puppeteer = require('puppeteer-core');
     page.on('pageerror', e => errors.push(e.message));
     await page.setViewport({width:1280,height:720});
     await page.goto(process.argv[2] || 'http://localhost:8765/index.html');
-    const save = await page.evaluate(() => {
-      runNew('tesla');
-      const saved = localStorage.getItem('ssm_run');
-      toTitle();
-      return saved;
-    });
+    await page.evaluate(()=>{localStorage.setItem('ssm_meta','{"seeds":7,"lv":{}}');toTitle();});
     const wait = (fn, ...args) => page.waitForFunction(fn, {timeout:8000}, ...args);
     async function press(key, condition, ...args){
       await page.keyboard.press(key);
@@ -197,11 +192,11 @@ const puppeteer = require('puppeteer-core');
 
     await press('Escape', () => G.state==='pause');
     await press('Backspace', () => G.state==='title' && !G.training);
-    assert.equal(await page.evaluate(() => localStorage.getItem('ssm_run')), save);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('ssm_meta')).seeds),7);
     await press('1', () => G.state==='select' && G.selMode==='solo');
     await press('c', () => G.state==='play' && G.run && G.players[0].cls==='tesla');
     assert.deepEqual(errors, []);
-    console.log('PASS click to reset, swap heroes, leave training, and resume the original Solo save');
+    console.log('PASS click to reset, swap heroes, leave training, and keep the Seed Vault balance intact');
   } finally {
     await browser.close();
   }

@@ -146,7 +146,7 @@ async function clock(b){
    },type);
    if(!['beam','ult'].includes(type))assert.equal(result.cue,false,'unexpected Zeus freeze '+type);
    else{
-    assert.equal(result.reduced,reduced);assert.equal(result.frames,type==='ult'?107:61);assert.equal(result.duration,result.frames);
+    assert.equal(result.reduced,reduced);assert.equal(result.frames,type==='ult'?107:85);assert.equal(result.duration,result.frames);
     assert.equal(result.cost,type==='ult'?120:50);
     assert.equal(result.charge,type==='ult'?2:3,'charges change on actual F activation, never during or at the end of the freeze');
     for(const a of type==='ult'?['pose-olympus','canopy']:reduced?['pose-conduct','braid']:['pose-gather','pose-conduct','braid'])assert.ok(result.images.includes(a),type+' missing '+a);
@@ -183,7 +183,7 @@ async function online(b){
   if(freeze){
    for(const p of [host,guest])await p.waitForFunction(slot=>pvpCinematicView()?.slot===slot&&G.players[0].hp===650,{timeout:9000},slot);
    const cue=await guest.evaluate(()=>({draw:typeof CINE_ART.zeus,duration:pvpCinematicView().duration}));
-   assert.deepEqual(cue,{draw:'function',duration:slot==='ult'?107:61});
+   assert.deepEqual(cue,{draw:'function',duration:slot==='ult'?107:85});
   }
   await guest.waitForFunction(mode=>G.hk.some(o=>o.by?.cls==='zeus'&&o.kind==='zeusStorm'&&o.z===mode),{timeout:9000},mode);
   await guest.waitForFunction(()=>G.players[0].hp<650,{timeout:9000});

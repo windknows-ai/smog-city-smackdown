@@ -28,7 +28,7 @@ const puppeteer = require('puppeteer-core');
         newGame('play',Array.from({length:n},(_,i)=>mkPlayer(i,['solo'],'solo',null,['ranger','musk','biden','shakespeare'][i])));
         if(G.pvp){G.pvp.st='fight';G.pvp.teams=n===4;G.pvp.chaos=false;}G.truck=null;
       };
-      runNew('ranger');take('Solo campaign');
+      SOLO_CLS='ranger';MODE='solo';PVP=null;RUN={v:1,hero:SOLO_CLS,world:0,stage:0,loop:0,cr:0,gas:0,sk:{gale:1,root:1,vac:1,beam:1},ult:true,perks:[],hp:1,meter:125};RUNON=true;newGame('play');take('Solo shared dungeon state');
       startTraining('ranger',false);G.training.withAlly=true;spawnTrainingAlly();take('Training PvE');
       startTraining('ranger',true);take('Training PvP');
       make('solo',2);take('Local co-op');

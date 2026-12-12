@@ -91,8 +91,16 @@
 
 ## 平衡调整（不是 bug，记在这里方便查）
 
+- `ddb8bf5`: eligible F recovery tail: full tail -> 25% of the tail (integer frames); active frames stay intact. Mi Ecosystem base lifetime: 8/10 s -> 3.6/4.5 s, before the follow-up.
+- `3247c58`: Mi Ecosystem base lifetime: 3.6/4.5 s -> 1.8/2.25 s by rank, with half-range/35%-speed tuning and the existing PvE multipliers retained. Compatible PvP F intro: existing duration -> +0.4 s (Ultimate unchanged). Grounded fall invulnerability -> damageable armor through 45 ticks after wake; damage and KO still apply.
+
 - 12-10: Old 51, isolated candidate only: existing light-attack projectiles move to the fourth grounded press (one shot). Previous melee hitboxes, heavy shots and skill projectiles are unchanged.
 
+- 12-09 PvE／PvP 角色倒地仍可受伤。倒地到起身后 0.75 秒期间获得霸体，受击不重置起身、不击飞、不打断。生命耗尽时仍会被击败。
+
+- 12-09 雷军 F 三件设备的攻击范围减半，扫地机索敌 600 → 300，移动设备速度降至原来的 35%。I 级持续 3.6 → 1.8 秒，II／III 级 4.5 → 2.25 秒。同步预警与中英文说明。PvP 全员 F 的定格演出加 0.4 秒，混合版本房间保留原时长。
+
+- 12-09 全模式 F 的动作后摇缩短 75%（按帧取整），前摇和最后一段技能效果照常结算。雷军 F「米家生态」的三件设备持续时间缩短 55%，I 级 8 → 3.6 秒，II／III 级 10 → 4.5 秒。同步中英文技能说明。
 
 - 12-08 卡尼 R 显式标注消耗 30 能量和初始 20 点护盾；实测 0 或 29.9 不能放，30 能放。训练营的无限能量仍按用户设置。
 
@@ -223,3 +231,5 @@
 - Slow boot: wait for character artwork scripts before the first frame and shader warm-up. This prevents a missing renderer from stopping the game after a slow network load.
 
 - 2026-12-11: Added touch controls, removed legacy adventure entry, shipped seeded 6-9 dungeon room mix, prevented rooted enemies from sliding, and restored Newton Q rebounds against actual dungeon walls.
+
+- 2026-12-11: Removed the retired solo/co-op adventure runtime and old classic saves on boot. Shared dungeon progress, Seed Vault, regular co-op, PvP, training and controls remain available. Kept the dungeon defeat/restart/return overlay reachable after removing the legacy overlay branch.

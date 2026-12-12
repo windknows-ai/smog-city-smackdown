@@ -60,7 +60,7 @@ const GATES_ART=(()=>{
      q.inv=Math.max(q.inv,10);sfx('gt-through');
     }
     if(w.a>=3)for(const e of foes(w.by)){
-     if(!live(e)||bossy(e)||sentOnce.has(e)||Math.abs(e.x-w.x)>=26||Math.abs(e.y-w.y)>=24||G.frame-(e.winF||-99)<=60)continue;
+     if(!live(e)||bossy(e)||hasWakeArmor(e)||sentOnce.has(e)||Math.abs(e.x-w.x)>=26||Math.abs(e.y-w.y)>=24||G.frame-(e.winF||-99)<=60)continue;
      sentOnce.add(e);e.winF=G.frame;transfer(w,out,e,false,false);
      if(e.isP)stunP(e,180,true);
      else{

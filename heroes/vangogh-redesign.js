@@ -51,7 +51,7 @@ const VG_ART=(()=>{
     if(strokes.length>=6)strokes[0].dead=true;
     fx(p,'swirl',e.x,e.y,{r:55,life:240,a:d(p),tick:o=>{
      for(const t of foes(o.by))if(live(t)&&!bossy(t)&&arc(t,o.x,o.y)<o.r){
-      t.x=lerp(t.x,o.x,.03);t.y=lerp(t.y,o.y,.03);
+      if(!hasWakeArmor(t)){t.x=lerp(t.x,o.x,.03);t.y=lerp(t.y,o.y,.03);}
       if(o.t%30===0)hkHit(o.by,t,{dmg:1,kb:0,stun:6,el:'nature',sig:true,noMeter:true,hs:0,shake:0});
      }
     }});
@@ -108,7 +108,7 @@ const VG_ART=(()=>{
   vgvortex:{at:10,dur:24,fn:(p,lv)=>{
    const x=vortexX(p),r=lv>=3?320:220;
    fx(p,'vortex',x,p.y,{r,a:lv,life:90,px:p.x,py:p.y,tick:o=>{
-    for(const e of foes(o.by))if(live(e)&&!bossy(e)&&arc(e,o.x,o.y,1.6)<o.r){
+    for(const e of foes(o.by))if(live(e)&&!bossy(e)&&!hasWakeArmor(e)&&arc(e,o.x,o.y,1.6)<o.r){
      e.x=lerp(e.x,o.x,e.isP?.05:.08);e.y=lerp(e.y,o.y,e.isP?.05:.08);
      if(!e.isP)e.stun=Math.max(e.stun|0,6);
     }

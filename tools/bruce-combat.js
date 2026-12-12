@@ -142,7 +142,7 @@ async function clock(b){
  for(const reduced of [false,true]){
   await cur.page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:reduced?'reduce':'no-preference'}]);
   for(const [name,key,pvp,expect,dur] of [['Q','gale',true,false,0],['E','root',true,false,0],['R','vac',true,false,0],
-      ['F','beam',true,true,63],['U','ult',true,true,116],['poor-F','beam',true,false,0],['PvE-F','beam',false,false,0],['PvE-U','ult',false,false,0]]){
+      ['F','beam',true,true,87],['U','ult',true,true,116],['poor-F','beam',true,false,0],['PvE-F','beam',false,false,0],['PvE-U','ult',false,false,0]]){
    const o=await cur.page.evaluate(({name,key,pvp})=>{
     toTitle();startTraining('brucelee',pvp);Object.assign(G.training,{collapsed:true,freeEnergy:false,unlimitedEnergy:false,noCooldown:false});
     const [p]=G.players,e=G.training.target,d=1,y=(GT+GB)/2,m=name==='poor-F'?49:key==='ult'?ultCost(1,p):130;
@@ -200,7 +200,7 @@ async function online(b){
  await new Promise(r=>setTimeout(r,1000));await host.evaluate(()=>startRoom());
  for(const p of [host,guest])await p.waitForFunction(()=>G.pvp?.st==='fight'&&G.players[1]?.cls==='brucelee',{timeout:16000});
  const trace=[];
- for(const [key,distance,kind,attr,mode,dur] of [['gale',117,'inch','b',11,0],['root',139,'inch','b',3,0],['vac',40,'inch','b',18,0],['beam',107,'inch','b',34,63],['ult',146,'duel','a',2,116]]){
+ for(const [key,distance,kind,attr,mode,dur] of [['gale',117,'inch','b',11,0],['root',139,'inch','b',3,0],['vac',40,'inch','b',18,0],['beam',107,'inch','b',34,87],['ult',146,'duel','a',2,116]]){
   if(dur)await host.waitForFunction(()=>G.frame>=(G.cineNext||0)&&G.hitstop===0,{timeout:9000});
   await host.evaluate(({key,distance})=>{
     const [e,p]=G.players,y=(GT+GB)/2;G.hk=[];G.mols=[];G.props=[];

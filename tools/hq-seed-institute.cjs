@@ -37,30 +37,9 @@ const server=http.createServer((req,res)=>{
  await key('Escape');await showHQ();
  const afterRejected=await snap();
  assert.ok(Math.abs(spot.x-afterRejected.x)<5&&Math.abs(spot.y-afterRejected.y)<5,'vault backs out to same world position');
- await route('solo');await p.click('[data-lobby-solo]');await p.waitForSelector('#smog-roster[data-mode=solo] .roster-cta');
- await p.click('#smog-roster[data-mode=solo] .roster-cta');
- await p.waitForFunction(()=>G.state==='play'&&G.run&&!window.DungeonWorld?.active());
- // Jump to the existing 2-5 stage for a compact test. K.O. comes from actual J inputs, not injected damage or balance.
- await p.evaluate(()=>{RUN.world=1;RUN.stage=4;runEnter();});
- await p.waitForFunction(()=>G.enemies.some(e=>e.T.boss||e.mini),{timeout:12000});
- assert.deepEqual(await balance(),{seeds:0,lv:0},'a spawn does not earn seeds');
- for(let i=0;i<32;i++){
-   const step=await p.evaluate(()=>{
-    if(G.state==='rclear')return 'clear';
-    const a=G.players[0],mob=G.enemies.find(e=>live(e)&&!e.remove);
-    if(!mob)return 'wait';
-    Object.assign(a,{state:'idle',x:450,y:418,z:0,face:1,vx:0,vy:0,inv:300,hp:a.maxHp});
-    Object.assign(mob,{hp:.2,shield:0,stun:0,state:'hurt',x:477,y:418,z:0,vx:0,vy:0,vz:0});
-    G.proj=[];G.truck=null;
-    return mob.type;
-   });
-   if(step==='clear')break;
-   if(step!=='wait')await key('KeyJ');
-   await new Promise(r=>setTimeout(r,240));
- }
- await p.waitForFunction(()=>G.state==='rclear'&&G.rc.boss&&G.rc.seeds===4,{timeout:10000});
- assert.deepEqual(await balance(),{seeds:4,lv:0});await screenshot('hq-native-legacy-boss-seed-receipt');
- await key('Escape');await showHQ();
+ // Use production credit handling for a known balance; this test does not claim a boss reward.
+ await p.evaluate(()=>metaGain(4));
+ assert.deepEqual(await balance(),{seeds:4,lv:0});
  await key('KeyX');await p.waitForSelector('#lobby-actions [data-lobby-seed-balance="4"]');
  await screenshot('hq-seed-institute-earned-balance');
  await p.click('[data-lobby-vault]');await p.waitForFunction(()=>G.state==='vault');
@@ -69,11 +48,6 @@ const server=http.createServer((req,res)=>{
  await screenshot('hq-native-vault-purchase');
  await key('Escape');await showHQ();await p.reload();await key('Enter');await showHQ();
  assert.deepEqual(await balance(),{seeds:0,lv:1},'native purchase persists after reload');
- await route('solo');await p.click('[data-lobby-solo]');await p.waitForSelector('#smog-roster[data-mode=solo] .roster-cta');
- await p.click('#smog-roster[data-mode=solo] .roster-cta');
- await p.waitForFunction(()=>G.state==='play'&&G.run&&!window.DungeonWorld?.active());
- assert.equal(await p.evaluate(()=>RUN.cr),15,'purchased native rank applies on a fresh classic run');
- await key('Escape');await p.waitForFunction(()=>G.state==='pause');await key('Backspace');await showHQ();
  await route('solo');await p.click('[data-lobby-connected]');await p.waitForSelector('[data-dungeon-hero=tesla]:enabled');
  await p.click('[data-dungeon-hero=tesla]');await p.waitForFunction(()=>DungeonWorld.active());
  assert.equal(await p.evaluate(()=>RUN.cr),0,'no permanent bonus leaks into isolated connected preview');
@@ -84,6 +58,6 @@ const server=http.createServer((req,res)=>{
  await p.waitForFunction(()=>['splash','title'].includes(G.state));if(await p.evaluate(()=>G.state==='splash'))await key('Enter');await showHQ();
  assert.deepEqual(await balance(),{seeds:0,lv:1},'native balance intact across preview return');
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({station:'physical X',balanceBefore:0,rejectedPurchase:true,legacyBossSeeds:4,rankAfterReload:1,classicCredits:15,connectedCredits:0,returned:true}));
+ console.log(JSON.stringify({station:'physical X',balanceBefore:0,rejectedPurchase:true,fixtureSeeds:4,rankAfterReload:1,connectedCredits:0,returned:true}));
  }finally{await b.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;}).finally(()=>server.close());

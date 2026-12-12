@@ -345,7 +345,7 @@ const ROSTER_PICKER=(()=>{
   const versus=isPvP(), c=CLASSES[id], idx=pickRole(id), role=PICK_ROLES[idx];
   const ln=mode==='lobby'?myLine():[];
   const who=mode==='local'?localPlayer():null;
-  const gameSig=[mode,id,pick,LANG,versus,skill,current.filter,NET.code,DIFF,LEVEL,RULES.run,lineN(),ln.join(','),G.players.map(p=>p.cls+Number(p.locked)).join(','),selectedPlayer].join('|');
+  const gameSig=[mode,id,pick,LANG,versus,skill,current.filter,NET.code,DIFF,LEVEL,lineN(),ln.join(','),G.players.map(p=>p.cls+Number(p.locked)).join(','),selectedPlayer].join('|');
   if(lastSig===gameSig)return;
   lastSig=gameSig;root.dataset.mode=mode;root.dataset.hero=pick;root.dataset.details=id;
   inspectBack.hidden=!current.inspect;
@@ -414,7 +414,7 @@ const ROSTER_PICKER=(()=>{
    summary.textContent=ln.length+' / '+lineN();
   } else if(mode==='local'){
    G.players.forEach(p=>{const b=button(players,'P'+(p.idx+1)+(p.locked?' ✓':''),()=>{selectedPlayer=p.idx;current.inspect=null;reveal(selected());invalidate();});b.setAttribute('aria-pressed',String(who===p));});
-   if(!PVP){button(options,'‹',()=>activate('mup'));summary.textContent=RULES.run?tr('Co-op run','合作闯关'):L(LEVELS[LEVEL]?.name||'');button(options,'›',()=>activate('mdown'));}
+   if(!PVP){button(options,'‹',()=>activate('mup'));summary.textContent=L(LEVELS[LEVEL]?.name||'');button(options,'›',()=>activate('mdown'));}
    if(who){button(options,who.locked?tr('Unlock','解锁'):tr('Lock P'+(who.idx+1),'锁定 P'+(who.idx+1)),()=>{who.locked=!who.locked;sfx(who.locked?'pickup':'warn');invalidate();});}
   }
   if(mode==='showcase'){cta.textContent=tr('Open hero roster','查看完整英雄库');summary.textContent=tr('Browse by role','按定位浏览');return;}

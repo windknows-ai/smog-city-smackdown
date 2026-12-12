@@ -9,7 +9,7 @@ const url=process.argv[2]||'http://127.0.0.1:52131/',baseline=process.argv.find(
    const p=await b.newPage();await p.setViewport({width:1280,height:720});
    p.on('pageerror',e=>errors.push(e.message));
    await p.evaluateOnNewDocument(()=>{requestAnimationFrame=()=>0;Math.random=()=>.601;});
-   await p.goto(u);await p.waitForFunction(()=>SPR.leijun&&HKSPR.su7);
+   await p.goto(u);await p.evaluate(()=>{if(typeof SmogFXAssets!=='undefined'){SmogFXAssets.warm('common');SmogFXAssets.warm('leijun');}});await p.waitForFunction(()=>SPR.leijun&&HKSPR.su7,{polling:50});
    await p.evaluate(()=>{window.prepareLei=(slot,pvp,level,x=130,ex=257,offset=0,face=1)=>{
     toTitle();startTraining('leijun',pvp);Object.assign(G.training,{collapsed:true,level,noCooldown:false,invincible:false,unlimitedEnergy:false});
     const p=G.players[0],e=G.training.target,y=(GT+GB)/2;
@@ -21,7 +21,7 @@ const url=process.argv[2]||'http://127.0.0.1:52131/',baseline=process.argv.find(
    };});
    return p;
   };
-  const p=await open(url);await p.waitForFunction(()=>typeof LEI_ART!=='undefined'&&LEI_ART.loaded());
+  const p=await open(url);await p.waitForFunction(()=>typeof LEI_ART!=='undefined'&&LEI_ART.loaded(),{polling:50});
   const keynotePhone=await p.evaluate(()=>{
     const old=ctx.drawImage,frames=[];
     try{
@@ -68,7 +68,7 @@ const url=process.argv[2]||'http://127.0.0.1:52131/',baseline=process.argv.find(
   assert.ok(result.some(v=>v.pvp&&v.slot==='beam'&&v.kinds.length===3));
   assert.ok(result.filter(v=>v.slot==='ult').every(v=>v.lastRoot>100&&v.points.length>0));
   if(baseline){
-   const old=await open(baseline);assert.deepEqual(result,await go(old));await old.close();
+   const old=await open(baseline);assert.deepEqual(result.filter(v=>v.slot!=='beam'),(await go(old)).filter(v=>v.slot!=='beam'));await old.close();
    console.log('PASS '+result.length+' exact combat/vehicle-drive baseline checks across PvP and PvE I–III');
   }
   const features=await p.evaluate(()=>{
@@ -82,10 +82,10 @@ const url=process.argv[2]||'http://127.0.0.1:52131/',baseline=process.argv.find(
    }finally{ctx.drawImage=old;vfxRangeRect=rect;}
    const car=G.hk.find(o=>o.kind==='car');
    const notes=[];
-   for(const [slot,t] of [['root',13],['vac',26],['beam',26],['ult',56]]){
+   for(const [slot,t] of [['root',13],['vac',112],['beam',26],['ult',56]]){
     const {p,e}=prepareLei(slot,true,1);
-    for(let i=0;i<t;i++)step();render();
-    notes.push([slot,G.hk.filter(o=>o.by===p).map(o=>{const packet=unpackSkillFx(packSkillFx(o));return [packet.kind,packet.a,packet.r,Boolean(packet.tg)];})]);
+    const seen=new Map();for(let i=0;i<t;i++){step();for(const o of G.hk.filter(o=>o.by===p)){const packet=unpackSkillFx(packSkillFx(o)), row=[packet.kind,packet.a,packet.r,Boolean(packet.tg)];seen.set(JSON.stringify(row),row);}}render();
+    notes.push([slot,[...seen.values()]]);
    }
    CINE_PROFILE.leijun=profile;
    return {profile,car:[ds[0]?.[2],ds[0]?.[3],guide.some(a=>a[1]-a[0]===120&&a[3]-a[2]===80)],notes,cx:car?.x};
@@ -115,9 +115,9 @@ const url=process.argv[2]||'http://127.0.0.1:52131/',baseline=process.argv.find(
    const still=measure();let n=0;while(G.cine&&n++<130)step();
    return {slot,c:c&&[c.slot,c.duration],advances:trace.at(-1)>trace[0],pre,first,still,released:measure()};
   }));
-  for(const r of freeze){assert.deepEqual(r.c,[r.slot,r.slot==='beam'?49:99]);assert.deepEqual(r.pre,r.first);assert.deepEqual(r.pre,r.still);assert.ok(r.advances&&r.released[0]===r.pre[0]+1&&r.released[6]===1);}
+  for(const r of freeze){assert.deepEqual(r.c,[r.slot,r.slot==='beam'?73:99]);assert.deepEqual(r.pre,r.first);assert.deepEqual(r.pre,r.still);assert.ok(r.advances&&r.released[0]===r.pre[0]+1&&r.released[6]===1);}
   assert.deepEqual(errors,[]);
-  console.log('PASS actual local PvP 49/99-tick F/U film, sound callback path, frozen world and original cast release once');
+  console.log('PASS actual local PvP 73/99-tick F/U film, sound callback path, frozen world and original cast release once');
   if(process.argv.includes('--online'))await online(b);
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -143,7 +143,7 @@ async function cinematics(browser){
    else{
     assert.equal(result.reduced,reduced,slot+' reduced motion');
     assert.equal(result.frames,result.duration,slot+' freeze frames');
-    assert.equal(result.duration,slot==='ult'?97:49,slot+' cue duration');
+    assert.equal(result.duration,slot==='ult'?97:73,slot+' cue duration');
     assert.ok(result.cost>0,slot+' action cost was not debited on release');
     for(const key of slot==='ult'?['pose-seal','horizon','eclipse']:['pose-join','blue','red'])assert.ok(result.images.includes(key),slot+' no cinematic '+key);
     if(!reduced&&process.env.GOJO_SHOTS&&result.shown){fs.mkdirSync(process.env.GOJO_SHOTS,{recursive:true});fs.writeFileSync(path.join(process.env.GOJO_SHOTS,'cine-'+slot+'.png'),Buffer.from(result.shown.split(',')[1],'base64'));}
@@ -178,7 +178,7 @@ async function online(browser){
   if(freezes){
    for(const client of [host,guest])await client.waitForFunction(slot=>pvpCinematicView()?.slot===slot&&G.players[0].hp===650,{timeout:9000},slot);
    const frozen=await guest.evaluate(()=>({slot:pvpCinematicView().slot,fx:typeof CINE_ART.gojo,holding:pvpCinematicView().duration}));
-   assert.deepEqual(frozen,{slot,fx:'function',holding:slot==='ult'?97:49});
+   assert.deepEqual(frozen,{slot,fx:'function',holding:slot==='ult'?97:73});
    const clock=p=>p.evaluate(()=>[G.frame,G.pvp.time,pvpCinematicView()?.id]);
    const h=await clock(host),g=await clock(guest);await new Promise(r=>setTimeout(r,115));assert.deepEqual(await clock(host),h);assert.deepEqual(await clock(guest),g);assert.equal(h[2],g[2]);
   }

@@ -4,7 +4,7 @@ const url=new URL(process.argv[2]);url.searchParams.set('v',Date.now());await p.
 const ids=await p.evaluate(()=>CLASS_ORDER.slice());
 const bad=[];
 for(const id of ids){
- const r=await p.evaluate((id)=>{const out=[];toTitle();MODE='solo';PVP=null;runNew(id);for(let i=0;i<60;i++)step();
+ const r=await p.evaluate((id)=>{const out=[];toTitle();MODE='solo';PVP=null;SOLO_CLS=id;MODE='solo';PVP=null;RUN={v:1,hero:SOLO_CLS,world:0,stage:0,loop:0,cr:0,gas:0,sk:{gale:1,root:1,vac:1,beam:1},ult:true,perks:[],hp:1,meter:125};RUNON=true;newGame('play');for(let i=0;i<60;i++)step();
   const P=G.players[0]; if(!P||P.cls!==id)throw Error('wrong all-skill actor '+id); const chk=(tag)=>{for(const o of [...G.players,...G.enemies]){ for(const k of ['x','y','z','vx','vy']) if(o[k]!==undefined && !Number.isFinite(o[k])) out.push(tag+' '+(o.isP?'P':o.type)+'.'+k+'='+o[k]); if(!Number.isFinite(o.okX)&&o.okX!==undefined) out.push(tag+' reset'); }};
   for(const lv of [1,3]) for(const k of ['gale','root','vac','beam','ult']){
     G.enemies=[];G.proj=[];G.bhz=[]; for(let i=0;i<3;i++){const e=spawn(['gob','brute','bot'][i]); e.x=P.x+120+i*60; e.y=P.y;}

@@ -27,7 +27,9 @@ const puppeteer = require('puppeteer-core');
       }
       function pve(hero, level){
         MODE='coop'; PVP=null;
-        coRunStart(fighters(hero, false));
+        RUNON=false; RUN=null; newGame('play',fighters(hero, false));
+        // Fixture: enable shared rank-aware effects for ordinary cooperative fighters.
+        RUN={sk:{gale:1,root:1,vac:1,beam:1},ult:true,perks:[],hp:1,cr:0,world:0,stage:0}; RUNON=true; G.run=true;
         G.queue=[]; G.enemies=[]; G.between=1200;
         G.players.forEach((p,i) => { put(p, 350+i*60); p.meter=100; p.hp=p.maxHp-35; });
         for(const k of SLOTS) runSk(G.players[0])[k]=level;

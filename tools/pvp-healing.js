@@ -20,7 +20,9 @@ const puppeteer = require('puppeteer-core');
           G.pvp.st='fight'; G.pvp.chaos=false;
         } else {
           PVP=null; RUNON=false;
-          coRunStart([first,'ronaldo'].map((id,i)=>mkPlayer(i,[],'solo',null,id)));
+          RUNON=false; RUN=null; newGame('play',[first,'ronaldo'].map((id,i)=>mkPlayer(i,[],'solo',null,id)));
+        // Fixture: enable shared rank-aware effects for ordinary cooperative fighters.
+        RUN={sk:{gale:1,root:1,vac:1,beam:1},ult:true,perks:[],hp:1,cr:0,world:0,stage:0}; RUNON=true; G.run=true;
           G.queue=[]; G.between=1200;
           Object.assign(runSk(G.players[0]),{gale:1,root:1,vac:1,beam:1});
         }

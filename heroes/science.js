@@ -55,7 +55,7 @@
     function area(p,i,x,y,r,tick,dmg,opts={}){
       return hkFx({kind:kinds[i],by:p,x,y,r,life:tick+15,tick:o=>{
         if(!live(p))return;
-        if(o.t<tick&&opts.pull)for(const q of foes(p))if(inZone(q,x,y,r)&&!pinned(q)&&q.z<18&&Math.abs(q.x-x)>12)
+        if(o.t<tick&&opts.pull)for(const q of foes(p))if(inZone(q,x,y,r)&&!pinned(q)&&!hasWakeArmor(q)&&q.z<18&&Math.abs(q.x-x)>12)
           q.vx=clamp(q.vx+(x-q.x)*opts.pull*(G.pvp?.65:1),-3.6,3.6);
         if(o.t!==tick)return;
         hkArea(p,x,y,r,{dmg,el:roster[i].el,kb:opts.kb??3,stun:17,ult:!!opts.ult,noMeter:!!opts.ult},

@@ -85,7 +85,7 @@ const url=process.argv[2]||'http://127.0.0.1:51959/',shots=process.env.CONFUCIUS
        return results;
      });
      for(const o of actual){
-       assert.deepEqual(o.first,[o.slot,o.slot==='beam'?49:96],'actual eligible cast did not enter profile');
+       assert.deepEqual(o.first,[o.slot,o.slot==='beam'?73:96],'actual eligible cast did not enter profile');
        assert.deepEqual(o.freeze[0],o.freeze[1]);assert.deepEqual(o.freeze[0],o.freeze[2]);assert.ok(o.increasing);
        assert.deepEqual(o.after,[o.freeze[0][0]+1,o.slot==='beam'?'cast':'ult',o.slot==='beam'?197:0,1]);
        assert.equal(o.mark,true);assert.equal(o.hit,o.slot==='ult');

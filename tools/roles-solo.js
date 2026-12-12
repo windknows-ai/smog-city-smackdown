@@ -24,7 +24,9 @@ const puppeteer = require('puppeteer-core');
         return G.players;
       }
       function pve(hero){
-        MODE='coop'; PVP=null; coRunStart([hero,'ronaldo'].map((id,i)=>mkPlayer(i,[],'solo',null,id)));
+        MODE='coop'; PVP=null; RUNON=false; RUN=null; newGame('play',[hero,'ronaldo'].map((id,i)=>mkPlayer(i,[],'solo',null,id)));
+        // Fixture: enable shared rank-aware effects for ordinary cooperative fighters.
+        RUN={sk:{gale:1,root:1,vac:1,beam:1},ult:true,perks:[],hp:1,cr:0,world:0,stage:0}; RUNON=true; G.run=true;
         G.queue=[]; G.between=1200; Object.assign(runSk(G.players[0]), {gale:1,root:1,vac:1,beam:1});
         G.players.forEach((p,i)=>{ place(p,350+55*i); p.meter=200; });
         return G.players;
@@ -152,32 +154,6 @@ const puppeteer = require('puppeteer-core');
         const hp=e.hp; advance(120);
         check('Next PvP round removes Tesla tower, firewall and old zones',oldTower && G.zones.length===0 &&
           !G.hk.some(o=>o.kind==='tower'||o.kind==='fwall') && e.hp===hp);
-      }
-      {
-        RUNON=false; RUN=null; MODE='solo'; PVP=null; localStorage.removeItem('ssm_run');
-        runNew('ranger');
-        const opening=G.spawnT===36;
-        const oldCount=G.enemies.length; advance(36); const waited=G.enemies.length===oldCount;
-        advance(1); const spawned=G.enemies.length>oldCount && G.spawnT<=36;
-        G.enemies=[]; G.queue=[]; G.between=0; step();
-        const gap=G.between===65;
-        G.wave=waveList().length-1; G.between=0; step();
-        check('Solo faster openings, spawns, intermissions and stage clear',opening&&waited&&spawned&&gap&&G.winT===71);
-      }
-      for(const [world,loop] of [[0,0],[1,0],[2,0],[0,1]]){
-        runNew('ranger'); Object.assign(RUN,{world,loop,stage:3,seed:24680,cr:100,perks:['bike']}); runEnter();
-        G.wave=waveList().length-1; G.enemies=[]; G.queue=[]; G.between=0; G.winT=1; step();
-        const after=RUN.cr, pending=G.state==='rclear' && runLoad()?.eliteBless;
-        runClearStep({start:true});
-        const first=G.players[0].perkChoices.map(o=>o.id);
-        RUN=runLoad(); runEnter();
-        const p=G.players[0], second=p.perkChoices.map(o=>o.id);
-        perkInput({pick2:true});
-        for(let i=0;i<13;i++) perkInput({});
-        check('Solo '+(world+1)+'-4 loop '+(loop+1)+' offers 3 distinct saved choices, then enters x-5',
-          pending && first.length===3 && new Set(first).size===3 && !first.includes('bike') &&
-          first.join()===second.join() && RUN.cr===after && RUN.stage===4 && G.state==='play' &&
-          RUN.perks.filter(x=>x===first[1]).length===1 && !runLoad()?.eliteBless);
       }
       return checks;
     });
