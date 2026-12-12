@@ -132,7 +132,7 @@ function renderBadge(){
  const txt=el('span','acct-badge-text');txt.append(el('strong',null,w.name),statusChip());badge.append(txt);
  if(!w.signed&&A.state().mode!=='pendingVerify'){badge.append(el('span','acct-badge-cta',t('badgeCta')));badge.dataset.guest='1';}else delete badge.dataset.guest;
  badge.setAttribute('aria-label',t('dossier')+': '+w.name);
- requestAnimationFrame(()=>{const tg=document.getElementById('lobby-shortcut-toggle');if(tg&&tg.offsetWidth)badge.style.setProperty('--acct-toggle-w',(tg.offsetWidth+10)+'px');});
+
 }
 
 // ---------------- dossier screen ----------------
@@ -481,6 +481,12 @@ function attach(hooks){
  if(!document.querySelector('link[data-acct-css]')){const l=document.createElement('link');l.rel='stylesheet';l.href='lobby/account.css';l.dataset.acctCss='';document.head.append(l);}
  badge=document.createElement('button');badge.type='button';badge.id='acct-badge';badge.onclick=()=>open('overview');
  hooks.root.append(badge);
+ // A late web font or language change can resize the shortcut after the first paint.
+ const shortcut=hooks.root.querySelector('#lobby-shortcut-toggle');
+ if(shortcut){
+  const align=()=>{const w=shortcut.getBoundingClientRect().width;if(w>0)badge.style.setProperty('--acct-toggle-w',(Math.ceil(w)+10)+'px');};
+  align();new ResizeObserver(align).observe(shortcut);
+ }
 setInterval(()=>{if(!gateDone&&(!gate||gate.hidden))maybeGate();else if(gate&&!gate.hidden&&!lobbyVisible())hideGate();},400);
  unsub=A.on(s=>{renderBadge();if(gate&&!gate.hidden){needGate()?showGate():hideGate();}if(root&&!root.hidden){renderAll();if(s.mode==='recovery'&&sheet!=='recovery')openSheet('recovery');}});
  // Arriving from an email link (verify or password recovery): open the dossier so the player lands on the right sheet.
