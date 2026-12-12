@@ -381,7 +381,8 @@ function enemyBound(e,prev,steer=false){
   [e.x,e.y]=spot;prev=spot;
  }
  slide(e,prev||S.legal.get(e)||[e.x,e.y],rad,r);
- if(steer&&prev&&!e.dead&&e.state==='move'&&Math.hypot(e.x-prev[0],e.y-prev[1])<.2){
+ // Rooted and training foes stand still intentionally; do not steer them out of walls.
+ if(steer&&prev&&!e.dead&&e.state==='move'&&!(e.rooted>0)&&!e.trainingDummy&&Math.hypot(e.x-prev[0],e.y-prev[1])<.2){
   const p=G.players[0],a=Math.atan2(p.y-e.y,p.x-e.x),order=(e.id%2)?[1,-1]:[-1,1];
   for(const side of order){const t=a+side*1.13,x=e.x+Math.cos(t)*2.0,y=e.y+Math.sin(t)*2.0;
    if(solver(rad,r)(x,y)){e.x=x;e.y=y;S.legal.set(e,[x,y]);break;}
