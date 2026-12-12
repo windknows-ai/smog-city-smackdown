@@ -5150,7 +5150,7 @@ const autoPick = targets => G.pvp ? targets.find(e => !SRC || SRC.cap-(SRC.used.
 // than the authored distance, otherwise the authored distance. PvP keeps the authored distance.
 function pveLandX(p, dist, min=50){
   const far = p.x + p.face*dist;
-  if(G.pvp) return far;
+  if(G.pvp || !window.DungeonWorld?.active()) return far;
   const e = hkNear(p, p.x, p.y, dist + 60), dx = e ? (e.x - p.x)*p.face : -1;
   return dx >= min && dx < dist ? e.x : far;
 }
@@ -8529,7 +8529,7 @@ function mdVial(p, el, x, y, lv){
 }
 HK.mdvial = {at:8, dur:18, fn:(p, lv) => {
   // PvE: the vial lands on the nearest foe within reach (2026-12-12); PvP and an empty field keep the fixed 220 throw
-  const aim = !G.pvp ? hkNear(p, p.x, p.y, 420) : null;
+  const aim = !G.pvp && window.DungeonWorld?.active() ? hkNear(p, p.x, p.y, 420) : null;
   if(aim && Math.abs(aim.x-p.x) > 6) p.face = Math.sign(aim.x-p.x);
   const tx = aim ? clamp(aim.x, 40, W-40) : clamp(p.x + p.face*220, 40, W-40), ty = aim ? aim.y : p.y, els = lv >= 3 ? [p.el, mdNext(p)] : [p.el];
   els.forEach((el, i) => { const lob=hkLob(p, 'reagent-lob', clamp(tx + i*p.face*70, 40, W-40), ty, 22 + i*6, o => mdVial(o.by, el, o.a, o.y, lv), 'flask'); lob.r=MD_EL.indexOf(el)+1; });

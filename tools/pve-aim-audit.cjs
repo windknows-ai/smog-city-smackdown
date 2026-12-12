@@ -7,9 +7,18 @@ const POS={front:[200,0],up:[0,-130],down:[0,130],diagUp:[170,-110],diagDown:[17
  const page=await b.newPage();await page.setViewport({width:1280,height:720});const errs=[];page.on('pageerror',e=>errs.push(String(e.message).slice(0,200)));
  // test hook: expose the dungeon state (same trick as the other dungeon tests)
  await page.setRequestInterception(true);
- page.on('request',async rq=>{if(!/dungeon-world\/runtime\.js/.test(rq.url()))return rq.continue();
-  const r=await fetch(rq.url());let t=await r.text();t=t.replace("document.addEventListener('DOMContentLoaded',boot,{once:true});","window.__AIM_S=()=>S;document.addEventListener('DOMContentLoaded',boot,{once:true});");
-  rq.respond({status:200,contentType:'application/javascript',body:t});});
+ page.on('request',async rq=>{
+  const path=new URL(rq.url()).pathname;
+  if(path!=='/dungeon-world/runtime.js'&&path!=='/index.html')return rq.continue();
+  try{
+   const r=await fetch(rq.url());let t=await r.text();
+   if(path==='/dungeon-world/runtime.js')t=t.replace("document.addEventListener('DOMContentLoaded',boot,{once:true});","window.__AIM_S=()=>S;document.addEventListener('DOMContentLoaded',boot,{once:true});");
+   // Select the real damaging crate reward in all six test directions. The deployed game keeps its random draw.
+   else if(!t.includes("shuffle(['boom', 'ice', 'pack'])"))throw Error('Missing Mystery Box draw');
+   else t=t.replace("shuffle(['boom', 'ice', 'pack'])","(['boom', 'ice', 'pack'])");
+   await rq.respond({status:r.status,contentType:path.endsWith('.js')?'application/javascript':'text/html; charset=utf-8',body:t});
+  }catch(e){errs.push(String(e.message));await rq.abort();}
+ });
  await page.goto(base+'index.html');await page.waitForFunction(()=>typeof CLASS_ORDER!=='undefined');
  const ids=only.length?only:await page.evaluate(()=>CLASS_ORDER.slice());const res={};
  for(const id of ids){
@@ -33,6 +42,7 @@ const POS={front:[200,0],up:[0,-130],down:[0,130],diagUp:[170,-110],diagDown:[17
      if(e&&e.hp>0){e.x=ex;e.y=ey;e.vx=0;e.vy=0;e.cd=999;}
      step();
     }
+    if(k&&!pressed)throw Error('Cast did not start: '+P.cls+' '+k);
     if(e)hit=400-Math.max(0,e.hp);return {hit:Math.round(hit),pressed};
    };
    const base=run(null,POS.front).hit; // passive-only damage
@@ -46,8 +56,9 @@ const POS={front:[200,0],up:[0,-130],down:[0,130],diagUp:[170,-110],diagDown:[17
   console.log(id+'\n  '+line.join('\n  '));
  }
  require('fs').writeFileSync(process.env.OUT||'pve-aim-audit.json',JSON.stringify(res,null,1));
+ const missing=Object.entries(res).filter(([,row])=>row.err).map(([id])=>id); console.log('heroes',ids.length,'dungeons missing',missing);
  const front=[];for(const [id,o] of Object.entries(res))for(const [k,r] of Object.entries(o||{})){if(k[0]==='_'||!r||typeof r!=='object')continue;if(r.front>0&&!(r.up>0||r.down>0||r.diagUp>0||r.diagDown>0))front.push(id+' '+k);}
  console.log('front-only skills',front.length,front.join(' | '));
  console.log('errs',errs.slice(0,5));await b.close();
- if(front.length||errs.length)process.exitCode=1;
+ if(!ids.length||missing.length||front.length||errs.length)process.exitCode=1;
 })();
