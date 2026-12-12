@@ -23,3 +23,20 @@
 .dng-campaign-picker .dngHeroes button{position:relative}
 .dng-campaign-picker .dngHeroes span{overflow-wrap:normal;word-break:keep-all;font-size:10.5px;letter-spacing:-.01em}
 .dng-campaign-picker .dngHeroes span i{position:absolute;left:7px;top:7px;width:18px;height:18px;display:grid;place-items:center;border-radius:4px;background:rgba(10,20,26,.82);font-size:11px}
+
+/* Local save: pause-screen Save & quit panel and the resume prompt (2026-12-12) */
+#dngSavePanel{position:fixed;z-index:2147000002;left:50%;bottom:max(64px,calc(env(safe-area-inset-bottom) + 56px));transform:translateX(-50%);display:grid;justify-items:center;gap:6px;width:min(420px,calc(100vw - 32px));padding:12px 16px 10px;border-radius:14px;border:1.5px solid rgba(222,183,104,.9);background:linear-gradient(180deg,rgba(28,62,60,.96),rgba(9,26,27,.97));box-shadow:0 18px 50px rgba(0,0,0,.55);font:600 13px var(--smog-ui-font,system-ui),"Microsoft YaHei",sans-serif;color:#e4f4ec;text-align:center}
+#dngSavePanel[hidden]{display:none}
+#dngSaveQuit{min-width:220px;min-height:44px;padding:8px 22px;border-radius:11px;border:1px solid #9be0c8;background:linear-gradient(180deg,#3fae92,#23735f);color:#06231c;font:800 16px var(--smog-ui-font,system-ui),"Microsoft YaHei",sans-serif;cursor:pointer;box-shadow:0 0 0 0 rgba(95,214,176,.4)}
+#dngSaveQuit:hover,#dngSaveQuit:focus-visible{filter:brightness(1.1);outline:2px solid #fbe7b5;outline-offset:2px}
+#dngSaveQuit:disabled{opacity:.45;filter:saturate(.4);cursor:not-allowed}
+#dngSavePanel p{margin:0;line-height:1.35}
+.dng-save-status{color:#a9cfc3;font-size:12px}
+.dng-save-msg:empty{display:none}
+#dngSavePanel[data-error] .dng-save-msg{color:#ffb4a0}
+@media (max-height:520px){#dngSavePanel{bottom:auto;top:max(8px,env(safe-area-inset-top));padding:8px 12px 7px}#dngSaveQuit{min-height:38px;font-size:15px}}
+.dngSaveInfo{margin:10px auto 6px;max-width:460px;padding:10px 14px;border-radius:10px;border:1px solid rgba(222,183,104,.55);background:rgba(10,30,30,.6);color:#fbe7b5;font-size:14px;line-height:1.5}
+.dngSaveChoices{display:grid;gap:8px;justify-items:center;margin-top:12px}
+.dngSaveChoices button{min-width:240px;min-height:42px;padding:8px 18px;border-radius:10px;border:1px solid #6fae9e;background:#173139;color:#e4f4ec;font:700 15px inherit;cursor:pointer}
+.dngSaveChoices button[data-primary]{background:linear-gradient(180deg,#3fae92,#23735f);color:#06231c;border-color:#9be0c8;font-weight:800}
+.dngSaveChoices button:focus-visible{outline:2px solid #fbe7b5;outline-offset:2px}

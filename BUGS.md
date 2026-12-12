@@ -238,3 +238,7 @@
 - 大厅服务台改为先弹窗（玩家档案/设置/教学），不再直接进设置。
 - 入场登记改为强制：进大厅未登录先弹全屏登记（登录/注册/游客三选一，不能 Esc 关掉）；游客徽章加发光"登录"按钮。测试 tools/account-gate.cjs。
 - 2026-12-12: Keep the account badge separated from the HQ shortcuts when late-loading fonts or a language change resize the button.
+
+## 12-12 · Solo 本地保存与续玩（Claude）
+- 新增单人地牢战役本机存档：暂停「保存并退出」、返回总部弹窗「保存并返回」、传送门「继续上次 Solo」（显示恢复位置）、开新局替换确认；进关/清房/购买/开宝箱/拾装备自动保存；战败或通关删档。版本号+校验+备份位+IndexedDB 防崩溃副本+多标签页保护。说明 docs/solo-save.md，测试 tools/solo-save.cjs、tools/solo-save-real.cjs。
+- 修复：开局后地址栏带 dungeonResume，局终时清掉，避免战败后「返回选人」刷新到续玩提示。

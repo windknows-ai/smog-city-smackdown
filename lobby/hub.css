@@ -82,3 +82,8 @@ body:has(.dng-overlay[data-campaign-settlement]) #lobby-return-from-preview{disp
 #interactive-hero-lobby #lobby-shortcuts{animation-name:lobby-menu-in}
 @keyframes lobby-menu-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){#interactive-hero-lobby #lobby-actions,#interactive-hero-lobby #lobby-shortcuts{animation:none}}
+#lobby-return-confirm button[data-lobby-return-save]{display:block;width:100%;margin:0 0 8px;padding:9px 12px;font-weight:800;background:linear-gradient(180deg,#3fae92,#23735f);color:#06231c;border-color:#9be0c8}
+#lobby-return-confirm p[data-lobby-return-save-msg]:empty{display:none}
+#lobby-return-confirm p[data-lobby-return-save-msg]{color:#ffb4a0;font-size:13px}
+/* Solo save (2026-12-12): when Continue leads, Start-new becomes a normal secondary button */
+#interactive-hero-lobby #lobby-actions>button[data-lobby-connected]:not(:first-of-type),#interactive-hero-lobby #lobby-actions>button[data-lobby-replace]:not(:first-of-type){background:#173139;color:#e4f4ec;border-color:#6fae9e;font-weight:700}

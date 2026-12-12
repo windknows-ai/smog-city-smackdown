@@ -25,7 +25,7 @@ const staticProps=artHQ?artHQ.research.concat(artHQ.arenaFixtures,artHQ.civicFix
 const interactiveStation=o=>!!o.id&&o.id!=='relay';
 const obstacles=artHQ?stations.concat(artHQ.command,staticProps.filter(o=>o.solid),artHQ.solids||[]):stations.concat(staticProps,furnishings,{x:801,y:648,r:21});
 const dividers=artHQ?artHQ.walls:[{x:229,y:500,w:215,h:32},{x:224,y:272,w:166,h:28},{x:1038,y:507,w:195,h:32},{x:1228,y:273,w:168,h:29}];
-const labels={menu:['Shortcuts','快捷菜单'],legacy:['Classic menu','旧版菜单'],vault:['Open Seed Vault','打开种子仓库'],return:['Back','返回'],use:['Use this fighter','使用当前英雄'],interact:['Interact','交互'],move:['Move','移动'],dash:['Dash','冲刺'],title:['Smog City · Purification HQ','雾霾城 · 净化总部'],keys:['WASD / arrows · move   L / Shift · dash   E · interact   H · guide','WASD / 方向键移动　L / Shift 冲刺　E 交互　H 教学'],host:['Host classic co-op','创建经典合作房'],pvpHost:['Host PvP · FFA','创建 PvP · 自由混战'],pvpTeam:['Host PvP · 2v2','创建 PvP · 双人组队'],join:['Join by code','输入房间码'],settings:['Settings','设置'],coopJoin:['Join classic co-op by code','用房间码加入经典合作'],pvpJoin:['Join PvP by code','用房间码加入 PvP'],quickJoin:['Quick join by code','快捷加入房间'],solo:['Classic solo (separate mode)','经典单人（独立模式）'],guide:['Guide','教学'],linked:['Play solo dungeon','开始单人地下城'],account:['Player dossier','玩家档案'],continue:['Continue last Solo run','继续上一次 Solo'],continueGuest:['Continue needs an account and cloud saves.','继续上一次需要登录账号并开放云端存档。'],continueSoon:['Cloud saves open soon.','云端存档即将开放。'],locked:['Not connected yet','尚未接入']};
+const labels={menu:['Shortcuts','快捷菜单'],legacy:['Classic menu','旧版菜单'],vault:['Open Seed Vault','打开种子仓库'],return:['Back','返回'],use:['Use this fighter','使用当前英雄'],interact:['Interact','交互'],move:['Move','移动'],dash:['Dash','冲刺'],title:['Smog City · Purification HQ','雾霾城 · 净化总部'],keys:['WASD / arrows · move   L / Shift · dash   E · interact   H · guide','WASD / 方向键移动　L / Shift 冲刺　E 交互　H 教学'],host:['Host classic co-op','创建经典合作房'],pvpHost:['Host PvP · FFA','创建 PvP · 自由混战'],pvpTeam:['Host PvP · 2v2','创建 PvP · 双人组队'],join:['Join by code','输入房间码'],settings:['Settings','设置'],coopJoin:['Join classic co-op by code','用房间码加入经典合作'],pvpJoin:['Join PvP by code','用房间码加入 PvP'],quickJoin:['Quick join by code','快捷加入房间'],solo:['Classic solo (separate mode)','经典单人（独立模式）'],guide:['Guide','教学'],linked:['Play solo dungeon','开始单人地下城'],account:['Player dossier','玩家档案'],continue:['Continue last Solo','继续上次 Solo'],continueNone:['No unfinished solo run on this device. New runs save automatically.','这台设备上没有未完成的单人地下城。开新局后会自动保存。'],continueCorrupt:['The save on this device is damaged and cannot be continued. A new run replaces it.','本机存档已损坏，无法继续。开新局会替换它。'],continueOld:['The save is from an incompatible version and cannot be continued.','本机存档来自不兼容的版本，无法继续。'],continueBackup:['Main save was damaged; continuing from the previous autosave.','主存档损坏，将从上一份自动存档继续。'],replaceTitle:['Start a new run?','要开新局吗？'],replaceText:['A new run replaces this save. It cannot be undone.','开新局会替换这份存档，无法恢复。'],replaceGo:['Start new run (replace save)','开新局（替换存档）'],locked:['Not connected yet','尚未接入']};
 const baseSpawn=artHQ?.spawn||{x:747,y:474}, held=new Set(), assets=new Map(), sprites=new Map();
 const pos={...baseSpawn};let stepDistance=0,stepSurface='';let approach=false,adapter,root,c,ctx,popup,notice,name,menu,head,control,toggle,apply,modal,touch,hero='',lastDir=[1,0],dash=0,dashCool=0,progress=0,vx=0,vy=0,walking=false,shown=false,nearest=null,returning=false,rosterPick=false,joystick=null,joy=null,cam=null,stepTime=0,fade=0,lang='',redirected=false;
 const tr=k=>labels[k][adapter.language()==='zh'?1:0], loc=(o,sub=false)=>adapter.language()==='zh'?(sub?o.zhSub:o.zh):(sub?o.enSub:o.en);
@@ -92,10 +92,14 @@ function showModal(which){
  which==='vault'?[['vault','lobbyVault',()=>launch('vault')]]:which==='settings'?[...(window.SmogAccountUI?[['account','lobbyAccount',()=>{modal.hidden=true;syncPrompt();window.SmogAccountUI.open('overview');}]]:[]),['settings','lobbySettings',()=>launch('settings')],['guide','lobbyGuide',()=>launch('guide')]]:
  which==='pvp'?[['pvpHost','lobbyHost',()=>launch('pvpHost')],['pvpTeam','lobbyTeam',()=>launch('pvpTeamHost')],['pvpJoin','lobbyJoin',()=>launch('join')]]:[];
  for(const [label,field,action] of opts)modal.append(button(labels[label]?tr(label):loc(s),field,'true',action));
- if(which==='solo'&&window.SmogAccountUI){   // 2026-12-12: continue-last-run slot; enabled only once cloud saves exist
-  const k=window.SmogAccountUI.runSummary(),c=button(tr('continue'),'lobbyContinue','true',()=>{modal.hidden=true;syncPrompt();window.SmogAccountUI.open('overview');});
-  c.disabled=k!=='demo';const why=document.createElement('p');why.dataset.lobbyContinueNote='';why.textContent=tr(k==='guest'?'continueGuest':'continueSoon');
-  modal.insertBefore(c,modal.querySelector('[data-lobby-connected]')?.nextSibling||null);c.after(why);
+ if(which==='solo'){   // 2026-12-12: local Solo save (dungeon-world/solo-save.js): continue, or confirm before a new run replaces it
+  const pk=soloSave(),ok=pk.status==='ok'&&adapter.validHero(pk.summary.hero);
+  const c=button(tr('continue'),'lobbyContinue','true',()=>{if(ok)resumeDungeon(pk.summary.hero);});c.disabled=!ok;
+  const why=document.createElement('p');why.dataset.lobbyContinueNote='';
+  why.textContent=ok?(pk.fromBackup?tr('continueBackup')+' ':'')+soloSaveText(pk.save):tr(pk.status==='incompatible'?'continueOld':pk.status==='corrupt'?'continueCorrupt':'continueNone');
+  const fresh=modal.querySelector('[data-lobby-connected]');
+  if(fresh&&ok)fresh.onclick=()=>confirmReplace(pk);
+  modal.insertBefore(c,ok?fresh:fresh?.nextSibling||null);c.after(why);
  }
  modal.append(button(tr('return'),null,null,()=>{modal.hidden=true;}));modal.hidden=false;menu.hidden=true;syncPrompt();
  if(which==='solo'||which==='pvp')modal.querySelector('button')?.focus({preventScroll:true});
@@ -124,7 +128,28 @@ function enterDungeon(id){
  if(!adapter||!adapter.validHero(id)||progress)return false;
  if(hero!==id){hero=id;fade=1;}put(LOBBY_KEY,id);dungeonHero=id;openDungeon();return true;
 }
-let dungeonHero='';
+let dungeonHero='',resumeRun=false,replaceRun=false;
+function soloSave(){try{return window.SoloSave?.peek()||{status:'none'};}catch{return {status:'none'};}}
+function soloSaveText(d){
+ const s=d.summary,zh=adapter.language()==='zh',at=new Date(d.savedAt),t=isNaN(at)?'':at.toLocaleString(zh?'zh-CN':'en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+ const name=typeof L==='function'&&typeof CLASSES!=='undefined'&&CLASSES[s.hero]?L(CLASSES[s.hero].name):s.hero;
+ const fight=s.fighting?(zh?' · 战斗中 第 '+s.wave+'/'+s.waves+' 波':' · in combat, wave '+s.wave+'/'+s.waves):'';
+ return (zh?'将恢复到：':'Resumes at: ')+s.stage+' '+s.room+fight+' · '+name+' · HP '+s.hp+'/'+s.maxHp+' · '+s.cr+' CR · '+(s.kind==='manual'?(zh?'手动保存 ':'saved '):(zh?'自动保存 ':'autosaved '))+t;
+}
+function resumeDungeon(id){
+ if(!adapter||!adapter.validHero(id)||progress)return false;
+ modal.hidden=true;if(hero!==id){hero=id;fade=1;}put(LOBBY_KEY,id);dungeonHero=id;resumeRun=true;replaceRun=false;openDungeon();return true;
+}
+function confirmReplace(pk){
+ modal.dataset.kind='solo-replace';modal.replaceChildren();
+ const title=document.createElement('strong');title.textContent=tr('replaceTitle');
+ const p=document.createElement('p');p.textContent=tr('replaceText');const info=document.createElement('p');info.dataset.lobbyContinueNote='';info.textContent=soloSaveText(pk.save);
+ const go=button(tr('replaceGo'),'lobbyReplace','true',()=>{replaceRun=true;resumeRun=false;launch('dungeon');});
+ const cont=button(tr('continue'),'lobbyContinue','true',()=>resumeDungeon(pk.summary.hero));
+ modal.append(title,p,info,cont,go,button(tr('return'),null,null,()=>showModal('solo')));modal.hidden=false;cont.focus({preventScroll:true});
+}
+function soloContinue(){const pk=soloSave();if(pk.status==='ok')return resumeDungeon(pk.summary.hero);showModal('solo');return false;}
+function soloNew(){const pk=soloSave();if(pk.status==='ok'){showModal('solo');confirmReplace(pk);return;}launch('dungeon');}
 function donePortal(){
  const u=new URL(location.href);
  if(dungeonHero)u.searchParams.set('dungeonHero',dungeonHero);
@@ -133,6 +158,8 @@ function donePortal(){
  u.searchParams.set('fromInteractiveLobby','1');
  u.searchParams.set('soloDungeonPurification','1');
  u.searchParams.set('soloDungeonCampaign','1');
+ u.searchParams.delete('dungeonResume');u.searchParams.delete('dungeonReplace');
+ if(resumeRun)u.searchParams.set('dungeonResume','1');else if(replaceRun)u.searchParams.set('dungeonReplace','1');
  location.assign(u);
 }
 function resetInputs(){stepDistance=0;stepSurface='';held.clear();joy=null;joystick=null;dash=0;walking=false;if(control)control.firstElementChild.style.transform='';}
@@ -447,7 +474,7 @@ function mount(api){
  root.innerHTML='<canvas id="lobby-world" aria-label="Walkable hero base"></canvas><header><h1></h1><p></p></header><button id="lobby-shortcut-toggle" type="button"></button><nav id="lobby-shortcuts" hidden></nav><section id="lobby-actions" hidden></section><button id="lobby-nearby" type="button" hidden></button><p id="lobby-notice" role="status"></p><div id="lobby-touch"><button id="lobby-joystick" type="button"><i></i></button><div><button type="button" data-lobby-dash></button><button type="button" data-lobby-use></button></div></div>';
  c=root.querySelector('canvas');ctx=c.getContext('2d',{alpha:false});head=root.querySelector('h1');name=root.querySelector('header p');toggle=root.querySelector('#lobby-shortcut-toggle');menu=root.querySelector('nav');modal=root.querySelector('#lobby-actions');popup=root.querySelector('#lobby-nearby');notice=root.querySelector('#lobby-notice');touch=root.querySelector('#lobby-touch');control=root.querySelector('#lobby-joystick');
  document.body.append(root);
- window.SmogAccountUI?.attach({root,language:()=>adapter.language(),route:id=>launch(id),audio:(n,p)=>toneHQ(n,p)});
+ window.SmogAccountUI?.attach({root,language:()=>adapter.language(),route:id=>launch(id),audio:(n,p)=>toneHQ(n,p),soloSave,soloSaveText,soloContinue,soloNew});
  toggle.onclick=()=>{if(progress)return;modal.hidden=true;menu.hidden=!menu.hidden;syncPrompt();};
  popup.onclick=()=>{if(nearest&&!nearest.blocked)activate(nearest.id);};
  touch.querySelector('[data-lobby-dash]').onclick=dodge;

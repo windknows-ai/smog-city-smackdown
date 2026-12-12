@@ -466,7 +466,7 @@ function settleDrop(d,p){
    own.vest=d.v;const before=p.maxHp; p.maxHp+=Math.round(gearV(p,'vest')-was);syncCampaignEquipmentHp(p);const hp=p.maxHp-before;
    receive('gear','太阳能护甲 '+GR[d.v],hp,d.v,'hp');
   }
-  say('装备拾取 · '+GEAR.vest.n+' '+GR[d.v]);sfx('perk');emit('upgrade',p.x,p.y,{good:'gear'});
+  say('装备拾取 · '+GEAR.vest.n+' '+GR[d.v]);autosave('gear');sfx('perk');emit('upgrade',p.x,p.y,{good:'gear'});
  } else {
   const before=RUN.cr;RUN.cr+=d.v;
   receive('coin','金币',RUN.cr-before);
@@ -526,8 +526,9 @@ function begin(hero){
  S={game:G,map:null,floor:1,seed:seedSelected(),current:'start',msg:'',until:0,clock:0};
  startGrowth(G.players[0]);
  resetFloor(S.seed,false);mount();
+ if(SOLO_DUNGEON_CAMPAIGN&&SAVE){S.runId=SAVE.newRunId();S.createdAt=new Date().toISOString();writeSave('stage',true);markResumeUrl();}
 }
-function exit(){window.SoloCharacterPanel?.close(false);S?.progression?.end();if(shell)shell.remove();shell=null;if(overlay)overlay.remove();overlay=null;S=null;unscope();}
+function exit(){savePanel?.remove();savePanel=null;window.SoloCharacterPanel?.close(false);S?.progression?.end();if(shell)shell.remove();shell=null;if(overlay)overlay.remove();overlay=null;S=null;unscope();}
 function refreshDoors(){
  S.closed=entryDoors().filter(d=>d.room===S.fighting||d.room==='exit'&&!S.rooms.boss.clear);
  const set=new Set(S.closed);if(!S.gates)S.gates=new Map();
@@ -697,6 +698,7 @@ function takeShop(i,p){
  const before={hp:p.hp,en:p.meter,level:item.slot?runSk(p)[item.slot]|0:0,gear:item.g?gearOf(p)[item.g]|0:0,perks:new Set(RUN.perks)};
  shopBuy(i,p);
  if(item.sold){
+  autosave('shop');
   if(item.k==='heal')receive('heal','急救包',p.hp-before.hp,0,null,'shop');
   // No restocking (2026-12-10): every item, med kit included, sells once.
   if(item.k==='energy')receive('energy','能量芯',p.meter-before.en,0,null,'shop');
@@ -821,7 +823,7 @@ function nearestPopup(r,p){
 function finish(){
  if(S.done)return;
  if(SOLO_DUNGEON_CAMPAIGN&&S.floor<15){
-  ++S.floor;S.current='start';G.tokens=0;resetFloor(S.seed,true);cue('portal');return;
+  ++S.floor;S.current='start';G.tokens=0;resetFloor(S.seed,true);cue('portal');autosave('stage');return;
  }
  S.done=true;G.state='pause';showEnd();
 }
@@ -830,7 +832,7 @@ function tick(){
  S.clock++;S.pickups=S.pickups.filter(r=>S.clock-r.last<pickupLife);S.events=S.events.filter(e=>S.clock-e.f<145);
  if(growthActive()){S.progression.advance(S.clock);S.growthPilot?.tick();if(S.clock>=S.growthNative.nextExpire)refreshGrowthStats(p);}
  if(S.transition){const age=S.clock-S.transition.start;if(S.transition.kind==='exit'){const o=S.props.find(v=>v.kind==='portal');if(o&&age>=5&&age<=31){move(p,p.x+(o.x-p.x)*.075,p.y+(o.y+23-p.y)*.075);}if(age>=40){finish();return;}}if(S.transition.kind==='enter'&&age>=36)S.transition=null;}
- for(const o of S.props)if(o.kind==='chest'&&o.openF!=null&&!o.dropped&&S.clock-o.openF>=23){o.dropped=true;S.rooms[o.room].clear=true;chestLoot(o);sfx('perk');}
+ for(const o of S.props)if(o.kind==='chest'&&o.openF!=null&&!o.dropped&&S.clock-o.openF>=23){o.dropped=true;S.rooms[o.room].clear=true;chestLoot(o);sfx('perk');autosave('chest');}
  const r=at(p);S.current=r?.id??'corridor';
  if(r)enterAt(p.x,p.y);
  if(S.fighting){
@@ -841,14 +843,182 @@ function tick(){
   if(!S.spawnAt&&!S.splitQueue.length&&!G.enemies.some(e=>!e.remove)){
    if(S.waves.length){say('下一波来袭');S.spawnAt=G.frame+35;}
    else if(target.type==='boss'&&S.bossEndF!=null&&S.clock-S.bossEndF<44){/* leave room sealed while the native death + collapse settles */}
-   else{S.rooms[target.id].clear=true;S.fighting=null;const [x,y]=center(target);scatter(x,y,10);if(target.type==='elite'&&!(gearOf(p).vest>=1))scatter(x+28,y,1,1,'gear');if(target.type==='boss'){const po=S.props.find(o=>o.kind==='portal');S.portalReadyF=S.clock;emit('portal',po.x,po.y,{birth:true});scatter(x+23,y+13,4,3);scatter(x-15,y+10,50,1,'energy');cue('portal');}G.boss=null;G.bhz=[];sfx('clear');say(target.type==='boss'?'核心已清除 · 升降梯开放':'净化完成 · 门已开启');refreshDoors();}
+   else{S.rooms[target.id].clear=true;S.fighting=null;const [x,y]=center(target);scatter(x,y,10);if(target.type==='elite'&&!(gearOf(p).vest>=1))scatter(x+28,y,1,1,'gear');if(target.type==='boss'){const po=S.props.find(o=>o.kind==='portal');S.portalReadyF=S.clock;emit('portal',po.x,po.y,{birth:true});scatter(x+23,y+13,4,3);scatter(x-15,y+10,50,1,'energy');cue('portal');}G.boss=null;G.bhz=[];sfx('clear');say(target.type==='boss'?'核心已清除 · 升降梯开放':'净化完成 · 门已开启');refreshDoors();autosave('clear');}
   }
  }
  dropStep(p);
  S.prompt=nearestPopup(r,p);
  if(S.interact){S.interact=false;const o=S.prompt;o?.do?.();if(o?.do)S.prompt=nearestPopup(r,p);}
+ if(S.saveDue){const k=S.saveDue;S.saveDue=null;writeSave(k);}
 }
 function snapshot(){const p=G.players[0];return active()?{x:p.x,y:p.y,z:p.z,hero:p.cls,floor:S.floor,current:S.current,seed:S.map.seed,runSeed:S.seed,...(SOLO_PURIFICATION?{biome:S.map.theme,plannedBossId:S.map.bossId,...(pressureFloor()?{puriBoss:pressureSnapshot()}:{}),...(SOLO_DUNGEON_CAMPAIGN?{campaignStage:campaignStage(),campaignChapter:S.map.chapter,campaignCombatStage:S.map.stage,campaignBoss:campaignEncounter({type:'boss'})[0][0]}:{})}:{}),w:S.map.w,h:S.map.h,visited:Object.keys(S.rooms).filter(k=>S.rooms[k].visited),cleared:Object.keys(S.rooms).filter(k=>S.rooms[k].clear),fighting:S.fighting,doors:S.closed.length,cam:{x:S.cam.x,y:S.cam.y},credits:RUN.cr,pickupFeed:S.pickups.map(x=>({...x})),ult:RUN.ult,done:S.done,enemy:enemies().length,cd:{...p.cds},prompt:S.prompt?.name??'',popup:S.prompt?.popup?{...S.prompt.popup}:null,state:G.state,clock:S.clock,drop:S.drops.map(({x,y,z,mode,kind})=>({x,y,z,mode,kind})),closed:S.closed.map(d=>({...d})),chest:S.props.filter(o=>o.kind==='chest').map(o=>({x:o.x,y:o.y,openF:o.openF,dropped:!!o.dropped})),transition:S.transition?{...S.transition}:null,scale:scale(p)}:null;}
+// ---------------- local save & continue (Claude, 2026-12-12) ----------------
+// One campaign run per browser, in localStorage via window.SoloSave (dungeon-world/solo-save.js).
+// Saved: hero, RUN (credits, skill levels, gear, perks, revive token, ult unlock), floor + run seed (the map is rebuilt
+// from them), room visited/cleared flags, broken crates, opened chests, shop stock with sold flags, coins/items still on
+// the floor, the room being fought with its remaining waves and the living enemies (type, HP, elite, affixes, position),
+// the 1-5 siphon boss (HP, broken valves, repair timers, phase 2), player position/HP/max HP/energy/cooldowns/barrier.
+// Not saved (documented limits): projectiles and skill objects in flight, enemy wind-ups/stuns and other per-frame
+// states, short hero buffs; restored enemies get a short attack delay instead.
+const SAVE=window.SoloSave;
+function saveable(){const p=G.players[0];return !!(SAVE&&active()&&SOLO_DUNGEON_CAMPAIGN&&S.runId&&!S.done&&!S.ended&&p&&p.hp>0&&!G.overT&&G.state!=='over'&&!growthActive()&&S.transition?.kind!=='exit'&&!NET.role);}
+function roomLabel(id){return S.labels?.[id]||(LANG==='zh'?'走廊':'Corridor');}
+function snapshotForSave(kind){
+ const p=G.players[0],run=JSON.parse(JSON.stringify(RUN));if(typeof saveRunLessons==='function')saveRunLessons(p,run);
+ const live=G.enemies.filter(e=>e.hp>0&&!e.dead&&!e.remove&&!e._puriPart&&e._dungeonRoom);
+ const b=S.puri,c=b?.camp||{};
+ const puri=b&&!b.body.dead?{hp:b.body.hp,valves:Object.fromEntries(['left','right'].map(s=>{const v=b[s];const gone=!v||v.dead||v.remove;return [s,{gone,hp:gone?0:v.hp,repairIn:gone&&c.repair?.[s]?Math.max(60,c.repair[s]-S.clock):0}];})),p2:!!c.p2}:null;
+ const where=S.fighting||S.current,total=S.fighting?(S.encounters[S.fighting]||[]).length:0;
+ return {runId:S.runId,createdAt:S.createdAt,kind,
+  summary:{hero:p.cls,floor:S.floor,stage:campaignStage(),chapter:S.map.chapter,combatStage:S.map.stage,roomId:where,room:roomLabel(where),
+   fighting:!!S.fighting,wave:S.fighting?Math.max(1,total-S.waves.length):0,waves:total,enemies:live.length+(puri?1:0),hp:Math.ceil(p.hp),maxHp:Math.round(p.maxHp),cr:RUN.cr,kind},
+  run,
+  dng:{floor:S.floor,seed:S.seed,clock:S.clock,rooms:S.rooms,
+   props:S.props.filter(o=>o.kind==='crate'||o.kind==='chest').map(o=>({id:o.id,broken:!!o.broken,hp:Number.isFinite(o.hp)?o.hp:null,openF:o.openF??null,dropped:!!o.dropped})),
+   fighting:S.fighting,waves:S.waves,eliteBudget:S.eliteBudget??0,spawnIn:S.spawnAt?Math.max(1,S.spawnAt-G.frame):0,splitQueue:S.splitQueue||[],
+   shopItems:S.shopItems,drops:S.drops.filter(d=>d.kind!=='reward').map(d=>({x:Math.round(d.x),y:Math.round(d.y),v:d.v,kind:d.kind,size:d.size})),
+   bossEndF:S.bossEndF,portalReadyF:S.portalReadyF,campaignEquipment:S.campaignEquipment||null,seenM:G.seenM||{}},
+  player:{x:p.x,y:p.y,face:p.face,hp:p.hp,maxHp:p.maxHp,meter:p.meter,cds:{...p.cds},pveUltCD:p.pveUltCD||0,barrier:p.barrier||0,barrierT:p.barrierT||0},
+  enemies:live.map(e=>({type:e.type,mini:!!e.mini,add:!!e.isAdd,x:e.x,y:e.y,face:e.face||1,hp:e.hp,maxHp:e.maxHp,shield:e.shield||0,elite:!!e.elite,dmgK:e.dmgK||1,affix:e.affix||null,room:e._dungeonRoom})),
+  puri};
+}
+// result: {status:'ok'|'failed'|'conflict'|'unavailable'}
+function writeSave(kind,claim=false){
+ if(!saveable())return {status:'unavailable'};
+ if(S.saveLost&&!claim)return {status:'conflict'};
+ let data;try{data=snapshotForSave(kind);}catch(err){console.error('solo save snapshot',err);return {status:'failed',reason:'snapshot'};}
+ const r=SAVE.write(data,{claim});
+ if(r.status==='ok'){S.lastSave={kind,at:r.savedAt,summary:data.summary};S.saveError=null;}
+ else if(r.status==='failed'){S.saveError=r.reason;say(LANG==='zh'?'保存失败 · 已保留上一份存档':'Save failed · previous save kept');}
+ else if(r.status==='conflict')loseSave();
+ refreshSaveUi();return r;
+}
+function autosave(reason){if(saveable())S.saveDue=reason;}
+function endRunSave(){if(!S||S.ended||!SAVE||!SOLO_DUNGEON_CAMPAIGN)return;S.ended=true;try{const u=new URL(location.href);if(u.searchParams.has("dungeonResume")){u.searchParams.delete("dungeonResume");history.replaceState(history.state,"",u);}}catch{}if(S.runId&&!S.saveLost)SAVE.remove(S.runId);refreshSaveUi();}
+function loseSave(){if(!S||S.saveLost)return;S.saveLost=true;say(LANG==='zh'?'这局已在另一个标签页继续 · 本页不再保存':'This run continued in another tab · this tab no longer saves');refreshSaveUi();}
+SAVE?.on(e=>{if(active()&&e.runId===S.runId&&e.type==='conflict')loseSave();});
+function markResumeUrl(){try{const u=new URL(location.href);u.searchParams.delete('dungeonReplace');u.searchParams.set('dungeonResume','1');history.replaceState(history.state,'',u);}catch{}}
+function restoreRun(d){
+ const hero=d.summary?.hero,g=d.dng;
+ if(!CLASSES[hero]||!Number.isFinite(g?.floor)||g.floor<1||g.floor>15)throw new Error('bad-save');
+ window.SoloCharacterPanel?.close(false);S?.progression?.end();
+ initAudio();MODE='solo';PVP=null;RUNON=true;LEVEL=0;SOLO_CLS=hero;
+ RUN=JSON.parse(JSON.stringify(d.run));
+ newGame('play');
+ G.wave=0;G.waves=[{name:'DUNGEON',spawns:[],max:1,d:0}];if(overlay){overlay.remove();overlay=null;}if(shell){shell.remove();shell=null;}
+ G.seenM={...(g.seenM||{})};
+ S={game:G,map:null,floor:g.floor,seed:g.seed,current:'start',msg:'',until:0,clock:g.clock|0,runId:d.runId,createdAt:d.createdAt};
+ if(g.campaignEquipment)S.campaignEquipment={...g.campaignEquipment};
+ resetFloor(S.seed,false);
+ for(const id of Object.keys(S.rooms))if(g.rooms?.[id])S.rooms[id]={visited:!!g.rooms[id].visited,clear:!!g.rooms[id].clear};
+ const byId=new Map(S.props.map(o=>[o.id,o]));
+ for(const s of g.props||[]){const o=byId.get(s.id);if(!o)continue;o.broken=s.broken;if(s.hp!=null)o.hp=s.hp;if(s.broken)o.brokenF=S.clock-200;if(s.openF!=null){o.openF=s.openF;o.dropped=s.dropped;}}
+ if(g.shopItems){S.shopItems=g.shopItems;G.shop={items:S.shopItems,sel:0};}
+ S.drops=(g.drops||[]).filter(x=>A.isFloor(S.map,x.x,x.y)).map(x=>({...x,z:0,vx:0,vy:0,vz:0,rot:0,spin:0,size:x.size||(x.kind==='coin'?20:31),mode:'floor',bounces:2,f:S.clock-20}));
+ S.bossEndF=g.bossEndF??null;S.portalReadyF=g.portalReadyF??null;
+ const p=G.players[0],q=d.player;
+ Object.assign(p,{x:q.x,y:q.y,z:0,vx:0,vy:0,vz:0,face:q.face||1,state:'idle',t:0,maxHp:q.maxHp,hp:Math.min(q.hp,q.maxHp),meter:q.meter});
+ p.cds={...p.cds,...q.cds};p.pveUltCD=q.pveUltCD||0;if(q.barrier>0){p.barrier=q.barrier;p.barrierT=q.barrierT;}
+ S.legal.set(p,[p.x,p.y]);S.cam={x:clamp(p.x-480,0,S.map.w-960),y:clamp(p.y-280,0,S.map.h-540),at:performance.now()};
+ S.current=at(p)?.id??'corridor';
+ if(g.fighting&&room(g.fighting)){
+  S.fighting=g.fighting;S.waves=(g.waves||[]).map(w=>w.slice());S.eliteBudget=g.eliteBudget||0;S.splitQueue=(g.splitQueue||[]).map(x=>({...x}));
+  for(const s of d.enemies||[]){
+   if(!ET[s.type])continue;
+   const e=spawn((s.mini?'mini:':'')+s.type,!!s.add,false);
+   Object.assign(e,{x:s.x,y:s.y,face:s.face,hp:s.hp,maxHp:s.maxHp,shield:s.shield,elite:s.elite,dmgK:s.dmgK,_dungeonRoom:s.room,_worldSpawnF:S.clock,cd:Math.max(e.cd||0,50)});
+   if(s.affix)e.affix=s.affix.slice();else delete e.affix;
+   enemyBound(e,[e.x,e.y]);
+  }
+  if(d.puri&&pressureFloor()&&room(S.fighting).type==='boss'){
+   spawnPressureBoss(room(S.fighting));const b=S.puri,c=b.camp={repair:{},pools:[]};
+   b.body.hp=Math.min(b.body.maxHp,d.puri.hp);c.p2=!!d.puri.p2;c.nextCharge=S.clock+200;
+   for(const side of ['left','right']){const v=d.puri.valves?.[side];if(!v)continue;
+    if(v.gone){b.cycle.breakValve(side,S.clock);b[side].dead=true;b[side].remove=true;c.repair[side]=S.clock+(v.repairIn||600);}
+    else b[side].hp=v.hp;}
+  }
+  S.spawnAt=g.spawnIn?G.frame+g.spawnIn:0;
+ }
+ G.shake=0;G.tipQ=[];
+ refreshDoors();G.state='play';mount();
+ const zh=LANG==='zh';say((zh?'已读取存档 · ':'Save loaded · ')+campaignStage()+' '+roomLabel(S.fighting||S.current));
+ {const w=SAVE.write(snapshotForSave('resume'),{claim:true});if(w.status==='ok')S.lastSave={kind:'resume',at:w.savedAt,summary:d.summary};else S.saveError='write';}
+ markResumeUrl();refreshSaveUi();
+}
+// --- in-run save UI: "Save & quit" on the pause screen, status line, other-tab warning ---
+let savePanel=null;
+function exitToHq(){if(window.returnToInteractiveLobby?.())return;const u=new URL(location.href);for(const k of ['soloDungeon','soloDungeonCampaign','soloDungeonPurification','fromInteractiveLobby','dungeonHero','dungeonResume','dungeonReplace'])u.searchParams.delete(k);u.searchParams.set('interactiveLobby','1');location.assign(u);}
+function saveAndExit(){
+ const r=writeSave('manual');
+ if(r.status==='ok'){S.ended=true;exitToHq();return true;}
+ const zh=LANG==='zh',msg=r.status==='conflict'?(zh?'这局已在另一个标签页继续，本页无法保存。':'This run continued in another tab; this tab cannot save.'):r.status==='unavailable'?(zh?'现在无法保存（正在传送或已结束）。':'Cannot save right now.'):(zh?'保存失败，已保留上一份存档。请检查浏览器存储空间后重试。':'Save failed; the previous save is kept. Check browser storage and retry.');
+ if(savePanel){savePanel.querySelector('.dng-save-msg').textContent=msg;savePanel.dataset.error='1';}
+ return false;
+}
+function abandonRun(){endRunSave();exitToHq();}
+function saveStatusText(){
+ const zh=LANG==='zh';if(S.saveLost)return zh?'这局已在另一个标签页继续，本页不再保存。':'Continued in another tab; this tab no longer saves.';
+ if(S.saveError)return zh?'上次保存失败，已保留上一份存档。':'Last save failed; the previous save is kept.';
+ const ls=S.lastSave;if(!ls)return zh?'尚未保存':'Not saved yet';
+ const t=new Date(ls.at).toLocaleTimeString(zh?'zh-CN':'en-US',{hour:'2-digit',minute:'2-digit'});
+ const what={stage:zh?'进关':'stage start',clear:zh?'清房':'room cleared',shop:zh?'购买':'purchase',chest:zh?'开宝箱':'chest',gear:zh?'拾取装备':'gear pickup',manual:zh?'手动保存':'manual save',resume:zh?'读取存档':'loaded'}[ls.kind]||ls.kind;
+ return (zh?'自动保存：':'Autosaved: ')+ls.summary.stage+' '+ls.summary.room+' · '+what+' · '+t;
+}
+function refreshSaveUi(){
+ if(!savePanel||!S)return;
+ savePanel.querySelector('.dng-save-status').textContent=saveStatusText();
+ const b=savePanel.querySelector('#dngSaveQuit');b.disabled=!!S.saveLost||!saveable();
+}
+function mountSaveUi(){
+ if(!SOLO_DUNGEON_CAMPAIGN||!SAVE)return;
+ savePanel?.remove();const zh=LANG==='zh';
+ savePanel=document.createElement('section');savePanel.id='dngSavePanel';savePanel.hidden=true;savePanel.setAttribute('aria-label',zh?'保存':'Save');
+ savePanel.innerHTML='<button type="button" id="dngSaveQuit"></button><p class="dng-save-status"></p><p class="dng-save-msg" role="status"></p>';
+ savePanel.querySelector('#dngSaveQuit').textContent=zh?'保存并退出':'Save & quit';
+ savePanel.querySelector('#dngSaveQuit').onclick=saveAndExit;
+ savePanel.addEventListener('keydown',e=>{if(e.key!=='Escape')e.stopPropagation();});
+ document.body.append(savePanel);refreshSaveUi();
+}
+setInterval(()=>{
+ if(!savePanel)return;const show=!!(active()&&G.state==='pause'&&!S.done&&!S.ended&&!document.querySelector('#lobby-return-confirm[open]'));
+ if(show!==!savePanel.hidden){savePanel.hidden=!show;if(show){delete savePanel.dataset.error;savePanel.querySelector('.dng-save-msg').textContent='';refreshSaveUi();}}
+},120);
+// Boot: decide between resuming, asking, and starting fresh.
+async function bootStart(autoHero){
+ if(SAVE)await Promise.race([SAVE.ready,new Promise(r=>setTimeout(r,1500))]);
+ const q=new URLSearchParams(location.search),r=SAVE?SAVE.read():{status:'none'};
+ if(q.get('dungeonResume')==='1'){
+  if(r.status==='ok'){try{restoreRun(r.save);return;}catch(err){console.error('solo resume',err);return savePrompt('broken',autoHero,r);}}
+  return savePrompt(r.status==='none'?'missing':r.status,autoHero,r);
+ }
+ if(r.status==='ok'&&q.get('dungeonReplace')!=='1')return savePrompt('found',autoHero,r);
+ if(autoHero)begin(autoHero);
+}
+function savePrompt(kind,autoHero,r){
+ const zh=LANG==='zh',art=overlay?.querySelector('article');if(!art){if(autoHero)begin(autoHero);return;}
+ art.querySelector('.dngRoles')?.remove();art.querySelector('.dngHeroes')?.remove();art.querySelector('#dngLoading')?.remove();
+ const T={found:zh?'发现未完成的 Solo':'Unfinished Solo run found',missing:zh?'没有可继续的存档':'No save to continue',corrupt:zh?'存档已损坏':'Save is damaged',incompatible:zh?'存档版本不兼容':'Save is from another version',broken:zh?'存档无法恢复':'Save could not be restored'};
+ const D={found:zh?'可以继续这一局，或开新局（会替换这份存档）。':'Continue it, or start over (this replaces the save).',missing:zh?'这台设备上没有未完成的单人地下城，可能已通关、战败或被另一个标签页结束。':'No unfinished solo dungeon on this device. It may have ended or been replaced in another tab.',
+  corrupt:zh?'存档内容校验失败，无法安全读取。可以开新局（会删除损坏的存档）。':'The save failed its integrity check and cannot be loaded safely. Starting over deletes it.',
+  incompatible:zh?'这份存档来自不兼容的游戏版本，无法继续。可以开新局（会删除旧存档）。':'This save is from an incompatible version and cannot be continued. Starting over deletes it.',
+  broken:zh?'读取时出错，存档保持原样未删除。可以返回总部稍后重试，或开新局替换它。':'Loading failed; the save was left untouched. Return to HQ and retry later, or start over to replace it.'};
+ art.querySelector('h2').textContent=T[kind]||T.broken;art.querySelector('p').textContent=D[kind]||D.broken;
+ const box=document.createElement('div');box.className='dngSaveChoices';
+ const add=(text,fn,primary)=>{const b=document.createElement('button');b.type='button';b.textContent=text;if(primary)b.dataset.primary='';b.onclick=fn;box.append(b);return b;};
+ if(kind==='found'){
+  const s=r.save.summary,info=document.createElement('p');info.className='dngSaveInfo';info.textContent=saveSummaryText(s,r.save.savedAt);art.append(info);
+  add(zh?'继续上次 Solo':'Continue last Solo',()=>{try{restoreRun(r.save);}catch(err){console.error(err);savePrompt('broken',autoHero,r);}},true);
+ }
+ const hero=autoHero||(r.save?.summary?.hero&&CLASSES[r.save.summary.hero]?r.save.summary.hero:null);
+ if(hero)add(kind==='found'?(zh?'开新局（替换存档）':'Start over (replace save)'):(zh?'开新局':'Start a new run'),()=>{if(kind==='corrupt'||kind==='incompatible')SAVE.discardBroken();begin(hero);});
+ add(zh?'返回总部':'Return to HQ',exitToHq);
+ art.append(box);box.querySelector('button')?.focus();
+}
+function saveSummaryText(s,at){
+ const zh=LANG==='zh',t=at?new Date(at).toLocaleString(zh?'zh-CN':'en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+ const fight=s.fighting?(zh?` · 战斗中 第 ${s.wave}/${s.waves} 波`:` · in combat, wave ${s.wave}/${s.waves}`):'';
+ return `${s.stage} ${s.room}${fight} · ${L(CLASSES[s.hero]?.name||s.hero)} · HP ${s.hp}/${s.maxHp} · ${s.cr} CR · ${(s.kind==='manual'?(zh?'手动保存 ':'saved '):(zh?'自动保存 ':'autosaved '))+t}`;
+}
 function scale(o){return o.isP ? .616 : o.T?.boss||o.mini ? .90 : .88;}
 // Visual-only world transform, around the painted contact/attachment point.
 // Reach-bearing art may retain one axis; collider coordinates are never transformed.
@@ -892,9 +1062,11 @@ function hud(){
   for(const [i,k] of RANKS.entries()){const btn=shell.querySelector('[data-action='+k+']');if(btn){const n=p.cds[k]||0;btn.dataset.sub=n>0?(n/60).toFixed(1)+'s':(classOf(p).sk[i][3]||0)+' EN';}}
   const ult=shell.querySelector('[data-action=ult]');if(ult)ult.dataset.sub=!RUN.ult?(LANG==='zh'?'锁定':'Locked'):p.pveUltCD>0?(p.pveUltCD/60).toFixed(1)+'s':ultCost(1,p)+' EN';
  }
+ if(G.overT>0&&!(RUN?.revive>0))endRunSave();
  if(G.state==='over'&&!overlay)showEnd(true);
 }
 function showEnd(failed=false){
+ endRunSave();
  if(failed)S.progression?.end();
  const zh=LANG==='zh',visited=Object.values(S.rooms).filter(r=>r.visited).length;
  const summary=zh?`探索 ${visited} / ${S.map.rooms.length} 间 · ${RUN.cr} CR`:`Explored ${visited} / ${S.map.rooms.length} rooms · ${RUN.cr} CR`;
@@ -919,7 +1091,7 @@ function mount(){
  const zh=LANG==='zh';
  shell=document.createElement('aside');shell.id='dngControls';shell.innerHTML='<button id="dngReset">重开</button><div class="dng-mobile"><div id="dngStick"><i></i></div><div id="dngActions"></div></div>';
  shell.querySelector('#dngReset').textContent=zh?'重开':'Restart';
- document.body.append(shell);window.SoloCharacterPanel?.mount(shell,growthActive()?{snapshot:growthSnapshot,preview:growthPreview,dispatch:growthDispatch}:undefined);shell.querySelector('#dngReset').onclick=()=>begin(G.players[0].cls);
+ document.body.append(shell);window.SoloCharacterPanel?.mount(shell,growthActive()?{snapshot:growthSnapshot,preview:growthPreview,dispatch:growthDispatch}:undefined);shell.querySelector('#dngReset').onclick=()=>{if(SOLO_DUNGEON_CAMPAIGN&&S?.runId&&!S.ended&&!S.saveLost&&!confirm(LANG==='zh'?'重开会放弃当前这一局，存档会被新的一局替换。确定吗？':'Restarting abandons this run and replaces its save. Continue?'))return;begin(G.players[0].cls);};mountSaveUi();
  for(const [key,act] of [['J','light'],['K','heavy'],['L','dash'],[zh?'交互':'Use',null],['Q','gale'],['E','root'],['R','vac'],['F','beam'],['I','ult']]){
   const b=document.createElement('button');b.textContent=key;b.dataset.action=act||'interact';shell.querySelector('#dngActions').append(b);
   b.onpointerdown=e=>{e.preventDefault();if(!act){S.interact=true;return;}b.setPointerCapture(e.pointerId);devPress(DEV.solo,act);};b.onpointerup=b.onpointercancel=()=>{if(act)devRelease(DEV.solo,act);};
@@ -975,12 +1147,12 @@ function boot(){
  const autoHero=picked&&CLASSES[picked]?picked:null;
  if(autoHero){overlay.querySelector('.dngRoles')?.remove();list.remove();overlay.querySelector('h2').textContent=L(CLASSES[autoHero].name);}
  document.body.append(overlay);
- Promise.all([V.ready,soloPurificationReady,puriArtReady]).then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();if(autoHero)begin(autoHero);}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
+ Promise.all([V.ready,soloPurificationReady,puriArtReady]).then(()=>{for(const b of choices)b.disabled=false;document.querySelector('#dngLoading')?.remove();bootStart(autoHero);}).catch(()=>{const t=document.querySelector('#dngLoading');if(t)t.textContent='场景资源没加载完，请刷新。';});
 }
 // E is both the interact key and the E skill (2026-12-10): near something interactable (shop item, chest, exit portal) E interacts
 // and the skill is not cast; otherwise the key falls through to the normal skill input. Capture phase so it runs before the game's own key handler.
 addEventListener('keydown',e=>{if(!active()||e.code!=='Key'+V.interactKey||G.state!=='play'||!S.prompt?.do)return;e.stopImmediatePropagation();e.preventDefault();if(!e.repeat)S.interact=true;},true);
-window.DungeonWorld=Object.freeze({setStick:(x,y,dead=0)=>{if(S)S.stick=x==null?null:direction(x,y,dead);},interactNow:()=>{if(S&&S.prompt?.do)S.interact=true;},canInteract:()=>!!(S&&S.prompt?.do),active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,lootScale,queueCampaignBloblings,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,purificationPose,growthSnapshot,augmentContact,campaignEquipment:p=>{const kit=campaignEquipment(p);return kit?{...kit}:null;}});
+window.DungeonWorld=Object.freeze({saveAndExit,abandonRun,saveNow:()=>writeSave('manual'),saveStatus:()=>S?{runId:S.runId,last:S.lastSave||null,lost:!!S.saveLost,error:S.saveError||null,ended:!!S.ended}:null,setStick:(x,y,dead=0)=>{if(S)S.stick=x==null?null:direction(x,y,dead);},interactNow:()=>{if(S&&S.prompt?.do)S.interact=true;},canInteract:()=>!!(S&&S.prompt?.do),active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,lootScale,queueCampaignBloblings,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,purificationPose,growthSnapshot,augmentContact,campaignEquipment:p=>{const kit=campaignEquipment(p);return kit?{...kit}:null;}});
 if(growthFixture)window.__DUNGEON_GROWTH_TEST__=Object.freeze({queue:queueGrowthReward,dispatch:growthDispatch,preview:growthPreview,augmentationEvents:()=>growthActive()?S.events.filter(x=>x.kind==='skill-augmentation').map(x=>({...x})):[]});
 document.addEventListener('DOMContentLoaded',boot,{once:true});
 })();

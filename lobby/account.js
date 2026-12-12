@@ -21,6 +21,7 @@ const T={
  tabOverview:['Overview','总览'],tabRecords:['Records','战绩'],tabCollection:['Collection','收藏'],tabGrowth:['Growth','成长'],tabSettings:['Account','账号'],
  continueRun:['Continue last Solo run','继续上一次 Solo'],newGame:['New game','新游戏'],newGameSub:['Pick a fighter and enter the portal','选择英雄，穿过净化传送门'],
  runNoneGuest:['Cloud saves need an account. The solo dungeon does not keep mid-run progress on this device.','云端存档需要登录账号。单人地下城目前不会在本机保存中途进度。'],
+runNoneLocal:['No unfinished solo run on this device. New runs save automatically on this browser.','这台设备上没有未完成的单人地下城。开新局后会在本浏览器自动保存。'],runBroken:['The save on this device is damaged or from another version and cannot be continued.','本机存档已损坏或版本不兼容，无法继续。'],
  runSoon:['Cloud saves open soon. You will be able to continue a run on any device.','云端存档即将开放，届时可在任何设备继续。'],
  runFrom:['Chapter {0} · Stage {1} · {2}','第 {0} 章 · 第 {1} 关 · {2}'],savedAt:['Saved {0}','保存于 {0}'],
  joined:['Joined {0}','注册于 {0}'],
@@ -188,14 +189,18 @@ function runCard(){
  c.append(el('h3','acct-card-title',t('continueRun')));
  const row=el('div','acct-run-row');
  const cont=btn('','acct-run-btn acct-run-continue',null);cont.append(icon('play'));const ct=el('span');cont.append(ct);
- const nw=btn('','acct-run-btn acct-run-new',()=>{close();H?.route?.('dungeon');});nw.append(icon('plus'));
+ const nw=btn('','acct-run-btn acct-run-new',()=>{close();H?.soloNew?H.soloNew():H?.route?.('dungeon');});
+ const local=H?.soloSave?.();nw.append(icon('plus'));
  const ns=el('span');ns.append(el('strong',null,t('newGame')),el('small',null,t('newGameSub')));nw.append(ns);
- if(s.demo){
+ if(local?.status==='ok'){   // local Solo save on this device (no account needed)
+  ct.append(el('strong',null,t('continueRun')),el('small',null,H.soloSaveText(local.save)));c.querySelector('.acct-card-title').append(sourceTag('device'));
+  cont.onclick=()=>{close();H.soloContinue();};
+ }else if(s.demo){
   A.activeRun().then(r=>{if(!r.ok||!r.data)return;const d=r.data;ct.replaceChildren(el('strong',null,t('continueRun')),el('small',null,t('runFrom',d.chapter,d.stage,heroName(d.hero))+' · '+t('savedAt',when(d.savedAt))));});
   cont.onclick=()=>toast(t('err_demo'));ct.append(el('strong',null,t('continueRun')));
  }else{
   cont.disabled=true;cont.setAttribute('aria-disabled','true');
-  ct.append(el('strong',null,t('continueRun')),el('small',null,s.mode==='signedIn'?t('runSoon'):t('runNoneGuest')));
+  ct.append(el('strong',null,t('continueRun')),el('small',null,local?.status==='corrupt'||local?.status==='incompatible'?t('runBroken'):t('runNoneLocal')));
  }
  row.append(cont,nw);c.append(row);return c;
 }
@@ -499,5 +504,5 @@ function stationButtons(which){
  return out;
 }
 window.SmogAccountUI=Object.freeze({attach,open,close,previewSheet:name=>{if(A.state().demo){open('overview');openSheet(name,{mode:name==='register'?'register':'signIn'});}},isOpen:()=>(!!root&&!root.hidden)||(!!gate&&!gate.hidden),gateOpen:()=>!!gate&&!gate.hidden,refresh:()=>{renderBadge();renderAll();},stationButtons,
- runSummary:()=>{const s=A.state();return s.demo?'demo':s.mode==='signedIn'?'soon':'guest';},t});
+ runSummary:()=>{const s=A.state(),l=H?.soloSave?.();return l?.status==='ok'?'local':s.demo?'demo':s.mode==='signedIn'?'soon':'guest';},t});
 })();

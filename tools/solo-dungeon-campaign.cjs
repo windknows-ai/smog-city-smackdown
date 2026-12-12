@@ -22,7 +22,7 @@ const mapAt=(c,s)=>floor.make(run,c,s,{composition:floor.campaignComposition(2,(
   const p=await b.newPage(),errs=[];
   await p.setViewport({width:1260,height:760});
   p.on('pageerror',e=>errs.push(e.message));p.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('/favicon.ico'))errs.push(r.status()+' '+r.url());});
-  await p.goto(base+'/?soloDungeon=1&soloDungeonPurification=1&soloDungeonCampaign=1&seed=2'+(withHQ?'&fromInteractiveLobby=1&hqCampaignPreview=1':''));
+  await p.goto(base+'/?soloDungeon=1&soloDungeonPurification=1&soloDungeonCampaign=1&seed=2&dungeonReplace=1'+(withHQ?'&fromInteractiveLobby=1&hqCampaignPreview=1':''));
   await p.click('[data-dungeon-hero=wukong]:enabled');
   const read=()=>p.evaluate(()=>DungeonWorld.snapshot());
   assert.equal((await read()).campaignStage,'1-1','new route must expose actual stage');

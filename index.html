@@ -15481,6 +15481,7 @@ const loadPurificationScript=name=>new Promise((resolve,reject)=>{
 const soloPurificationReady=SOLO_PURIFICATION?Promise.all([loadPurificationScript('biome-floor'),
  (SOLO_PURIFICATION_B01||SOLO_DUNGEON_CAMPAIGN)?loadPurificationScript('purification-b01'):null]):null;
 </script>
+<script src="dungeon-world/solo-save.js"></script>
 <script src="dungeon-world/runtime.js"></script>
 <script src="lobby/hq-v3.js"></script>
 <script src="lobby/hq-v4.js"></script>
@@ -15531,7 +15532,8 @@ if(SOLO_DUNGEON&&new URLSearchParams(location.search).get('fromInteractiveLobby'
   const confirmation=document.createElement('dialog');confirmation.id='lobby-return-confirm';
   const warning=document.createElement('p'),cancel=document.createElement('button'),leave=document.createElement('button');
   warning.id='lobby-return-warning';confirmation.setAttribute('aria-labelledby',warning.id);
-  warning.textContent=LANG==='zh'?'返回总部会结束本次单人地下城，本局不保存。':'Returning to HQ ends this solo dungeon run. This run is not saved.';
+  const campaignSave=SOLO_DUNGEON_CAMPAIGN&&!!window.SoloSave;
+  warning.textContent=campaignSave?(LANG==='zh'?'保存后返回总部，下次可以从这里继续。不保存则结束本局，无法再继续。':'Save and return to HQ to continue later from here. Leaving without saving ends this run.'):(LANG==='zh'?'返回总部会结束本次单人地下城，本局不保存。':'Returning to HQ ends this solo dungeon run. This run is not saved.');
   cancel.type=leave.type='button';cancel.dataset.lobbyReturnCancel='';leave.dataset.lobbyReturnConfirm='';
   cancel.textContent=LANG==='zh'?'继续游戏':'Keep playing';leave.textContent=LANG==='zh'?'退出并返回总部':'End run and return';
   let pausedGame=null;
@@ -15540,11 +15542,16 @@ if(SOLO_DUNGEON&&new URLSearchParams(location.search).get('fromInteractiveLobby'
    if(pausedGame===G&&G.state==='pause')G.state='play';
    pausedGame=null;back.focus({preventScroll:true});
   });
-  cancel.onclick=()=>confirmation.close();leave.onclick=goBack;confirmation.append(warning,cancel,leave);
+  const saveLeave=document.createElement('button');saveLeave.type='button';saveLeave.dataset.lobbyReturnSave='';saveLeave.textContent=LANG==='zh'?'保存并返回总部':'Save and return to HQ';
+  const saveMsg=document.createElement('p');saveMsg.dataset.lobbyReturnSaveMsg='';saveMsg.setAttribute('role','status');
+  saveLeave.onclick=()=>{if(window.DungeonWorld?.saveAndExit?.())return;saveMsg.textContent=LANG==='zh'?'保存失败，已保留上一份存档。可以重试，或不保存直接返回。':'Save failed; the previous save is kept. Retry, or leave without saving.';};
+  if(campaignSave)leave.textContent=LANG==='zh'?'不保存，结束本局':'End run without saving';
+  cancel.onclick=()=>confirmation.close();leave.onclick=()=>{if(campaignSave&&window.DungeonWorld?.abandonRun){window.DungeonWorld.abandonRun();return;}goBack();};
+  confirmation.append(warning,...(campaignSave?[saveLeave,saveMsg]:[]),cancel,leave);
   back.onclick=()=>{
    if(!window.DungeonWorld?.active()){goBack();return;}
    if(G.state==='play'){pausedGame=G;G.state='pause';}
-   confirmation.showModal();cancel.focus();
+   saveMsg.textContent='';confirmation.showModal();(campaignSave&&window.DungeonWorld?.active()?saveLeave:cancel).focus();
   };
   document.body.append(back,confirmation);
  },{once:true});
