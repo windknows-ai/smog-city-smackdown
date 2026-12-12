@@ -11,7 +11,7 @@ const out=path.resolve(process.argv[3]||'shots/solo-save-real');fs.mkdirSync(out
 const FF=process.env.FFMPEG||'ffmpeg',CHROME=process.env.CHROME_BIN||'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const expose='window.BotView=()=>({S,center});\n';   // read-only view for the bot's path finding; all input is real keyboard
-const results={},segs=[];let segN=0;
+const results={},segs=[],pageErrors=[];let segN=0;const manualOnly=process.env.SOLO_REAL_CASE==='A';
 function check(n,ok,d){results[n]=ok?'ok':'FAIL '+JSON.stringify(d).slice(0,500);console.error((ok?'  ok   ':'  FAIL ')+n+(ok?'':' '+JSON.stringify(d).slice(0,500)));}
 async function launch(profile){
  const b=await pp.launch({headless:true,executablePath:CHROME,userDataDir:profile,args:['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--autoplay-policy=no-user-gesture-required']});
@@ -19,7 +19,7 @@ async function launch(profile){
  await page.setViewport({width:1280,height:720});
  await page.setRequestInterception(true);
  page.on('request',async r=>{const x=new URL(r.url());if(x.pathname.endsWith('/dungeon-world/runtime.js')){const js=await fetch(x).then(s=>s.text());const key="document.addEventListener('DOMContentLoaded',boot,{once:true});";return r.respond({status:200,contentType:'application/javascript',body:js.replace(key,expose+key)});}return r.continue();});
- page.on('pageerror',e=>page.errs.push(e.message));
+ page.on('pageerror',e=>{page.errs.push(e.message);pageErrors.push(e.message);});
  const file=path.join(out,'seg'+(++segN)+'.webm');segs.push(file);
  const rec=await page.screencast({path:file,ffmpegPath:FF});
  return {b,page,rec};
@@ -145,6 +145,7 @@ async function state(page){return page.evaluate(()=>{const {S}=BotView(),p=G.pla
 
  // ---------- B: Wukong, autosave after a clear, browser crash mid-fight ----------
  const profB=path.join(out,'profile-b-'+stamp);
+ if(!manualOnly){
  ({b,page,rec}=await launch(profB));
  await caption(page,'③ 孙悟空：清掉一个房间（自动保存）',0);
  await toHq(page);await startNew(page,'wukong');
@@ -166,15 +167,20 @@ async function state(page){return page.evaluate(()=>{const {S}=BotView(),p=G.pla
  await caption(page,'④ 接着打',0);v=await view(page);await walkTo(page,nextFight(v));await fight(page,{until:()=>false,ms:6000});
  await page.screenshot({path:path.join(out,'B2-fighting-on.png')});
  await caption(page,'',0);await sleep(800);
- const errs=page.errs.slice();
  await rec.stop();await b.close();
+ }
+ const errs=[...pageErrors];
  // ---------- video ----------
  const list=path.join(out,'segs.txt');fs.writeFileSync(list,segs.map(f=>"file '"+f.replace(/\\/g,'/')+"'").join('\n'));
  const mp4=path.join(out,'solo-save-real.mp4');
  try{execFileSync(FF,['-y','-loglevel','error','-f','concat','-safe','0','-i',list,'-c:v','libx264','-pix_fmt','yuv420p','-r','30',mp4]);}catch(e){console.error('ffmpeg concat failed',e.message);}
- for(const p of [profA,profB])fs.rmSync(p,{recursive:true,force:true});
+ for(const dir of [profA,...(manualOnly?[]:[profB])]){
+   const rel=path.relative(out,path.resolve(dir));
+   if(!/^profile-[ab]-[\w-]+$/.test(rel))throw Error('unexpected temporary profile path');
+   fs.rmSync(dir,{recursive:true,force:true});
+ }
  const bad=Object.entries(results).filter(([,v])=>v!=='ok');
  console.log(JSON.stringify(results,null,1),'errors',errs.slice(0,5));
  console.log(bad.length||errs.length?'FAIL '+bad.map(x=>x[0]).join(', '):'PASS real entry: save & quit, full browser restart, crash -> autosave, continue and fight on · '+mp4);
- process.exitCode=bad.length?1:0;
+ process.exitCode=bad.length||errs.length?1:0;
 })().catch(e=>{console.error(e);process.exit(1);});

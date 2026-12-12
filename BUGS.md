@@ -242,3 +242,5 @@
 ## 12-12 · Solo 本地保存与续玩（Claude）
 - 新增单人地牢战役本机存档：暂停「保存并退出」、返回总部弹窗「保存并返回」、传送门「继续上次 Solo」（显示恢复位置）、开新局替换确认；进关/清房/购买/开宝箱/拾装备自动保存；战败或通关删档。版本号+校验+备份位+IndexedDB 防崩溃副本+多标签页保护。说明 docs/solo-save.md，测试 tools/solo-save.cjs、tools/solo-save-real.cjs。
 - 修复：开局后地址栏带 dungeonResume，局终时清掉，避免战败后「返回选人」刷新到续玩提示。
+
+- Solo save regression: a stale tab could end the run after a second tab resumed it. Run termination now requires the current owning revision and ignores the ended run in local and mirrored reads.

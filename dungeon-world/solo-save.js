@@ -11,7 +11,7 @@
  * read() takes whichever valid copy is newer. */
 (function(){
 'use strict';
-const KEY='ssm_solo_save_v1',PREV='ssm_solo_save_v1_prev',FMT='smog-solo-save',V=1;
+const KEY='ssm_solo_save_v1',PREV='ssm_solo_save_v1_prev',ENDED='ssm_solo_save_v1_ended',FMT='smog-solo-save',V=1;
 // Bump COMPAT when the dungeon generator or saved fields change in a way old saves cannot follow.
 const COMPAT='campaign-1';
 const TAB=Math.random().toString(36).slice(2,10);
@@ -43,10 +43,11 @@ function decode(raw){
 // What the lobby and the dungeon see: {status:'none'|'ok'|'corrupt'|'incompatible', save?, fromBackup?}
 function read(){
  const ls=store();if(!ls)return {status:'unavailable'};
- const lsMain=decode(ls.getItem(KEY)),dbMain=decode(idbRaw.main);
+ const ended=ls.getItem(ENDED),visible=raw=>{const r=decode(raw);return r.status==='ok'&&r.save.runId===ended?{status:'none'}:r;};
+ const lsMain=visible(ls.getItem(KEY)),dbMain=visible(idbRaw.main);
  const main=lsMain.status==='none'&&dbMain.status!=='none'?dbMain:newer(lsMain,dbMain);
  if(main.status==='ok'||main.status==='none')return main;
- const prev=newer(decode(ls.getItem(PREV)),decode(idbRaw.prev));
+ const prev=newer(visible(ls.getItem(PREV)),visible(idbRaw.prev));
  if(prev.status==='ok')return {...prev,fromBackup:true,mainStatus:main.status};
  return main;
 }
@@ -54,8 +55,9 @@ function peek(){const r=read();return r.status==='ok'?{...r,summary:r.save.summa
 // claim:true = this tab starts or resumes a run and takes the slot over (the player confirmed replacing).
 function write(data,{claim=false}={}){
  const ls=store();if(!ls)return {status:'failed',reason:'storage'};
- if(lost&&lost===data.runId&&!claim)return {status:'conflict'};
+ if((lost===data.runId&&!claim)||ls.getItem(ENDED)===data.runId)return {status:'conflict'};
  const cur=read(),raw=cur.status==='ok'&&!cur.fromBackup?ls.getItem(KEY):null,curRaw=cur.status==='ok'&&!cur.fromBackup?(decode(raw).status==='ok'&&decode(raw).save.rev===cur.save.rev?raw:idbRaw.main):null;
+ if(!claim&&mine&&cur.status==='none')return {status:'conflict'};
  if(!claim&&cur.status==='ok'){
   const c=cur.save;
   if(!mine||c.runId!==mine.runId||c.rev!==mine.rev){lost=data.runId;emit({type:'conflict',runId:data.runId,by:c.tab});return {status:'conflict'};}
@@ -74,20 +76,20 @@ function write(data,{claim=false}={}){
 // The run ended (death, clear, abandoned): forget it so it can never be continued.
 function remove(runId){
  const ls=store();if(!ls)return false;
- const cur=decode(ls.getItem(KEY)),prev=decode(ls.getItem(PREV));
- let done=false;const dbCur=decode(idbRaw.main);
- if(!runId||cur.status!=='ok'||cur.save.runId===runId){ls.removeItem(KEY);done=true;}
- if(!runId||prev.status!=='ok'||prev.save.runId===runId)ls.removeItem(PREV);
- if(!runId||dbCur.status!=='ok'||dbCur.save.runId===runId)idbSet(null,null);
- if(mine?.runId===runId)mine=null;
- return done;
+ const cur=read();
+ // Only the tab owning the matching revision may end the run.
+ if(!runId||cur.status!=='ok'||lost===runId||mine?.runId!==runId||mine.rev!==cur.save.rev||cur.save.runId!==runId)return false;
+ // A crash or another tab retaining its in-memory IDB result must not
+ // bring back a completed run while the mirror's delete is pending.
+ try{ls.setItem(ENDED,runId);ls.removeItem(KEY);ls.removeItem(PREV);}catch{return false;}
+ idbSet(null,null);mine=null;return true;
 }
 function discardBroken(){const ls=store();if(ls){ls.removeItem(KEY);ls.removeItem(PREV);}idbSet(null,null);}
 function emit(e){for(const f of listeners)try{f(e);}catch{}}
 addEventListener('storage',e=>{
  if(e.key!==KEY||!mine)return;
  const cur=decode(e.newValue);
- if(cur.status==='none'){emit({type:'removed',runId:mine.runId});return;}
+ if(cur.status==='none'){lost=mine.runId;idbRaw={main:null,prev:null};emit({type:'conflict',runId:mine.runId});return;}
  if(cur.status==='ok'&&(cur.save.runId!==mine.runId||cur.save.rev!==mine.rev)){lost=mine.runId;emit({type:'conflict',runId:mine.runId,by:cur.save.tab});}
 });
 window.SoloSave=Object.freeze({KEY,ready,read,peek,write,remove,discardBroken,tab:TAB,
