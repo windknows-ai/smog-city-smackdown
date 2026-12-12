@@ -223,3 +223,7 @@
 - Slow boot: wait for character artwork scripts before the first frame and shader warm-up. This prevents a missing renderer from stopping the game after a slow network load.
 
 - 2026-12-11: Added touch controls, removed legacy adventure entry, shipped seeded 6-9 dungeon room mix, prevented rooted enemies from sliding, and restored Newton Q rebounds against actual dungeon walls.
+
+## 12-12 · 账号系统前端（Claude）
+- 新增玩家账号前端：大厅徽章、玩家档案（总览/战绩/收藏/成长/账号）、登录注册/验证/重置密码/建档/导入设置/冲突/登出弹层；接 docs/account-system-api.md 已有接口，未开放的接口显示"即将开放"不造数据。说明见 docs/account-frontend.md，测试 tools/account-ui-shots.cjs。
+- 大厅服务台改为先弹窗（玩家档案/设置/教学），不再直接进设置。
