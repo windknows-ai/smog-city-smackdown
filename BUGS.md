@@ -221,3 +221,5 @@
 - Zhuge Liang's clean E and closed-gate I binds now use 90 frames instead of 39 and 36. Guard, full absorb, and Boss limits remain protected. Open gates and damage are unchanged.
 - Taishang Laojun's solar/lunar furnace and solo refinement now have an effect without teammates. Existing team effects retain their values. Thor and Tyson use their character art in both private combat modes, and the four roles have distinct basic-attack audio.
 - Slow boot: wait for character artwork scripts before the first frame and shader warm-up. This prevents a missing renderer from stopping the game after a slow network load.
+
+- 2026-12-11: Added touch controls, removed legacy adventure entry, shipped seeded 6-9 dungeon room mix, prevented rooted enemies from sliding, and restored Newton Q rebounds against actual dungeon walls.

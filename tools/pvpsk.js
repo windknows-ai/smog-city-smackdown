@@ -28,5 +28,5 @@ const puppeteer = require('puppeteer-core');
     return res;
   });
   for(const x of r) console.log(x.join(' | '));
-  console.log('errs', errs.slice(0, 5)); await b.close();
+  console.log('errs', errs.slice(0, 5)); await b.close();if(errs.length)process.exitCode=1;
 })();

@@ -75,10 +75,13 @@ const URL = process.argv[2];
     await host.evaluate(i => HK.pcpalette.fn(G.players.find(p=>p.idx===i),1), paletteIndex);
     await guest.waitForFunction((idx,mode,form) => {
       const p=G.players.find(p=>p.idx===idx);
-      if(!p || ((p.netStatus>>PAL_SHIFT)&7)!==mode || !fxOk('palette-'+form)) return false;
-      const original=drawWidePaint; let drew=false;
-      drawWidePaint=(key,...args)=>{if(key==='palette-'+form)drew=true; return original(key,...args);};
-      ctx.save();try{drawStatusFx(p);}finally{ctx.restore();drawWidePaint=original;}
+      if(!p || ((p.netStatus>>PAL_SHIFT)&7)!==mode || !PICASSO_BATTLE.ready()) return false;
+      const key={blue:'tiles',yellow:'dry',red:'arm'}[form],original=ctx.drawImage;let drew=false;
+      ctx.drawImage=function(im,...args){
+        if(im?.src?.endsWith('/fx/picasso-'+key+'.webp') && im.naturalWidth>0) drew=true;
+        return original.call(this,im,...args);
+      };
+      ctx.save();try{drawStatusFx(p);}finally{ctx.restore();ctx.drawImage=original;}
       return drew;
     }, {timeout:8000}, paletteIndex,mode,form);
   }
