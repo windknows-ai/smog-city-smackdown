@@ -46,7 +46,7 @@ const YUAN_DATA=(()=>{
     });
   }
   function fieldsTick(o){
-    if(o.t%30===0)for(const a of allies(o.by))if(a.hp>0)healP(a,a.maxHp*.012*(1+.25*(o.a-1)));
+    if(o.t%30===0)for(const a of allies(o.by))if(a.hp>0)healP(a,a.maxHp*.012*(1+.25*(o.a-1)),o);
     const i=waves.indexOf(o.t);
     if(i<0)return;
     const stage=SRC?.stage?.profile.yuanField?SRC.stage:null;

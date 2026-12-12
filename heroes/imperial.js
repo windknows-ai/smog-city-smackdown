@@ -580,7 +580,7 @@
     function camp(p,r,lv,ult=false){
       const x=ahead(p,ult?70:103),ry=ult?76:58,life=ult?185:181;
       zone('zy-camp',p,x,r,ry,life,o=>{
-        if(o.t>0&&o.t%30===0)for(const q of allies(o.by))if(inEllipse(o.x,o.y,q,o.r,o.b))healP(q,ult?(G.pvp?5:8):4);
+        if(o.t>0&&o.t%30===0)for(const q of allies(o.by))if(inEllipse(o.x,o.y,q,o.r,o.b))healP(q,ult?(G.pvp?5:8):4,o);
         if((ult?[33,89,145]:[39,112]).includes(o.t)){
           hkArea(o.by,o.x,o.y,o.r-16,atk(ult?19+lv*3:11+lv*3,{ult,noMeter:ult,hs:2}),null,o.b);sfx('heavy');
         }

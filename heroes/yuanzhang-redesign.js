@@ -217,8 +217,8 @@
       }});
       shields.set(q,o);
     }
-    function heal(p,q,value,travel){
-      const amount=healP(q,value);
+    function heal(p,q,value,travel,pulse){
+      const amount=healP(q,value,pulse);
       if(amount>=.5&&q.isP)emit('zy-banner',travel?modes.ration:modes.receipt,p,{
         x:travel?p.x:q.x,y:travel?p.y-p.z:q.y-q.z,tg:q,life:travel?21:14,a:p.face
       });
@@ -246,7 +246,7 @@
       const x=ahead(origin,ultimate?MUSTER_AHEAD:103),ry=ultimate?MUSTER_Y:58,life=ultimate?185:181;
       emit('zy-camp',ultimate?modes.muster:modes.camp,p,{x,y:origin.y,r,b:ry,life,a:origin.face,tick:o=>{
         if(o.t>0&&o.t%30===0)for(const q of allies(o.by))
-          if(inArea(o.x,o.y,q,o.r,o.b))heal(o.by,q,ultimate?(G.pvp?5:8):4,false);
+          if(inArea(o.x,o.y,q,o.r,o.b))heal(o.by,q,ultimate?(G.pvp?5:8):4,false,o);
         if((ultimate?beats.muster:beats.camp).includes(o.t)){
           hkArea(o.by,o.x,o.y,o.r-16,atk(ultimate?19+lv*3:11+lv*3,{ult:ultimate,noMeter:ultimate,hs:2}),null,o.b);
           sfx(ultimate?'zy-wheel':'zy-cart');

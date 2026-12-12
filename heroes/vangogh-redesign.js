@@ -101,7 +101,7 @@ const VG_ART=(()=>{
     if(o.a>=3)for(const e of foes(o.by))if(live(e)&&arc(e,o.x,o.y)<o.r&&pinE(e,o,90,90))caught=true;
     if(caught)sfx('vg-root');
     if(o.t%30)return;
-    for(const q of allies(o.by))if(q.hp>0&&arc(q,o.x,o.y)<o.r)healP(q,o.a>=2?3:2);
+    for(const q of allies(o.by))if(q.hp>0&&arc(q,o.x,o.y)<o.r)healP(q,o.a>=2?3:2,o);
    }});
    sfx('vg-lay');
   }},
