@@ -3362,7 +3362,7 @@ addEventListener('keydown', e => {
     const k = QTE_LETTERS.indexOf(e.code.replace(/^Key/, '')); if(k>=0) (q.in || (q.in = [])).push(k); }
 });
 function startQte(p, T){
-  const seq = [], codes = p.keys==='solo' && !NET.role, pool = codes ? QTE_LETTERS.length : QKEYS.length;
+  const seq = [], codes = p.keys==='solo' && !NET.role && !window.TouchControls?.on, pool = codes ? QTE_LETTERS.length : QKEYS.length;
   for(let i=0;i<T+2;i++){ let k; do { k = Math.floor(Math.random()*pool); } while(i && k===seq[i-1]); seq.push(k); }
   p.qte = {seq, i:0, t:0, max:80 + 30*seq.length, left:80 + 30*seq.length, T, codes};
   p.state='qte'; p.t=0; p.running=false; p.inv = Math.max(p.inv, 2);
@@ -16080,6 +16080,7 @@ const soloPurificationReady=SOLO_PURIFICATION?Promise.all([loadPurificationScrip
 <script src="lobby/hq-v3.js"></script>
 <script src="lobby/hq-v4.js"></script>
 <script src="lobby/hub.js"></script>
+<script src="touch-controls.js"></script>
 <script>
 window.InteractiveHeroLobby?.mount({
  title:()=>G.state==='title'&&!NET.role,
