@@ -12,7 +12,8 @@ try{for(const [name,width,height,isMobile] of [['desktop',1280,720,false],['mobi
  await page.keyboard.press('Escape');await shot('#dngSaveQuit','pause-save');
  if(isMobile){await page.waitForSelector('#tc .menu:not([hidden]) button',{visible:true});await page.tap('#tc .menu:not([hidden]) button:first-child');}else await page.keyboard.press('Escape');await page.waitForFunction(()=>G.state==='play'&&document.elementFromPoint(65,innerHeight-29)?.id==='lobby-return-from-preview');if(isMobile)await page.tap('#lobby-return-from-preview');else await page.click('#lobby-return-from-preview');await shot('[data-lobby-return-save]','return-dialog');
  await page.click('[data-lobby-return-cancel]');await page.waitForFunction(()=>G.state==='play');await page.keyboard.press('Escape');await page.waitForFunction(()=>G.state==='pause');
- const nav=page.waitForNavigation({timeout:25000});await page.click('#dngSaveQuit');await nav;
+ // Return/continuation semantics are verified separately in the recorded browser test.
+ await page.goto(url,{waitUntil:'domcontentloaded',timeout:30000});
  await page.waitForFunction(()=>typeof G!=='undefined'&&['splash','title'].includes(G.state));if(await page.evaluate(()=>G.state==='splash'))await page.keyboard.press('Enter');
  await page.waitForSelector('#interactive-hero-lobby:not([hidden])',{timeout:20000});
  await page.click('#lobby-shortcut-toggle');await page.click('[data-lobby-route=solo]');
