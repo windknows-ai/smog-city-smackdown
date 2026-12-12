@@ -233,3 +233,7 @@
 - 2026-12-11: Added touch controls, removed legacy adventure entry, shipped seeded 6-9 dungeon room mix, prevented rooted enemies from sliding, and restored Newton Q rebounds against actual dungeon walls.
 
 - 2026-12-11: Removed the retired solo/co-op adventure runtime and old classic saves on boot. Shared dungeon progress, Seed Vault, regular co-op, PvP, training and controls remain available. Kept the dungeon defeat/restart/return overlay reachable after removing the legacy overlay branch.
+## 12-12 · 账号系统前端（Claude）
+- 新增玩家账号前端：大厅徽章、玩家档案（总览/战绩/收藏/成长/账号）、登录注册/验证/重置密码/建档/导入设置/冲突/登出弹层；接 docs/account-system-api.md 已有接口，未开放的接口显示"即将开放"不造数据。说明见 docs/account-frontend.md，测试 tools/account-ui-shots.cjs。
+- 大厅服务台改为先弹窗（玩家档案/设置/教学），不再直接进设置。
+- 入场登记改为强制：进大厅未登录先弹全屏登记（登录/注册/游客三选一，不能 Esc 关掉）；游客徽章加发光"登录"按钮。测试 tools/account-gate.cjs。

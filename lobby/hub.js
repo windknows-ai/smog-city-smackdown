@@ -25,7 +25,7 @@ const staticProps=artHQ?artHQ.research.concat(artHQ.arenaFixtures,artHQ.civicFix
 const interactiveStation=o=>!!o.id&&o.id!=='relay';
 const obstacles=artHQ?stations.concat(artHQ.command,staticProps.filter(o=>o.solid),artHQ.solids||[]):stations.concat(staticProps,furnishings,{x:801,y:648,r:21});
 const dividers=artHQ?artHQ.walls:[{x:229,y:500,w:215,h:32},{x:224,y:272,w:166,h:28},{x:1038,y:507,w:195,h:32},{x:1228,y:273,w:168,h:29}];
-const labels={menu:['Shortcuts','快捷菜单'],legacy:['Classic menu','旧版菜单'],vault:['Open Seed Vault','打开种子仓库'],return:['Back','返回'],use:['Use this fighter','使用当前英雄'],interact:['Interact','交互'],move:['Move','移动'],dash:['Dash','冲刺'],title:['Smog City · Purification HQ','雾霾城 · 净化总部'],keys:['WASD / arrows · move   L / Shift · dash   E · interact   H · guide','WASD / 方向键移动　L / Shift 冲刺　E 交互　H 教学'],host:['Host classic co-op','创建经典合作房'],pvpHost:['Host PvP · FFA','创建 PvP · 自由混战'],pvpTeam:['Host PvP · 2v2','创建 PvP · 双人组队'],join:['Join by code','输入房间码'],settings:['Settings','设置'],coopJoin:['Join classic co-op by code','用房间码加入经典合作'],pvpJoin:['Join PvP by code','用房间码加入 PvP'],quickJoin:['Quick join by code','快捷加入房间'],solo:['Classic solo (separate mode)','经典单人（独立模式）'],guide:['Guide','教学'],linked:['Play solo dungeon','开始单人地下城'],locked:['Not connected yet','尚未接入']};
+const labels={menu:['Shortcuts','快捷菜单'],legacy:['Classic menu','旧版菜单'],vault:['Open Seed Vault','打开种子仓库'],return:['Back','返回'],use:['Use this fighter','使用当前英雄'],interact:['Interact','交互'],move:['Move','移动'],dash:['Dash','冲刺'],title:['Smog City · Purification HQ','雾霾城 · 净化总部'],keys:['WASD / arrows · move   L / Shift · dash   E · interact   H · guide','WASD / 方向键移动　L / Shift 冲刺　E 交互　H 教学'],host:['Host classic co-op','创建经典合作房'],pvpHost:['Host PvP · FFA','创建 PvP · 自由混战'],pvpTeam:['Host PvP · 2v2','创建 PvP · 双人组队'],join:['Join by code','输入房间码'],settings:['Settings','设置'],coopJoin:['Join classic co-op by code','用房间码加入经典合作'],pvpJoin:['Join PvP by code','用房间码加入 PvP'],quickJoin:['Quick join by code','快捷加入房间'],solo:['Classic solo (separate mode)','经典单人（独立模式）'],guide:['Guide','教学'],linked:['Play solo dungeon','开始单人地下城'],account:['Player dossier','玩家档案'],continue:['Continue last Solo run','继续上一次 Solo'],continueGuest:['Continue needs an account and cloud saves.','继续上一次需要登录账号并开放云端存档。'],continueSoon:['Cloud saves open soon.','云端存档即将开放。'],locked:['Not connected yet','尚未接入']};
 const baseSpawn=artHQ?.spawn||{x:747,y:474}, held=new Set(), assets=new Map(), sprites=new Map();
 const pos={...baseSpawn};let stepDistance=0,stepSurface='';let approach=false,adapter,root,c,ctx,popup,notice,name,menu,head,control,toggle,apply,modal,touch,hero='',lastDir=[1,0],dash=0,dashCool=0,progress=0,vx=0,vy=0,walking=false,shown=false,nearest=null,returning=false,rosterPick=false,joystick=null,joy=null,cam=null,stepTime=0,fade=0,lang='',redirected=false;
 const tr=k=>labels[k][adapter.language()==='zh'?1:0], loc=(o,sub=false)=>adapter.language()==='zh'?(sub?o.zhSub:o.zh):(sub?o.enSub:o.en);
@@ -74,6 +74,7 @@ function showModal(which){
  const zh=adapter.language()==='zh';
  const hints={
   solo:zh?'进入单人地下城：三章十五关。先选英雄，再穿过传送门。':'Enter the solo dungeon: 3 chapters, 15 stages. Pick a fighter, then step through the portal.',
+  settings:zh?'玩家档案、设置和操作指引。登录不是必须的，游客也能完整游玩。':'Player dossier, settings and controls. Signing in is optional; guests can play everything.',
   pvp:zh?'创建自由混战或 2v2，也可以直接输入房间码。阵容、准备及房间设置沿用原有规则。':'Create an FFA or 2v2 room, or join by code. The native room handles settings and lineups.',
  };
  if(hints[which]){const hint=document.createElement('p');hint.textContent=hints[which];modal.append(hint);}
@@ -88,9 +89,14 @@ function showModal(which){
   modal.append(amount,scope);
  }
  const opts=which==='archive'||which==='relics'?[]:which==='solo'?[['linked','lobbyConnected',()=>launch('dungeon')],['settings','lobbySettings',()=>launch('settings')]]:   // 2026-12-10: classic solo / co-op host / join removed from the portal
- which==='vault'?[['vault','lobbyVault',()=>launch('vault')]]:which==='settings'?[['settings','lobbySettings',()=>launch('settings')],['guide','lobbyGuide',()=>launch('guide')]]:
+ which==='vault'?[['vault','lobbyVault',()=>launch('vault')]]:which==='settings'?[...(window.SmogAccountUI?[['account','lobbyAccount',()=>{modal.hidden=true;syncPrompt();window.SmogAccountUI.open('overview');}]]:[]),['settings','lobbySettings',()=>launch('settings')],['guide','lobbyGuide',()=>launch('guide')]]:
  which==='pvp'?[['pvpHost','lobbyHost',()=>launch('pvpHost')],['pvpTeam','lobbyTeam',()=>launch('pvpTeamHost')],['pvpJoin','lobbyJoin',()=>launch('join')]]:[];
  for(const [label,field,action] of opts)modal.append(button(labels[label]?tr(label):loc(s),field,'true',action));
+ if(which==='solo'&&window.SmogAccountUI){   // 2026-12-12: continue-last-run slot; enabled only once cloud saves exist
+  const k=window.SmogAccountUI.runSummary(),c=button(tr('continue'),'lobbyContinue','true',()=>{modal.hidden=true;syncPrompt();window.SmogAccountUI.open('overview');});
+  c.disabled=k!=='demo';const why=document.createElement('p');why.dataset.lobbyContinueNote='';why.textContent=tr(k==='guest'?'continueGuest':'continueSoon');
+  modal.insertBefore(c,modal.querySelector('[data-lobby-connected]')?.nextSibling||null);c.after(why);
+ }
  modal.append(button(tr('return'),null,null,()=>{modal.hidden=true;}));modal.hidden=false;menu.hidden=true;syncPrompt();
  if(which==='solo'||which==='pvp')modal.querySelector('button')?.focus({preventScroll:true});
 }
@@ -98,7 +104,7 @@ const toneHQ=(name,power)=>artHQ&&shown&&adapter.audio(name,power);
 function activate(id){
  if(!shown||progress||id==='relay')return;
  if(stations.some(o=>o.id===id&&!o.blocked))toneHQ('cf_tablet',.25);
- if(['solo','pvp','settings','archive','relics','vault'].includes(id))return id==='settings'?launch(id):showModal(id);
+ if(['solo','pvp','settings','archive','relics','vault'].includes(id))return showModal(id);
  if(stations.find(x=>x.id===id)?.blocked)return;
  launch(id);
 }
@@ -150,6 +156,7 @@ function refreshLanguage(){
  for(const item of stations.filter(interactiveStation)){
   const b=button(loc(item),'lobbyRoute',item.id,()=>activate(item.id));b.disabled=!!item.blocked;menu.append(b);
  }
+ if(window.SmogAccountUI)menu.append(button(tr('account'),'lobbyRoute','account',()=>{menu.hidden=true;syncPrompt();window.SmogAccountUI.open('overview');}));
  menu.append(button(tr('quickJoin'),'lobbyRoute','join',()=>launch('join')));
  menu.append(button(tr('guide'),'lobbyRoute','guide',()=>activate('guide')));
  menu.append(button(tr('legacy'),'lobbyRoute','legacy',()=>{
@@ -158,6 +165,7 @@ function refreshLanguage(){
  const dashBtn=touch.querySelector('[data-lobby-dash]'),useBtn=touch.querySelector('[data-lobby-use]');
  dashBtn.textContent=tr('dash');useBtn.textContent=tr('interact');control.setAttribute('aria-label',tr('move'));
  if(!modal.hidden)showModal(modal.dataset.kind);
+ window.SmogAccountUI?.refresh();
 }
 function syncPrompt(){
  if(!shown)return;
@@ -183,6 +191,7 @@ function direction(){
 }
 function dodge(){if(dashCool||!modal.hidden||!menu.hidden||progress)return;toneHQ('cf_cloth',.30);[vx,vy]=direction()||lastDir;dash=9;dashCool=30;}
 function handle(e){
+ if(window.SmogAccountUI?.isOpen())return;   // account screens own the keyboard while open (typing, Esc)
  // The native game handler prevents default Enter/Space activation on all menus.
  if(shown&&e.type==='keydown'&&(e.code==='Enter'||e.code==='Space')&&e.target instanceof HTMLButtonElement&&
     ((!modal.hidden&&modal.contains(e.target))||(!menu.hidden&&menu.contains(e.target)))){
@@ -438,6 +447,7 @@ function mount(api){
  root.innerHTML='<canvas id="lobby-world" aria-label="Walkable hero base"></canvas><header><h1></h1><p></p></header><button id="lobby-shortcut-toggle" type="button"></button><nav id="lobby-shortcuts" hidden></nav><section id="lobby-actions" hidden></section><button id="lobby-nearby" type="button" hidden></button><p id="lobby-notice" role="status"></p><div id="lobby-touch"><button id="lobby-joystick" type="button"><i></i></button><div><button type="button" data-lobby-dash></button><button type="button" data-lobby-use></button></div></div>';
  c=root.querySelector('canvas');ctx=c.getContext('2d',{alpha:false});head=root.querySelector('h1');name=root.querySelector('header p');toggle=root.querySelector('#lobby-shortcut-toggle');menu=root.querySelector('nav');modal=root.querySelector('#lobby-actions');popup=root.querySelector('#lobby-nearby');notice=root.querySelector('#lobby-notice');touch=root.querySelector('#lobby-touch');control=root.querySelector('#lobby-joystick');
  document.body.append(root);
+ window.SmogAccountUI?.attach({root,language:()=>adapter.language(),route:id=>launch(id),audio:(n,p)=>toneHQ(n,p)});
  toggle.onclick=()=>{if(progress)return;modal.hidden=true;menu.hidden=!menu.hidden;syncPrompt();};
  popup.onclick=()=>{if(nearest&&!nearest.blocked)activate(nearest.id);};
  touch.querySelector('[data-lobby-dash]').onclick=dodge;
