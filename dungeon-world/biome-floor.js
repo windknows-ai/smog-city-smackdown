@@ -30,10 +30,11 @@
  function legalCompositions(stage){
   if(!between(stage,1,5))throw new RangeError('Only combat stages 1–5 have rooms');
   const out=[];
-  for(let fight=3;fight<=5;fight++)for(let elite=1;elite<=2;elite++)
+  // 2026-12-11 (#7): 6-9 rooms; a 6-room floor has no elite, so fight 2-5 and elite 0-2 are legal.
+  for(let fight=2;fight<=5;fight++)for(let elite=0;elite<=2;elite++)
    for(let shop=0;shop<=1;shop++)for(let chest=0;chest<=1;chest++){
     const total=2+fight+elite+shop+chest;
-    if(total>=7&&total<=9&&(stage!==3||shop+chest>0))out.push({fight,elite,shop,chest,total});
+    if(total>=6&&total<=9&&(stage!==3||shop+chest>0))out.push({fight,elite,shop,chest,total});
    }
   return out;
  }
@@ -119,5 +120,16 @@
   const links=edges.map(([a,b])=>[rooms[a].id,rooms[b].id]);
   return Object.assign(geometry.assemble(seed,w,h,rooms,links),{chapter,stage,theme,bossId:stage===5?boss:minis[stage-1]});
  }
- return Object.freeze({legalCompositions,makeRun,make});
+ // Rooms per floor (#7, 2026-12-11, user spec): 6 rooms 15% = start+boss+shop+3 fights; 7-8 rooms 65% (half each) =
+ // start+boss+elite+shop+chest(50%, temporary)+fights; 9 rooms 20% = start+boss+2 elites+shop+chest+3 fights. Seeded per run+floor.
+ const ROOM_MIX=Object.freeze({six:.15,seven:.325,eight:.325,nine:.20,chest78:.5});
+ function campaignComposition(seed,floor){
+  let h=2166136261>>>0;const roll=k=>{for(const ch of seed+'|'+floor+'|'+k)h=Math.imul(h^ch.charCodeAt(0),16777619)>>>0;return h/4294967296;};
+  const r=roll('rooms'),M=ROOM_MIX;
+  if(r<M.six)return {fight:3,elite:0,shop:1,chest:0};
+  if(r>=1-M.nine)return {fight:3,elite:2,shop:1,chest:1};
+  const total=r<M.six+M.seven?7:8,chest=roll('chest')<M.chest78?1:0;
+  return {fight:total-4-chest,elite:1,shop:1,chest};
+ }
+ return Object.freeze({legalCompositions,makeRun,make,campaignComposition,ROOM_MIX});
 });

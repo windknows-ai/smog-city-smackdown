@@ -12,8 +12,8 @@ const server=http.createServer((q,res)=>{
 });
 const withHQ=process.argv.includes('--hq');
 const run=floor.makeRun(2,[['C1-T01'],['C2-T01'],['C3-T01']]);
-const composition={fight:3,elite:1,shop:1,chest:1};
-const mapAt=(c,s)=>floor.make(run,c,s,{composition});
+// #7 (2026-12-11): the room mix is rolled per floor; use the same rule as the game (seed 2).
+const mapAt=(c,s)=>floor.make(run,c,s,{composition:floor.campaignComposition(2,(c-1)*5+s)});
 (async()=>{
  await new Promise((resolve,reject)=>server.listen(0,'127.0.0.1',resolve).on('error',reject));
  const base='http://127.0.0.1:'+server.address().port;

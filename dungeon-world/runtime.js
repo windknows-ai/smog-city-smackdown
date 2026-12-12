@@ -45,7 +45,7 @@ const campaignRooms=[
 ];
 function campaignFloor(seed,floor){
  const chapter=1+Math.floor((floor-1)/5),stage=1+(floor-1)%5;
- return window.DungeonBiomeFloor.make(window.DungeonBiomeFloor.makeRun(seed,campaignCatalog),chapter,stage,{composition:puriComposition});
+ return window.DungeonBiomeFloor.make(window.DungeonBiomeFloor.makeRun(seed,campaignCatalog),chapter,stage,{composition:window.DungeonBiomeFloor.campaignComposition(seed,floor)});
 }
 // First-release room sizes: every fight/elite room holds 7-14 monsters (rising
 // with the floor, rolled per room from the run seed). Monster stats are untouched;
