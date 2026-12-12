@@ -15532,7 +15532,7 @@ if(SOLO_DUNGEON&&new URLSearchParams(location.search).get('fromInteractiveLobby'
   const confirmation=document.createElement('dialog');confirmation.id='lobby-return-confirm';
   const warning=document.createElement('p'),cancel=document.createElement('button'),leave=document.createElement('button');
   warning.id='lobby-return-warning';confirmation.setAttribute('aria-labelledby',warning.id);
-  const campaignSave=SOLO_DUNGEON_CAMPAIGN&&!!window.SoloSave;
+  const campaignSave=SOLO_DUNGEON_CAMPAIGN&&!!window.SoloSave;if(campaignSave)back.dataset.soloSave='';
   warning.textContent=campaignSave?(LANG==='zh'?'保存后返回总部，下次可以从这里继续。不保存则结束本局，无法再继续。':'Save and return to HQ to continue later from here. Leaving without saving ends this run.'):(LANG==='zh'?'返回总部会结束本次单人地下城，本局不保存。':'Returning to HQ ends this solo dungeon run. This run is not saved.');
   cancel.type=leave.type='button';cancel.dataset.lobbyReturnCancel='';leave.dataset.lobbyReturnConfirm='';
   cancel.textContent=LANG==='zh'?'继续游戏':'Keep playing';leave.textContent=LANG==='zh'?'退出并返回总部':'End run and return';

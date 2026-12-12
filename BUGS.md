@@ -244,3 +244,4 @@
 - 修复：开局后地址栏带 dungeonResume，局终时清掉，避免战败后「返回选人」刷新到续玩提示。
 
 - Solo save regression: a stale tab could end the run after a second tab resumed it. Run termination now requires the current owning revision and ignores the ended run in local and mirrored reads.
+- Solo mobile: the movement touch zone intercepted Return to HQ. The campaign return button is now above that zone without changing key mappings or other modes.

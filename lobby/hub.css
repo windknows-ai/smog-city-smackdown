@@ -87,3 +87,5 @@ body:has(.dng-overlay[data-campaign-settlement]) #lobby-return-from-preview{disp
 #lobby-return-confirm p[data-lobby-return-save-msg]{color:#ffb4a0;font-size:13px}
 /* Solo save (2026-12-12): when Continue leads, Start-new becomes a normal secondary button */
 #interactive-hero-lobby #lobby-actions>button[data-lobby-connected]:not(:first-of-type),#interactive-hero-lobby #lobby-actions>button[data-lobby-replace]:not(:first-of-type){background:#173139;color:#e4f4ec;border-color:#6fae9e;font-weight:700}
+/* Keep the campaign return button above the mobile touch stick hit zone. */
+@media(pointer:coarse){#lobby-return-from-preview[data-solo-save]{z-index:901}}
