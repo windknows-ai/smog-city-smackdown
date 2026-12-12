@@ -1,10 +1,16 @@
-// Online room: mode row only cycles FFA <-> 2v2 (co-op removed). Screenshot of the room.
-const pp=require('puppeteer-core');const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-(async()=>{const b=await pp.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
-const page=await b.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));await page.setViewport({width:1280,height:720});
-await page.goto('http://127.0.0.1:8775/?interactiveLobby=0');
-await page.waitForFunction(()=>typeof G!=='undefined'&&['splash','title'].includes(G.state));
-await page.evaluate(()=>{RULES.mode=0;netHost();});await sleep(2500);
-const seen=await page.evaluate(()=>{const out=[RULES.mode];const row=ruleRows()[0];for(let i=0;i<4;i++){row[2](1);out.push(RULES.mode);}row[2](-1);out.push(RULES.mode);return {modes:out,label:row[1](),rows:ruleRows().map(r=>r[0]),state:G.state};});
-await page.screenshot({path:'shots/room.png'});
-console.log(JSON.stringify(seen),errs);await b.close();})();
+'use strict';
+const assert=require('node:assert/strict'),P=require('puppeteer-core');
+const url=new URL(process.argv[2]);assert.equal(url.hostname,'127.0.0.1');url.searchParams.set('interactiveLobby','0');
+(async()=>{const b=await P.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});try{
+const h=await(await b.createBrowserContext()).newPage(),g=await(await b.createBrowserContext()).newPage(),errs=[];
+for(const p of [h,g]){p.on('pageerror',e=>errs.push(e.message));await p.goto(url.href);}
+await h.evaluate(()=>{RULES.mode=0;netHost();});await h.waitForFunction(()=>NET.code&&NET.room);
+const out=await h.evaluate(()=>{const modes=[RULES.mode], labels=[ruleRows()[0][1]()];for(let i=0;i<5;i++){ruleRows()[0][2](1);modes.push(RULES.mode);labels.push(ruleRows()[0][1]());}return {modes,labels,rows:ruleRows().map(r=>r[0])};});
+assert.deepEqual(out.modes,[1,2,1,2,1,2]); assert.ok(out.labels.every(x=>/FREE-FOR-ALL|2v2/.test(x))&&!out.rows.some(x=>['Game','Level','Difficulty'].includes(x)));
+await h.evaluate(()=>{RULES.mode=1;RULES.fmt=1;syncPVP();MYLINE=['ranger'];sendLine();});
+await g.evaluate(code=>netJoin(code),await h.evaluate(()=>NET.code));await g.waitForFunction(()=>NET.hostPeer,{timeout:15000});
+await g.evaluate(()=>{MYLINE=['tesla'];sendLine();});await new Promise(r=>setTimeout(r,850));
+await h.evaluate(()=>{RULES.mode=0;RULES.run=1;startRoom();});
+for(const p of [h,g])await p.waitForFunction(()=>G.pvp?.st==='fight'&&!G.run&&RULES.mode===1,{timeout:15000});
+assert.deepEqual(errs,[]);console.log('PASS room FFA/2v2 only, legacy co-op settings normalized to paired PvP',JSON.stringify(out));
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

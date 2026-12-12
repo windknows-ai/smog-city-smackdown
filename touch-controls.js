@@ -143,7 +143,7 @@ function build(){
 }
 function layout(){
  if(!root)return;
- u=Math.max(.82,Math.min(1.45,Math.min(innerHeight/390,innerWidth/844)));
+ u=Math.max(.72,Math.min(1.25,Math.min(innerHeight/390,innerWidth/844)*.85));   // 2026-12-11: 15% smaller
  root.style.setProperty('--u',u);
  for(const b of Object.values(btn)){if(!b.dataset.deg)continue;const s=b.dataset.size*u,[x,y]=pol(+b.dataset.deg,b.dataset.r*u);
   Object.assign(b.style,{width:s+'px',height:s+'px',left:(x-s/2)+'px',top:(y-s/2)+'px'});}

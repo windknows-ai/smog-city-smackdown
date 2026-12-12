@@ -7,7 +7,7 @@ const puppeteer = require('puppeteer-core');
   const out = [];
   for(const lv of [1, 2]){
     out.push(await p.evaluate((lv) => {
-      LEVEL = lv; SEL.i = CLASS_ORDER.indexOf('tesla'); startSolo(); const seen = {}, moves = {}, hz = {};
+      LEVEL = lv; SEL.i = CLASS_ORDER.indexOf('tesla'); SOLO_CLS = CLASS_ORDER[SEL.i]; MODE = 'solo'; PVP = null; runNew(SOLO_CLS); const seen = {}, moves = {}, hz = {};
       for(let f=0; f<9000; f++){
         const q = G.players[0]; if(q){ q.hp = q.maxHp; const e = G.enemies.find(e => !e.dead);
           if(e && f % 9 === 0){ q.x = e.x - 60*(Math.sign(e.x-q.x)||1); q.y = e.y; q.face = Math.sign(e.x-q.x)||1; if(q.state==='idle' || q.state==='walk') startAtk('L1'); } }

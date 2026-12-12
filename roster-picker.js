@@ -407,7 +407,6 @@ const ROSTER_PICKER=(()=>{
   if(mode!=='lobby'){stopLineup();players.replaceChildren();lastLineupSig=null;}
   if(mode==='solo'){
    button(options,'−',()=>activate('z1'));const difficulty=button(options,L(DIFFS[DIFF].id),()=>activate('z2'));difficulty.title=L(DIFFS[DIFF].d);button(options,'+',()=>activate('z2'));
-   const sv=runLoad();if(sv)button(options,tr('Continue','继续'),()=>activate('cont'));
   } else if(mode==='heroes')button(options,tr('Full codex','完整图鉴'),()=>openDex(selected()));
   else if(mode==='training')summary.textContent=versus?tr('Fighter dummy','对战假人'):tr('Monster dummy','怪物假人');
   else if(mode==='lobby'){

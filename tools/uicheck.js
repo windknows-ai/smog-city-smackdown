@@ -59,7 +59,7 @@ const puppeteer = require('puppeteer-core'), fs = require('fs');
   for(let i = 0; i < nMenu; i++) await check('menu' + i, i => { G.state = 'title'; G.menuOpen = true; G.menuSel = i; }, 500, i);
   await p.evaluate(() => toTitle()); await wait(300); await p.keyboard.press('Enter'); await wait(400);
   for(let i = 0; i < nMenu; i++) await check('menuE' + i, i => { G.menuSel = i; }, 350, i);
-  for(const id of ids) await check('sel_' + id, id => { openSelect('solo'); SEL.i = CLASS_ORDER.indexOf(id); }, 300, id);
+  for(const id of ids) await check('sel_' + id, id => { openSelect('training'); SEL.i = CLASS_ORDER.indexOf(id); }, 300, id);
   for(const m of ['coop', 'pvp', 'host', 'local']) await check('selmode_' + m, m => { openSelect(m); }, 300, m);
   await check('training_select', () => { openSelect('training'); SEL.i = CLASS_ORDER.indexOf('brucelee'); }, 300);
   await check('training_dummy', () => { startTraining(); }, 400);
@@ -102,7 +102,7 @@ const puppeteer = require('puppeteer-core'), fs = require('fs');
     G.state = 'win';
   }, 300);
   for(const id of ['ranger', 'earhart', 'jensen', 'shakespeare', 'mendeleev', 'washington', ids[ids.length-1]]){
-    await check('play_' + id, id => { G.state = 'title'; NET.role = null; openSelect('solo'); SEL.i = CLASS_ORDER.indexOf(id); startSolo(); }, 2200, id);
+    await check('play_' + id, id => { G.state = 'title'; NET.role = null; openSelect('training'); SEL.i = CLASS_ORDER.indexOf(id); SOLO_CLS = CLASS_ORDER[SEL.i]; MODE = 'solo'; PVP = null; runNew(SOLO_CLS); }, 2200, id);
     await check('pause_' + id, () => { G.state = 'pause'; }, 300);
     await check('shop_' + id, () => { G.state = 'play'; RUN.cr = 400; runOpenShop(); }, 400);
     await check('shop2_' + id, () => { G.shop.node = true; }, 300);
