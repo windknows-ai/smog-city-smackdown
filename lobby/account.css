@@ -263,3 +263,52 @@
 .acct-danger{display:grid;gap:8px;align-content:start}
 .acct-danger .acct-card-title{margin-bottom:4px}
 .acct-danger-btn{justify-self:start;margin:0}
+
+/* ---------- check-in gate (shown when the HQ opens and the player is not signed in) ---------- */
+.acct-gate{position:fixed;inset:0;z-index:39;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) 16px;
+ background:radial-gradient(ellipse at 50% 35%,rgba(10,36,38,.62),rgba(2,8,10,.92));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+ font-family:var(--smog-ui-font);color:#e4f4ec;animation:acct-fade .35s ease both}
+.acct-gate[hidden]{display:none}
+.acct-gate-card{position:relative;width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;display:grid;justify-items:center;gap:14px;text-align:center;
+ padding:34px 38px 26px;border-radius:22px;border:1.5px solid rgba(222,183,104,.92);
+ background:linear-gradient(180deg,rgba(28,62,60,.97),rgba(9,26,27,.98));
+ box-shadow:0 0 0 6px rgba(222,183,104,.08),0 30px 80px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,236,190,.18);animation:acct-rise .45s cubic-bezier(.2,.9,.25,1.1) both}
+.acct-gate-card::before{content:"";position:absolute;inset:8px;border-radius:16px;border:1px solid rgba(222,183,104,.22);pointer-events:none}
+.acct-gate-crest{margin-top:-4px;filter:drop-shadow(0 0 22px rgba(255,207,107,.45))}
+.acct-avatar-xl{width:104px;height:104px}
+.acct-gate-crest .acct-avatar::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:1px dashed rgba(222,183,104,.55);animation:acct-spin 40s linear infinite}
+.acct-gate-head{display:grid;gap:4px}
+.acct-gate-kicker{margin:0;font-size:12px;letter-spacing:.18em;color:#9ccfc0;text-transform:uppercase}
+.acct-gate-title{margin:0;font-size:34px;line-height:1.15;color:#fbe7b5;letter-spacing:.06em;text-shadow:0 2px 0 #3b2a10,0 0 24px rgba(251,231,181,.35)}
+.acct-gate-sub{margin:2px 0 0;font-size:14px;color:#cfe6dd}
+.acct-gate-perks{list-style:none;margin:2px 0;padding:0;display:grid;gap:7px;justify-items:start}
+.acct-gate-perks li{display:flex;align-items:center;gap:10px;font-size:14px;color:#e4f4ec}
+.acct-gate-perks .acct-ico{width:18px;height:18px;padding:5px;border-radius:50%;background:rgba(222,183,104,.14);stroke:#f1cf86}
+.acct-gate-acts{display:grid;gap:10px;width:min(360px,100%);margin-top:4px}
+.acct-gate-acts .acct-btn{width:100%;margin:0;min-height:48px;font-size:16px}
+.acct-gate-main:not(:disabled){animation:acct-glow 2.4s ease-in-out infinite}
+.acct-gate-reg{background:linear-gradient(180deg,#24464a,#163234);border:1px solid #6fae9e;color:#e4f4ec}
+.acct-gate-acts .acct-btn:disabled{opacity:.42;filter:saturate(.4);cursor:not-allowed;animation:none}
+.acct-gate-closed{justify-self:center;margin:0}
+.acct-gate-guest{justify-self:center;margin-top:2px;padding:8px 18px;border:0;border-radius:10px;background:none;color:#f1cf86;font:700 15px var(--smog-ui-font);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.acct-gate-guest:hover,.acct-gate-guest:focus-visible{background:rgba(222,183,104,.12);outline:none}
+.acct-gate-note{color:#8fb3a8;font-size:12px;margin-top:-6px}
+@keyframes acct-glow{0%,100%{box-shadow:0 0 0 0 rgba(95,214,176,.0),0 6px 18px rgba(0,0,0,.35)}50%{box-shadow:0 0 0 6px rgba(95,214,176,.18),0 0 26px rgba(95,214,176,.45)}}
+@keyframes acct-rise{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes acct-fade{from{opacity:0}to{opacity:1}}
+/* phones / short landscape screens: two columns, no perks list */
+@media (max-height:520px){
+ .acct-gate-card{width:min(720px,100%);grid-template-columns:auto 1fr;grid-template-areas:"crest head" "acts acts";align-items:center;justify-items:stretch;text-align:left;gap:10px 18px;padding:18px 22px 16px}
+ .acct-gate-crest{grid-area:crest}.acct-gate-head{grid-area:head}.acct-gate-perks{display:none}
+ .acct-gate-acts{grid-area:acts;width:100%;grid-template-columns:1fr 1fr;gap:8px 10px;margin:0}
+ .acct-gate-acts .acct-btn{min-height:42px;font-size:15px}
+ .acct-gate-closed,.acct-gate-guest,.acct-gate-note{grid-column:1/-1;justify-self:center;text-align:center}
+ .acct-avatar-xl{width:68px;height:68px}.acct-gate-title{font-size:26px}.acct-gate-sub{font-size:13px}
+}
+
+/* ---------- badge call-to-action for guests ---------- */
+.acct-badge-cta{margin-left:4px;padding:5px 12px;border-radius:999px;font-weight:800;font-size:13px;color:#06231c;
+ background:linear-gradient(180deg,#6fe0bd,#2f9a7d);box-shadow:0 0 0 1px rgba(255,255,255,.25) inset;animation:acct-glow 2.4s ease-in-out infinite}
+#acct-badge[data-guest]{border-color:rgba(111,224,189,.85)}
+@media (max-width:640px),(max-height:520px){.acct-badge-cta{padding:4px 9px;font-size:12px}}
+@media (prefers-reduced-motion:reduce){.acct-gate,.acct-gate-card,.acct-gate-main,.acct-badge-cta,.acct-gate-crest .acct-avatar::after{animation:none!important}}

@@ -7,7 +7,7 @@
 'use strict';
 const A=window.SmogAccount;if(!A)return;
 let H=null;           // hooks from the lobby: {root, language, route, audio}
-let root,badge,frame,body,nav,sheetHost,toastEl,banner,tab='overview',sheet=null,lastFocus=null,sheetFocus=null,unsub=null;
+let gate=null,gateDone=false,root,badge,frame,body,nav,sheetHost,toastEl,banner,tab='overview',sheet=null,lastFocus=null,sheetFocus=null,unsub=null;
 
 // ---------------- text ----------------
 const T={
@@ -68,7 +68,11 @@ const T={
  err_mismatch:['The passwords do not match.','两次输入的密码不一致。'],err_short:['Use at least 8 characters.','请至少使用 8 个字符。'],err_email:['Enter a valid email.','请输入有效的邮箱。'],
  err_nick:['Nickname must be 2–24 characters without < or >.','昵称需要 2–24 个字符，不能包含 < 或 >。'],
  err_unknown:['Something went wrong. Please try again.','出了点问题，请重试。'],
- err_not_initialized:['Set up your profile first.','请先建立档案。']
+ err_not_initialized:['Set up your profile first.','请先建立档案。'],
+ gateKicker:['Smog City · Purification HQ','雾霾城 · 净化总部'],gateTitle:['HQ Check-in','入场登记'],gateSub:['Sign in to keep your progress in the cloud and pick it up on any device.','登录后进度会存到云端，换设备也能接着玩。'],
+ gateB1:['Continue your Solo run anywhere','单人冒险随时随地继续'],gateB2:['PvE clears, PvP history and hero stats','PvE 通关、PvP 战绩、角色统计'],gateB3:['Bestiary, relics and permanent growth','怪物图鉴、遗物收藏、永久成长'],
+ gateRegister:['Create a new account','注册新账号'],gateGuest:['Enter as guest','以游客身份进入'],gateGuestNote:['Guest progress stays on this device only.','游客进度只保存在这台设备上。'],
+ gateClosed:['Accounts open soon — enter as a guest for now.','账号服务即将开放，现在请先以游客身份进入。'],badgeCta:['Sign in','登录']
 };
 const zh=()=>H?.language?.()==='zh';
 const t=(k,...a)=>{const v=T[k];let s=v?v[zh()?1:0]:k;a.forEach((x,i)=>{s=s.replace('{'+i+'}',String(x));});return s;};
@@ -126,6 +130,7 @@ function renderBadge(){
  if(!badge)return;const w=who();badge.replaceChildren();
  badge.append(avatar(w.avatar,'sm'));
  const txt=el('span','acct-badge-text');txt.append(el('strong',null,w.name),statusChip());badge.append(txt);
+ if(!w.signed&&A.state().mode!=='pendingVerify'){badge.append(el('span','acct-badge-cta',t('badgeCta')));badge.dataset.guest='1';}else delete badge.dataset.guest;
  badge.setAttribute('aria-label',t('dossier')+': '+w.name);
  requestAnimationFrame(()=>{const tg=document.getElementById('lobby-shortcut-toggle');if(tg&&tg.offsetWidth)badge.style.setProperty('--acct-toggle-w',(tg.offsetWidth+10)+'px');});
 }
@@ -436,7 +441,37 @@ function open(which){
  requestAnimationFrame(()=>root.querySelector('.acct-tab[aria-selected=true]')?.focus({preventScroll:true}));
  const s=A.state();if(s.mode==='recovery')openSheet('recovery');else if(s.mode==='signedIn'&&!s.account&&s.cloud==='setup')openSheet('setup');
 }
-function close(){if(!root)return;closeSheet();root.hidden=true;delete document.documentElement.dataset.acctOpen;(badge||document.body).focus?.({preventScroll:true});}
+function close(){if(!root)return;closeSheet();root.hidden=true;delete document.documentElement.dataset.acctOpen;if(!maybeGate())(badge||document.body).focus?.({preventScroll:true});}
+
+// ---------------- check-in gate ----------------
+// Shown once per page load when the HQ appears and the player is not signed in. It has no close button and ignores Esc:
+// the player must sign in, create an account, or explicitly choose guest. Automated browsers skip it unless ?accountGate=1.
+const GATE_ON=/[?&]accountGate=1/.test(location.search)||(!navigator.webdriver&&!/[?&]accountGate=0/.test(location.search));
+function needGate(){const s=A.state();return GATE_ON&&!gateDone&&!s.demo&&s.mode!=='signedIn'&&s.mode!=='recovery'&&s.service!=='checking';}
+function lobbyVisible(){try{return !!window.InteractiveHeroLobby?.snapshot?.().visible;}catch{return false;}}
+function maybeGate(){if(!needGate()||!lobbyVisible()||(root&&!root.hidden)){if(gate&&!gate.hidden&&!needGate())hideGate();return false;}showGate();return true;}
+function hideGate(){if(gate){gate.hidden=true;delete document.documentElement.dataset.acctGate;}}
+function showGate(){
+ if(!gate){gate=el('div','acct-gate');gate.id='acct-gate';gate.setAttribute('role','dialog');gate.setAttribute('aria-modal','true');gate.setAttribute('aria-labelledby','acct-gate-title');
+  gate.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')e.preventDefault();if(e.key==='Tab'){const f=[...gate.querySelectorAll('button:not([disabled])')];if(!f.length)return;const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus();}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}}});
+  gate.addEventListener('keyup',e=>e.stopPropagation());document.body.append(gate);}
+ const s=A.state(),open_=s.service==='ready';
+ const card=el('section','acct-gate-card');
+ const crest=el('div','acct-gate-crest');crest.append(avatar('default','xl'));
+ const head=el('div','acct-gate-head');head.append(el('p','acct-gate-kicker',t('gateKicker')),el('h2','acct-gate-title',t('gateTitle')),el('p','acct-gate-sub',t('gateSub')));head.querySelector('h2').id='acct-gate-title';
+ const perks=el('ul','acct-gate-perks');for(const [k,i] of [['gateB1','play'],['gateB2','records'],['gateB3','collection']]){const li=el('li');li.append(icon(i),el('span',null,t(k)));perks.append(li);}
+ const acts=el('div','acct-gate-acts');
+ const go=m=>{gateDone=true;hideGate();H?.audio?.('cf_tablet',.3);open('overview');openAuth(m);};
+ const bIn=btn(t('signIn'),'acct-btn acct-primary acct-gate-main',()=>go('signIn')),bReg=btn(t('gateRegister'),'acct-btn acct-gate-reg',()=>go('register'));
+ if(!open_){bIn.disabled=true;bReg.disabled=true;}
+ const bGuest=btn(t('gateGuest'),'acct-gate-guest',()=>{gateDone=true;hideGate();H?.audio?.('cf_tablet',.25);badge?.focus?.({preventScroll:true});});
+ acts.append(bIn,bReg);
+ if(!open_){const n=el('p','acct-chip acct-gate-closed',t('gateClosed'));n.dataset.tone='off';n.prepend(icon('lock'));acts.append(n);}
+ acts.append(bGuest,el('small','acct-gate-note',t('gateGuestNote')));
+ card.append(crest,head,perks,acts);gate.replaceChildren(card);
+ gate.hidden=false;document.documentElement.dataset.acctGate='1';
+ requestAnimationFrame(()=>(open_?bIn:bGuest).focus({preventScroll:true}));
+}
 let toastTimer=0;function toast(m){if(!toastEl)return;toastEl.textContent=m;toastEl.dataset.on='1';clearTimeout(toastTimer);toastTimer=setTimeout(()=>{delete toastEl.dataset.on;},2600);}
 
 // ---------------- lobby integration ----------------
@@ -446,7 +481,8 @@ function attach(hooks){
  if(!document.querySelector('link[data-acct-css]')){const l=document.createElement('link');l.rel='stylesheet';l.href='lobby/account.css';l.dataset.acctCss='';document.head.append(l);}
  badge=document.createElement('button');badge.type='button';badge.id='acct-badge';badge.onclick=()=>open('overview');
  hooks.root.append(badge);
- unsub=A.on(s=>{renderBadge();if(root&&!root.hidden){renderAll();if(s.mode==='recovery'&&sheet!=='recovery')openSheet('recovery');}});
+setInterval(()=>{if(!gateDone&&(!gate||gate.hidden))maybeGate();else if(gate&&!gate.hidden&&!lobbyVisible())hideGate();},400);
+ unsub=A.on(s=>{renderBadge();if(gate&&!gate.hidden){needGate()?showGate():hideGate();}if(root&&!root.hidden){renderAll();if(s.mode==='recovery'&&sheet!=='recovery')openSheet('recovery');}});
  // Arriving from an email link (verify or password recovery): open the dossier so the player lands on the right sheet.
  if(/[#&?](access_token|code|type=recovery|token_hash)=/.test(location.href))A.ready().then(()=>open('overview'));
 }
@@ -456,6 +492,6 @@ function stationButtons(which){
  if(which==='settings')out.push([s.mode==='signedIn'?t('dossier'):t('signInOrRegister'),()=>open(s.mode==='signedIn'?'overview':'overview')]);
  return out;
 }
-window.SmogAccountUI=Object.freeze({attach,open,close,previewSheet:name=>{if(A.state().demo){open('overview');openSheet(name,{mode:name==='register'?'register':'signIn'});}},isOpen:()=>!!root&&!root.hidden,refresh:()=>{renderBadge();renderAll();},stationButtons,
+window.SmogAccountUI=Object.freeze({attach,open,close,previewSheet:name=>{if(A.state().demo){open('overview');openSheet(name,{mode:name==='register'?'register':'signIn'});}},isOpen:()=>(!!root&&!root.hidden)||(!!gate&&!gate.hidden),gateOpen:()=>!!gate&&!gate.hidden,refresh:()=>{renderBadge();renderAll();},stationButtons,
  runSummary:()=>{const s=A.state();return s.demo?'demo':s.mode==='signedIn'?'soon':'guest';},t});
 })();
