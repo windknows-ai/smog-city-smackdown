@@ -414,6 +414,28 @@ function foes(by){
  const p=G.players.includes(by)?by:G.players[0],r=p&&at(p);
  return r?G.enemies.filter(e=>e._dungeonRoom===r.id):[];
 }
+// Skill lane aim (2026-12-12). Most skills were authored for the side-on arena: they reach along the caster's row only,
+// so in the top-down dungeon a foe above or below was never hit. When a damaging skill starts, the hero turns to the
+// nearest foe in auto-target range and side-steps onto its row (at most AIM_STEP px; walls still block). Shield skills,
+// movement skills while a direction is held, and skills that already reach every direction (AIM_FREE) are left alone.
+const AIM_STEP=170,AIM_GAP=90,AIM_FREE=new Set(["rgvine","mklink","cnflight","cncoin","ljchip","crbicycle","pmpacket","pmall","nwgrav","dwflock","dwselect","pcguernica","crburst","tpwire","mzrequiem","blstep","blfury","mdreact","msdribble","jbcut","gtbsod","gtupdate","grstrike","nwthird"]);
+function aimCast(p,id){
+ if(!S||G.pvp||!p?.isP||p.hp<=0)return null;
+ const kind=typeof SKTYPE!=='undefined'?SKTYPE[id]:null;
+ const held=p.inp?.held||{};
+ // a movement skill follows the direction the player is holding; with no direction held it goes for the nearest foe
+ if(kind==='SHIELD'||AIM_FREE.has(id)||(kind==='MOVE'&&(held.left||held.right||held.up||held.down)))return null;
+ const e=hkNear(p,p.x,p.y);if(!e)return null;
+ const dx=e.x-p.x,dy=e.y-p.y,f=Math.abs(dx)>6?Math.sign(dx):(p.face||1);p.face=f;
+ // a foe straight above/below: also back off a little so it ends up in front, not inside the hero
+ const nx=Math.abs(dx)<AIM_GAP?e.x-f*AIM_GAP:p.x;
+ const want=Math.abs(dy)<=18?0:Math.sign(dy)*Math.min(Math.abs(dy)-6,AIM_STEP);
+ if(!want&&nx===p.x)return {e,step:0};
+ const x0=p.x,y0=p.y;
+ p.ghosts?.push({x:p.x,y:p.y,z:p.z,face:p.face,life:12,lean:.2,cyc:p.cyc});
+ move(p,nx,p.y+want);
+ return {e,step:Math.hypot(p.x-x0,p.y-y0)};
+}
 function clipProjectile(pr){
  const r=pr.kind==='clone'?7:2;
  if(!Number.isFinite(pr.x)||!Number.isFinite(pr.y)||!Number.isFinite(pr.vx))return true;
@@ -1152,7 +1174,7 @@ function boot(){
 // E is both the interact key and the E skill (2026-12-10): near something interactable (shop item, chest, exit portal) E interacts
 // and the skill is not cast; otherwise the key falls through to the normal skill input. Capture phase so it runs before the game's own key handler.
 addEventListener('keydown',e=>{if(!active()||e.code!=='Key'+V.interactKey||G.state!=='play'||!S.prompt?.do)return;e.stopImmediatePropagation();e.preventDefault();if(!e.repeat)S.interact=true;},true);
-window.DungeonWorld=Object.freeze({saveAndExit,abandonRun,saveNow:()=>writeSave('manual'),saveStatus:()=>S?{runId:S.runId,last:S.lastSave||null,lost:!!S.saveLost,error:S.saveError||null,ended:!!S.ended}:null,setStick:(x,y,dead=0)=>{if(S)S.stick=x==null?null:direction(x,y,dead);},interactNow:()=>{if(S&&S.prompt?.do)S.interact=true;},canInteract:()=>!!(S&&S.prompt?.do),active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,sprintLane,clipProjectile,blockShot,blockHit,loot,lootScale,queueCampaignBloblings,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,purificationPose,growthSnapshot,augmentContact,campaignEquipment:p=>{const kit=campaignEquipment(p);return kit?{...kit}:null;}});
+window.DungeonWorld=Object.freeze({saveAndExit,abandonRun,saveNow:()=>writeSave('manual'),saveStatus:()=>S?{runId:S.runId,last:S.lastSave||null,lost:!!S.saveLost,error:S.saveError||null,ended:!!S.ended}:null,setStick:(x,y,dead=0)=>{if(S)S.stick=x==null?null:direction(x,y,dead);},interactNow:()=>{if(S&&S.prompt?.do)S.interact=true;},canInteract:()=>!!(S&&S.prompt?.do),active,scope,unscope,input,startDash,dashVelocity,bound,enemyBound,move,settle,effect,deployable,foes,aimCast,sprintLane,clipProjectile,blockShot,blockHit,loot,lootScale,queueCampaignBloblings,onDeath,scale,skillArtScale,actor,exit,paint,unpaint,depth,hud,tick,snapshot,purificationPose,growthSnapshot,augmentContact,campaignEquipment:p=>{const kit=campaignEquipment(p);return kit?{...kit}:null;}});
 if(growthFixture)window.__DUNGEON_GROWTH_TEST__=Object.freeze({queue:queueGrowthReward,dispatch:growthDispatch,preview:growthPreview,augmentationEvents:()=>growthActive()?S.events.filter(x=>x.kind==='skill-augmentation').map(x=>({...x})):[]});
 document.addEventListener('DOMContentLoaded',boot,{once:true});
 })();

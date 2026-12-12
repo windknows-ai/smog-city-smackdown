@@ -64,6 +64,7 @@ const mapAt=(c,s)=>floor.make(run,c,s,{composition:floor.campaignComposition(2,(
    await p.evaluate(()=>new Promise(r=>{const f0=G.frame;const w=()=>G.frame-f0>=4?r():requestAnimationFrame(w);w();}));
    await p.evaluate(()=>{for(const e of G.enemies.slice())if(!e.dead){kill(e,1,{kb:8,by:G.players[0]});poof(e);}G.mols.length=0;});
    await wait(()=>DungeonWorld.snapshot().cleared.includes('boss'));
+   await put([portal.x,portal.y+24]); // the E press above casts E in the locked fight, and skill aim (2026-12-12) may step the hero toward the boss
    await wait(()=>DungeonWorld.snapshot().popup?.icon==='portal');
    const before=await carry();
    assert.equal(before[5],chapter>1||stage===5,id+' ult must unlock only after the 1-5 boss');

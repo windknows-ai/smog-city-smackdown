@@ -3233,7 +3233,7 @@ function startUlt(tier){
   const einsteinThaw=einstein&&cue?.caster===p&&cue.uid===p.uid&&cue.round===G.pvp.round&&G.frame===cue.frame+1;
   if(einstein&&!einsteinThaw) p.ultTok.anchors=captureUltStage(p).anchors;
   else if(G.pvp&&(!NEW18_IDS.has(p.cls)||['rock','arnold'].includes(p.cls)))beginUltStage(p);
-  if(!G.pvp&&window.DungeonWorld?.active())p.dungeonLastUltTier=tier;
+  if(!G.pvp&&window.DungeonWorld?.active()){p.dungeonLastUltTier=tier;DungeonWorld.aimCast?.(p,'ult');}   // dungeon: face the nearest foe and step onto its row (2026-12-12)
   if(!NW_LUFFY.own(p))p.ultCool = G.training?.noCooldown ? 0 : 360;
   if(pvePolicy()) p.pveUltCD = PVE_CD_EXTRA;
   sfx(p.cls==='shakespeare'?'sk-curtain-rise':p.cls==='brucelee'?'bl-duel':p.cls==='naiwa'?'fg-pull-cork':'ult_' + archOf(p)); p.ultBeams = null; p.running = false; p.qte = null;
@@ -3567,6 +3567,7 @@ function trySkills(){
       if(chM){ p.chg[k]--; if(p.cds[k]<=0){ p.cds[k] = cd; p.cdMax[k] = cd; } } else { p.cds[k] = cd; p.cdMax[k] = cd; }
     }
     p.state='cast'; p.cast=id; p.t=0; p.running=false; p.castF = G.frame; sfx('sk_' + id); p.srcTok = mkSrc(p, k); if(p.srcTok){ p.srcTok.cast = id; p.srcTok.f = G.frame; }
+    if(!G.pvp && window.DungeonWorld?.active()) DungeonWorld.aimCast?.(p, id);   // dungeon: face the nearest foe and step onto its row (2026-12-12)
     if(NW_GIL.own(p))NW_GIL.acceptF(p,k);
     if(!NEW18_IDS.has(p.cls))beginPvpFStop(p,k);
     if(k==='beam')NW_LIGHT.violated(p,'beam');
@@ -5145,6 +5146,14 @@ function autoFoes(p, x=p.x, y=p.y){
 }
 const targetDistance = (p,e) => Math.hypot(e.x-p.x, (e.y-p.y)*1.6);
 const autoPick = targets => G.pvp ? targets.find(e => !SRC || SRC.cap-(SRC.used.get(e)||0)>0.05) : pick(targets);
+// PvE (2026-12-12): where a fixed-distance throw or leap lands — on the nearest foe ahead of the hero if it is closer
+// than the authored distance, otherwise the authored distance. PvP keeps the authored distance.
+function pveLandX(p, dist, min=50){
+  const far = p.x + p.face*dist;
+  if(G.pvp) return far;
+  const e = hkNear(p, p.x, p.y, dist + 60), dx = e ? (e.x - p.x)*p.face : -1;
+  return dx >= min && dx < dist ? e.x : far;
+}
 function hkNear(p, x, y, range=AUTO_TARGET_RANGE, skip){
   if(G.pvp) return autoFoes(p, x, y).find(e => (!skip || !skip.has(e)) && targetDistance({x,y},e)<=range) || null;
   let t = null, bd = Math.min(range, AUTO_TARGET_RANGE);
@@ -5632,7 +5641,7 @@ HK.crhop = {at:3, dur:16, fn:(p, lv) => {
 }};
 hkKind('ghost', o => { const p=o.by, im=sprOf(p); if(im) drawSpritePlayer({...p,x:o.x,y:o.y,z:0},artFade(o),im); skillProp(o,'radium-cloud',105,102,50,artFade(o)*.67); });
 HK.crflask = {at:8, dur:18, fn:(p, lv) => {
-  const tx = clamp(p.x + p.face*220, 40, W-40), ty = p.y;
+  const tx = clamp(pveLandX(p, 220), 40, W-40), ty = p.y;
   hkFx({kind:'flaskfly', by:p, x:p.x, y:p.y, a:tx, b:p.x, life:24, tick:o => { o.x = o.b + (o.a - o.b)*o.t/24; o.z = Math.sin(Math.PI*o.t/24)*110 + 40; },
     end:o => { smogPuff(o.a, ty-10, 6); sfx('throw');
       hkFx({kind:'pool', by:p, x:o.a, y:ty, r:lv >= 2 ? 95 : 80, a:lv, life:lv >= 2 ? 420 : 300, tick:q => { if(q.a >= 3) q.r = Math.min(170, q.r + 0.25);
@@ -7204,7 +7213,7 @@ HK.rgvine = {at:3, dur:20, move:true, fn:(p, lv) => {
   if(!t.tree){ const hp=rgHealth(t),pt=rgBodyPoint(t);hkHit(p, t, {dmg:lv >= 2 ? 13 : 10, kb:10, knockdown:lv < 3, launch:lv >= 3 ? 10 : 0, stun:30, el:'nature'}); if(rgHealth(t)<hp)rgVisual(p,-14,t.x,t.y,t.z,{pts:[pt],life:12}); if(lv >= 3) sapling(p, t.x, t.y); }
   hkPop(p, 'VINE SWING!', '#8dffb0');
 }};
-HK.rgseed = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40, W-40);
+HK.rgseed = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(pveLandX(p, 200), 40, W-40);
   hkFx({kind:'lob', ico:'leaf', by:p, x:p.x, y:p.y, a:tx, b:p.x, life:22, tick:o => { o.x = o.b + (o.a - o.b)*o.t/22; o.z = Math.sin(Math.PI*o.t/22)*100 + 30; },
     end:o => {sfx('rg-grow');hkFx({kind:'thorns', by:p, x:o.a, y:o.y, r:lv >= 2 ? 110 : 90, life:lv >= 3 ? 180 : 40, tick:q => {
       if(q.t % 30 !== 1) return;
@@ -7297,7 +7306,7 @@ HK.mbcash = {at:1, dur:20, move:true, fn:(p, lv) => { const ox = p.x, n = lv >= 
   for(let i = 0; i < n; i++) hkFx({kind:'bill', by:p, x:lerp(ox, p.x, (i + 0.5)/n), y:clamp(p.y + rand(-30, 30), GT+10, GB), a:lv, life:480, tick:o => { for(const q of allies(o.by)) if(q.hp > 0 && (q.hp < q.maxHp || o.a >= 3) && Math.abs(q.x - o.x) < 34 && Math.abs(q.y - o.y) < 30 && o.t > 20){ healP(q, o.a >= 2 ? 5 : 4); if(o.a >= 3) gainMeter(q, 5, true,'fixed'); popText(o.x, o.y - 40, '+$', '#7dff9b', 14, 24); sfx('mb-bill'); o.dead = true; break; } }});
   sfx('swing');sfx('mb-rush');hkPop(p,'CASH DASH!','#7dff9b'); }};
 hkKind('bill', o => {if(o.by?.cls==='mrbeast'){MB_BATTLE_ART.bill(ctx,o);return;}drawIco('cash',o.x,o.y-(o.z||0)-12,32,Math.sin(o.t*.1)*.3,1,artFade(o,2,5));});
-HK.mbbox = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(p.x + p.face*200, 40, W-40);
+HK.mbbox = {at:8, dur:18, fn:(p, lv) => { const tx = clamp(pveLandX(p, 200), 40, W-40);
   hkLob(p, 'lob', tx, p.y, 24, o => { const picks = shuffle(['boom', 'ice', 'pack']).slice(0, lv >= 3 ? 2 : 1);
     for(const k of picks){
       const reveal=hkFx({kind:'mystery-reveal',by:o.by,x:o.a,y:o.y,a:['boom','ice','pack'].indexOf(k),life:k==='pack'?46:29});
@@ -7567,7 +7576,7 @@ SIG.jackma.proc=(p,e)=>{
   sfx('jm-reward');
 };
 HK.jmparcel={at:6,dur:16,rk:1,fn:(p,lv)=>{
-  const tx=clamp(p.x+p.face*(lv>=2?340:260),40,W-40),ty=p.y;
+  const tx=clamp(pveLandX(p,lv>=2?340:260),40,W-40),ty=p.y;
   G.hk=(G.hk||[]).filter(o=>!(o.kind==='parcel'&&o.by===p));
   hkFx({kind:'parcel',by:p,x:p.x,y:ty,a:tx,b:p.x,life:600,tick:o=>{
     const rec=o.by.recall;
@@ -8519,8 +8528,11 @@ function mdVial(p, el, x, y, lv){
   (p.mdMix = p.mdMix || {})[el] = G.frame;
 }
 HK.mdvial = {at:8, dur:18, fn:(p, lv) => {
-  const tx = clamp(p.x + p.face*220, 40, W-40), els = lv >= 3 ? [p.el, mdNext(p)] : [p.el];
-  els.forEach((el, i) => { const lob=hkLob(p, 'reagent-lob', clamp(tx + i*p.face*70, 40, W-40), p.y, 22 + i*6, o => mdVial(o.by, el, o.a, o.y, lv), 'flask'); lob.r=MD_EL.indexOf(el)+1; });
+  // PvE: the vial lands on the nearest foe within reach (2026-12-12); PvP and an empty field keep the fixed 220 throw
+  const aim = !G.pvp ? hkNear(p, p.x, p.y, 420) : null;
+  if(aim && Math.abs(aim.x-p.x) > 6) p.face = Math.sign(aim.x-p.x);
+  const tx = aim ? clamp(aim.x, 40, W-40) : clamp(p.x + p.face*220, 40, W-40), ty = aim ? aim.y : p.y, els = lv >= 3 ? [p.el, mdNext(p)] : [p.el];
+  els.forEach((el, i) => { const lob=hkLob(p, 'reagent-lob', clamp(tx + i*p.face*70, 40, W-40), ty, 22 + i*6, o => mdVial(o.by, el, o.a, o.y, lv), 'flask'); lob.r=MD_EL.indexOf(el)+1; });
   sfx('md-vial'); hkPop(p, 'REAGENT: ' + els.map(el => ELN[el]).join(' + '), ELC[p.el]); }};
 HK.mdcat = {at:4, dur:14, fn:(p, lv) => {
   const mine=classOf(p).sk.findIndex(s=>s[0]==='mdcat');let changed=0;SLOTS.forEach((k,i)=>{if(i!==mine){if(p.cds[k]>0)changed|=1<<i;p.cds[k]=G.pvp?Math.ceil(p.cds[k]/2):0;}}); if(!G.pvp) p.chg = {};
@@ -8914,7 +8926,7 @@ hkHero('lincoln', {ult:'UNITED WE STAND', ud:'Every foe is bound together under 
     ['lnaxe','Split the Rail',420,50,'A huge overhead chop that splits the ground in a line','DAMAGE',
       ['26 to the foe in front, a crack deals 12 down the lane','32 and 16',LN_RAIL_III]]],
   tips:['Shield-carrying foes are your job: your axe breaks guards fast.','Make the speech, then fight inside it.','Honest Abe right as a big hit lands sends it back.']});
-HK.lnstride = {at:4, dur:30, move:true, fn:(p, lv) => { const tx = clamp(p.x + p.face*(lv >= 2 ? 340 : 260), 40, W-40); p.lnFrom = p.x; p.lnTo = tx; p.inv = Math.max(p.inv, 24);
+HK.lnstride = {at:4, dur:30, move:true, fn:(p, lv) => { const tx = clamp(pveLandX(p, lv >= 2 ? 340 : 260), 40, W-40); p.lnFrom = p.x; p.lnTo = tx; p.inv = Math.max(p.inv, 24);
   lnCue(p,1,p.x,p.y,{px:tx,py:p.y,life:18,tick:o=>{if(p.cast!=='lnstride')o.dead=true;}});
   sfx('swing'); hkPop(p, 'LONG STRIDE!', '#c8d0dc'); },
   tick:(p, t, lv) => { if(t < 4 || p.lnTo === undefined) return; const k = Math.min(1, (t - 4)/18); placeCombatBody(p,lerp(p.lnFrom,p.lnTo,k),p.y); p.z = Math.sin(Math.PI*k)*90;
@@ -10000,7 +10012,7 @@ HK.fgleap = {at:4, dur:34, move:true, fn:(p, lv) => { p.fgl = {n:lv >= 3 ? 2 : 1
   tick:(p, t, lv) => { const s = p.fgl; if(!s) return; const L = 14, i = t - 4; if(i < 0) return; const k = Math.floor(i/L); if(k >= s.n) return;
     const j = i % L,r=lv>=2?120:95;
     if(j === 0){
-      s.from = p.x; s.to = clamp(p.x + p.face*(lv >= 3 ? 200 : 260), 40, W-40);
+      s.from = p.x; s.to = clamp(pveLandX(p, lv >= 3 ? 200 : 260), 40, W-40);
       NAIWA_ART.wet(p,FG_M.launch,s.from,p.y,{r,px:s.to,py:p.y,life:17});sfx('fg-hop');
     }
     const f = (j + 1)/L; placeCombatBody(p,lerp(s.from,s.to,f),p.y); p.z = Math.sin(Math.PI*f)*90; p.vz = 0;

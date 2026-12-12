@@ -245,3 +245,8 @@
 
 - Solo save regression: a stale tab could end the run after a second tab resumed it. Run termination now requires the current owning revision and ignores the ended run in local and mirrored reads.
 - Solo mobile: the movement touch zone intercepted Return to HQ. The campaign return button is now above that zone without changing key mappings or other modes.
+
+## 12-12 · 地牢技能只打正前方（Claude）
+- 修复：地牢是俯视角，但大部分技能按横版写，只打角色这一行的正前方。体检 51 个英雄：会伤害的 122 个技能里 90 个打不到上、下、斜方向的敌人（门捷列夫 E 药瓶就是一例）。现在地牢里放技能/大招时，先转向范围内最近的敌人，并闪一步对准它那一行（最多 170 像素，撞墙就停；敌人在正上/正下时再往后退开 90）。护盾技能、按着方向键时的位移技能、本来就全方向的技能不受影响。PvP 和联机不变。
+- 修复：门捷列夫 E、杰克马 Q、林肯 Q、环保游侠 E、居里 E、奈娃 Q、MrBeast E 这类固定扔/跳 200~260 远的技能，在 PvE 里改为落在前方最近的敌人身上（敌人更远时仍按原距离）。
+- 测试：tools/pve-aim-audit.cjs（敌人放正前/正上/正下/斜上/斜下/背后，逐个技能检查），修复后只打正前的技能 90 → 0。
