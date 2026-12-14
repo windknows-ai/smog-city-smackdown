@@ -91,6 +91,8 @@
 
 ## 平衡调整（不是 bug，记在这里方便查）
 
+- 12-13: 新英雄维斯塔潘（Claude）：PvP 大招倍率 ULT_PVP_K 无 → 1.29（大招 23.3 → 30）；F 强行超车收招从第 22 帧起算（无 → 22，跟姆巴佩射门同理）。PvP 实测 Q 5.6 / E 7.5 / F 15 / 大招 30。
+
 - `ddb8bf5`: eligible F recovery tail: full tail -> 25% of the tail (integer frames); active frames stay intact. Mi Ecosystem base lifetime: 8/10 s -> 3.6/4.5 s, before the follow-up.
 - `3247c58`: Mi Ecosystem base lifetime: 3.6/4.5 s -> 1.8/2.25 s by rank, with half-range/35%-speed tuning and the existing PvE multipliers retained. Compatible PvP F intro: existing duration -> +0.4 s (Ultimate unchanged). Grounded fall invulnerability -> damageable armor through 45 ticks after wake; damage and KO still apply.
 
@@ -252,3 +254,9 @@
 - 测试：tools/pve-aim-audit.cjs（敌人放正前/正上/正下/斜上/斜下/背后，逐个技能检查），修复后只打正前的技能 90 → 0。
 
 - 地牢自动对准仅限地牢运行时；非地牢联机保持原投掷距离和目标规则。
+
+## 12-13 · 维斯塔潘重做（Claude）
+- 删除：旧版维斯塔潘（藏在 18 人私测包里，正式站从没开放）全部删掉：heroes/racing-original.js 里他的技能/大招/被动/音效/美术表（汉密尔顿保留），index.html 里普攻音效和精灵数据的残留，art/、spr/、racing-art/verstappen/ 的图，5 个 verstappen-wave12 测试、4 个汉密尔顿和维斯塔潘配对的测试（racing-linked、hamilton-wave11-linked、racing-training、racing-teams）、docs/verstappen-wave12-16.md。
+- 新增：从零做的新维斯塔潘 heroes/verstappen.js（第 52 位，排在最后，不改别人的编号）。被动轮胎升温；Q 起步冲刺、E 晚刹甩尾、R 进站换胎、F 强行超车、大招最快圈速。
+- 修复：新英雄的精灵图加载失败（还没画）时，以前直接隐身；现在退回按配色画的通用小人。有图的英雄不受影响。
+- 待画：spr/verstappen*.webp、art/verstappen.webp、fx/debut-verstappen.webp 还没有，交给 Codex 画。

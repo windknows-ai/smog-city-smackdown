@@ -4,7 +4,6 @@ const baseline=process.env.NW_RANGE_BASELINE==='1';
 const plans=[
  {role:'lindan',key:'e',slot:1,grow:[158,0],core:[98,0],off:[116,46],vertical:[116,0,260],fx:'nw-rally-shuttle',r:1,w:58},
  {role:'hamilton',key:'q',slot:0,grow:[155,0],core:[95,0],off:[115,27],vertical:[110,0,260],fx:'race-authored',r:10,w:34},
- {role:'verstappen',key:'e',slot:1,grow:[100,-23],core:[90,-44],off:[105,10],vertical:[90,-44,260],fx:'race-authored',r:10,w:36},
  {role:'kobe',key:'r',slot:2,grow:[158,-45],core:[103,-45],off:[111,0],vertical:[106,-45,260],fx:'nw-kobe-shot',r:3,w:58},
  {role:'haaland',key:'e',slot:1,grow:[116,0],core:[61,0],off:[89,25],vertical:[66,0,260],fx:'fb-contact',r:3,w:32},
 ];
@@ -44,12 +43,12 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
     await g.evaluate(()=>{rangePaint.length=0;});
     let startY=before.y;
     if(kind==='escape'){
-     await h.bringToFront();await h.keyboard.down(spec.role==='verstappen'||spec.role==='kobe'?'ArrowDown':'ArrowUp');await h.keyboard.down('ShiftLeft');
+     await h.bringToFront();await h.keyboard.down(spec.role==='kobe'?'ArrowDown':'ArrowUp');await h.keyboard.down('ShiftLeft');
      await delay(115);
     }
     if(kind!=='escape')await g.bringToFront();
     try{await g.keyboard.press(spec.key);await w(h,(slot,n)=>pst(G.players[1]).casts[slot]===n+1,spec.slot,before.n);await delay(730);}
-    finally{if(kind==='escape'){await h.keyboard.up('ShiftLeft');await h.keyboard.up(spec.role==='verstappen'||spec.role==='kobe'?'ArrowDown':'ArrowUp');}}
+    finally{if(kind==='escape'){await h.keyboard.up('ShiftLeft');await h.keyboard.up(spec.role==='kobe'?'ArrowDown':'ArrowUp');}}
     const host=await h.evaluate(()=>({hp:G.players[0].hp,y:G.players[0].y}));
     await w(g,hp=>Math.abs(G.players[0].hp-hp)<.081,host.hp);
     const guest=await g.evaluate((key,r,w)=>({hp:G.players[0].hp,mark:rangePaint.find(m=>m.kind===key&&m.r===r&&(m.a===w||m.px===w))||null}),spec.fx,spec.r,spec.w);

@@ -11,7 +11,7 @@ const [root,out]=process.argv.slice(2);
  try{await r.respond({status:200,contentType:{'.js':'application/javascript','.html':'text/html','.webp':'image/webp','.css':'text/css'}[ext]||'application/octet-stream',body:await fs.promises.readFile(f)});}catch{if(!r.isInterceptResolutionHandled())await r.respond({status:404,body:''});}});
  await p.goto('http://127.0.0.1:53967/?newKits=private-eighteen-release',{waitUntil:'domcontentloaded'}); await p.waitForFunction(()=>CLASS_ORDER.length===69);
  const results=await p.evaluate(()=>{
-  const refs=['lindan','hamilton','verstappen','kobe','haaland','buffett','hawking','jackma','brucelee','bolt','ronaldo','mbappe','ranger','leijun'];
+  const refs=['lindan','hamilton','kobe','haaland','buffett','hawking','jackma','brucelee','bolt','ronaldo','mbappe','ranger','leijun'];
   const roles=CLASS_ORDER.slice(51).concat(refs.filter(x=>!CLASS_ORDER.slice(51).includes(x)&&CLASS_ORDER.includes(x)));
   const report={};
   function trial(id, slot, dx,dy,z,escape=0){

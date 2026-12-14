@@ -1,8 +1,8 @@
 const NW_RACING=(()=> {
 'use strict';
 const active=globalThis.SMOG_PRIVATE_ROSTER_PORTS.includes(location.port)&&['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).get('newKits')==='private-eighteen-release';
-const own=p=>active&&(p?.cls==='hamilton'||p?.cls==='verstappen');
-let registerFx=()=>{},prewarmMaxBasics=()=>{};
+const own=p=>active&&p?.cls==='hamilton';
+let registerFx=()=>{};
 if(!active)return {active,own,registerFx};
 
 const plan={
@@ -14,25 +14,11 @@ const plan={
    ['rcPit','Pit Stop','维修站',600/1.3,6.5,'HEAL','Place a pit station. One ally can take a 6 HP repair and one enemy approach triggers a short repelling pulse.'],
    ['rcRadio','Team Radio','车队电台',508,0,'SHIELD','Nearby teammates gain 8 energy; drivers who have used a repair gain 15% damage reduction for two seconds.'],
    ['rcRain','Wet-weather Line','雨战改线',646,13,'DAMAGE','Send an attack down a line drawn from your current pit station, or start at your feet if there is no station.']]},
- verstappen:{name:'MAX VERSTAPPEN',zh:'维斯塔潘',title:'Late-Braking Apex',col:'#ffab77',el:'steel',roleIndex:1,arch:'ninja',hp:90,
-  ult:['Shadow Lap','影车重跑','Record two seconds of your actual route. When the shadow car repeats it, take another route yourself. A target outside the committed geometry is not struck.'],
-  passive:['Claim the Inside','Hit a target on opposite sides of a bend with different skills to gain 4 energy; once every six seconds.'],
-  sk:[
-   ['rcBrake','Late Braking','晚刹入弯',300,10,'MOVE','Cut the steering once mid-run; damage only at the end of the bend.'],
-   ['rcInside','Inside Line','内线插入',369,8,'MOVE','Intersect the opponent’s position on a diagonal line.'],
-   ['rcReturn','Back to the Racing Line','回到赛车线',392,4,'MOVE','Retrace a short section you actually passed; damage only at the tail’s final touchdown.'],
-   ['rcLock','Seal the Apex','封住弯心',600,18,'DAMAGE','Charge down your current velocity or last steered line; hit once along the heavy run.']]}
 };
 const roster=Object.entries(plan).map(([id,c])=>({id,name:c.name,zh:c.zh,title:c.title,col:c.col,hp:c.hp,style:'fist',el:c.el,roleIndex:c.roleIndex,arch:c.arch,dmg:1,armor:1,field:'Smog City Arena',bio:c.title}));
 function install(){
  HERO_SFX['lh-hit']=()=>{noise(.057,.17,2150,1.6,'bandpass');tone('triangle',323,188,.069,.15);};
  HERO_SFX['lh-finish']=()=>arp([392,494,658],.030,.076,.13,'triangle');
- HERO_SFX['mv-tap']=()=>{noise(.058,.17,1420,1.2,'bandpass',0,.06,2570);tone('triangle',280,164,.094,.22);};
- HERO_SFX['mv-cross']=()=>{noise(.10,.25,870,1.26,'bandpass',0,.056,1730);tone('sine',172,71,.16,.34);};
- HERO_SFX['mv-guard']=()=>{tone('triangle',478,250,.11,.15);noise(.064,.23,2170,1.5,'bandpass',0,.12,4040);};
- HERO_SFX['mv-road-hit']=()=>{noise(.095,.26,720,1.25,'bandpass',0,.08,1840);tone('triangle',192,101,.085,.19);};
- HERO_SFX['mv-apex']=()=>{noise(.14,.18,1730,1.25,'bandpass',0,.10,3890);tone('sine',97,163,.15,.22,.019,.23);};
- HERO_SFX['mv-shadow']=()=>{tone('sine',105,205,.24,.18,0,.33);noise(.19,.17,1270,1.2,'bandpass',.065,.23,3110);};
  const start=()=>G.frame, legal=()=>!G.pvp||G.pvp.st==='fight';
  const bound=(x,y)=>({x:clamp(x,31,W-31),y:clamp(y,GT+10,GB)});
  const qpos=p=>[p.x,p.y];
@@ -58,14 +44,6 @@ function install(){
    if(stage)return [...stage.targets.keys()].filter(q=>{AUTHORS_COMBAT.freeze(q);return !q.netGone&&pvpHittable(q,true);});
    return G.pvp&&proof?G.players.filter(q=>q!==p&&!sameSide(p,q)&&!q.netGone&&pvpHittable(q,true)):foes(p).filter(live);
  }
- function noteApex(p,e,slot,side){
-   if(!side||p.cls!=='verstappen')return;
-   const old=p.rcSides.get(e);
-   if(old&&G.frame-old.at<=360&&old.slot!==slot&&old.side!==side&&G.frame-p.rcPassive>=360){
-      gainMeter(p,4,true);p.rcPassive=G.frame;
-   }
-   p.rcSides.set(e,{slot,side,at:G.frame});
- }
  function strike(p,contains,value,{slot='',proof,stage,ult=false,seen,side=0,kb=3}={}){
    const a=p.cls==='hamilton'?.65:1;
    for(const q of list(p,proof,stage)){
@@ -76,9 +54,8 @@ function install(){
       hkHit(p,q,{dmg:value/(G.pvp?.6*a:1),kb,stun:ult?15:10,el:elOf(p),authoredContact:proof,ult,noMeter:ult},dir);
       if(stage)AUTHORS_COMBAT.remember(p,q,proof);
       if(q.hp>=hp&&(q.barrier||0)>=shield)continue;
-      noteApex(p,q,slot,side||Math.sign(q.y-p.y));
       effect(p,3,q.x,q.y,18);
-      if(!blocked&&q.hp<hp){if(p.cls==='hamilton')sfx('lh-hit');else if(p.cls==='verstappen')sfx('mv-road-hit');}
+      if(!blocked&&q.hp<hp&&p.cls==='hamilton')sfx('lh-hit');
    }
  }
  function refund(p,q){
@@ -92,8 +69,8 @@ function install(){
    (art[id]||={})[k]=i;return i;
  }
  const painted=i=>i?.complete&&i.naturalWidth;
- const racePoseMeta={"hamilton":{"q":[0.43,0.990625,0.90],"e":[0.439,0.990625,0.57],"r":[0.474,0.990625,0.90],"f":[0.528,0.990625,0.88],"i":[0.651,0.990625,0.95]},"verstappen":{"q":[0.405,0.990625,0.85],"e":[0.749,0.990625,0.72],"r":[0.525,0.990625,0.9],"f":[0.74,0.990625,0.73],"i":[0.771,0.990625,1]}};
- const artGate={hamilton:['q','e','r','f','i','car','impact','pit','plaque','radio','finish','road','repair'],verstappen:['q','e','r','f','i','car','impact','plaque','shadow','brake','inside','reverse','apex']};
+ const racePoseMeta={"hamilton":{"q":[0.43,0.990625,0.90],"e":[0.439,0.990625,0.57],"r":[0.474,0.990625,0.90],"f":[0.528,0.990625,0.88],"i":[0.651,0.990625,0.95]}};
+ const artGate={hamilton:['q','e','r','f','i','car','impact','pit','plaque','radio','finish','road','repair']};
  for(const [id,keys] of Object.entries(artGate))for(const k of keys)media(id,k);
  function picture(p,k,x,y,w,h,fade=1,d=1){
    const i=art[p.cls]?.[k];if(!painted(i)||fade<=0)return false;
@@ -103,13 +80,6 @@ function install(){
    ctx.restore();return true;
  }
  const effect=(p,r,x,y,life,more={})=>hkFx({kind:[0,1,2,6,8,9].includes(r)?'race-ground':'race-authored',by:p,x,y,life,r,pvpRound:G.pvp?.round,...more});
- const maxBasicPivot={'basic-jab':.43,'basic-cross':.42,'basic-rise':.53,'basic-heavy':.44};
- prewarmMaxBasics=()=>Object.keys(maxBasicPivot).forEach(k=>media('verstappen',k));
- function maxBasic(p){
-   if(p.cls!=='verstappen'||p.state!=='atk'||!p.atk||p.atk.air||p.t<p.atk.a0||p.t>p.atk.a1+3)return null;
-   const key=({L1:'basic-jab',L2:'basic-cross',L3:'basic-rise',H:'basic-heavy',HC:'basic-heavy'})[p.atk.id];
-   return key&&painted(media('verstappen',key))?key:null;
- }
  const poseKeys=['q','e','r','f','i'];
  function drawFx(o){
    const p=o.by;if(!p)return;
@@ -131,9 +101,9 @@ function install(){
    if(o.r===4){drawPlaque(p,L(plan[p.cls].ult[0]),{slot:'ult',progress:clamp(o.t/o.life,0,1),reducedMotion:CINE_MOTION.matches});return;}
    if(o.r===5)return;
    const fade=Math.min(1,(o.life-o.t)/5);
-   if(o.r===0)picture(p,o.b&&p.cls==='verstappen'?'shadow':'car',o.x,o.y-17,123+(o.b?25:0),67,fade,o.a||1);
+   if(o.r===0)picture(p,'car',o.x,o.y-17,123+(o.b?25:0),67,fade,o.a||1);
    if(o.r===9){
-     const names=p.cls==='hamilton'?['road','repair','impact']:['brake','inside','reverse','apex'];
+     const names=['road','repair','impact'];
      const k=names[o.b]||'impact',t=clamp(o.t/o.life,0,1);
      picture(p,k,o.x,o.y-(p.cls==='hamilton'&&o.b===1?27:2),100+15*t,60,fade*.9,o.a||1);
    }
@@ -162,7 +132,7 @@ function install(){
    if(cue?.slot==='beam'&&cue.player===p.idx&&cue.uid===p.uid)return 'f';
    const o=G.hk?.filter(a=>a.by===p&&a.kind==='race-authored'&&a.r===5&&!a.dead).at(-1);
    const k=o?poseKeys[o.a]:null;
-   return k==='f'&&(p.state!=='cast'||!['rcRain','rcLock'].includes(p.cast))?null:k;
+   return k==='f'&&(p.state!=='cast'||!p.cast==='rcRain')?null:k;
  }
  function append(p,points,actual=false){
    const q=qpos(p),last=points.at(-1);
@@ -345,103 +315,20 @@ function install(){
    if(p.rcRelay)relayTick(p,p.rcRelay);
  }
 
- // VERSTAPPEN — late physical steering, a crossed route, real backtracking,
- // and an independent replay of the captured—not extrapolated—inputs.
- HK.rcBrake={at:3,dur:20,move:true,fn:p=>{
-   const a=aim(p);p.rcMotion={...a,orig:a.s,change:false};startMove(p);pose(p,'q',17);
- },tick:(p,t)=>{
-   const a=p.rcMotion;if(!a||t<4||t>15)return;
-   const next=aim(p);
-   if(!a.change&&t>=6&&(next.d!==a.d||next.s!==a.s)){a.d=next.d;a.s=next.s;a.change=true;p.rcCorner={d:a.d,s:a.s,at:start()};}
-   drive(p,a.d,a.s*(t<7?.65:1),t<7?10.5:8.1);
-   if(t===15){effect(p,9,p.x,p.y,20,{b:0,a:a.d});strike(p,e=>oval(e,p.x+a.d*16,p.y,41,30),10,{slot:'Q',side:a.s});}
- }};
- HK.rcInside={at:3,dur:20,move:true,fn:p=>{
-   const a=aim(p);p.rcMotion={...a,s:a.s||((p.rcCorner?.s||0)>=0?-1:1),seen:new Set()};startMove(p);pose(p,'e',18);
-   if(G.pvp){const pts=[qpos(p)];for(let i=0;i<13;i++){const [x,y]=pts.at(-1),q=bound(x+p.rcMotion.d*8.7,y+p.rcMotion.s*8.7*.46);pts.push([q.x,q.y]);}effect(p,10,p.x,p.y,15,{a:36,pts});}
- },tick:(p,t)=>{
-   const a=p.rcMotion;if(!a||t<4||t>16)return;
-   const [x,y]=drive(p,a.d,a.s,8.7);if(t===9)effect(p,9,p.x,p.y,16,{b:1,a:a.d});strike(p,e=>tube(e,x,y,G.pvp?36:28),8,{slot:'E',side:a.s,seen:a.seen});
- }};
- HK.rcReturn={at:3,dur:21,move:true,fn:p=>{
-   const now=qpos(p),saved=p.rcTrail.slice(-18).reverse().filter(x=>dist(x,now)>3);
-   const kept=[now];for(const x of saved)if(dist(x,kept.at(-1))>=3)kept.push(x);
-   p.rcMotion={path:kept};
-   if(kept.length>1)visualRoad(p,kept,15,false);
-   startMove(p);pose(p,'r',17);
- },tick:(p,t)=>{
-   const a=p.rcMotion;if(!a||t<4||t>15)return;
-   const total=a.path.length-1;
-   if(!total)return;
-   const k=(t-3)/12*total,i=Math.floor(k),u=a.path[i],v=a.path[Math.min(total,i+1)];
-   startMove(p);
-   if(pinned(p))return;
-   const next=bound(lerp(u[0],v[0],k-i),lerp(u[1],v[1],k-i));
-   p.face=Math.sign(next.x-p.x)||p.face;p.x=next.x;p.y=next.y;
-   if(t===15){effect(p,9,p.x,p.y,23,{b:2,a:p.face});strike(p,e=>oval(e,p.x,p.y,58,34),4,{slot:'R',side:Math.sign(v[1]-a.path[0][1])});effect(p,3,p.x,p.y,14);}
- }};
- HK.rcLock={at:5,dur:23,move:true,fn:p=>{
-   const a=aim(p),moving=Math.abs(p.vx)+Math.abs(p.vy)>.8,
-     v=moving?{d:Math.sign(p.vx)||a.d,s:Math.sign(p.vy)}:p.rcCorner&&start()-p.rcCorner.at<160?p.rcCorner:a;
-   p.rcMotion={d:v.d,s:v.s,seen:new Set(),proof:AUTHORS_COMBAT.issue(p,SRC,'beam','rcLock')};
-   startMove(p);pose(p,'f',19);
-   // Match the 14 actual movement steps and the collision capsule, not a cosmetic center line.
-   const pts=[qpos(p)];
-   for(let n=0;n<14;n++){const [x,y]=pts.at(-1),q=bound(x+v.d*10.2,y+v.s*10.2*.46);pts.push([q.x,q.y]);}
-   maxRacingGuide(p,pts,16,27);
- },tick:(p,t)=>{
-   const a=p.rcMotion;if(!a||t<6||t>19)return;
-   const [x,y]=drive(p,a.d,a.s,10.2);if(t===10||t===16)effect(p,9,p.x,p.y,19,{b:3,a:a.d});strike(p,e=>tube(e,x,y,27),18,{slot:'F',proof:a.proof,seen:a.seen,side:a.s,kb:6});
- }};
- HULT.verstappen={draw(){},tick(p){
-   if(p.t===3){p.rcRecord={path:[qpos(p)],timed:[qpos(p)],start:start(),end:start()+120,src:p.ultTok,origin:personalRound(p),guide:null};pose(p,'i',9);}
-   if(p.t===6){p.state='idle';p.t=0;}
- }};
- function endRecord(p,a){
-   p.rcRecord=null;if(a.guide)for(const o of a.guide)o.dead=true;
-   if(a.path.length<3||totalPath(a.path)<35)return; // stationary setup consumes the cast but creates no unavoidable point.
-   const actual=a.timed.slice(), stage=G.pvp?AUTHORS_COMBAT.capture(p,a.src,q=>road(actual,27,q),actual.length+4):null;
-   if(G.pvp&&!stage)return;
-   const out=maxRacingGuide(p,actual,actual.length+5,27);
-   if(G.pvp){new18UltCueMark(p);pose(p,'i',12);}
-   sfx('mv-shadow');
-   const seen=new Set();p.rcReplay={start:start(),end:start()+actual.length,src:a.src,stage};
-   srcRun(a.src,()=>tracks(p,actual,actual.length-1,(o,x,y)=>{
-      if(stage&&!AUTHORS_COMBAT.active(p,stage.proof)){o.dead=true;out();p.rcReplay=null;return;}
-      strike(p,q=>tube(q,x,y,27),34,{slot:'I',proof:stage?.proof,stage,seen,ult:true,kb:4});
-      if(o.t>=o.life-1){out();p.rcReplay=null;if(stage)AUTHORS_COMBAT.close(p);}
-   },true));
- }
- function tickMax(p){
-   append(p,p.rcTrail);if(p.rcTrail.length>67)p.rcTrail.shift();
-   const a=p.rcRecord;
-   if(a){
-      if(!sameround(p,a.origin)||!live(p)||!legal()){if(a.guide)for(const o of a.guide)o.dead=true;p.rcRecord=null;}
-      else{
-         p.buf.ult=0;
-         append(p,a.path);a.timed.push(qpos(p));
-         if(G.frame%6===0)a.guide=snapshotDrawing(p,a.path,a.guide);
-         if(start()>=a.end)endRecord(p,a);
-      }
-   }
-   if(p.rcReplay){p.buf.ult=0;if(start()>p.rcReplay.end+2)p.rcReplay=null;}
- }
  function reset(p){
    p.rcDraw=p.rcRecord=p.rcReplay=p.rcRelay=p.rcPit=p.rcSafety=p.rcMotion=p.rcCorner=null;
    p.rcRepaired=new Set();p.rcTrail=[];p.rcSides=new Map();p.rcPassive=-9999;p.rcRadioTo=0;
  }
  AUTHORS_COMBAT.register('hamilton',{beam:'rcRain',ult:'relay-close',fixedUlt:true,canIntro:()=>false});
- AUTHORS_COMBAT.register('verstappen',{beam:'rcLock',ult:'shadow-replay',actorFree:true,fixedUlt:true,canIntro:()=>false});
  for(const [id,c] of Object.entries(plan)){
    hkHero(id,{ult:c.ult[0],ud:c.ult[2],sig:{
-      unit:100,pips:1,name:c.passive[0],desc:c.passive[1],reset,fieldPose:p=>!!activePose(p)||!!maxBasic(p),tick:p=>{
+      unit:100,pips:1,name:c.passive[0],desc:c.passive[1],reset,fieldPose:p=>!!activePose(p),tick:p=>{
         if(!p.rcTrail)reset(p);
-        if(id==='hamilton')tickHamilton(p);else tickMax(p);
+        tickHamilton(p);
         p.sigS=+(G.frame-p.rcPassive>=(id==='hamilton'?420:360));
       }
    },sk:c.sk.map(([key,name,cn,cd,d,type,desc],i)=>[key,name,cd,i===3?50:0,desc,type,[desc,desc,desc]])});
    HERO_ACT_POSE[id]=p=>{
-      const basic=maxBasic(p);if(basic){const im=art.verstappen[basic],h=122,w=h*im.naturalWidth/im.naturalHeight;ctx.drawImage(im,-w*maxBasicPivot[basic],-h,w,h);return true;}
       const k=activePose(p),i=art[id]?.[k];if(!painted(i))return false;
       const [pivot,ground,bias]=racePoseMeta[id]?.[k]||[.5,.98,1];
       const f=122*bias/i.height;ctx.drawImage(i,-i.width*f*pivot,-i.height*f*ground,i.width*f,i.height*f);return true;
@@ -449,9 +336,8 @@ function install(){
    CINE_PROFILE[id]={beam:.58,ult:0,paintTitle:drawPlaque};
    CINE_F_LOCAL[id]=(p,c)=>picture(p,'car',p.x+p.face*(42+29*c.progress),p.y-18,93,52,Math.sin(c.progress*Math.PI),p.face);
    CINE_ART[id]=(p,c)=>{if(c.slot==='beam')CINE_F_LOCAL[id](p,c);};
-   if(id==='verstappen')CINE_ART[id].sound=c=>{if(c.slot==='beam')sfxX('mv-apex',1);};
  }
 }
 (globalThis.SMOG_DEBUT||=[]).push({roster,install,zhPairs:Object.values(plan).flatMap(c=>[[c.ult[0],c.ult[1]],...c.sk.map(([,en,zh])=>[en,zh])])});
-return {active,own,registerFx:()=>registerFx(),prewarmMaxBasics:()=>prewarmMaxBasics()};
+return {active,own,registerFx:()=>registerFx()};
 })();

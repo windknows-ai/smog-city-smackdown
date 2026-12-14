@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),pp=require('puppeteer-core'),fs=requi
 const out=process.env.NW_LINKED_SHOTS, mode=process.env.NW_NEW18_ART_QUERY==='1';
 assert.ok(out);
 const url='http://127.0.0.1:53967/?newKits=private-eighteen-release';
-const roster=['arnold','gilgamesh','haaland','hamilton','homelander','kobe','laojun','leechongwei','lightyagami','lindan','luffy','neymar','rock','saitama','thor','tyson','verstappen','zhugeliang'];
+const roster=['arnold','gilgamesh','haaland','hamilton','homelander','kobe','laojun','leechongwei','lightyagami','lindan','luffy','neymar','rock','saitama','thor','tyson','zhugeliang'];
 const wait=(p,f,...a)=>p.waitForFunction(f,{timeout:14000,polling:30},...a);
 const shot=(p,f)=>p.$('#c').then(x=>x.screenshot({path:path.join(out,f+'.png')}));
 (async()=>{const b=await pp.launch({executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,

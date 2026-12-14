@@ -37,7 +37,7 @@ const measure=async(b,root,url,expected)=>{
  assert.deepEqual(archived,old,'Archived roster query must be off');
  const excluded=['captain','ironman','doctorstrange','harrypotter','dumbledore'];
  assert.ok(excluded.every(id=>!candidate.wire.CLASS_ORDER.includes(id)));
- assert.deepEqual(candidate.wire.CLASS_ORDER.slice(51).sort(), ['arnold','gilgamesh','haaland','hamilton','homelander','kobe','laojun','leechongwei','lightyagami','lindan','luffy','neymar','rock','saitama','thor','tyson','verstappen','zhugeliang']);
+ assert.deepEqual(candidate.wire.CLASS_ORDER.slice(51).sort(), ['arnold','gilgamesh','haaland','hamilton','homelander','kobe','laojun','leechongwei','lightyagami','lindan','luffy','neymar','rock','saitama','thor','tyson','zhugeliang']);
  assert.deepEqual(candidate.missing,[],'No broken URLs including opt-in draft flags');
  assert.deepEqual(current,old,'Default bridge must match production');
  assert.deepEqual(publicProbe,old,'Gate must reject hostile hostname');

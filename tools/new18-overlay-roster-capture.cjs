@@ -1,6 +1,6 @@
 'use strict';
 const pp=require('puppeteer-core'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
-const roles=(process.env.OVERLAY_ROLES||'arnold gilgamesh haaland hamilton homelander kobe laojun leechongwei lightyagami lindan luffy neymar rock saitama thor tyson verstappen zhugeliang buffett hawking jackma brucelee').split(' ');
+const roles=(process.env.OVERLAY_ROLES||'arnold gilgamesh haaland hamilton homelander kobe laojun leechongwei lightyagami lindan luffy neymar rock saitama thor tyson zhugeliang buffett hawking jackma brucelee').split(' ');
 const out=path.resolve(process.argv[2]),origin='http://127.0.0.1:59721';
 (async()=>{await fs.mkdir(out,{recursive:true});const b=await pp.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--disable-background-networking']});try{
  const p=await b.newPage();await p.setViewport({width:960,height:540});const errors=[];p.on('pageerror',e=>errors.push(e.message));
