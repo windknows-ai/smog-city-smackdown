@@ -73,6 +73,8 @@ Chrome 路径默认 `C:/Program Files/Google/Chrome/Application/chrome.exe`，�
 
 ## 4. 部署（每次改完都做）
 
+维斯塔潘只使用 `heroes/verstappen.js`（Claude 新版，起始提交 `d556a530`）和配套的 9 张新图。合并 `candidate/verstappen-rebuild`、`candidate/ordered-w12-verstappen`、`candidate/wave12-verstappen-17`、`feature/verstappen-vertical-slice` 时，保留当前主线中该角色的技能、美术和帧参数，排除已撤回的旧技能、图片和测试。合并后及发布前运行 `node tools/verify-verstappen.cjs`。
+
 ```bash
 git add -A && git commit -m "简短英文说明" && git push
 npx -y vercel@latest deploy --prod --yes --name smog-city-smackdown     # 在仓库根目录跑

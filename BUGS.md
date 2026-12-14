@@ -259,4 +259,4 @@
 - 删除：旧版维斯塔潘（藏在 18 人私测包里，正式站从没开放）全部删掉：heroes/racing-original.js 里他的技能/大招/被动/音效/美术表（汉密尔顿保留），index.html 里普攻音效和精灵数据的残留，art/、spr/、racing-art/verstappen/ 的图，5 个 verstappen-wave12 测试、4 个汉密尔顿和维斯塔潘配对的测试（racing-linked、hamilton-wave11-linked、racing-training、racing-teams）、docs/verstappen-wave12-16.md。
 - 新增：从零做的新维斯塔潘 heroes/verstappen.js（第 52 位，排在最后，不改别人的编号）。被动轮胎升温；Q 起步冲刺、E 晚刹甩尾、R 进站换胎、F 强行超车、大招最快圈速。
 - 修复：新英雄的精灵图加载失败（还没画）时，以前直接隐身；现在退回按配色画的通用小人。有图的英雄不受影响。
-- 待画：spr/verstappen*.webp、art/verstappen.webp、fx/debut-verstappen.webp 还没有，交给 Codex 画。
+- 2026-12-14 补齐赛道立绘、7 张动作和火焰轮胎命中图。按新图登记头像中心和脚底锚点，训练营确认已加载全部 9 张 WebP。
